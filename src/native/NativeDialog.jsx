@@ -141,7 +141,7 @@ export default function NativeDialog() {
               </p>
             )}
             {dialog.kind === 'confirm' ? (
-              <p>Confirm this change?</p>
+              <p>{dialog.message || 'Confirm this change?'}</p>
             ) : (
               <div className="native-modal-grid">
                 {fields.map((field, i) => {

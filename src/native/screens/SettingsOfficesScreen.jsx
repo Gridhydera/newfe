@@ -1,5 +1,176 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
+import { useCallback, useEffect, useState } from "react";
+import { officesApi } from "../../lib/officesApi";
+
+function OfficeEditorRow({ office, peopleCount = 0, onChange, onRemove }) {
+  const coords = office.latitude == null && office.longitude == null
+    ? ""
+    : `${office.latitude ?? ""}, ${office.longitude ?? ""}`;
+  const changeCoordinates = (value) => {
+    const [latitude = "", longitude = ""] = value.split(",").map((part) => part.trim());
+    onChange({ latitude: latitude || null, longitude: longitude || null });
+  };
+  return (
+    <div className="v4off" onClick={(event) => event.stopPropagation()}>
+      <svg className="v4map" viewBox="0 0 120 120" aria-hidden="true">
+        <rect width="120" height="120" rx="12" fill="#F3EEDF" />
+        <path d="M0 70 C30 60 60 85 120 64" stroke="#E5DCC4" strokeWidth="7" fill="none" />
+        <path d="M48 0 L60 120" stroke="#E5DCC4" strokeWidth="5" />
+        <circle cx="60" cy="60" r="25" fill="rgba(27,94,63,.12)" stroke="#1B5E3F" strokeDasharray="4 3" />
+        <circle cx="60" cy="60" r="6" fill="#1B5E3F" />
+      </svg>
+      <div className="v4grid" style={{ flex: "1" }}>
+        <div className="fl">
+          <label>Office name</label>
+          <input className="inp" value={office.name || ""} onChange={(event) => onChange({ name: event.target.value })} />
+        </div>
+        <div className="fl">
+          <label>Address</label>
+          <input className="inp" value={office.address || ""} onChange={(event) => onChange({ address: event.target.value })} />
+        </div>
+        <div className="fl">
+          <label>Map pin (lat, long)</label>
+          <input className="inp mono" value={coords} onChange={(event) => changeCoordinates(event.target.value)} />
+        </div>
+        <div className="fl">
+          <label>Check-in radius · {office.geofenceRadiusMetres} m</label>
+          <input type="range" min="50" max="500" step="10" value={Number(office.geofenceRadiusMetres || 150)} onChange={(event) => onChange({ geofenceRadiusMetres: Number(event.target.value) })} />
+        </div>
+        <div className="fl">
+          <label>People</label>
+          <b style={{ padding: "7px 0" }}>
+            {peopleCount} · default timings in <a href="/admin/reporting-timings/offices" className="v4a" onClick={(event) => event.stopPropagation()}>Reporting timings</a>
+          </b>
+        </div>
+        <div className="fl">
+          <label>Outside the radius</label>
+          <span style={{ display: "flex", gap: "8px", alignItems: "center", paddingTop: "4px" }}>
+            <button type="button" className={`v4sw${office.allowOutsideCheckIn ? " on" : ""}`} role="switch" aria-checked={!!office.allowOutsideCheckIn} aria-label="Allow check-in outside the radius" onClick={() => onChange({ allowOutsideCheckIn: !office.allowOutsideCheckIn })} />
+            <small>{office.allowOutsideCheckIn ? "Allowed, marked Off site" : "Not allowed"}</small>
+          </span>
+        </div>
+      </div>
+      <button className="btn sm" type="button" disabled={peopleCount > 0} title={peopleCount > 0 ? "Move assigned people to another office first" : "Remove office"} onClick={onRemove}>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
+        Remove
+      </button>
+    </div>
+  );
+}
+
 export default function SettingsOfficesScreen({ ui }) {
+  const [newOffices, setNewOffices] = useState([]);
+  const [offices, setOffices] = useState([]);
+  const [peopleCounts, setPeopleCounts] = useState({});
+  const [fieldPolicy, setFieldPolicy] = useState(null);
+  const [policyDirty, setPolicyDirty] = useState(false);
+  const [loadingSettings, setLoadingSettings] = useState(true);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsError, setSettingsError] = useState("");
+  const [settingsNotice, setSettingsNotice] = useState("");
+  const hasSettingsChanges = offices.some((office) => office._dirty) || newOffices.length > 0 || policyDirty;
+  const loadSettings = useCallback(async () => {
+    setLoadingSettings(true);
+    setSettingsError("");
+    try {
+      const [officeRows, policy] = await Promise.all([
+        officesApi.list(),
+        officesApi.getFieldPolicy(),
+      ]);
+      const counts = await Promise.all(
+        officeRows.map(async (office) => [office.id, await officesApi.peopleCount(office.id)]),
+      );
+      setOffices(officeRows.map((office) => ({ ...office, _dirty: false })));
+      setPeopleCounts(Object.fromEntries(counts));
+      setFieldPolicy({ ...policy, locationIntervalMinutes: Number(policy?.locationIntervalMinutes || 2) });
+      setPolicyDirty(false);
+    } catch (error) {
+      setSettingsError(error.message || "Could not load office settings.");
+    } finally {
+      setLoadingSettings(false);
+    }
+  }, []);
+
+  useEffect(() => { loadSettings(); }, [loadSettings]);
+
+  function updateOffice(officeId, changes) {
+    setOffices((rows) => rows.map((office) => office.id === officeId ? { ...office, ...changes, _dirty: true } : office));
+    setNewOffices((rows) => rows.map((office) => office.id === officeId ? { ...office, ...changes } : office));
+  }
+
+  async function removeSavedOffice(office) {
+    setSettingsError("");
+    setSettingsNotice("");
+    try {
+      await officesApi.remove(office.id, office.version);
+      setOffices((rows) => rows.filter((row) => row.id !== office.id));
+      setPeopleCounts((counts) => { const next = { ...counts }; delete next[office.id]; return next; });
+      setSettingsNotice("Office removed.");
+    } catch (error) {
+      setSettingsError(error.message || "Could not remove this office.");
+    }
+  }
+
+  async function saveSettings() {
+    if (savingSettings) return;
+    const missingDetails = [...offices.filter((office) => office._dirty), ...newOffices].find(
+      (office) => !String(office.name || "").trim() || !String(office.address || "").trim(),
+    );
+    if (missingDetails) {
+      setSettingsError("Enter an office name and address before saving.");
+      return;
+    }
+    setSavingSettings(true);
+    setSettingsError("");
+    setSettingsNotice("");
+    const completedDraftIds = [];
+    try {
+      for (const office of offices.filter((row) => row._dirty)) {
+        await officesApi.update({
+          id: office.id,
+          version: office.version,
+          name: office.name,
+          address: office.address,
+          latitude: office.latitude == null ? null : Number(office.latitude),
+          longitude: office.longitude == null ? null : Number(office.longitude),
+          geofenceRadiusMetres: Number(office.geofenceRadiusMetres),
+          allowOutsideCheckIn: !!office.allowOutsideCheckIn,
+        });
+      }
+      for (const office of newOffices) {
+        await officesApi.create({
+          name: office.name,
+          address: office.address,
+          latitude: office.latitude == null ? null : Number(office.latitude),
+          longitude: office.longitude == null ? null : Number(office.longitude),
+          geofenceRadiusMetres: Number(office.geofenceRadiusMetres || 150),
+          allowOutsideCheckIn: !!office.allowOutsideCheckIn,
+          active: true,
+        });
+        completedDraftIds.push(office.id);
+      }
+      if (policyDirty && fieldPolicy) {
+        await officesApi.updateFieldPolicy({
+          siteRadiusMetres: Number(fieldPolicy.siteRadiusMetres),
+          locationIntervalMinutes: Number(fieldPolicy.locationIntervalMinutes),
+          version: fieldPolicy.version,
+        });
+      }
+      setNewOffices([]);
+      await loadSettings();
+      setSettingsNotice("Office settings saved.");
+    } catch (error) {
+      const message = error.message || "Could not save office settings.";
+      if (completedDraftIds.length) {
+        setNewOffices((rows) => rows.filter((office) => !completedDraftIds.includes(office.id)));
+      }
+      await loadSettings();
+      setSettingsError(message);
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
   return (
     <div className="native-document native-shared" data-native-screen="settings-offices">
       <aside className={ui.className("settings-offices-1", "side")} data-native-key="settings-offices-1">
@@ -930,7 +1101,6 @@ export default function SettingsOfficesScreen({ ui }) {
           <div
             data-v4set={"offices"}
             data-native-key="settings-offices-209"
-            onClick={(event) => ui.activate("settings-offices-209", event)}
           >
             <div
               className={ui.className("settings-offices-210", "panel v4p")}
@@ -949,601 +1119,47 @@ export default function SettingsOfficesScreen({ ui }) {
               >
                 {ui.text(
                   "settings-offices-214",
-                  "Office staff are checked in inside their office’s radius. Field Activity and Attendance use these. Map pins are sample positions.",
+                  "Office staff are checked in inside their office’s radius. Field Activity and Attendance use these settings.",
                 )}
               </div>
-              <div
-                className={ui.className("settings-offices-215", "v4off")}
-                data-native-key="settings-offices-215"
-              >
-                <svg
-                  className={ui.className("settings-offices-216", "v4map")}
-                  viewBox={"0 0 120 120"}
-                  aria-hidden={"true"}
-                  data-native-key="settings-offices-216"
-                >
-                  <rect
-                    width={"120"}
-                    height={"120"}
-                    rx={"12"}
-                    fill={"#F3EEDF"}
-                    data-native-key="settings-offices-217"
-                  ></rect>
-                  <path
-                    d={"M0 70 C30 60 60 85 120 64"}
-                    stroke={"#E5DCC4"}
-                    strokeWidth={"7"}
-                    fill={"none"}
-                    data-native-key="settings-offices-218"
-                  ></path>
-                  <path
-                    d={"M48 0 L60 120"}
-                    stroke={"#E5DCC4"}
-                    strokeWidth={"5"}
-                    data-native-key="settings-offices-219"
-                  ></path>
-                  <circle
-                    cx={"60"}
-                    cy={"60"}
-                    r={"20"}
-                    fill={"rgba(27,94,63,.12)"}
-                    stroke={"#1B5E3F"}
-                    strokeDasharray={"4 3"}
-                    data-native-key="settings-offices-220"
-                  ></circle>
-                  <circle
-                    cx={"60"}
-                    cy={"60"}
-                    r={"6"}
-                    fill={"#1B5E3F"}
-                    data-native-key="settings-offices-221"
-                  ></circle>
-                </svg>
-                <div
-                  className={ui.className("settings-offices-222", "v4grid")}
-                  style={{ flex: "1" }}
-                  data-native-key="settings-offices-222"
-                >
-                  <div
-                    className={ui.className("settings-offices-223", "fl")}
-                    data-native-key="settings-offices-223"
-                  >
-                    <label data-native-key="settings-offices-224">
-                      {ui.text("settings-offices-225", "Office name")}
-                    </label>
-                    <input
-                      className={ui.className("settings-offices-226", "inp")}
-                      data-k={"offices.list.0.n"}
-                      data-native-key="settings-offices-226"
-                      value={ui.value("settings-offices-226", "Head office · LB Nagar")}
-                      onChange={(event) => ui.change("settings-offices-226", event.target.value, event)}
+              {settingsError && <p className="native-error" role="alert">{settingsError}</p>}
+              {settingsNotice && <p className="note" role="status">{settingsNotice}</p>}
+              {loadingSettings ? (
+                <div className="native-loading">Loading offices…</div>
+              ) : (
+                <>
+                  {offices.map((office) => (
+                    <OfficeEditorRow
+                      key={office.id}
+                      office={office}
+                      peopleCount={peopleCounts[office.id] || 0}
+                      onChange={(changes) => updateOffice(office.id, changes)}
+                      onRemove={() => removeSavedOffice(office)}
                     />
-                  </div>
-                  <div
-                    className={ui.className("settings-offices-227", "fl")}
-                    data-native-key="settings-offices-227"
-                  >
-                    <label data-native-key="settings-offices-228">
-                      {ui.text("settings-offices-229", "Address")}
-                    </label>
-                    <input
-                      className={ui.className("settings-offices-230", "inp")}
-                      data-k={"offices.list.0.a"}
-                      data-native-key="settings-offices-230"
-                      value={ui.value("settings-offices-230", "LB Nagar, Hyderabad, Telangana")}
-                      onChange={(event) => ui.change("settings-offices-230", event.target.value, event)}
+                  ))}
+                  {newOffices.map((office) => (
+                    <OfficeEditorRow
+                      key={office.id}
+                      office={office}
+                      onChange={(changes) => updateOffice(office.id, changes)}
+                      onRemove={() => setNewOffices((rows) => rows.filter((row) => row.id !== office.id))}
                     />
-                  </div>
-                  <div
-                    className={ui.className("settings-offices-231", "fl")}
-                    data-native-key="settings-offices-231"
-                  >
-                    <label data-native-key="settings-offices-232">
-                      {ui.text("settings-offices-233", "Map pin (lat, long)")}
-                    </label>
-                    <input
-                      className={ui.className("settings-offices-234", "inp mono")}
-                      data-k={"offices.list.0.ll"}
-                      data-native-key="settings-offices-234"
-                      value={ui.value("settings-offices-234", "17.346, 78.552")}
-                      onChange={(event) => ui.change("settings-offices-234", event.target.value, event)}
-                    />
-                  </div>
-                  <div
-                    className={ui.className("settings-offices-235", "fl")}
-                    data-native-key="settings-offices-235"
-                  >
-                    <label data-native-key="settings-offices-236">
-                      {ui.text("settings-offices-237", "Check-in radius · ")}
-                      <b id={"v4rr0"} data-native-key="settings-offices-238">
-                        {ui.text("settings-offices-239", "120 m")}
-                      </b>
-                    </label>
-                    <input
-                      type={"range"}
-                      min={"50"}
-                      max={"500"}
-                      step={"10"}
-                      data-k={"offices.list.0.r"}
-                      data-num={"1"}
-                      data-rr={"0"}
-                      data-native-key="settings-offices-240"
-                      value={ui.value("settings-offices-240", "120")}
-                      onChange={(event) => ui.change("settings-offices-240", event.target.value, event)}
-                    />
-                  </div>
-                  <div
-                    className={ui.className("settings-offices-241", "fl")}
-                    data-native-key="settings-offices-241"
-                  >
-                    <label data-native-key="settings-offices-242">
-                      {ui.text("settings-offices-243", "People")}
-                    </label>
-                    <b style={{ padding: "7px 0" }} data-native-key="settings-offices-244">
-                      {ui.text("settings-offices-245", "9 · default timings in ")}
-                      <a
-                        href={"#"}
-                        className={ui.className("settings-offices-246", "v4a")}
-                        data-st={"timings"}
-                        data-native-key="settings-offices-246"
-                        onClick={(event) => ui.activate("settings-offices-246", event)}
-                      >
-                        {ui.text("settings-offices-247", "Reporting timings")}
-                      </a>
-                    </b>
-                  </div>
-                  <div
-                    className={ui.className("settings-offices-248", "fl")}
-                    data-native-key="settings-offices-248"
-                  >
-                    <label data-native-key="settings-offices-249">
-                      {ui.text("settings-offices-250", "Outside the radius")}
-                    </label>
-                    <span
-                      style={{ display: "flex", gap: "8px", alignItems: "center", paddingTop: "4px" }}
-                      data-native-key="settings-offices-251"
-                    >
-                      <button
-                        type={"button"}
-                        className={ui.className("settings-offices-252", "v4sw")}
-                        data-k={"offices.list.0.out"}
-                        data-sw={"1"}
-                        role={"switch"}
-                        aria-label={"Allow check-in outside the radius"}
-                        data-native-key="settings-offices-252"
-                        onClick={(event) => ui.activate("settings-offices-252", event)}
-                      ></button>
-                      <small data-native-key="settings-offices-253">
-                        {ui.text("settings-offices-254", "Not allowed")}
-                      </small>
-                    </span>
-                  </div>
-                </div>
-                <button
-                  className={ui.className("settings-offices-255", "btn sm")}
-                  data-offdel={"0"}
-                  disabled={ui.disabled("settings-offices-255", true)}
-                  title={"Move its 9 people to another office first"}
-                  type={"button"}
-                  data-native-key="settings-offices-255"
-                  onClick={(event) => ui.activate("settings-offices-255", event)}
-                >
-                  <svg
-                    width={"12"}
-                    height={"12"}
-                    viewBox={"0 0 24 24"}
-                    fill={"none"}
-                    stroke={"currentColor"}
-                    strokeWidth={"1.8"}
-                    strokeLinecap={"round"}
-                    strokeLinejoin={"round"}
-                    data-native-key="settings-offices-256"
-                  >
-                    <path
-                      d={"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"}
-                      data-native-key="settings-offices-257"
-                    ></path>
-                  </svg>
-                  {ui.text("settings-offices-258", "Remove")}
-                </button>
-              </div>
-              <div
-                className={ui.className("settings-offices-259", "v4off")}
-                data-native-key="settings-offices-259"
-              >
-                <svg
-                  className={ui.className("settings-offices-260", "v4map")}
-                  viewBox={"0 0 120 120"}
-                  aria-hidden={"true"}
-                  data-native-key="settings-offices-260"
-                >
-                  <rect
-                    width={"120"}
-                    height={"120"}
-                    rx={"12"}
-                    fill={"#F3EEDF"}
-                    data-native-key="settings-offices-261"
-                  ></rect>
-                  <path
-                    d={"M0 70 C30 60 60 85 120 64"}
-                    stroke={"#E5DCC4"}
-                    strokeWidth={"7"}
-                    fill={"none"}
-                    data-native-key="settings-offices-262"
-                  ></path>
-                  <path
-                    d={"M48 0 L60 120"}
-                    stroke={"#E5DCC4"}
-                    strokeWidth={"5"}
-                    data-native-key="settings-offices-263"
-                  ></path>
-                  <circle
-                    cx={"60"}
-                    cy={"60"}
-                    r={"25"}
-                    fill={"rgba(27,94,63,.12)"}
-                    stroke={"#1B5E3F"}
-                    strokeDasharray={"4 3"}
-                    data-native-key="settings-offices-264"
-                  ></circle>
-                  <circle
-                    cx={"60"}
-                    cy={"60"}
-                    r={"6"}
-                    fill={"#1B5E3F"}
-                    data-native-key="settings-offices-265"
-                  ></circle>
-                </svg>
-                <div
-                  className={ui.className("settings-offices-266", "v4grid")}
-                  style={{ flex: "1" }}
-                  data-native-key="settings-offices-266"
-                >
-                  <div
-                    className={ui.className("settings-offices-267", "fl")}
-                    data-native-key="settings-offices-267"
-                  >
-                    <label data-native-key="settings-offices-268">
-                      {ui.text("settings-offices-269", "Office name")}
-                    </label>
-                    <input
-                      className={ui.className("settings-offices-270", "inp")}
-                      data-k={"offices.list.1.n"}
-                      data-native-key="settings-offices-270"
-                      value={ui.value("settings-offices-270", "Jeedimetla branch")}
-                      onChange={(event) => ui.change("settings-offices-270", event.target.value, event)}
-                    />
-                  </div>
-                  <div
-                    className={ui.className("settings-offices-271", "fl")}
-                    data-native-key="settings-offices-271"
-                  >
-                    <label data-native-key="settings-offices-272">
-                      {ui.text("settings-offices-273", "Address")}
-                    </label>
-                    <input
-                      className={ui.className("settings-offices-274", "inp")}
-                      data-k={"offices.list.1.a"}
-                      data-native-key="settings-offices-274"
-                      value={ui.value("settings-offices-274", "Jeedimetla, Hyderabad, Telangana")}
-                      onChange={(event) => ui.change("settings-offices-274", event.target.value, event)}
-                    />
-                  </div>
-                  <div
-                    className={ui.className("settings-offices-275", "fl")}
-                    data-native-key="settings-offices-275"
-                  >
-                    <label data-native-key="settings-offices-276">
-                      {ui.text("settings-offices-277", "Map pin (lat, long)")}
-                    </label>
-                    <input
-                      className={ui.className("settings-offices-278", "inp mono")}
-                      data-k={"offices.list.1.ll"}
-                      data-native-key="settings-offices-278"
-                      value={ui.value("settings-offices-278", "17.511, 78.459")}
-                      onChange={(event) => ui.change("settings-offices-278", event.target.value, event)}
-                    />
-                  </div>
-                  <div
-                    className={ui.className("settings-offices-279", "fl")}
-                    data-native-key="settings-offices-279"
-                  >
-                    <label data-native-key="settings-offices-280">
-                      {ui.text("settings-offices-281", "Check-in radius · ")}
-                      <b id={"v4rr1"} data-native-key="settings-offices-282">
-                        {ui.text("settings-offices-283", "150 m")}
-                      </b>
-                    </label>
-                    <input
-                      type={"range"}
-                      min={"50"}
-                      max={"500"}
-                      step={"10"}
-                      data-k={"offices.list.1.r"}
-                      data-num={"1"}
-                      data-rr={"1"}
-                      data-native-key="settings-offices-284"
-                      value={ui.value("settings-offices-284", "150")}
-                      onChange={(event) => ui.change("settings-offices-284", event.target.value, event)}
-                    />
-                  </div>
-                  <div
-                    className={ui.className("settings-offices-285", "fl")}
-                    data-native-key="settings-offices-285"
-                  >
-                    <label data-native-key="settings-offices-286">
-                      {ui.text("settings-offices-287", "People")}
-                    </label>
-                    <b style={{ padding: "7px 0" }} data-native-key="settings-offices-288">
-                      {ui.text("settings-offices-289", "2 · default timings in ")}
-                      <a
-                        href={"#"}
-                        className={ui.className("settings-offices-290", "v4a")}
-                        data-st={"timings"}
-                        data-native-key="settings-offices-290"
-                        onClick={(event) => ui.activate("settings-offices-290", event)}
-                      >
-                        {ui.text("settings-offices-291", "Reporting timings")}
-                      </a>
-                    </b>
-                  </div>
-                  <div
-                    className={ui.className("settings-offices-292", "fl")}
-                    data-native-key="settings-offices-292"
-                  >
-                    <label data-native-key="settings-offices-293">
-                      {ui.text("settings-offices-294", "Outside the radius")}
-                    </label>
-                    <span
-                      style={{ display: "flex", gap: "8px", alignItems: "center", paddingTop: "4px" }}
-                      data-native-key="settings-offices-295"
-                    >
-                      <button
-                        type={"button"}
-                        className={ui.className("settings-offices-296", "v4sw")}
-                        data-k={"offices.list.1.out"}
-                        data-sw={"1"}
-                        role={"switch"}
-                        aria-label={"Allow check-in outside the radius"}
-                        data-native-key="settings-offices-296"
-                        onClick={(event) => ui.activate("settings-offices-296", event)}
-                      ></button>
-                      <small data-native-key="settings-offices-297">
-                        {ui.text("settings-offices-298", "Not allowed")}
-                      </small>
-                    </span>
-                  </div>
-                </div>
-                <button
-                  className={ui.className("settings-offices-299", "btn sm")}
-                  data-offdel={"1"}
-                  disabled={ui.disabled("settings-offices-299", true)}
-                  title={"Move its 2 people to another office first"}
-                  type={"button"}
-                  data-native-key="settings-offices-299"
-                  onClick={(event) => ui.activate("settings-offices-299", event)}
-                >
-                  <svg
-                    width={"12"}
-                    height={"12"}
-                    viewBox={"0 0 24 24"}
-                    fill={"none"}
-                    stroke={"currentColor"}
-                    strokeWidth={"1.8"}
-                    strokeLinecap={"round"}
-                    strokeLinejoin={"round"}
-                    data-native-key="settings-offices-300"
-                  >
-                    <path
-                      d={"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"}
-                      data-native-key="settings-offices-301"
-                    ></path>
-                  </svg>
-                  {ui.text("settings-offices-302", "Remove")}
-                </button>
-              </div>
-              <div
-                className={ui.className("settings-offices-303", "v4off")}
-                data-native-key="settings-offices-303"
-              >
-                <svg
-                  className={ui.className("settings-offices-304", "v4map")}
-                  viewBox={"0 0 120 120"}
-                  aria-hidden={"true"}
-                  data-native-key="settings-offices-304"
-                >
-                  <rect
-                    width={"120"}
-                    height={"120"}
-                    rx={"12"}
-                    fill={"#F3EEDF"}
-                    data-native-key="settings-offices-305"
-                  ></rect>
-                  <path
-                    d={"M0 70 C30 60 60 85 120 64"}
-                    stroke={"#E5DCC4"}
-                    strokeWidth={"7"}
-                    fill={"none"}
-                    data-native-key="settings-offices-306"
-                  ></path>
-                  <path
-                    d={"M48 0 L60 120"}
-                    stroke={"#E5DCC4"}
-                    strokeWidth={"5"}
-                    data-native-key="settings-offices-307"
-                  ></path>
-                  <circle
-                    cx={"60"}
-                    cy={"60"}
-                    r={"41.666666666666664"}
-                    fill={"rgba(27,94,63,.12)"}
-                    stroke={"#1B5E3F"}
-                    strokeDasharray={"4 3"}
-                    data-native-key="settings-offices-308"
-                  ></circle>
-                  <circle
-                    cx={"60"}
-                    cy={"60"}
-                    r={"6"}
-                    fill={"#1B5E3F"}
-                    data-native-key="settings-offices-309"
-                  ></circle>
-                </svg>
-                <div
-                  className={ui.className("settings-offices-310", "v4grid")}
-                  style={{ flex: "1" }}
-                  data-native-key="settings-offices-310"
-                >
-                  <div
-                    className={ui.className("settings-offices-311", "fl")}
-                    data-native-key="settings-offices-311"
-                  >
-                    <label data-native-key="settings-offices-312">
-                      {ui.text("settings-offices-313", "Office name")}
-                    </label>
-                    <input
-                      className={ui.className("settings-offices-314", "inp")}
-                      data-k={"offices.list.2.n"}
-                      data-native-key="settings-offices-314"
-                      value={ui.value("settings-offices-314", "Pashamylaram Site Office")}
-                      onChange={(event) => ui.change("settings-offices-314", event.target.value, event)}
-                    />
-                  </div>
-                  <div
-                    className={ui.className("settings-offices-315", "fl")}
-                    data-native-key="settings-offices-315"
-                  >
-                    <label data-native-key="settings-offices-316">
-                      {ui.text("settings-offices-317", "Address")}
-                    </label>
-                    <input
-                      className={ui.className("settings-offices-318", "inp")}
-                      data-k={"offices.list.2.a"}
-                      data-native-key="settings-offices-318"
-                      value={ui.value("settings-offices-318", "Pashamylaram, Sangareddy, Telangana")}
-                      onChange={(event) => ui.change("settings-offices-318", event.target.value, event)}
-                    />
-                  </div>
-                  <div
-                    className={ui.className("settings-offices-319", "fl")}
-                    data-native-key="settings-offices-319"
-                  >
-                    <label data-native-key="settings-offices-320">
-                      {ui.text("settings-offices-321", "Map pin (lat, long)")}
-                    </label>
-                    <input
-                      className={ui.className("settings-offices-322", "inp mono")}
-                      data-k={"offices.list.2.ll"}
-                      data-native-key="settings-offices-322"
-                      value={ui.value("settings-offices-322", "17.530, 78.190")}
-                      onChange={(event) => ui.change("settings-offices-322", event.target.value, event)}
-                    />
-                  </div>
-                  <div
-                    className={ui.className("settings-offices-323", "fl")}
-                    data-native-key="settings-offices-323"
-                  >
-                    <label data-native-key="settings-offices-324">
-                      {ui.text("settings-offices-325", "Check-in radius · ")}
-                      <b id={"v4rr2"} data-native-key="settings-offices-326">
-                        {ui.text("settings-offices-327", "250 m")}
-                      </b>
-                    </label>
-                    <input
-                      type={"range"}
-                      min={"50"}
-                      max={"500"}
-                      step={"10"}
-                      data-k={"offices.list.2.r"}
-                      data-num={"1"}
-                      data-rr={"2"}
-                      data-native-key="settings-offices-328"
-                      value={ui.value("settings-offices-328", "250")}
-                      onChange={(event) => ui.change("settings-offices-328", event.target.value, event)}
-                    />
-                  </div>
-                  <div
-                    className={ui.className("settings-offices-329", "fl")}
-                    data-native-key="settings-offices-329"
-                  >
-                    <label data-native-key="settings-offices-330">
-                      {ui.text("settings-offices-331", "People")}
-                    </label>
-                    <b style={{ padding: "7px 0" }} data-native-key="settings-offices-332">
-                      {ui.text("settings-offices-333", "1 · default timings in ")}
-                      <a
-                        href={"#"}
-                        className={ui.className("settings-offices-334", "v4a")}
-                        data-st={"timings"}
-                        data-native-key="settings-offices-334"
-                        onClick={(event) => ui.activate("settings-offices-334", event)}
-                      >
-                        {ui.text("settings-offices-335", "Reporting timings")}
-                      </a>
-                    </b>
-                  </div>
-                  <div
-                    className={ui.className("settings-offices-336", "fl")}
-                    data-native-key="settings-offices-336"
-                  >
-                    <label data-native-key="settings-offices-337">
-                      {ui.text("settings-offices-338", "Outside the radius")}
-                    </label>
-                    <span
-                      style={{ display: "flex", gap: "8px", alignItems: "center", paddingTop: "4px" }}
-                      data-native-key="settings-offices-339"
-                    >
-                      <button
-                        type={"button"}
-                        className={ui.className("settings-offices-340", "v4sw on")}
-                        data-k={"offices.list.2.out"}
-                        data-sw={"1"}
-                        role={"switch"}
-                        aria-label={"Allow check-in outside the radius"}
-                        data-native-key="settings-offices-340"
-                        onClick={(event) => ui.activate("settings-offices-340", event)}
-                      ></button>
-                      <small data-native-key="settings-offices-341">
-                        {ui.text("settings-offices-342", "Allowed, marked Off site")}
-                      </small>
-                    </span>
-                  </div>
-                </div>
-                <button
-                  className={ui.className("settings-offices-343", "btn sm")}
-                  data-offdel={"2"}
-                  disabled={ui.disabled("settings-offices-343", true)}
-                  title={"Move its 1 people to another office first"}
-                  type={"button"}
-                  data-native-key="settings-offices-343"
-                  onClick={(event) => ui.activate("settings-offices-343", event)}
-                >
-                  <svg
-                    width={"12"}
-                    height={"12"}
-                    viewBox={"0 0 24 24"}
-                    fill={"none"}
-                    stroke={"currentColor"}
-                    strokeWidth={"1.8"}
-                    strokeLinecap={"round"}
-                    strokeLinejoin={"round"}
-                    data-native-key="settings-offices-344"
-                  >
-                    <path
-                      d={"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"}
-                      data-native-key="settings-offices-345"
-                    ></path>
-                  </svg>
-                  {ui.text("settings-offices-346", "Remove")}
-                </button>
-              </div>
+                  ))}
+                  {!offices.length && !newOffices.length && <div className="note">No offices have been added.</div>}
+                </>
+              )}
               <button
                 className={ui.className("settings-offices-347", "btn sm")}
                 id={"v4offnew"}
                 style={{ marginTop: "12px" }}
                 type={"button"}
                 data-native-key="settings-offices-347"
-                onClick={(event) => ui.activate("settings-offices-347", event)}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setSettingsNotice("");
+                  setNewOffices((rows) => [...rows, { id: `draft-${Date.now()}`, name: "New office", address: "", latitude: null, longitude: null, geofenceRadiusMetres: 150, allowOutsideCheckIn: false }]);
+                }}
               >
                 <svg
                   width={"12"}
@@ -1603,9 +1219,14 @@ export default function SettingsOfficesScreen({ ui }) {
                       data-num={"1"}
                       min={"50"}
                       max={"1000"}
+                      disabled={!fieldPolicy || savingSettings}
                       data-native-key="settings-offices-361"
-                      value={ui.value("settings-offices-361", "200")}
-                      onChange={(event) => ui.change("settings-offices-361", event.target.value, event)}
+                      value={fieldPolicy?.siteRadiusMetres ?? ""}
+                      onClick={(event) => event.stopPropagation()}
+                      onChange={(event) => {
+                        setFieldPolicy((policy) => ({ ...policy, siteRadiusMetres: Number(event.target.value) }));
+                        setPolicyDirty(true);
+                      }}
                     />
                     <small data-native-key="settings-offices-362">
                       {ui.text("settings-offices-363", "metres")}
@@ -1644,16 +1265,21 @@ export default function SettingsOfficesScreen({ ui }) {
                     className={ui.className("settings-offices-372", "sel")}
                     data-k={"offices.gps"}
                     data-native-key="settings-offices-372"
-                    value={ui.value("settings-offices-372", "Every 2 min while on duty")}
-                    onChange={(event) => ui.change("settings-offices-372", event.target.value, event)}
+                    disabled={!fieldPolicy || savingSettings}
+                    value={Number(fieldPolicy?.locationIntervalMinutes || 2)}
+                    onClick={(event) => event.stopPropagation()}
+                    onChange={(event) => {
+                      setFieldPolicy((policy) => ({ ...policy, locationIntervalMinutes: Number(event.target.value) }));
+                      setPolicyDirty(true);
+                    }}
                   >
-                    <option data-native-key="settings-offices-373">
+                    <option value={1} data-native-key="settings-offices-373">
                       {ui.text("settings-offices-374", "Every 1 min while on duty")}
                     </option>
-                    <option data-native-key="settings-offices-375">
+                    <option value={2} data-native-key="settings-offices-375">
                       {ui.text("settings-offices-376", "Every 2 min while on duty")}
                     </option>
-                    <option data-native-key="settings-offices-377">
+                    <option value={5} data-native-key="settings-offices-377">
                       {ui.text("settings-offices-378", "Every 5 min while on duty")}
                     </option>
                   </select>
@@ -1705,13 +1331,7 @@ export default function SettingsOfficesScreen({ ui }) {
                     </svg>
                   </span>
                   <div data-native-key="settings-offices-389">
-                    <b data-native-key="settings-offices-390">
-                      {ui.text("settings-offices-391", "Rajender Reddy")}
-                    </b>
-                    {ui.text("settings-offices-392", " · Pashamylaram Site Office radius: 200 → 250 m")}
-                    <small data-native-key="settings-offices-393">
-                      {ui.text("settings-offices-394", "25 Oct 2026, 10:15 am")}
-                    </small>
+                    {ui.text("settings-offices-391", "Recent changes are recorded in System Activity.")}
                   </div>
                 </div>
               </div>
@@ -1723,7 +1343,7 @@ export default function SettingsOfficesScreen({ ui }) {
             data-native-key="settings-offices-395"
           >
             <span data-native-key="settings-offices-396">
-              {ui.text("settings-offices-397", "All changes saved")}
+              {savingSettings ? "Saving changes…" : hasSettingsChanges ? "Unsaved changes" : settingsNotice || "All changes saved"}
             </span>
             <span
               className={ui.className("settings-offices-398", "err")}
@@ -1734,20 +1354,30 @@ export default function SettingsOfficesScreen({ ui }) {
             <button
               className={ui.className("settings-offices-400", "btn sm")}
               id={"v4disc"}
-              disabled={ui.disabled("settings-offices-400", true)}
+              disabled={savingSettings || (!hasSettingsChanges && !newOffices.length)}
               type={"button"}
               data-native-key="settings-offices-400"
-              onClick={(event) => ui.activate("settings-offices-400", event)}
+              onClick={async (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                setNewOffices([]);
+                setSettingsNotice("");
+                await loadSettings();
+              }}
             >
               {ui.text("settings-offices-401", "Discard")}
             </button>
             <button
               className={ui.className("settings-offices-402", "btn pri sm")}
               id={"v4save"}
-              disabled={ui.disabled("settings-offices-402", true)}
+              disabled={savingSettings || !hasSettingsChanges}
               type={"button"}
               data-native-key="settings-offices-402"
-              onClick={(event) => ui.activate("settings-offices-402", event)}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                saveSettings();
+              }}
             >
               {ui.text("settings-offices-403", "Save changes")}
             </button>

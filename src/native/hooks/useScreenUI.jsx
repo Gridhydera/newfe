@@ -350,7 +350,14 @@ export function useScreenUI(screen, metadata, support = {}) {
       return
     }
     if (/delete|remove|reject|cancel request/i.test(text) || d.del || d.rm || d.rmeq) {
-      openGeneric(text || 'Remove record', 'confirm', {
+      const confirmTitle =
+        d.offdel !== undefined || /office/i.test(text)
+          ? 'Remove office?'
+          : text.length > 60
+            ? 'Confirm action'
+            : text || 'Remove record'
+      openGeneric(confirmTitle, 'confirm', {
+        ...(d.offdel !== undefined || /office/i.test(text) ? { message: text } : {}),
         onConfirm: () => {
           dispatch({ type: 'remove', key: e.record || key })
           Toast('Record removed')
