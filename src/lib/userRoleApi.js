@@ -16,6 +16,15 @@ export const userRoleApi = {
   listOffices: () => listAll('/offices'),
   listMasters: (type) => listAll(`/masters/${encodeURIComponent(type)}`),
   permissionCatalog: async () => (await apiRequest('/permissions/catalog'))?.data,
+  permissionHistory: async () => {
+    const [roles, employees] = await Promise.all([
+      apiRequest('/activity?moduleCode=roles&page=1&pageSize=50'),
+      apiRequest('/activity?moduleCode=employees&page=1&pageSize=50'),
+    ])
+    return [...(roles?.data || []), ...(employees?.data || [])].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    )
+  },
   rolePermissions: async (id) =>
     (await apiRequest(`/roles/${encodeURIComponent(id)}/permissions`))?.data || [],
   saveRolePermissions: async (role, permissions) =>

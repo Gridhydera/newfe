@@ -1,6 +1,7 @@
 import { Children, useMemo, useState } from 'react'
 import seed from '../demo-data.json'
 import { useNative, routeFor } from '../NativeContext'
+import { canAccessModule, canUseAction, moduleForRoute, moduleForScreen } from '../../lib/roleAccess'
 const baseModule = (screen) =>
   screen.startsWith('leads-')
     ? 'leads'
@@ -92,6 +93,10 @@ export function useScreenUI(screen, metadata, support = {}) {
     )
   }
   function save(title) {
+    if (!canUseAction(user, moduleForScreen(screen), 'write')) {
+      Toast('Your role does not allow changes here.')
+      return false
+    }
     const inputs = allValues(),
       required = fields.filter((f) => f.label.includes('*') && f.type !== 'checkbox' && f.type !== 'radio')
     const missing = required.find((f) => !String(value(f.key, f.initial) || '').trim())
@@ -164,8 +169,25 @@ export function useScreenUI(screen, metadata, support = {}) {
       navigate('/')
       return
     }
+    const requiredAction = /export|download/i.test(`${text} ${id}`)
+      ? 'export'
+      : /delete|remove|purge/i.test(`${text} ${id}`)
+        ? 'delete'
+        : /approve|reject/i.test(`${text} ${id}`)
+          ? 'approve'
+          : /save|send|create|add|edit|update|submit|invite|assign|publish|restore/i.test(`${text} ${id}`)
+            ? 'write'
+            : null
+    if (requiredAction && !canUseAction(user, moduleForScreen(screen), requiredAction)) {
+      Toast('Your role does not allow this action.')
+      return
+    }
     const route = d.v4 || d.v4tab || d.v101go || d.pfopen || d.go
     if (route) {
+      if (!canAccessModule(user, moduleForRoute(route), 'read')) {
+        Toast('Your role does not allow access to that page.')
+        return
+      }
       navigate(route)
       return
     }
@@ -190,6 +212,10 @@ export function useScreenUI(screen, metadata, support = {}) {
       return
     }
     if (id === 'v4save' && support.save) {
+      if (!canUseAction(user, moduleForScreen(screen), 'write')) {
+        Toast('Your role does not allow changes here.')
+        return
+      }
       support.save()
       return
     }
@@ -515,12 +541,23 @@ export function useScreenUI(screen, metadata, support = {}) {
     activate,
     visible,
     rows,
-    disabled: (key, original) =>
-      ['v4save', 'v4disc'].includes(entries[key]?.id) && support.save
-        ? !support.dirty
-        : original && Object.keys(values).length && /save|send|create/i.test(entries[key]?.text || '')
-          ? false
-          : original,
+    disabled: (key, original) => {
+      const entry = entries[key]
+      const text = `${entry?.text || ''} ${entry?.id || ''}`
+      const action = /export|download/i.test(text)
+        ? 'export'
+        : /delete|remove|purge/i.test(text)
+          ? 'delete'
+          : /approve|reject/i.test(text)
+            ? 'approve'
+            : /save|send|create|add|edit|update|submit|invite|assign|publish|restore/i.test(text)
+              ? 'write'
+              : null
+      if (action && !canUseAction(user, moduleForScreen(screen), action)) return true
+      if (['v4save', 'v4disc'].includes(entry?.id) && support.save) return !support.dirty
+      if (original && Object.keys(values).length && /save|send|create/i.test(entry?.text || '')) return false
+      return original
+    },
     checked: (key, defaultValue) => values[key] ?? !!defaultValue,
     submit: (key, event) => {
       event.preventDefault()
@@ -535,8 +572,18 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (event.target.closest('a,button,input,select,textarea')) return
       dispatch({ type: 'fold', key })
     },
-    className: (key, name) =>
-      name + (state.folded[key] ? ' native-folded' : '') + (active[key] ? ' native-selected' : ''),
+    className: (key, name) => {
+      const entry = entries[key]
+      const data = entry?.data || {}
+      const route = data.v4 || data.v4tab || data.v101go || data.pfopen || data.go
+      const hidden = entry?.tag === 'a' && route && !canAccessModule(user, moduleForRoute(route), 'read')
+      return (
+        name +
+        (state.folded[key] ? ' native-folded' : '') +
+        (active[key] ? ' native-selected' : '') +
+        (hidden ? ' native-access-hidden' : '')
+      )
+    },
     text: (key, text) => (text === 'All changes saved' && support.dirty ? 'Unsaved changes' : text),
     identity: (kind) =>
       kind === 'name'
@@ -550,5 +597,6 @@ export function useScreenUI(screen, metadata, support = {}) {
     newRolePanel: () => support.rolePanel || null,
     permissionsMatrix: () => support.matrix || null,
     usersTable: () => support.users || null,
+    permissionHistory: () => support.history || <div className="note">No changes recorded yet.</div>,
   }
 }

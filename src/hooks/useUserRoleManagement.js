@@ -8,6 +8,7 @@ export function useUserRoleManagement() {
   const [employeeLookups, setEmployeeLookups] = useState({ departments: [], designations: [], employmentTypes: [] })
   const [catalog, setCatalog] = useState({ modules: [], actions: [], scopes: [] })
   const [permissions, setPermissions] = useState({})
+  const [history, setHistory] = useState([])
   const [selectedRoleId, setSelectedRoleId] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -18,7 +19,7 @@ export function useUserRoleManagement() {
     setLoading(true)
     setError('')
     try {
-      const [nextUsers, nextRoles, nextCatalog, nextOffices, departments, designations, employmentTypes] = await Promise.all([
+      const [nextUsers, nextRoles, nextCatalog, nextOffices, departments, designations, employmentTypes, nextHistory] = await Promise.all([
         userRoleApi.listUsers(),
         userRoleApi.listRoles(),
         userRoleApi.permissionCatalog(),
@@ -26,6 +27,7 @@ export function useUserRoleManagement() {
         userRoleApi.listMasters('departments'),
         userRoleApi.listMasters('designations'),
         userRoleApi.listMasters('employment-types'),
+        userRoleApi.permissionHistory().catch(() => []),
       ])
       const matrices = await Promise.all(
         nextRoles.map(async (role) => ({
@@ -39,6 +41,7 @@ export function useUserRoleManagement() {
       setEmployeeLookups({ departments, designations, employmentTypes })
       setCatalog(nextCatalog || { modules: [], actions: [], scopes: [] })
       setPermissions(Object.fromEntries(matrices.map(({ roleId, rows }) => [roleId, rows])))
+      setHistory(nextHistory)
       setSelectedRoleId((current) =>
         nextRoles.some((role) => role.id === current) ? current : nextRoles[0]?.id || '',
       )
@@ -57,6 +60,13 @@ export function useUserRoleManagement() {
     [roles, selectedRoleId],
   )
   const refreshUsers = useCallback(async () => setUsers(await userRoleApi.listUsers()), [])
+  const refreshHistory = useCallback(async () => {
+    try {
+      setHistory(await userRoleApi.permissionHistory())
+    } catch {
+      // Keep the last successfully loaded history if a refresh fails.
+    }
+  }, [])
 
   const savePermissions = useCallback(async (role, rows) => {
     setBusy(true)
@@ -64,6 +74,7 @@ export function useUserRoleManagement() {
     setNotice('')
     try {
       const saved = await userRoleApi.saveRolePermissions(role, rows)
+      await refreshHistory()
       setPermissions((current) => ({ ...current, [role.id]: saved?.permissions || rows }))
       if (saved?.version)
         setRoles((current) => current.map((item) => (item.id === role.id ? { ...item, ...saved } : item)))
@@ -74,7 +85,7 @@ export function useUserRoleManagement() {
     } finally {
       setBusy(false)
     }
-  }, [])
+  }, [refreshHistory])
 
   const updateAccess = useCallback(
     async (row, change) => {
@@ -94,7 +105,7 @@ export function useUserRoleManagement() {
           version: row.employeeVersion,
           ...change,
         })
-        await refreshUsers()
+        await Promise.all([refreshUsers(), refreshHistory()])
         setNotice(`${row.fullName}’s access was updated.`)
         return true
       } catch (cause) {
@@ -103,7 +114,7 @@ export function useUserRoleManagement() {
         setBusy(false)
       }
     },
-    [refreshUsers, roles],
+    [refreshHistory, refreshUsers, roles],
   )
 
   const invite = useCallback(
@@ -114,7 +125,7 @@ export function useUserRoleManagement() {
       setNotice('')
       try {
         await userRoleApi.invite(row.employeeId)
-        await refreshUsers()
+        await Promise.all([refreshUsers(), refreshHistory()])
         setNotice(`Invitation queued for ${row.email || row.fullName}.`)
         return true
       } catch (cause) {
@@ -123,7 +134,7 @@ export function useUserRoleManagement() {
         setBusy(false)
       }
     },
-    [refreshUsers],
+    [refreshHistory, refreshUsers],
   )
 
   const createEmployee = useCallback(
@@ -133,7 +144,7 @@ export function useUserRoleManagement() {
       setNotice('')
       try {
         await userRoleApi.createEmployee(employee)
-        await refreshUsers()
+        await Promise.all([refreshUsers(), refreshHistory()])
         setNotice(employee.canSignIn ? `${employee.fullName} was added with sign-in enabled.` : `${employee.fullName} was added to People and roles.`)
         return true
       } catch (cause) {
@@ -143,7 +154,7 @@ export function useUserRoleManagement() {
         setBusy(false)
       }
     },
-    [refreshUsers],
+    [refreshHistory, refreshUsers],
   )
 
   const revokeSessions = useCallback(async (row) => {
@@ -189,6 +200,7 @@ export function useUserRoleManagement() {
     setNotice('')
     try {
       const saved = await userRoleApi.renameRole(role, name)
+      await refreshHistory()
       setRoles((current) => current.map((item) => (item.id === role.id ? { ...item, ...saved } : item)))
       setNotice(`Role renamed to ${saved?.name || name}.`)
       return true
@@ -197,7 +209,7 @@ export function useUserRoleManagement() {
     } finally {
       setBusy(false)
     }
-  }, [])
+  }, [refreshHistory])
 
   return {
     users,
@@ -206,6 +218,7 @@ export function useUserRoleManagement() {
     employeeLookups,
     catalog,
     permissions,
+    history,
     selectedRole,
     selectedRoleId,
     setSelectedRoleId,

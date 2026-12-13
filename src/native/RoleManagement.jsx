@@ -64,6 +64,63 @@ const order = [
   'trash',
 ]
 import { permissionLevel, PERMISSION_LABELS as levels, PERMISSION_PRESETS as grants } from './accessLevels'
+
+function permissionDiff(before = [], after = []) {
+  const previous = new Map(before.map((grant) => [grant.moduleCode, grant]))
+  const current = new Map(after.map((grant) => [grant.moduleCode, grant]))
+  return [...new Set([...previous.keys(), ...current.keys()])]
+    .filter((code) => JSON.stringify(previous.get(code) || null) !== JSON.stringify(current.get(code) || null))
+    .map((code) => `${names[code] || code}: ${permissionLevel(previous.get(code))} → ${permissionLevel(current.get(code))}`)
+}
+
+function historyTime(value) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true,
+  }).format(date)
+}
+
+function historyDescription(event, data, user) {
+  const actor = data.users.find((person) => person.userId === event.actorId || person.id === event.actorId)
+  const actorName = actor?.fullName || (event.actorId === user?.id ? user.fullName : 'A team member')
+  const changes = event.changes || {}
+  if (event.moduleCode === 'roles') {
+    const role = data.roles.find((item) => item.id === event.entityId)
+    const diffs = permissionDiff(changes.before?.permissions, changes.after?.permissions)
+    return {
+      actorName,
+      detail: diffs.length
+        ? `${role?.name || 'Role'} · ${diffs.slice(0, 3).join('; ')}${diffs.length > 3 ? `; +${diffs.length - 3} more` : ''}`
+        : `${role?.name || 'Role'} ${event.actionCode === 'create' ? 'created' : 'updated'}`,
+    }
+  }
+  const person = data.users.find((item) => item.employeeId === event.entityId)
+  const before = changes.before || {}
+  const after = changes.after || {}
+  const labels = { roleId: 'Role', reportingManagerId: 'Reports to', officeId: 'Office', active: 'Can sign in' }
+  const valueFor = (key, value) => {
+    if (key === 'roleId') return data.roles.find((item) => item.id === value)?.name || '—'
+    if (key === 'reportingManagerId') return data.users.find((item) => item.employeeId === value)?.fullName || '—'
+    if (key === 'officeId') return data.offices.find((item) => item.id === value)?.name || '—'
+    if (key === 'active') return value ? 'Enabled' : 'Disabled'
+    return value || '—'
+  }
+  const diffs = Object.keys(labels)
+    .filter((key) => before[key] !== after[key])
+    .map((key) => `${labels[key]}: ${valueFor(key, before[key])} → ${valueFor(key, after[key])}`)
+  return {
+    actorName,
+    detail: diffs.length
+      ? `${person?.fullName || 'Team member'} · ${diffs.join('; ')}`
+      : event.actionCode === 'invite'
+        ? `${person?.fullName || 'Team member'} · Sign-in invitation queued`
+        : event.actionCode === 'revoke-sessions'
+          ? `${person?.fullName || 'Team member'} · ${changes.sessionsRevoked || 0} sign-in session${changes.sessionsRevoked === 1 ? '' : 's'} revoked`
+          : `${person?.fullName || 'Team member'} ${event.actionCode === 'create' ? 'added to People and roles' : 'access updated'}`,
+  }
+}
+
 export function useNativeRoles() {
   const data = useUserRoleManagement(),
     { user, Dialog, Toast } = useNative(),
@@ -372,11 +429,33 @@ export function useNativeRoles() {
     </>
   )
 
+  const history = data.history.length ? (
+    data.history.slice(0, 12).map((event) => {
+      const { actorName, detail } = historyDescription(event, data, user)
+      return (
+        <div className="hi" key={event.id}>
+          <span className="bi" style={{ background: 'var(--primary-soft)', color: 'var(--primary)' }} aria-hidden="true">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 20h4L19 9l-4-4L4 16z" />
+            </svg>
+          </span>
+          <div>
+            <b>{actorName}</b>{' · '}{detail}
+            <small>{historyTime(event.createdAt)}</small>
+          </div>
+        </div>
+      )
+    })
+  ) : (
+    <div className="note">No changes recorded yet.</div>
+  )
+
   return {
     rolePanel,
     dirty: Object.keys(draft).length > 0,
     matrix: permissionMatrix,
     users: usersTable,
+    history,
     save,
     newRole,
     discard: () => Draft({}),

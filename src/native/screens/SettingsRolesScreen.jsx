@@ -990,39 +990,7 @@ export default function SettingsRolesScreen({ ui }) {
                 className={ui.className("settings-roles-1481", "hist")}
                 data-native-key="settings-roles-1481"
               >
-                <div
-                  className={ui.className("settings-roles-1482", "hi")}
-                  data-native-key="settings-roles-1482"
-                >
-                  <span
-                    className={ui.className("settings-roles-1483", "bi")}
-                    style={{ background: "var(--primary-soft)", color: "var(--primary)" }}
-                    data-native-key="settings-roles-1483"
-                  >
-                    <svg
-                      width={"12"}
-                      height={"12"}
-                      viewBox={"0 0 24 24"}
-                      fill={"none"}
-                      stroke={"currentColor"}
-                      strokeWidth={"1.8"}
-                      strokeLinecap={"round"}
-                      strokeLinejoin={"round"}
-                      data-native-key="settings-roles-1484"
-                    >
-                      <path d={"M4 20h4L19 9l-4-4L4 16z"} data-native-key="settings-roles-1485"></path>
-                    </svg>
-                  </span>
-                  <div data-native-key="settings-roles-1486">
-                    <b data-native-key="settings-roles-1487">
-                      {ui.text("settings-roles-1488", "Rajender Reddy")}
-                    </b>
-                    {ui.text("settings-roles-1489", " · Reports for Managers: View own → View team")}
-                    <small data-native-key="settings-roles-1490">
-                      {ui.text("settings-roles-1491", "28 Nov 2026, 06:10 pm")}
-                    </small>
-                  </div>
-                </div>
+                {ui.permissionHistory()}
               </div>
             </div>
           </div>

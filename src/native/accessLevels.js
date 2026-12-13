@@ -7,7 +7,7 @@ export const PERMISSION_LABELS = [
   'Full access',
 ]
 export const PERMISSION_PRESETS = {
-  'No access': { actions: [], scope: 'none' },
+  'No access': { actions: [], scope: 'own' },
   'View own': { actions: ['read'], scope: 'own' },
   'Edit own': { actions: ['read', 'write'], scope: 'own' },
   'View team': { actions: ['read'], scope: 'team' },
@@ -18,8 +18,8 @@ export const PERMISSION_PRESETS = {
   },
 }
 export function permissionLevel(grant) {
-  if (!grant) return 'Use backend default'
-  if (!grant.actions?.length || grant.scope === 'none') return 'No access'
+  if (!grant) return 'No access'
+  if (!grant.actions?.length) return 'No access'
   const exact = (a, b) => a.length === b.length && a.every((x) => b.includes(x))
   return (
     Object.entries(PERMISSION_PRESETS).find(

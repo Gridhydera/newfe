@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useState } from 'react'
 import Head from 'next/head'
 import { screens } from './registry'
 import { screenFor } from './screenRouting'
@@ -6,9 +6,10 @@ import { useNative } from './NativeContext'
 import { useScreenUI } from './hooks/useScreenUI'
 import { useNativeRoles } from './RoleManagement'
 import NativeDialog from './NativeDialog'
+import { canAccessModule, moduleForRoute, moduleForScreen } from '../lib/roleAccess'
 const cache = new Map()
 function Page({ name, support = {} }) {
-  const { router } = useNative(),
+  const { router, user } = useNative(),
     [metadata, Metadata] = useState(cache.get(name) || null)
   const entry = screens[name],
     ui = useScreenUI(name, metadata, support)
@@ -27,6 +28,24 @@ function Page({ name, support = {} }) {
       current = false
     }
   }, [name])
+  useLayoutEffect(() => {
+    if (!metadata) return
+    const nav = document.querySelector('.native-shared[data-native-screen] .side .nav')
+    if (!nav) return
+    nav.querySelectorAll('a').forEach((link) => {
+      const route =
+        link.getAttribute('data-v4') ||
+        link.getAttribute('data-v4tab') ||
+        link.getAttribute('data-v101go') ||
+        link.getAttribute('data-pfopen') ||
+        link.getAttribute('data-go')
+      if (!route) return
+      const hidden = !canAccessModule(user, moduleForRoute(route), 'read')
+      link.classList.toggle('native-access-hidden', hidden)
+      if (hidden) link.setAttribute('aria-hidden', 'true')
+      else link.removeAttribute('aria-hidden')
+    })
+  }, [metadata, name, user?.roleCode, user?.modulePermissions])
   if (!entry)
     return (
       <main className="native-loading">
@@ -70,9 +89,16 @@ export default function NativeScreen({ target }) {
     const timer = setTimeout(() => ctx.Toast(''), 3500)
     return () => clearTimeout(timer)
   }, [ctx.toast])
+  const permitted = canAccessModule(ctx.user, moduleForScreen(name), 'read')
   return (
     <>
-      {name === 'settings-roles' ? <RolesPage /> : <Page key={name} name={name} />}
+      {permitted ? (
+        name === 'settings-roles' ? <RolesPage /> : <Page key={name} name={name} />
+      ) : (
+        <main className="native-loading" role="alert">
+          Your role does not allow access to this page. <a href="/">Go to Today</a>
+        </main>
+      )}
       <NativeDialog />
       {ctx.account && (
         <div className="native-account" role="menu">
