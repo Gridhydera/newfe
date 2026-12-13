@@ -1,0 +1,207 @@
+import { useEffect, useState } from 'react'
+import { useNative } from './NativeContext'
+export default function NativeDialog() {
+  const { dialog, Dialog, Toast, dispatch } = useNative(),
+    [values, Values] = useState({}),
+    [error, Error] = useState(''),
+    [busy, Busy] = useState(false)
+  useEffect(() => {
+    Values({})
+    Error('')
+  }, [dialog])
+  useEffect(() => {
+    if (!dialog) return
+    function key(e) {
+      if (e.key === 'Escape') Dialog(null)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [dialog])
+  if (!dialog) return null
+  async function submit(e) {
+    e.preventDefault()
+    Busy(true)
+    Error('')
+    try {
+      if (dialog.onSave) {
+        const ok = await dialog.onSave(values)
+        if (ok === false) return
+      } else if (dialog.onConfirm) await dialog.onConfirm()
+      else {
+        dispatch({
+          type: 'record',
+          module: dialog.title,
+          record: {
+            id: 'react-' + Date.now(),
+            name: values.Name || values.Title || dialog.title,
+            values,
+            status: 'Saved',
+          },
+        })
+        Toast(dialog.title + ' saved in this workspace session')
+      }
+      Dialog(null)
+    } catch (e) {
+      Error(e.message)
+    } finally {
+      Busy(false)
+    }
+  }
+  let fields = dialog.fields || (
+    dialog.kind === 'role'
+      ? ['Name']
+      : dialog.kind === 'note'
+        ? ['Message']
+        : dialog.kind === 'inventory'
+          ? ['Warehouse', 'Item', 'Quantity', 'Reason']
+        : ['Name', 'Description'])
+  if (dialog.kind === 'confirm') fields = []
+  return (
+    <div
+      className="native-modal-shade"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !busy) Dialog(null)
+      }}
+    >
+      <section className="native-modal" role="dialog" aria-modal="true" aria-label={dialog.title}>
+        <header>
+          <h2>{dialog.title}</h2>
+          <button aria-label="Close" onClick={() => Dialog(null)} disabled={busy}>
+            ×
+          </button>
+        </header>
+        {dialog.kind === 'unported' ? (
+          <div className="native-modal-body">
+            <p>{dialog.message}</p>
+            <button onClick={() => Dialog(null)}>Close</button>
+          </div>
+        ) : ['download', 'external'].includes(dialog.kind) ? (
+          <div className="native-modal-body">
+            <a
+              href={dialog.url}
+              download={dialog.filename}
+              target={dialog.kind === 'external' ? '_blank' : undefined}
+              rel="noreferrer"
+            >
+              {dialog.kind === 'download' ? 'Download file' : 'Open link'}
+            </a>
+          </div>
+        ) : dialog.kind === 'print' ? (
+          <div className="native-modal-body">
+            <button onClick={() => window.print()}>Print</button>
+          </div>
+        ) : dialog.kind === 'actions' ? (
+          <div className="native-modal-body">
+            {dialog.actions.map((action) => (
+              <button
+                key={action.label}
+                disabled={busy}
+                onClick={async () => {
+                  Busy(true)
+                  try {
+                    await action.run()
+                    Dialog(null)
+                  } catch (e) {
+                    Error(e.message)
+                  } finally {
+                    Busy(false)
+                  }
+                }}
+              >
+                {action.label}
+              </button>
+            ))}
+            {error && (
+              <p className="native-error" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
+        ) : dialog.kind === 'menu' ? (
+          <div className="native-modal-body">
+            {['View details', 'Edit', 'Add note', 'Move to Trash'].map((a) => (
+              <button
+                key={a}
+                onClick={() =>
+                  Dialog({
+                    kind: a === 'Move to Trash' ? 'confirm' : a === 'Add note' ? 'note' : 'form',
+                    title: a,
+                  })
+                }
+              >
+                {a}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <form onSubmit={submit}>
+            {error && (
+              <p className="native-error" role="alert">
+                {error}
+              </p>
+            )}
+            {dialog.kind === 'confirm' ? (
+              <p>Confirm this change?</p>
+            ) : (
+              <div className="native-modal-grid">
+                {fields.map((field, i) => {
+                  const name = typeof field === 'string' ? field : field.name,
+                    key = typeof field === 'string' ? field : field.key || field.name,
+                    required = typeof field === 'string' ? i === 0 : typeof field.required === 'function' ? field.required(values) : !!field.required
+                  return <label key={key} htmlFor={'native-dialog-' + i}>
+                    {name}
+                    {required ? ' *' : ''}
+                    {field.type === 'checkbox' ? (
+                      <input
+                        id={'native-dialog-' + i}
+                        type="checkbox"
+                        checked={!!values[key]}
+                        onChange={(e) => Values((v) => ({ ...v, [key]: e.target.checked }))}
+                      />
+                    ) : field.type === 'select' ? (
+                      <select
+                        id={'native-dialog-' + i}
+                        required={required}
+                        value={values[key] || ''}
+                        onChange={(e) => Values((v) => ({ ...v, [key]: e.target.value }))}
+                      >
+                        <option value="">Select {name.toLowerCase()}</option>
+                        {(field.options || []).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                      </select>
+                    ) : /description|reason|message/i.test(name) ? (
+                      <textarea
+                        id={'native-dialog-' + i}
+                        required={required}
+                        value={values[key] || ''}
+                        onChange={(e) => Values((v) => ({ ...v, [key]: e.target.value }))}
+                      />
+                    ) : (
+                      <input
+                        id={'native-dialog-' + i}
+                        required={required}
+                        type={field.type || (name === 'Quantity' ? 'number' : 'text')}
+                        minLength={field.minLength}
+                        maxLength={field.maxLength}
+                        min={name === 'Quantity' ? 1 : undefined}
+                        value={values[key] || ''}
+                        onChange={(e) => Values((v) => ({ ...v, [key]: e.target.value }))}
+                      />
+                    )}
+                  </label>
+                })}
+              </div>
+            )}
+            <footer>
+              <button type="button" onClick={() => Dialog(null)} disabled={busy}>
+                Cancel
+              </button>
+              <button className="primary" disabled={busy}>
+                {busy ? 'Saving…' : dialog.kind === 'confirm' ? 'Confirm' : 'Save'}
+              </button>
+            </footer>
+          </form>
+        )}
+      </section>
+    </div>
+  )
+}

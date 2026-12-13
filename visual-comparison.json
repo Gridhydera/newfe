@@ -1,0 +1,502 @@
+{
+  "method": "Initialized source DOM versus native JSX; identical viewport, bundled fonts, threshold 0.1; antialiasing excluded. Initial visible viewport only. Auth identity/demo preview differences retained.",
+  "results": [
+    {
+      "view": "announcements-new",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3218,
+      "percentDifferent": 0.2235
+    },
+    {
+      "view": "announcements",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3281,
+      "percentDifferent": 0.2278
+    },
+    {
+      "view": "compare",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1803,
+      "percentDifferent": 0.1252
+    },
+    {
+      "view": "dashboard",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3505,
+      "percentDifferent": 0.2434
+    },
+    {
+      "view": "field-activity-checkins",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1940,
+      "percentDifferent": 0.1347
+    },
+    {
+      "view": "field-activity-perf",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 0,
+      "percentDifferent": 0
+    },
+    {
+      "view": "field-activity",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 0,
+      "percentDifferent": 0
+    },
+    {
+      "view": "field-activity-report",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 0,
+      "percentDifferent": 0
+    },
+    {
+      "view": "inventory-dlv",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1803,
+      "percentDifferent": 0.1252
+    },
+    {
+      "view": "inventory-mv",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1803,
+      "percentDifferent": 0.1252
+    },
+    {
+      "view": "inventory",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1803,
+      "percentDifferent": 0.1252
+    },
+    {
+      "view": "inventory-sn",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1803,
+      "percentDifferent": 0.1252
+    },
+    {
+      "view": "items",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1803,
+      "percentDifferent": 0.1252
+    },
+    {
+      "view": "lead-detail",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "lead-followups",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3263,
+      "percentDifferent": 0.2266
+    },
+    {
+      "view": "lead-form",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "leads",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1803,
+      "percentDifferent": 0.1252
+    },
+    {
+      "view": "leads-retail",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1803,
+      "percentDifferent": 0.1252
+    },
+    {
+      "view": "leads-teaas",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1803,
+      "percentDifferent": 0.1252
+    },
+    {
+      "view": "leave-appeals",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3285,
+      "percentDifferent": 0.2281
+    },
+    {
+      "view": "leave-new",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3255,
+      "percentDifferent": 0.226
+    },
+    {
+      "view": "masters",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1803,
+      "percentDifferent": 0.1252
+    },
+    {
+      "view": "people-att",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3279,
+      "percentDifferent": 0.2277
+    },
+    {
+      "view": "people-cards",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3269,
+      "percentDifferent": 0.227
+    },
+    {
+      "view": "people-detail",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3260,
+      "percentDifferent": 0.2264
+    },
+    {
+      "view": "people-leave",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3279,
+      "percentDifferent": 0.2277
+    },
+    {
+      "view": "people-new",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3265,
+      "percentDifferent": 0.2267
+    },
+    {
+      "view": "people-org",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3279,
+      "percentDifferent": 0.2277
+    },
+    {
+      "view": "people",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3279,
+      "percentDifferent": 0.2277
+    },
+    {
+      "view": "priority",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1803,
+      "percentDifferent": 0.1252
+    },
+    {
+      "view": "proposal-prices",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 0,
+      "percentDifferent": 0
+    },
+    {
+      "view": "proposal",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 0,
+      "percentDifferent": 0
+    },
+    {
+      "view": "proposal-saved",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 0,
+      "percentDifferent": 0
+    },
+    {
+      "view": "reminders-comments",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3265,
+      "percentDifferent": 0.2267
+    },
+    {
+      "view": "report-1",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "report-10",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "report-11",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "report-12",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "report-13",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "report-14",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "report-15",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "report-16",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "report-17",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "report-2",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "report-3",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "report-4",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "report-5",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "report-6",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "report-7",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "report-8",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "report-9",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "reporting-timings",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3279,
+      "percentDifferent": 0.2277
+    },
+    {
+      "view": "reports",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 2065,
+      "percentDifferent": 0.1434
+    },
+    {
+      "view": "settings-channels",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3279,
+      "percentDifferent": 0.2277
+    },
+    {
+      "view": "settings-general",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3279,
+      "percentDifferent": 0.2277
+    },
+    {
+      "view": "settings-leave",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3279,
+      "percentDifferent": 0.2277
+    },
+    {
+      "view": "settings-notif",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3279,
+      "percentDifferent": 0.2277
+    },
+    {
+      "view": "settings-offices",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3279,
+      "percentDifferent": 0.2277
+    },
+    {
+      "view": "settings-timings",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3279,
+      "percentDifferent": 0.2277
+    },
+    {
+      "view": "system-activity",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 0,
+      "percentDifferent": 0
+    },
+    {
+      "view": "task-filters",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3275,
+      "percentDifferent": 0.2274
+    },
+    {
+      "view": "tasks-cal",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3265,
+      "percentDifferent": 0.2267
+    },
+    {
+      "view": "tasks-detail",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3260,
+      "percentDifferent": 0.2264
+    },
+    {
+      "view": "tasks-list",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3275,
+      "percentDifferent": 0.2274
+    },
+    {
+      "view": "tasks-new",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3227,
+      "percentDifferent": 0.2241
+    },
+    {
+      "view": "tasks-tl",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3275,
+      "percentDifferent": 0.2274
+    },
+    {
+      "view": "tasks-trash",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3257,
+      "percentDifferent": 0.2262
+    },
+    {
+      "view": "today",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 3272,
+      "percentDifferent": 0.2272
+    },
+    {
+      "view": "vendor-form",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1813,
+      "percentDifferent": 0.1259
+    },
+    {
+      "view": "vendor-page",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1803,
+      "percentDifferent": 0.1252
+    },
+    {
+      "view": "vendors",
+      "width": 1440,
+      "height": 1000,
+      "differentPixels": 1803,
+      "percentDifferent": 0.1252
+    }
+  ]
+}

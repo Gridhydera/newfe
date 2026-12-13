@@ -1,0 +1,54 @@
+{
+  "method": "Initialized source DOM versus native JSX; identical viewport, bundled fonts, threshold 0.1; antialiasing excluded. Initial visible viewport only. Auth identity/demo preview differences retained.",
+  "results": [
+    {
+      "view": "field-activity",
+      "width": 390,
+      "height": 844,
+      "differentPixels": 0,
+      "percentDifferent": 0
+    },
+    {
+      "view": "inventory",
+      "width": 390,
+      "height": 844,
+      "differentPixels": 0,
+      "percentDifferent": 0
+    },
+    {
+      "view": "leads",
+      "width": 390,
+      "height": 844,
+      "differentPixels": 0,
+      "percentDifferent": 0
+    },
+    {
+      "view": "people",
+      "width": 390,
+      "height": 844,
+      "differentPixels": 0,
+      "percentDifferent": 0
+    },
+    {
+      "view": "proposal",
+      "width": 390,
+      "height": 844,
+      "differentPixels": 0,
+      "percentDifferent": 0
+    },
+    {
+      "view": "system-activity",
+      "width": 390,
+      "height": 844,
+      "differentPixels": 0,
+      "percentDifferent": 0
+    },
+    {
+      "view": "today",
+      "width": 390,
+      "height": 844,
+      "differentPixels": 0,
+      "percentDifferent": 0
+    }
+  ]
+}

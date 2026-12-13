@@ -1,0 +1,16 @@
+{
+  "name": "grid-native-react-frontend",
+  "private": true,
+  "scripts": {
+    "dev": "node preview/dev.mjs",
+    "build": "next build --webpack",
+    "start": "next start",
+    "test": "node --test tests/*.test.cjs"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "react": "19",
+    "react-dom": "19"
+  },
+  "type": "module"
+}

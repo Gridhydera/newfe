@@ -1,0 +1,226 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { userRoleApi } from '../lib/userRoleApi'
+
+export function useUserRoleManagement() {
+  const [users, setUsers] = useState([])
+  const [roles, setRoles] = useState([])
+  const [offices, setOffices] = useState([])
+  const [employeeLookups, setEmployeeLookups] = useState({ departments: [], designations: [], employmentTypes: [] })
+  const [catalog, setCatalog] = useState({ modules: [], actions: [], scopes: [] })
+  const [permissions, setPermissions] = useState({})
+  const [selectedRoleId, setSelectedRoleId] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const [nextUsers, nextRoles, nextCatalog, nextOffices, departments, designations, employmentTypes] = await Promise.all([
+        userRoleApi.listUsers(),
+        userRoleApi.listRoles(),
+        userRoleApi.permissionCatalog(),
+        userRoleApi.listOffices(),
+        userRoleApi.listMasters('departments'),
+        userRoleApi.listMasters('designations'),
+        userRoleApi.listMasters('employment-types'),
+      ])
+      const matrices = await Promise.all(
+        nextRoles.map(async (role) => ({
+          roleId: role.id,
+          rows: await userRoleApi.rolePermissions(role.id),
+        })),
+      )
+      setUsers(nextUsers)
+      setRoles(nextRoles)
+      setOffices(nextOffices)
+      setEmployeeLookups({ departments, designations, employmentTypes })
+      setCatalog(nextCatalog || { modules: [], actions: [], scopes: [] })
+      setPermissions(Object.fromEntries(matrices.map(({ roleId, rows }) => [roleId, rows])))
+      setSelectedRoleId((current) =>
+        nextRoles.some((role) => role.id === current) ? current : nextRoles[0]?.id || '',
+      )
+    } catch (cause) {
+      setError(cause.message || 'Could not load users and roles.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+  const selectedRole = useMemo(
+    () => roles.find((role) => role.id === selectedRoleId) || null,
+    [roles, selectedRoleId],
+  )
+  const refreshUsers = useCallback(async () => setUsers(await userRoleApi.listUsers()), [])
+
+  const savePermissions = useCallback(async (role, rows) => {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const saved = await userRoleApi.saveRolePermissions(role, rows)
+      setPermissions((current) => ({ ...current, [role.id]: saved?.permissions || rows }))
+      if (saved?.version)
+        setRoles((current) => current.map((item) => (item.id === role.id ? { ...item, ...saved } : item)))
+      setNotice(`Permissions for ${role.name} saved.`)
+      return true
+    } catch (cause) {
+      setError(cause.message || 'Could not save permissions.')
+    } finally {
+      setBusy(false)
+    }
+  }, [])
+
+  const updateAccess = useCallback(
+    async (row, change) => {
+      if (!row.employeeId || !row.employeeVersion)
+        throw new Error('This account is not linked to an employee record.')
+      const nextRoleId =
+        change.roleId ||
+        row.roleId ||
+        roles.find((role) => role.code === row.roleCode || role.name === row.roleCode)?.id
+      if (!nextRoleId) throw new Error('Choose an assigned role before changing this account.')
+      setBusy(true)
+      setError('')
+      setNotice('')
+      try {
+        await userRoleApi.updateAccess(row.employeeId, {
+          roleId: nextRoleId,
+          version: row.employeeVersion,
+          ...change,
+        })
+        await refreshUsers()
+        setNotice(`${row.fullName}’s access was updated.`)
+        return true
+      } catch (cause) {
+        setError(cause.message || 'Could not update account access.')
+      } finally {
+        setBusy(false)
+      }
+    },
+    [refreshUsers, roles],
+  )
+
+  const invite = useCallback(
+    async (row) => {
+      if (!row.employeeId) throw new Error('This person does not have an employee record to invite.')
+      setBusy(true)
+      setError('')
+      setNotice('')
+      try {
+        await userRoleApi.invite(row.employeeId)
+        await refreshUsers()
+        setNotice(`Invitation queued for ${row.email || row.fullName}.`)
+        return true
+      } catch (cause) {
+        setError(cause.message || 'Could not queue the invitation.')
+      } finally {
+        setBusy(false)
+      }
+    },
+    [refreshUsers],
+  )
+
+  const createEmployee = useCallback(
+    async (employee) => {
+      setBusy(true)
+      setError('')
+      setNotice('')
+      try {
+        await userRoleApi.createEmployee(employee)
+        await refreshUsers()
+        setNotice(employee.canSignIn ? `${employee.fullName} was added with sign-in enabled.` : `${employee.fullName} was added to People and roles.`)
+        return true
+      } catch (cause) {
+        setError(cause.message || 'Could not add this person.')
+        throw cause
+      } finally {
+        setBusy(false)
+      }
+    },
+    [refreshUsers],
+  )
+
+  const revokeSessions = useCallback(async (row) => {
+    if (!row.employeeId) throw new Error('This account is not linked to an employee record.')
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = await userRoleApi.revokeSessions(row.employeeId)
+      setNotice(
+        `${result?.revoked || 0} session${result?.revoked === 1 ? '' : 's'} revoked for ${row.fullName}.`,
+      )
+      return true
+    } catch (cause) {
+      setError(cause.message || 'Could not revoke sessions.')
+    } finally {
+      setBusy(false)
+    }
+  }, [])
+
+  const createRole = useCallback(async (name) => {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const role = await userRoleApi.createRole(name)
+      if (!role?.id) throw new Error('The server did not return the created role.')
+      setRoles((current) => [...current, role])
+      setPermissions((current) => ({ ...current, [role.id]: [] }))
+      setSelectedRoleId(role.id)
+      setNotice(`Role ${role.name} created. Set its action grants and record scope before assigning it.`)
+      return true
+    } catch (cause) {
+      setError(cause.message || 'Could not create the role.')
+    } finally {
+      setBusy(false)
+    }
+  }, [])
+
+  const renameRole = useCallback(async (role, name) => {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const saved = await userRoleApi.renameRole(role, name)
+      setRoles((current) => current.map((item) => (item.id === role.id ? { ...item, ...saved } : item)))
+      setNotice(`Role renamed to ${saved?.name || name}.`)
+      return true
+    } catch (cause) {
+      setError(cause.message || 'Could not rename the role.')
+    } finally {
+      setBusy(false)
+    }
+  }, [])
+
+  return {
+    users,
+    roles,
+    offices,
+    employeeLookups,
+    catalog,
+    permissions,
+    selectedRole,
+    selectedRoleId,
+    setSelectedRoleId,
+    loading,
+    busy,
+    error,
+    notice,
+    setNotice,
+    load,
+    savePermissions,
+    updateAccess,
+    invite,
+    createEmployee,
+    revokeSessions,
+    createRole,
+    renameRole,
+  }
+}

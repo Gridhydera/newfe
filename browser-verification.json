@@ -1,0 +1,825 @@
+{
+  "api": "mocked fixtures matching the existing contracts; no live backend connected",
+  "results": [
+    {
+      "name": "Unauthenticated navigation opens login",
+      "status": "passed"
+    },
+    {
+      "name": "Wrong password rejected",
+      "status": "passed"
+    },
+    {
+      "name": "Valid login opens native Today and preserves identity",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /today",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /dashboard",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /task",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /task/new",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /task/trash",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /lead",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /lead/new",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /lead/follow-ups",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /lead/L-0412",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /lead/L-0412/edit",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /lead/L-0412/follow-ups",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /lead/L-0412/proposal/new",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /vendor",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /vendor/new",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /vendor/vendor-test",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /vendor/vendor-test/edit",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /vendor/compare",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /item",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /inventory",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /priority",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /reports",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /masters",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /proposal",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /activity/field",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /activity/system",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /reminders",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /leave",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /leave/appeals",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /announcements",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /people",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /people/Sneha%20Verma",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /task/TSK-1902",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /admin/priority-parameters",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /admin/masters",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /admin/users-permissions",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /admin/offices",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /admin/settings",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /admin/system-activity",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /admin/reporting-timings",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /admin/trash",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /admin/reporting-timings/general",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /admin/reporting-timings/offices",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /admin/reporting-timings/roles",
+      "status": "passed"
+    },
+    {
+      "name": "Native route /admin/reporting-timings/timings",
+      "status": "passed"
+    },
+    {
+      "name": "Settings tabs stay inside original native shell",
+      "status": "passed"
+    },
+    {
+      "name": "Role permissions save through existing API with CSRF",
+      "status": "passed"
+    },
+    {
+      "name": "Native People table/cards switch works",
+      "status": "passed"
+    },
+    {
+      "name": "Native task views switch without document reloads",
+      "status": "passed"
+    },
+    {
+      "name": "Native inventory tabs preserve full layout",
+      "status": "passed"
+    },
+    {
+      "name": "Native task creation renders a persisted board card",
+      "status": "passed"
+    },
+    {
+      "name": "Native custom-role creation uses the original inline form",
+      "status": "passed"
+    },
+    {
+      "name": "No browser JavaScript errors",
+      "status": "passed"
+    },
+    {
+      "name": "Native page remains responsive for two minutes",
+      "status": "passed"
+    },
+    {
+      "name": "Native account menu logs out",
+      "status": "passed"
+    }
+  ],
+  "errors": [],
+  "calls": [
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/login",
+      "method": "POST",
+      "csrf": null
+    },
+    {
+      "path": "/auth/login",
+      "method": "POST",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/users",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/permissions/catalog",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/admin/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/manager/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/member/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/users",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/permissions/catalog",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/admin/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/manager/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/member/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/users",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/permissions/catalog",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/admin/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/manager/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/member/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/users",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/permissions/catalog",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/admin/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/manager/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/member/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/users",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/permissions/catalog",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/admin/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/manager/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/member/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/member/permissions",
+      "method": "PUT",
+      "csrf": "native-test-csrf"
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/users",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/permissions/catalog",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/admin/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/manager/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/member/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/users",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/permissions/catalog",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/admin/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/manager/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/member/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles",
+      "method": "POST",
+      "csrf": "native-test-csrf"
+    },
+    {
+      "path": "/users",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/permissions/catalog",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/admin/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/manager/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/member/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/role-3/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/me",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/users",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/permissions/catalog",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/admin/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/manager/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/member/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/roles/role-3/permissions",
+      "method": "GET",
+      "csrf": null
+    },
+    {
+      "path": "/auth/logout",
+      "method": "POST",
+      "csrf": "native-test-csrf"
+    }
+  ]
+}

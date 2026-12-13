@@ -1,0 +1,443 @@
+{
+  "screens": {
+    "announcements-new": {
+      "elements": 354,
+      "fields": 3,
+      "tables": 0,
+      "component": "src/native/screens/AnnouncementsNewScreen.jsx"
+    },
+    "announcements": {
+      "elements": 393,
+      "fields": 0,
+      "tables": 0,
+      "component": "src/native/screens/AnnouncementsScreen.jsx"
+    },
+    "compare": {
+      "elements": 714,
+      "fields": 8,
+      "tables": 1,
+      "component": "src/native/screens/CompareScreen.jsx"
+    },
+    "dashboard": {
+      "elements": 607,
+      "fields": 3,
+      "tables": 1,
+      "component": "src/native/screens/DashboardScreen.jsx"
+    },
+    "field-activity-checkins": {
+      "elements": 2331,
+      "fields": 13,
+      "tables": 3,
+      "component": "src/native/screens/FieldActivityCheckinsScreen.jsx"
+    },
+    "field-activity-perf": {
+      "elements": 2331,
+      "fields": 13,
+      "tables": 3,
+      "component": "src/native/screens/FieldActivityPerfScreen.jsx"
+    },
+    "field-activity-report": {
+      "elements": 2331,
+      "fields": 13,
+      "tables": 3,
+      "component": "src/native/screens/FieldActivityReportScreen.jsx"
+    },
+    "field-activity": {
+      "elements": 2331,
+      "fields": 13,
+      "tables": 3,
+      "component": "src/native/screens/FieldActivityScreen.jsx"
+    },
+    "inventory-dlv": {
+      "elements": 321,
+      "fields": 1,
+      "tables": 0,
+      "component": "src/native/screens/InventoryDlvScreen.jsx"
+    },
+    "inventory-mv": {
+      "elements": 611,
+      "fields": 4,
+      "tables": 1,
+      "component": "src/native/screens/InventoryMvScreen.jsx"
+    },
+    "inventory-sn": {
+      "elements": 654,
+      "fields": 2,
+      "tables": 1,
+      "component": "src/native/screens/InventorySnScreen.jsx"
+    },
+    "inventory": {
+      "elements": 720,
+      "fields": 6,
+      "tables": 1,
+      "component": "src/native/screens/InventoryScreen.jsx"
+    },
+    "items": {
+      "elements": 29732,
+      "fields": 3,
+      "tables": 1,
+      "component": "src/native/screens/ItemsScreen.jsx"
+    },
+    "lead-detail": {
+      "elements": 1014,
+      "fields": 19,
+      "tables": 1,
+      "component": "src/native/screens/LeadDetailScreen.jsx"
+    },
+    "lead-followups": {
+      "elements": 1647,
+      "fields": 3,
+      "tables": 1,
+      "component": "src/native/screens/LeadFollowupsScreen.jsx"
+    },
+    "lead-form": {
+      "elements": 1023,
+      "fields": 43,
+      "tables": 1,
+      "component": "src/native/screens/LeadFormScreen.jsx"
+    },
+    "leads-retail": {
+      "elements": 3769,
+      "fields": 16,
+      "tables": 3,
+      "component": "src/native/screens/LeadsRetailScreen.jsx"
+    },
+    "leads-teaas": {
+      "elements": 4166,
+      "fields": 16,
+      "tables": 3,
+      "component": "src/native/screens/LeadsTeaasScreen.jsx"
+    },
+    "leads": {
+      "elements": 2914,
+      "fields": 16,
+      "tables": 3,
+      "component": "src/native/screens/LeadsScreen.jsx"
+    },
+    "leave-appeals": {
+      "elements": 567,
+      "fields": 4,
+      "tables": 0,
+      "component": "src/native/screens/LeaveAppealsScreen.jsx"
+    },
+    "leave-new": {
+      "elements": 308,
+      "fields": 5,
+      "tables": 0,
+      "component": "src/native/screens/LeaveNewScreen.jsx"
+    },
+    "masters": {
+      "elements": 4122,
+      "fields": 63,
+      "tables": 6,
+      "component": "src/native/screens/MastersScreen.jsx"
+    },
+    "overview": {
+      "elements": 661,
+      "fields": 0,
+      "tables": 2,
+      "component": "src/native/screens/OverviewScreen.jsx"
+    },
+    "people-att": {
+      "elements": 520,
+      "fields": 1,
+      "tables": 1,
+      "component": "src/native/screens/PeopleAttScreen.jsx"
+    },
+    "people-cards": {
+      "elements": 416,
+      "fields": 2,
+      "tables": 0,
+      "component": "src/native/screens/PeopleCardsScreen.jsx"
+    },
+    "people-detail": {
+      "elements": 441,
+      "fields": 0,
+      "tables": 0,
+      "component": "src/native/screens/PeopleDetailScreen.jsx"
+    },
+    "people-leave": {
+      "elements": 689,
+      "fields": 0,
+      "tables": 1,
+      "component": "src/native/screens/PeopleLeaveScreen.jsx"
+    },
+    "people-new": {
+      "elements": 295,
+      "fields": 12,
+      "tables": 0,
+      "component": "src/native/screens/PeopleNewScreen.jsx"
+    },
+    "people-org": {
+      "elements": 389,
+      "fields": 0,
+      "tables": 0,
+      "component": "src/native/screens/PeopleOrgScreen.jsx"
+    },
+    "people": {
+      "elements": 727,
+      "fields": 2,
+      "tables": 1,
+      "component": "src/native/screens/PeopleScreen.jsx"
+    },
+    "priority": {
+      "elements": 1314,
+      "fields": 75,
+      "tables": 5,
+      "component": "src/native/screens/PriorityScreen.jsx"
+    },
+    "proposal-prices": {
+      "elements": 1562,
+      "fields": 232,
+      "tables": 3,
+      "component": "src/native/screens/ProposalPricesScreen.jsx"
+    },
+    "proposal-saved": {
+      "elements": 1562,
+      "fields": 232,
+      "tables": 3,
+      "component": "src/native/screens/ProposalSavedScreen.jsx"
+    },
+    "proposal": {
+      "elements": 1562,
+      "fields": 232,
+      "tables": 3,
+      "component": "src/native/screens/ProposalScreen.jsx"
+    },
+    "reminders-comments": {
+      "elements": 579,
+      "fields": 6,
+      "tables": 0,
+      "component": "src/native/screens/RemindersCommentsScreen.jsx"
+    },
+    "report-1": {
+      "elements": 6115,
+      "fields": 10,
+      "tables": 17,
+      "component": "src/native/screens/Report1Screen.jsx"
+    },
+    "report-10": {
+      "elements": 6175,
+      "fields": 10,
+      "tables": 16,
+      "component": "src/native/screens/Report10Screen.jsx"
+    },
+    "report-11": {
+      "elements": 4165,
+      "fields": 10,
+      "tables": 16,
+      "component": "src/native/screens/Report11Screen.jsx"
+    },
+    "report-12": {
+      "elements": 7991,
+      "fields": 10,
+      "tables": 16,
+      "component": "src/native/screens/Report12Screen.jsx"
+    },
+    "report-13": {
+      "elements": 3281,
+      "fields": 9,
+      "tables": 18,
+      "component": "src/native/screens/Report13Screen.jsx"
+    },
+    "report-14": {
+      "elements": 10126,
+      "fields": 10,
+      "tables": 16,
+      "component": "src/native/screens/Report14Screen.jsx"
+    },
+    "report-15": {
+      "elements": 4111,
+      "fields": 9,
+      "tables": 16,
+      "component": "src/native/screens/Report15Screen.jsx"
+    },
+    "report-16": {
+      "elements": 3525,
+      "fields": 9,
+      "tables": 17,
+      "component": "src/native/screens/Report16Screen.jsx"
+    },
+    "report-17": {
+      "elements": 3525,
+      "fields": 9,
+      "tables": 17,
+      "component": "src/native/screens/Report17Screen.jsx"
+    },
+    "report-2": {
+      "elements": 7936,
+      "fields": 9,
+      "tables": 16,
+      "component": "src/native/screens/Report2Screen.jsx"
+    },
+    "report-3": {
+      "elements": 4818,
+      "fields": 10,
+      "tables": 16,
+      "component": "src/native/screens/Report3Screen.jsx"
+    },
+    "report-4": {
+      "elements": 4532,
+      "fields": 10,
+      "tables": 16,
+      "component": "src/native/screens/Report4Screen.jsx"
+    },
+    "report-5": {
+      "elements": 8519,
+      "fields": 10,
+      "tables": 16,
+      "component": "src/native/screens/Report5Screen.jsx"
+    },
+    "report-6": {
+      "elements": 9492,
+      "fields": 10,
+      "tables": 16,
+      "component": "src/native/screens/Report6Screen.jsx"
+    },
+    "report-7": {
+      "elements": 8183,
+      "fields": 10,
+      "tables": 16,
+      "component": "src/native/screens/Report7Screen.jsx"
+    },
+    "report-8": {
+      "elements": 4578,
+      "fields": 10,
+      "tables": 18,
+      "component": "src/native/screens/Report8Screen.jsx"
+    },
+    "report-9": {
+      "elements": 5392,
+      "fields": 10,
+      "tables": 16,
+      "component": "src/native/screens/Report9Screen.jsx"
+    },
+    "reporting-timings": {
+      "elements": 1046,
+      "fields": 17,
+      "tables": 1,
+      "component": "src/native/screens/ReportingTimingsScreen.jsx"
+    },
+    "reports": {
+      "elements": 2576,
+      "fields": 6,
+      "tables": 15,
+      "component": "src/native/screens/ReportsScreen.jsx"
+    },
+    "settings-channels": {
+      "elements": 412,
+      "fields": 5,
+      "tables": 1,
+      "component": "src/native/screens/SettingsChannelsScreen.jsx"
+    },
+    "settings-general": {
+      "elements": 412,
+      "fields": 17,
+      "tables": 0,
+      "component": "src/native/screens/SettingsGeneralScreen.jsx"
+    },
+    "settings-leave": {
+      "elements": 579,
+      "fields": 41,
+      "tables": 2,
+      "component": "src/native/screens/SettingsLeaveScreen.jsx"
+    },
+    "settings-notif": {
+      "elements": 565,
+      "fields": 3,
+      "tables": 1,
+      "component": "src/native/screens/SettingsNotifScreen.jsx"
+    },
+    "settings-offices": {
+      "elements": 407,
+      "fields": 14,
+      "tables": 0,
+      "component": "src/native/screens/SettingsOfficesScreen.jsx"
+    },
+    "settings-roles": {
+      "elements": 1504,
+      "fields": 76,
+      "tables": 2,
+      "component": "src/native/screens/SettingsRolesScreen.jsx"
+    },
+    "settings-timings": {
+      "elements": 1046,
+      "fields": 17,
+      "tables": 1,
+      "component": "src/native/screens/SettingsTimingsScreen.jsx"
+    },
+    "system-activity": {
+      "elements": 1027,
+      "fields": 7,
+      "tables": 2,
+      "component": "src/native/screens/SystemActivityScreen.jsx"
+    },
+    "task-filters": {
+      "elements": 1634,
+      "fields": 4,
+      "tables": 0,
+      "component": "src/native/screens/TaskFiltersScreen.jsx"
+    },
+    "tasks-cal": {
+      "elements": 479,
+      "fields": 4,
+      "tables": 0,
+      "component": "src/native/screens/TasksCalScreen.jsx"
+    },
+    "tasks-detail": {
+      "elements": 377,
+      "fields": 4,
+      "tables": 0,
+      "component": "src/native/screens/TasksDetailScreen.jsx"
+    },
+    "tasks-list": {
+      "elements": 2163,
+      "fields": 55,
+      "tables": 1,
+      "component": "src/native/screens/TasksListScreen.jsx"
+    },
+    "tasks-new": {
+      "elements": 372,
+      "fields": 6,
+      "tables": 0,
+      "component": "src/native/screens/TasksNewScreen.jsx"
+    },
+    "tasks-tl": {
+      "elements": 760,
+      "fields": 4,
+      "tables": 0,
+      "component": "src/native/screens/TasksTlScreen.jsx"
+    },
+    "tasks-trash": {
+      "elements": 466,
+      "fields": 1,
+      "tables": 1,
+      "component": "src/native/screens/TasksTrashScreen.jsx"
+    },
+    "today": {
+      "elements": 789,
+      "fields": 0,
+      "tables": 0,
+      "component": "src/native/screens/TodayScreen.jsx"
+    },
+    "vendor-form": {
+      "elements": 1388,
+      "fields": 49,
+      "tables": 0,
+      "component": "src/native/screens/VendorFormScreen.jsx"
+    },
+    "vendor-page": {
+      "elements": 776,
+      "fields": 1,
+      "tables": 2,
+      "component": "src/native/screens/VendorPageScreen.jsx"
+    },
+    "vendors": {
+      "elements": 3211,
+      "fields": 17,
+      "tables": 1,
+      "component": "src/native/screens/VendorsScreen.jsx"
+    }
+  },
+  "assets": 19
+}
