@@ -708,27 +708,27 @@ export default function DashboardScreen({ ui }) {
                   value={ui.value("dashboard-177", "6")}
                   onChange={(event) => ui.change("dashboard-177", event.target.value, event)}
                 >
-                  <option data-native-key="dashboard-178">{ui.text("dashboard-179", "Today")}</option>
-                  <option data-native-key="dashboard-180">{ui.text("dashboard-181", "Yesterday")}</option>
-                  <option data-native-key="dashboard-182">{ui.text("dashboard-183", "Last week")}</option>
-                  <option data-native-key="dashboard-184">{ui.text("dashboard-185", "Last 3 months")}</option>
-                  <option data-native-key="dashboard-186">{ui.text("dashboard-187", "Last 6 months")}</option>
-                  <option data-native-key="dashboard-188">
+                  <option value="today" data-native-key="dashboard-178">{ui.text("dashboard-179", "Today")}</option>
+                  <option value="yesterday" data-native-key="dashboard-180">{ui.text("dashboard-181", "Yesterday")}</option>
+                  <option value="lastweek" data-native-key="dashboard-182">{ui.text("dashboard-183", "Last week")}</option>
+                  <option value="3" data-native-key="dashboard-184">{ui.text("dashboard-185", "Last 3 months")}</option>
+                  <option value="6" data-native-key="dashboard-186">{ui.text("dashboard-187", "Last 6 months")}</option>
+                  <option value="12" data-native-key="dashboard-188">
                     {ui.text("dashboard-189", "Last 12 months")}
                   </option>
-                  <option data-native-key="dashboard-190">{ui.text("dashboard-191", "Custom dates…")}</option>
+                  <option value="custom" data-native-key="dashboard-190">{ui.text("dashboard-191", "Custom dates…")}</option>
                 </select>
                 <span
                   className={ui.className("dashboard-192", "v4cust")}
-                  hidden={true}
+                  hidden={ui.hidden("dashboard-192", true)}
                   data-native-key="dashboard-192"
                 >
                   <input
                     type={"date"}
                     className={ui.className("dashboard-193", "inp")}
                     id={"dbf"}
-                    min={"2025-12-01"}
-                    max={"2026-12-03"}
+                    min={ui.dashboardDateLimits().min}
+                    max={ui.dashboardDateLimits().max}
                     data-native-key="dashboard-193"
                     value={ui.value("dashboard-193", "2026-11-01")}
                     onChange={(event) => ui.change("dashboard-193", event.target.value, event)}
@@ -737,8 +737,8 @@ export default function DashboardScreen({ ui }) {
                     type={"date"}
                     className={ui.className("dashboard-194", "inp")}
                     id={"dbt"}
-                    min={"2025-12-01"}
-                    max={"2026-12-03"}
+                    min={ui.dashboardDateLimits().min}
+                    max={ui.dashboardDateLimits().max}
                     data-native-key="dashboard-194"
                     value={ui.value("dashboard-194", "2026-12-03")}
                     onChange={(event) => ui.change("dashboard-194", event.target.value, event)}
@@ -835,7 +835,7 @@ export default function DashboardScreen({ ui }) {
                     fill={"none"}
                     stroke={"#1B5E3F"}
                     strokeWidth={"1.6"}
-                    points={"0.0,7.7 17.6,7.7 35.2,5.4 52.8,3.9 70.4,6.6 88.0,2.0"}
+                    points={ui.dashboardSparkline('created')}
                     data-native-key="dashboard-221"
                   ></polyline>
                 </svg>
@@ -872,7 +872,7 @@ export default function DashboardScreen({ ui }) {
                     fill={"none"}
                     stroke={"#1B5E3F"}
                     strokeWidth={"1.6"}
-                    points={"0.0,4.6 17.6,7.2 35.2,5.9 52.8,2.0 70.4,5.9 88.0,2.0"}
+                    points={ui.dashboardSparkline('proposals')}
                     data-native-key="dashboard-235"
                   ></polyline>
                 </svg>
@@ -909,7 +909,7 @@ export default function DashboardScreen({ ui }) {
                     fill={"none"}
                     stroke={"#1B5E3F"}
                     strokeWidth={"1.6"}
-                    points={"0.0,5.7 17.6,5.7 35.2,2.0 52.8,2.0 70.4,5.7 88.0,2.0"}
+                    points={ui.dashboardSparkline('won')}
                     data-native-key="dashboard-249"
                   ></polyline>
                 </svg>
@@ -948,7 +948,7 @@ export default function DashboardScreen({ ui }) {
                     fill={"none"}
                     stroke={"#1B5E3F"}
                     strokeWidth={"1.6"}
-                    points={"0.0,6.6 17.6,8.5 35.2,6.5 52.8,3.6 70.4,6.9 88.0,2.0"}
+                    points={ui.dashboardSparkline('saving')}
                     data-native-key="dashboard-263"
                   ></polyline>
                 </svg>
@@ -1167,14 +1167,14 @@ export default function DashboardScreen({ ui }) {
                       fill={"none"}
                       stroke={"#1B5E3F"}
                       strokeWidth={"2"}
-                      points={"24.0,42.8 128.8,42.8 233.6,27.3 338.4,16.9 443.2,35.0 548.0,4.0"}
+                      points={ui.dashboardLinePoints('created')}
                       data-native-key="dashboard-326"
                     ></polyline>
                     <polyline
                       fill={"none"}
                       stroke={"#C9A14A"}
                       strokeWidth={"2"}
-                      points={"24.0,141.1 128.8,141.1 233.6,138.5 338.4,138.5 443.2,141.1 548.0,138.5"}
+                      points={ui.dashboardLinePoints('won')}
                       data-native-key="dashboard-327"
                     ></polyline>
                     <text
@@ -1677,6 +1677,8 @@ export default function DashboardScreen({ ui }) {
                     </a>
                   </div>
                   <div className={ui.className("dashboard-474", "v4fun")} data-native-key="dashboard-474">
+                    {ui.dashboardPipelineRows()}
+                    <div hidden>
                     <div className={ui.className("dashboard-475", "v4fr")} data-native-key="dashboard-475">
                       <span data-native-key="dashboard-476">{ui.text("dashboard-477", "New")}</span>
                       <div data-native-key="dashboard-478">
@@ -1745,6 +1747,7 @@ export default function DashboardScreen({ ui }) {
                       <b data-native-key="dashboard-524">{ui.text("dashboard-525", "33")}</b>
                       <small data-native-key="dashboard-526">{ui.text("dashboard-527", "37 %")}</small>
                     </div>
+                    </div>
                   </div>
                 </section>
                 <section
@@ -1767,6 +1770,8 @@ export default function DashboardScreen({ ui }) {
                     </a>
                   </div>
                   <div className={ui.className("dashboard-534", "v4bars")} data-native-key="dashboard-534">
+                    {ui.dashboardTaskBars()}
+                    <div hidden>
                     <a
                       href={"#"}
                       className={ui.className("dashboard-535", "v4bc")}
@@ -1847,6 +1852,7 @@ export default function DashboardScreen({ ui }) {
                         {ui.text("dashboard-564", "Done this week")}
                       </small>
                     </a>
+                    </div>
                   </div>
                   <div className={ui.className("dashboard-565", "v4leg")} data-native-key="dashboard-565">
                     <span data-native-key="dashboard-566">
@@ -1878,6 +1884,8 @@ export default function DashboardScreen({ ui }) {
                       {ui.text("dashboard-577", "Leaves →")}
                     </a>
                   </div>
+                  {ui.dashboardUpcomingLeaves()}
+                  <div hidden>
                   <a
                     href={"#"}
                     className={ui.className("dashboard-578", "v4wk")}
@@ -1934,6 +1942,7 @@ export default function DashboardScreen({ ui }) {
                       {ui.text("dashboard-603", " · Casual Leave · 1 day")}
                     </span>
                   </a>
+                  </div>
                 </section>
               </div>
             </div>

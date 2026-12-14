@@ -1,6 +1,7 @@
 import { Children, useEffect, useMemo, useRef, useState } from 'react'
 import seed from '../demo-data.json'
 import { useNative, routeFor } from '../NativeContext'
+import { apiRequest } from '../../lib/api'
 import { canAccessModule, canUseAction, moduleForRoute, moduleForScreen } from '../../lib/roleAccess'
 import { buildLeadConsumptionFields, parseLeadConsumption, parseLeadConsumptionRange } from '../lib/leadCalculationPayload'
 const baseModule = (screen) =>
@@ -48,6 +49,9 @@ export function useScreenUI(screen, metadata, support = {}) {
     [visitUploading, VisitUploading] = useState(false),
     [visitNow, VisitNow] = useState(Date.now()),
     [estimate, Estimate] = useState(null),
+    [dashboard, Dashboard] = useState(null),
+    [dashboardLoading, DashboardLoading] = useState(false),
+    [dashboardError, DashboardError] = useState(''),
     [followUpSaving, FollowUpSaving] = useState(false),
     [estimateMessage, EstimateMessage] = useState('Re-calculates as you type. Shown to the sales engineer only; the customer proposal is generated from the Proposal Builder.')
   const entries = metadata?.entries || {},
@@ -134,7 +138,19 @@ export function useScreenUI(screen, metadata, support = {}) {
   }, [screen, filters.search, filters.facets, leadLoadList, leadOptions, leadEmployees, leadStates])
   function value(key, fallback) {
     if (screen === 'priority' && support.priority) return support.priority.value(key, fallback)
+    if (screen === 'dashboard' && key === 'dashboard-177') {
+      const selected = values[key] ?? fallback ?? '6'
+      return ({ Today: 'today', Yesterday: 'yesterday', 'Last week': 'lastweek', 'Last 3 months': '3', 'Last 6 months': '6', 'Last 12 months': '12', 'Custom dates…': 'custom' })[selected] || selected
+    }
     if (values[key] !== undefined) return values[key]
+    if (screen === 'dashboard' && ['dashboard-193', 'dashboard-194'].includes(key)) {
+      const current = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+      if (key === 'dashboard-194') return current
+      const start = new Date(`${current}T00:00:00Z`)
+      start.setUTCDate(1)
+      start.setUTCMonth(start.getUTCMonth() - 6)
+      return start.toISOString().slice(0, 10)
+    }
     if (screen === 'lead-form' && !recordId && /\/new(?:\?|$)/.test(router.asPath || '') && key !== 'lead-form-type') return ''
     if (key === 'lead-form-type' && support.lead) {
       if (router.query.type) return router.query.type
@@ -176,6 +192,32 @@ export function useScreenUI(screen, metadata, support = {}) {
         : fallback)
     )
   }
+  const dashboardRangeValue = value('dashboard-177', '6')
+  const dashboardRange = ({ Today: 'today', Yesterday: 'yesterday', 'Last week': 'lastweek', 'Last 3 months': '3', 'Last 6 months': '6', 'Last 12 months': '12', 'Custom dates…': 'custom' })[dashboardRangeValue] || dashboardRangeValue
+  const dashboardFrom = value('dashboard-193', '')
+  const dashboardTo = value('dashboard-194', '')
+  useEffect(() => {
+    if (screen !== 'dashboard') return undefined
+    const params = new URLSearchParams({ range: String(dashboardRange || '6') })
+    if (dashboardRange === 'custom') {
+      if (dashboardFrom) params.set('fromDate', dashboardFrom)
+      if (dashboardTo) params.set('toDate', dashboardTo)
+    }
+    let current = true
+    DashboardLoading(true)
+    DashboardError('')
+    apiRequest(`/dashboard?${params}`)
+      .then((response) => {
+        if (current) Dashboard(response?.data ?? response)
+      })
+      .catch((cause) => {
+        if (!current) return
+        Dashboard(null)
+        DashboardError(cause?.payload?.error?.message || cause?.message || 'Could not load dashboard data.')
+      })
+      .finally(() => { if (current) DashboardLoading(false) })
+    return () => { current = false }
+  }, [screen, dashboardRange, dashboardFrom, dashboardTo])
   function leadConsumptionUnitChoices() {
     const selected = value('lead-form-type', router.query.type || 'ind')
     const fuelCandidate = value(selected === 'teaas' ? 'lead-form-555' : 'lead-form-657', support.lead?.detail ? '' : 'Furnace oil (FO)')
@@ -1437,6 +1479,19 @@ export function useScreenUI(screen, metadata, support = {}) {
       FollowUpRange(d.fu)
       return
     }
+    if (screen === 'dashboard' && key === 'dashboard-195') {
+      const params = new URLSearchParams({ range: String(dashboardRange || '6') })
+      if (dashboardRange === 'custom') {
+        if (dashboardFrom) params.set('fromDate', dashboardFrom)
+        if (dashboardTo) params.set('toDate', dashboardTo)
+      }
+      DashboardLoading(true)
+      apiRequest(`/dashboard?${params}`)
+        .then((response) => Dashboard(response?.data ?? response))
+        .catch((cause) => { DashboardError(cause?.payload?.error?.message || cause?.message || 'Could not load dashboard data.') })
+        .finally(() => DashboardLoading(false))
+      return
+    }
     if (screen === 'priority' && support.priority) {
       if (key === 'priority-844') { support.priority.save(); return }
       if (key === 'priority-846') { support.priority.reset(); return }
@@ -1859,6 +1914,23 @@ export function useScreenUI(screen, metadata, support = {}) {
     return true
   }
   function rows(key, fragment) {
+    if (screen === 'dashboard' && key === 'dashboard-356') {
+      const people = dashboard?.team || []
+      if (!dashboard) return [<tr key="dashboard-team-status"><td colSpan="7" className="muted">{dashboardLoading ? 'Loading team data…' : 'Team data unavailable.'}</td></tr>]
+      return [
+        <tr key="dashboard-team-heading">
+          {['Sales engineer', 'State', 'Leads', 'Proposals', 'Won', 'Win rate', 'Visits'].map((label, index) => <th key={label} className={index > 1 ? 'r' : ''}>{label}</th>)}
+        </tr>,
+        ...(people.length ? people.map((person, index) => {
+          const initials = String(person.name || '').split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
+          const colors = ['#3B82F6', '#6B5BD6', '#B45309', '#0E7490', '#BE185D']
+          return <tr className="v4row" key={person.id || person.name} onClick={() => navigate(`people/person=${encodeURIComponent(person.name)}`)}>
+            <td><span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><span className="avt" style={{ background: colors[index % colors.length], width: 22, height: 22, fontSize: 8 }}>{initials}</span><b>{person.name}</b></span></td>
+            <td>{person.state || '—'}</td><td className="r">{person.leads}</td><td className="r">{person.proposals}</td><td className="r">{person.won}</td><td className="r">{person.winRate} %</td><td className="r">{person.visits}</td>
+          </tr>
+        }) : [<tr key="dashboard-team-empty"><td colSpan="7" className="muted">No sales activity in this period.</td></tr>]),
+      ]
+    }
     if (screen === 'priority' && key === 'priority-1048' && support.priority) {
       const history = support.priority.history || []
       const findFuel = (record, test) => {
@@ -2073,7 +2145,96 @@ export function useScreenUI(screen, metadata, support = {}) {
       </>
     )
   }
+  const dashNumber = (value) => Number(value || 0).toLocaleString('en-IN')
+  const dashMoney = (value) => {
+    const amount = Number(value || 0)
+    if (amount >= 10000000) return `₹${(amount / 10000000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} Cr`
+    if (amount >= 100000) return `₹${(amount / 100000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} L`
+    return `₹${Math.round(amount).toLocaleString('en-IN')}`
+  }
+  const dashTrend = (metric, money = false) => {
+    if (!metric) return dashboardLoading ? '…' : '—'
+    if (metric.previous === 0) return '—'
+    const arrow = metric.percent >= 0 ? '▲' : '▼'
+    return `${arrow} ${Math.abs(metric.percent)} %`
+  }
+  const dashPeriodLabel = () => {
+    if (!dashboard?.period?.from || !dashboard?.period?.to) return dashboardLoading ? 'Loading current period…' : 'Period unavailable'
+    const format = (date) => new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+    return dashboard.period.from === dashboard.period.to ? format(dashboard.period.from) : `${format(dashboard.period.from)} – ${format(dashboard.period.to)}`
+  }
+  const dashDateLimits = () => {
+    const max = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const min = new Date(`${max}T00:00:00Z`)
+    min.setUTCMonth(min.getUTCMonth() - 12)
+    return { min: min.toISOString().slice(0, 10), max }
+  }
+  const dashSixMonths = () => {
+    const all = dashboard?.leadSeries || []
+    return [...all.slice(-6), ...Array.from({ length: Math.max(0, 6 - all.length) }, () => null)]
+  }
+  const dashLinePoints = (fieldName) => {
+    const values = dashSixMonths().map((month) => Number(month?.[fieldName] || 0))
+    const max = Math.max(1, ...dashSixMonths().flatMap((month) => [Number(month?.created || 0), Number(month?.won || 0)]))
+    return values.map((value, index) => `${24 + index * 104.8},${154 - value / max * 132}`).join(' ')
+  }
+  const dashSparkline = (fieldName) => {
+    const values = dashSixMonths().map((month) => Number(month?.[fieldName] || 0))
+    const max = Math.max(1, ...values)
+    return values.map((value, index) => `${index * 17.6},${22 - value / max * 20}`).join(' ')
+  }
+  const dashPipelineRows = () => {
+    if (!dashboard) return <div className="v4fr"><span>{dashboardLoading ? 'Loading…' : '—'}</span></div>
+    const rows = dashboard.pipelineByStage || []
+    const max = Math.max(1, ...rows.map((row) => Number(row.count || 0)))
+    const colors = ['#86b59c', '#68a083', '#4a8a69', '#2f7051', '#1b5e3f', '#0f3d27', '#c9a14a', '#b5462b']
+    return rows.length ? rows.map((row, index) => {
+      const previous = index ? Number(rows[index - 1].count || 0) : null
+      const percent = previous ? Math.round(Number(row.count || 0) * 100 / previous) : null
+      return <div className="v4fr" key={row.id || row.name}>
+        <span>{row.name}</span><div><i style={{ width: `${Math.max(0, Number(row.count || 0) / max * 100)}%`, background: colors[index % colors.length] }} /></div>
+        <b>{dashNumber(row.count)}</b><small>{percent == null ? '' : `${percent} %`}</small>
+      </div>
+    }) : <div className="v4fr"><span>No leads</span><b>0</b></div>
+  }
+  const dashTaskBars = () => {
+    const rows = dashboard?.taskStatuses || []
+    if (!dashboard) return <div className="muted">{dashboardLoading ? 'Loading task data…' : 'Task data unavailable.'}</div>
+    const max = Math.max(1, ...rows.map((row) => Number(row.count || 0)))
+    const colors = ['#6E7470', '#C9A14A', '#0F4A3A', '#2E7D4F']
+    return rows.map((row, index) => {
+      const height = Number(row.count || 0) / max * 100
+      const overdueHeight = row.count ? Number(row.overdue || 0) / Number(row.count) * height : 0
+      return <a href="#" className="v4bc" key={row.key} title={`${row.label} · ${row.count}${row.overdue ? ` · ${row.overdue} overdue` : ''}`} onClick={(event) => { event.preventDefault(); navigate('task-filters') }}>
+        <div className="v4bp"><i style={{ height: `${height}%`, background: colors[index % colors.length] }} />{row.overdue > 0 && <i className="ov" style={{ height: `${overdueHeight}%` }} />}</div>
+        <b>{dashNumber(row.count)}</b><small>{row.label}</small>
+      </a>
+    })
+  }
+  const dashUpcomingLeaves = () => {
+    const rows = dashboard?.upcomingLeaves || []
+    return rows.length ? rows.map((leave) => {
+      const date = new Date(`${leave.fromDate}T12:00:00`)
+      const day = date.toLocaleDateString('en-GB', { day: 'numeric' })
+      const month = date.toLocaleDateString('en-GB', { month: 'short' })
+      const initials = String(leave.employee || '').split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
+      const details = `${leave.leaveType} · ${leave.days} day${leave.days === 1 ? '' : 's'}`
+      return <a href="#" className="v4wk" data-dblv={leave.id} key={leave.id} onClick={(event) => { event.preventDefault(); navigate('people:leave') }}>
+        <span className="v4wd"><b>{day}</b>{month}</span>
+        <span><span className="avt" style={{ background: '#6B5BD6', width: 20, height: 20, fontSize: 8 }}>{initials}</span> <b>{leave.employee}</b> · {details} {leave.outToday && <span className="v4att b">out today</span>}</span>
+      </a>
+    }) : <div className="muted" style={{ padding: '12px 0' }}>{dashboardLoading ? 'Loading leave schedule…' : 'No approved leave in the next two weeks.'}</div>
+  }
   return {
+    dashboard,
+    dashboardLoading,
+    dashboardError,
+    dashboardDateLimits: dashDateLimits,
+    dashboardLinePoints: dashLinePoints,
+    dashboardSparkline: dashSparkline,
+    dashboardPipelineRows: dashPipelineRows,
+    dashboardTaskBars: dashTaskBars,
+    dashboardUpcomingLeaves: dashUpcomingLeaves,
     boardColumn,
     followUpOwners: () => (support.lead?.employees || []).filter((employee) => employee.active !== false).map((employee) => employee.fullName).filter(Boolean),
     followUpStages: () => (support.lead?.options?.['lead-stages'] || []).filter((stage) => stage.active !== false).map((stage) => stage.name).filter(Boolean),
@@ -2085,6 +2246,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     hidden: (key, original) => {
       if (screen === 'lead-form' && key === 'lead-form-441') return value('lead-form-type', router.query.type || 'ind') !== 'retail'
       if (screen === 'lead-form' && key === 'lead-form-493') return value('lead-form-type', router.query.type || 'ind') !== 'teaas'
+      if (screen === 'dashboard' && key === 'dashboard-192') return dashboardRange !== 'custom'
       return original
     },
     hasLiveLead: screen === 'lead-detail',
@@ -2223,6 +2385,15 @@ export function useScreenUI(screen, metadata, support = {}) {
     className: (key, name) => {
       const entry = entries[key]
       const data = entry?.data || {}
+      if (screen === 'dashboard') {
+        const trendKeys = { 'dashboard-215': 'leadsCreated', 'dashboard-229': 'proposalsSent', 'dashboard-243': 'won', 'dashboard-257': 'annualSaving' }
+        const metricName = trendKeys[key]
+        if (metricName) {
+          const percent = dashboard?.sales?.[metricName]?.percent
+          name = name.split(/\s+/).filter((part) => part !== 'up' && part !== 'dn').join(' ')
+          if (percent != null) name = `${name} ${percent < 0 ? 'dn' : 'up'}`.trim()
+        }
+      }
       if (screen === 'lead-followups' && data.fu) {
         name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
         if (followUpRange === data.fu) name = `${name} on`.trim()
@@ -2243,6 +2414,49 @@ export function useScreenUI(screen, metadata, support = {}) {
       )
     },
     text: (key, text) => {
+      if (screen === 'dashboard') {
+        const sales = dashboard?.sales || {}
+        const operations = dashboard?.operations || {}
+        const attendance = operations.attendance || {}
+        const approvals = operations.approvals || {}
+        const empty = dashboardLoading ? '…' : '—'
+        const ownerList = (items) => items?.length ? items.join(', ') : 'No overdue items'
+        const approvalLabels = [['leave', 'leave'], ['appeals', 'appeal'], ['compOff', 'comp-off'], ['items', 'item request'], ['inventory', 'inventory approval']]
+          .filter(([keyName]) => Number(approvals[keyName] || 0) > 0)
+          .map(([keyName, label]) => `${dashNumber(approvals[keyName])} ${label}${Number(approvals[keyName]) === 1 ? '' : 's'}`)
+        const series = dashSixMonths()
+        const maxCreated = Math.max(0, ...series.flatMap((month) => [Number(month?.created || 0), Number(month?.won || 0)]))
+        const dashboardValues = {
+          'dashboard-175': dashboard ? `Sales and operations at a glance · as of ${new Date(`${dashboard.date}T12:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} · sales tiles compare with the previous period` : dashboardError ? 'Dashboard data could not be loaded.' : 'Loading live sales and operations data…',
+          'dashboard-206': `Sales · ${dashPeriodLabel()}`,
+          'dashboard-213': dashboard ? dashNumber(sales.leadsCreated?.value) : empty,
+          'dashboard-216': dashTrend(sales.leadsCreated),
+          'dashboard-219': dashboard ? 'vs previous period' : empty,
+          'dashboard-227': dashboard ? dashNumber(sales.proposalsSent?.value) : empty,
+          'dashboard-230': dashTrend(sales.proposalsSent),
+          'dashboard-233': dashboard ? 'vs previous period' : empty,
+          'dashboard-241': dashboard ? dashNumber(sales.won?.value) : empty,
+          'dashboard-244': dashTrend(sales.won),
+          'dashboard-247': dashboard ? 'vs previous period' : empty,
+          'dashboard-255': dashboard ? dashMoney(sales.annualSaving?.value) : empty,
+          'dashboard-258': dashTrend(sales.annualSaving, true),
+          'dashboard-261': dashboard ? 'vs previous period' : empty,
+          'dashboard-274': dashboard ? dashNumber(operations.tasksOverdue?.count) : empty,
+          'dashboard-276': dashboard ? ownerList(operations.tasksOverdue?.owners) : empty,
+          'dashboard-285': dashboard ? dashNumber(operations.followUpsOverdue?.count) : empty,
+          'dashboard-287': dashboard ? ownerList(operations.followUpsOverdue?.owners) : empty,
+          'dashboard-295': dashboard ? `${dashNumber(attendance.checkedIn)} / ${dashNumber(attendance.total)}` : empty,
+          'dashboard-297': dashboard ? `${dashNumber(attendance.late)} late · ${dashNumber(attendance.onLeave)} on leave · ${dashNumber(attendance.absent)} absent` : empty,
+          'dashboard-305': dashboard ? dashNumber(approvals.total) : empty,
+          'dashboard-307': dashboard ? (approvalLabels.join(' · ') || 'No approvals waiting') : empty,
+          'dashboard-319': dashboard ? '0' : empty,
+          'dashboard-322': dashboard ? dashNumber(Math.ceil(maxCreated / 2)) : empty,
+          'dashboard-325': dashboard ? dashNumber(maxCreated) : empty,
+          'dashboard-329': series[0]?.label || '', 'dashboard-331': series[1]?.label || '', 'dashboard-333': series[2]?.label || '',
+          'dashboard-335': series[3]?.label || '', 'dashboard-337': series[4]?.label || '', 'dashboard-339': series[5]?.label || '',
+        }
+        if (Object.prototype.hasOwnProperty.call(dashboardValues, key)) return dashboardValues[key]
+      }
       const textKeyMatch = key.match(/^(.*)-(\d+)$/)
       const parentEntry = textKeyMatch
         ? entries[`${textKeyMatch[1]}-${Number(textKeyMatch[2]) - 1}`]
