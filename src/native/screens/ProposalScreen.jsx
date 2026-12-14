@@ -599,7 +599,7 @@ export default function ProposalScreen({ ui }) {
                             name={"fuel"}
                             data-native-key="proposal-246"
                             checked={ui.checked("proposal-246", false)}
-                            onChange={(event) => ui.change("proposal-246", event.target.checked, event)}
+                            onChange={(event) => { ui.change("proposal-246", event.target.checked, event); ui.change("proposal-selected-fuel-code", "FO", event) }}
                           />
                           {ui.text("proposal-247", "Furnace oil ")}
                           <small data-native-key="proposal-248">{ui.text("proposal-249", "FO")}</small>
@@ -611,7 +611,7 @@ export default function ProposalScreen({ ui }) {
                             name={"fuel"}
                             data-native-key="proposal-252"
                             checked={ui.checked("proposal-252", false)}
-                            onChange={(event) => ui.change("proposal-252", event.target.checked, event)}
+                            onChange={(event) => { ui.change("proposal-252", event.target.checked, event); ui.change("proposal-selected-fuel-code", "LDO", event) }}
                           />
                           {ui.text("proposal-253", "Light diesel oil ")}
                           <small data-native-key="proposal-254">{ui.text("proposal-255", "LDO")}</small>
@@ -623,7 +623,7 @@ export default function ProposalScreen({ ui }) {
                             name={"fuel"}
                             data-native-key="proposal-258"
                             checked={ui.checked("proposal-258", false)}
-                            onChange={(event) => ui.change("proposal-258", event.target.checked, event)}
+                            onChange={(event) => { ui.change("proposal-258", event.target.checked, event); ui.change("proposal-selected-fuel-code", "HSD", event) }}
                           />
                           {ui.text("proposal-259", "High speed diesel ")}
                           <small data-native-key="proposal-260">{ui.text("proposal-261", "HSD")}</small>
@@ -635,7 +635,7 @@ export default function ProposalScreen({ ui }) {
                             name={"fuel"}
                             data-native-key="proposal-264"
                             checked={ui.checked("proposal-264", false)}
-                            onChange={(event) => ui.change("proposal-264", event.target.checked, event)}
+                            onChange={(event) => { ui.change("proposal-264", event.target.checked, event); ui.change("proposal-selected-fuel-code", "TYRE", event) }}
                           />
                           {ui.text("proposal-265", "Tyre oil ")}
                           <small data-native-key="proposal-266">
@@ -3176,13 +3176,13 @@ export default function ProposalScreen({ ui }) {
                       <div className={ui.className("proposal-994", "kpi")} data-native-key="proposal-994">
                         <b data-native-key="proposal-995">{ui.text("proposal-996", "₹42.56 L")}</b>
                         <span data-native-key="proposal-997">
-                          {ui.text("proposal-998", "saved a month, 19-month average")}
+                          {ui.text("proposal-998", "saved a month, average over available periods")}
                         </span>
                       </div>
                       <div className={ui.className("proposal-999", "kpi")} data-native-key="proposal-999">
                         <b data-native-key="proposal-1000">{ui.text("proposal-1001", "₹8.09 Cr")}</b>
                         <span data-native-key="proposal-1002">
-                          {ui.text("proposal-1003", "saved over 19 months")}
+                          {ui.text("proposal-1003", "saved across available periods")}
                         </span>
                       </div>
                       <div className={ui.className("proposal-1004", "kpi")} data-native-key="proposal-1004">
@@ -3200,7 +3200,7 @@ export default function ProposalScreen({ ui }) {
                       <div className={ui.className("proposal-1014", "kpi")} data-native-key="proposal-1014">
                         <b data-native-key="proposal-1015">{ui.text("proposal-1016", "₹0.19 Cr")}</b>
                         <span data-native-key="proposal-1017">
-                          {ui.text("proposal-1018", "vs furnace oil over 19 months (Annexure II)")}
+                          {ui.text("proposal-1018", "vs furnace oil across available periods (Annexure II)")}
                         </span>
                       </div>
                       <div className={ui.className("proposal-1019", "kpi")} data-native-key="proposal-1019">
@@ -3237,7 +3237,7 @@ export default function ProposalScreen({ ui }) {
                       <svg
                         viewBox={"0 0 320 84"}
                         role={"img"}
-                        aria-label={"Monthly saving, March 2025 to September 2026"}
+                        aria-label={"Monthly savings across available historical price periods"}
                         data-native-key="proposal-1041"
                         onClick={(event) => ui.activate("proposal-1041", event)}
                       >
@@ -3250,177 +3250,25 @@ export default function ProposalScreen({ ui }) {
                           strokeWidth={"1"}
                           data-native-key="proposal-1042"
                         ></line>
-                        <rect
-                          x={"1.5"}
-                          y={"38.2"}
-                          width={"13.8"}
-                          height={"5.2"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1043"
-                        ></rect>
-                        <rect
-                          x={"18.3"}
-                          y={"39.3"}
-                          width={"13.8"}
-                          height={"4.1"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1044"
-                        ></rect>
-                        <rect
-                          x={"35.2"}
-                          y={"40.0"}
-                          width={"13.8"}
-                          height={"3.4"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1045"
-                        ></rect>
-                        <rect
-                          x={"52.0"}
-                          y={"39.7"}
-                          width={"13.8"}
-                          height={"3.7"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1046"
-                        ></rect>
-                        <rect
-                          x={"68.9"}
-                          y={"36.9"}
-                          width={"13.8"}
-                          height={"6.5"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1047"
-                        ></rect>
-                        <rect
-                          x={"85.7"}
-                          y={"36.5"}
-                          width={"13.8"}
-                          height={"6.9"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1048"
-                        ></rect>
-                        <rect
-                          x={"102.6"}
-                          y={"37.2"}
-                          width={"13.8"}
-                          height={"6.2"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1049"
-                        ></rect>
-                        <rect
-                          x={"119.4"}
-                          y={"36.0"}
-                          width={"13.8"}
-                          height={"7.4"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1050"
-                        ></rect>
-                        <rect
-                          x={"136.2"}
-                          y={"35.8"}
-                          width={"13.8"}
-                          height={"7.6"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1051"
-                        ></rect>
-                        <rect
-                          x={"153.1"}
-                          y={"36.2"}
-                          width={"13.8"}
-                          height={"7.2"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1052"
-                        ></rect>
-                        <rect
-                          x={"169.9"}
-                          y={"39.5"}
-                          width={"13.8"}
-                          height={"3.9"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1053"
-                        ></rect>
-                        <rect
-                          x={"186.8"}
-                          y={"39.0"}
-                          width={"13.8"}
-                          height={"4.4"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1054"
-                        ></rect>
-                        <rect
-                          x={"203.6"}
-                          y={"33.0"}
-                          width={"13.8"}
-                          height={"10.4"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1055"
-                        ></rect>
-                        <rect
-                          x={"220.4"}
-                          y={"4.0"}
-                          width={"13.8"}
-                          height={"39.4"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1056"
-                        ></rect>
-                        <rect
-                          x={"237.3"}
-                          y={"32.6"}
-                          width={"13.8"}
-                          height={"10.8"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1057"
-                        ></rect>
-                        <rect
-                          x={"254.1"}
-                          y={"37.3"}
-                          width={"13.8"}
-                          height={"6.1"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1058"
-                        ></rect>
-                        <rect
-                          x={"271.0"}
-                          y={"43.4"}
-                          width={"13.8"}
-                          height={"1.0"}
-                          rx={"1.5"}
-                          fill={"var(--red)"}
-                          data-native-key="proposal-1059"
-                        ></rect>
-                        <rect
-                          x={"287.8"}
-                          y={"31.9"}
-                          width={"13.8"}
-                          height={"11.5"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1060"
-                        ></rect>
-                        <rect
-                          x={"304.7"}
-                          y={"31.3"}
-                          width={"13.8"}
-                          height={"12.1"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-1061"
-                        ></rect>
+                        {ui.proposalRows().map((row, index, rows) => {
+  const amount = Number(row.saveMonth || 0)
+  const limit = Math.max(1, ...rows.map((item) => Math.abs(Number(item.saveMonth || 0))))
+  const slot = 320 / Math.max(rows.length, 1)
+  const width = Math.max(2, Math.min(13.8, slot - 3))
+  const height = Math.max(1, Math.abs(amount) / limit * 39.4)
+  return (
+    <rect
+      key={row.month || index}
+      x={index * slot + (slot - width) / 2}
+      y={amount >= 0 ? 43.4 - height : 43.4}
+      width={width}
+      height={height}
+      rx={1.5}
+      fill={amount >= 0 ? "var(--accent)" : "var(--red)"}
+      data-native-key={"proposal-bar-" + index}
+    ></rect>
+  )
+})}
                         <text
                           x={"0"}
                           y={"82"}
@@ -3442,7 +3290,7 @@ export default function ProposalScreen({ ui }) {
                         </text>
                       </svg>
                       <p data-native-key="proposal-1066">
-                        {ui.text("proposal-1067", "Monthly saving with LPG; red = LPG dearer (Jul-26)")}
+                        {ui.text("proposal-1067", "Monthly savings across the available historical price periods.")}
                       </p>
                     </div>
                     {ui.text("proposal-1068", "\n              ")}
@@ -5367,7 +5215,7 @@ export default function ProposalScreen({ ui }) {
               >
                 {ui.text(
                   "proposal-1459",
-                  "Built-in prices (Mar-25 to Sep-26). Save after editing to keep your changes.",
+                  "DEMO-PRICE sample data copied from the original HTML. Confirm the current effective prices in Admin settings before relying on an estimate.",
                 )}
               </p>
               {ui.text("proposal-1460", "\n        ")}

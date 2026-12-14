@@ -852,22 +852,7 @@ export default function LeadFormScreen({ ui }) {
                           value={ui.value("lead-form-212", "")}
                           onChange={(event) => ui.change("lead-form-212", event.target.value, event)}
                         >
-                          <option data-native-key="lead-form-213">
-                            {ui.text("lead-form-214", "Pick where the lead came from")}
-                          </option>
-                          <option data-native-key="lead-form-215">
-                            {ui.text("lead-form-216", "Tender / award list")}
-                          </option>
-                          <option data-native-key="lead-form-217">
-                            {ui.text("lead-form-218", "Referral")}
-                          </option>
-                          <option data-native-key="lead-form-219">
-                            {ui.text("lead-form-220", "Cold outreach")}
-                          </option>
-                          <option data-native-key="lead-form-221">
-                            {ui.text("lead-form-222", "Website / inbound")}
-                          </option>
-                          <option data-native-key="lead-form-223">{ui.text("lead-form-224", "Other")}</option>
+                          {ui.leadOptions("lead-sources", "Pick where the lead came from")}
                         </select>
                       </div>
                     </div>
@@ -914,6 +899,7 @@ export default function LeadFormScreen({ ui }) {
                           data-native-key="lead-form-237"
                           value={ui.value("lead-form-237", "Vintage Coffee and Beverages Ltd")}
                           onChange={(event) => ui.change("lead-form-237", event.target.value, event)}
+                          onBlur={ui.checkLeadDuplicate}
                         />
                       </div>
                       {ui.text("lead-form-238", "\n      ")}
@@ -932,198 +918,10 @@ export default function LeadFormScreen({ ui }) {
                           id={"plantSel"}
                           data-other={"1"}
                           data-native-key="lead-form-244"
-                          value={ui.value("lead-form-244", "Agro processing (rice, spices, tea, seeds)")}
+                          value={ui.leadOptionValue("plant-types", ui.value("lead-form-244", "Agro processing (rice, spices, tea, seeds)"))}
                           onChange={(event) => ui.change("lead-form-244", event.target.value, event)}
                         >
-                          <optgroup label={"Plant types"} data-native-key="lead-form-245">
-                            <option data-native-key="lead-form-246">
-                              {ui.text("lead-form-247", "Asphalt / hot mix plants")}
-                            </option>
-                            <option data-native-key="lead-form-248">
-                              {ui.text("lead-form-249", "Hot-dip galvanizing")}
-                            </option>
-                            <option data-native-key="lead-form-250">
-                              {ui.text("lead-form-251", "Pharma & bulk drugs")}
-                            </option>
-                            <option data-native-key="lead-form-252">
-                              {ui.text("lead-form-253", "Food processing")}
-                            </option>
-                            <option data-native-key="lead-form-254">
-                              {ui.text("lead-form-255", "Bakery & biscuits")}
-                            </option>
-                            <option data-native-key="lead-form-256">
-                              {ui.text("lead-form-257", "Dairy")}
-                            </option>
-                            <option data-native-key="lead-form-258">
-                              {ui.text("lead-form-259", "Edible oil refinery / solvent extraction")}
-                            </option>
-                            <option data-native-key="lead-form-260">
-                              {ui.text("lead-form-261", "Textiles, dyeing & processing")}
-                            </option>
-                            <option data-native-key="lead-form-262">
-                              {ui.text("lead-form-263", "Chemicals, dyes & paints")}
-                            </option>
-                            <option data-native-key="lead-form-264">
-                              {ui.text("lead-form-265", "Powder coating & paint shops")}
-                            </option>
-                            <option data-native-key="lead-form-266">
-                              {ui.text("lead-form-267", "Forging & heat treatment")}
-                            </option>
-                            <option data-native-key="lead-form-268">
-                              {ui.text("lead-form-269", "Foundry")}
-                            </option>
-                            <option data-native-key="lead-form-270">
-                              {ui.text("lead-form-271", "Steel re-rolling mills")}
-                            </option>
-                            <option data-native-key="lead-form-272">
-                              {ui.text("lead-form-273", "Aluminium & non-ferrous")}
-                            </option>
-                            <option data-native-key="lead-form-274">
-                              {ui.text("lead-form-275", "Ceramics, tiles & sanitaryware")}
-                            </option>
-                            <option data-native-key="lead-form-276">
-                              {ui.text("lead-form-277", "Glass")}
-                            </option>
-                            <option data-native-key="lead-form-278">
-                              {ui.text("lead-form-279", "Rubber & tyre")}
-                            </option>
-                            <option data-native-key="lead-form-280">
-                              {ui.text("lead-form-281", "Paper & corrugated packaging")}
-                            </option>
-                            <option data-native-key="lead-form-282">
-                              {ui.text("lead-form-283", "Distillery & brewery")}
-                            </option>
-                            <option data-native-key="lead-form-284">
-                              {ui.text("lead-form-285", "Hotels, hospitals & laundries")}
-                            </option>
-                            <option data-native-key="lead-form-286">
-                              {ui.text("lead-form-287", "Agro processing (rice, spices, tea, seeds)")}
-                            </option>
-                            <option data-native-key="lead-form-288">
-                              {ui.text("lead-form-289", "Plastics & PVC")}
-                            </option>
-                          </optgroup>
-                          <optgroup label={"Other"} data-native-key="lead-form-290">
-                            <option data-native-key="lead-form-291">
-                              {ui.text("lead-form-292", "Other — write the name below")}
-                            </option>
-                          </optgroup>
-                          <optgroup
-                            label={"More plant types (Admin-enabled)"}
-                            data-native-key="lead-form-293"
-                          >
-                            <option data-native-key="lead-form-294">
-                              {ui.text("lead-form-295", "Bitumen emulsion / modified bitumen")}
-                            </option>
-                            <option data-native-key="lead-form-296">
-                              {ui.text("lead-form-297", "Ready-mix concrete / aggregate & sand drying")}
-                            </option>
-                            <option data-native-key="lead-form-298">
-                              {ui.text("lead-form-299", "Precast concrete / AAC blocks")}
-                            </option>
-                            <option data-native-key="lead-form-300">
-                              {ui.text("lead-form-301", "Cement & lime (mini kilns)")}
-                            </option>
-                            <option data-native-key="lead-form-302">
-                              {ui.text("lead-form-303", "Wire drawing & annealing")}
-                            </option>
-                            <option data-native-key="lead-form-304">
-                              {ui.text("lead-form-305", "Steel pipe & tube")}
-                            </option>
-                            <option data-native-key="lead-form-306">
-                              {ui.text("lead-form-307", "Lead / zinc / battery recycling")}
-                            </option>
-                            <option data-native-key="lead-form-308">
-                              {ui.text("lead-form-309", "Auto components")}
-                            </option>
-                            <option data-native-key="lead-form-310">
-                              {ui.text("lead-form-311", "Electroplating / anodising")}
-                            </option>
-                            <option data-native-key="lead-form-312">
-                              {ui.text("lead-form-313", "Agrochemicals & fertilisers")}
-                            </option>
-                            <option data-native-key="lead-form-314">
-                              {ui.text("lead-form-315", "Resins, adhesives & polymers")}
-                            </option>
-                            <option data-native-key="lead-form-316">
-                              {ui.text("lead-form-317", "Soap, detergent & cosmetics")}
-                            </option>
-                            <option data-native-key="lead-form-318">
-                              {ui.text("lead-form-319", "Lubricants & grease blending")}
-                            </option>
-                            <option data-native-key="lead-form-320">
-                              {ui.text("lead-form-321", "Solvent recovery / incineration")}
-                            </option>
-                            <option data-native-key="lead-form-322">
-                              {ui.text("lead-form-323", "Snacks, namkeen & noodles")}
-                            </option>
-                            <option data-native-key="lead-form-324">
-                              {ui.text("lead-form-325", "Beverages & bottling")}
-                            </option>
-                            <option data-native-key="lead-form-326">
-                              {ui.text("lead-form-327", "Sugar & jaggery")}
-                            </option>
-                            <option data-native-key="lead-form-328">
-                              {ui.text("lead-form-329", "Cashew & nut processing")}
-                            </option>
-                            <option data-native-key="lead-form-330">
-                              {ui.text("lead-form-331", "Feed mills (cattle / poultry / aqua)")}
-                            </option>
-                            <option data-native-key="lead-form-332">
-                              {ui.text("lead-form-333", "Seafood, meat & poultry processing")}
-                            </option>
-                            <option data-native-key="lead-form-334">
-                              {ui.text("lead-form-335", "Tobacco curing")}
-                            </option>
-                            <option data-native-key="lead-form-336">
-                              {ui.text("lead-form-337", "Cold storage / ice plants (absorption)")}
-                            </option>
-                            <option data-native-key="lead-form-338">
-                              {ui.text("lead-form-339", "Spinning & weaving (sizing)")}
-                            </option>
-                            <option data-native-key="lead-form-340">
-                              {ui.text("lead-form-341", "Garment laundry & finishing")}
-                            </option>
-                            <option data-native-key="lead-form-342">
-                              {ui.text("lead-form-343", "Leather tanning & finishing")}
-                            </option>
-                            <option data-native-key="lead-form-344">
-                              {ui.text("lead-form-345", "Printing & lamination")}
-                            </option>
-                            <option data-native-key="lead-form-346">
-                              {ui.text("lead-form-347", "Refractory & insulation")}
-                            </option>
-                            <option data-native-key="lead-form-348">
-                              {ui.text("lead-form-349", "Enamel, frit & glaze")}
-                            </option>
-                            <option data-native-key="lead-form-350">
-                              {ui.text("lead-form-351", "FRP & composites")}
-                            </option>
-                            <option data-native-key="lead-form-352">
-                              {ui.text("lead-form-353", "Foam, mattress & coir")}
-                            </option>
-                            <option data-native-key="lead-form-354">
-                              {ui.text("lead-form-355", "Plywood, timber & MDF")}
-                            </option>
-                            <option data-native-key="lead-form-356">
-                              {ui.text("lead-form-357", "Match, agarbatti & candles")}
-                            </option>
-                            <option data-native-key="lead-form-358">
-                              {ui.text("lead-form-359", "Crematoria")}
-                            </option>
-                            <option data-native-key="lead-form-360">
-                              {ui.text("lead-form-361", "Laboratories & R&D")}
-                            </option>
-                            <option data-native-key="lead-form-362">
-                              {ui.text("lead-form-363", "DG-set / captive power")}
-                            </option>
-                            <option data-native-key="lead-form-364">
-                              {ui.text("lead-form-365", "Captive steam / hot-water utility")}
-                            </option>
-                            <option data-native-key="lead-form-366">
-                              {ui.text("lead-form-367", "Cooling via absorption chiller")}
-                            </option>
-                          </optgroup>
+                          {ui.leadOptions("plant-types", "Select plant type", true)}
                         </select>
                       </div>
                       {ui.text("lead-form-368", "\n      ")}
@@ -1307,12 +1105,10 @@ export default function LeadFormScreen({ ui }) {
                         <select
                           className={ui.className("lead-form-434", "select")}
                           data-native-key="lead-form-434"
-                          value={ui.value("lead-form-434", "Sneha Verma")}
+                          value={ui.leadOptionValue("employees", ui.value("lead-form-434", "Sneha Verma"))}
                           onChange={(event) => ui.change("lead-form-434", event.target.value, event)}
                         >
-                          <option data-native-key="lead-form-435">
-                            {ui.text("lead-form-436", "Sneha Verma")}
-                          </option>
+                          {ui.leadOptions("employees", "Select sales engineer")}
                         </select>
                         <span className={ui.className("lead-form-437", "mk")} data-native-key="lead-form-437">
                           {ui.text("lead-form-438", "7")}
@@ -1324,7 +1120,7 @@ export default function LeadFormScreen({ ui }) {
                   {ui.text("lead-form-440", "\n\n    ")}
                   <div
                     className={ui.className("lead-form-441", "card v11box")}
-                    hidden={true}
+                    hidden={ui.hidden("lead-form-441", true)}
                     data-native-key="lead-form-441"
                   >
                     <h3
@@ -1362,36 +1158,10 @@ export default function LeadFormScreen({ ui }) {
                           className={ui.className("lead-form-453", "select")}
                           id={"v12biz"}
                           data-native-key="lead-form-453"
-                          value={ui.value("lead-form-453", "Hotel")}
+                          value={ui.leadOptionValue("retail-business-types", ui.value("lead-form-453", "Hotel"))}
                           onChange={(event) => ui.change("lead-form-453", event.target.value, event)}
                         >
-                          <option data-native-key="lead-form-454">{ui.text("lead-form-455", "Hotel")}</option>
-                          <option data-native-key="lead-form-456">
-                            {ui.text("lead-form-457", "Restaurant")}
-                          </option>
-                          <option data-native-key="lead-form-458">{ui.text("lead-form-459", "Dhaba")}</option>
-                          <option data-native-key="lead-form-460">
-                            {ui.text("lead-form-461", "Tiffin centre")}
-                          </option>
-                          <option data-native-key="lead-form-462">
-                            {ui.text("lead-form-463", "Bakery")}
-                          </option>
-                          <option data-native-key="lead-form-464">
-                            {ui.text("lead-form-465", "Sweet shop")}
-                          </option>
-                          <option data-native-key="lead-form-466">
-                            {ui.text("lead-form-467", "Hostel")}
-                          </option>
-                          <option data-native-key="lead-form-468">
-                            {ui.text("lead-form-469", "Hospital")}
-                          </option>
-                          <option data-native-key="lead-form-470">
-                            {ui.text("lead-form-471", "Industrial canteen")}
-                          </option>
-                          <option data-native-key="lead-form-472">
-                            {ui.text("lead-form-473", "Caterer")}
-                          </option>
-                          <option data-native-key="lead-form-474">{ui.text("lead-form-475", "Other")}</option>
+                          {ui.leadOptions("retail-business-types", "Select business type")}
                         </select>
                       </div>
                       <div className={ui.className("lead-form-476", "field")} data-native-key="lead-form-476">
@@ -1431,7 +1201,9 @@ export default function LeadFormScreen({ ui }) {
                         className={ui.className("lead-form-485", "v12lines")}
                         data-native-key="lead-form-485"
                       >
-                        <thead id={"v12lh2"} data-native-key="lead-form-486"></thead>
+                        <thead id={"v12lh2"} data-native-key="lead-form-486">
+                          <tr><th>Brand</th><th>Cylinder type</th><th>Quantity / month</th><th>Our price</th><th></th></tr>
+                        </thead>
                         <tbody id={"v12lb"} data-native-key="lead-form-487">
                           {ui.rows("lead-form-487", <></>)}
                         </tbody>
@@ -1464,7 +1236,7 @@ export default function LeadFormScreen({ ui }) {
                   </div>
                   <div
                     className={ui.className("lead-form-493", "card v11box")}
-                    hidden={true}
+                    hidden={ui.hidden("lead-form-493", true)}
                     data-native-key="lead-form-493"
                   >
                     <h3
@@ -1511,9 +1283,11 @@ export default function LeadFormScreen({ ui }) {
                           className={ui.className("lead-form-507", "select")}
                           id={"v12eqsel"}
                           data-native-key="lead-form-507"
-                          value={ui.value("lead-form-507", "")}
+                          value={ui.leadOptionValue("equipment-types", ui.value("lead-form-507", ""))}
                           onChange={(event) => ui.change("lead-form-507", event.target.value, event)}
-                        ></select>
+                        >
+                          {ui.leadOptions("equipment-types", "Add equipment")}
+                        </select>
                         <button
                           type={"button"}
                           className={ui.className("lead-form-508", "btn sm primary")}
@@ -1531,7 +1305,7 @@ export default function LeadFormScreen({ ui }) {
                         )}
                       </span>
                     </div>
-                    <div id={"v12eqlist"} data-native-key="lead-form-512"></div>
+                    <div id={"v12eqlist"} data-native-key="lead-form-512">{ui.thermalEquipmentRows()}</div>
                     <div
                       className={ui.className("lead-form-513", "grid3")}
                       style={{ marginTop: "14px" }}
@@ -1576,25 +1350,10 @@ export default function LeadFormScreen({ ui }) {
                           id={"v12biot"}
                           disabled={ui.disabled("lead-form-527", true)}
                           data-native-key="lead-form-527"
-                          value={ui.value("lead-form-527", "")}
+                          value={ui.leadOptionValue("biomass-types", ui.value("lead-form-527", ""))}
                           onChange={(event) => ui.change("lead-form-527", event.target.value, event)}
                         >
-                          <option data-native-key="lead-form-528">{ui.text("lead-form-529", "—")}</option>
-                          <option data-native-key="lead-form-530">
-                            {ui.text("lead-form-531", "Rice husk")}
-                          </option>
-                          <option data-native-key="lead-form-532">
-                            {ui.text("lead-form-533", "Wood chips")}
-                          </option>
-                          <option data-native-key="lead-form-534">
-                            {ui.text("lead-form-535", "Briquettes")}
-                          </option>
-                          <option data-native-key="lead-form-536">
-                            {ui.text("lead-form-537", "Pellets")}
-                          </option>
-                          <option data-native-key="lead-form-538">
-                            {ui.text("lead-form-539", "Other biomass")}
-                          </option>
+                          {ui.leadOptions("biomass-types", "Select biomass type")}
                         </select>
                       </div>
                       <div className={ui.className("lead-form-540", "field")} data-native-key="lead-form-540">
@@ -1630,96 +1389,10 @@ export default function LeadFormScreen({ ui }) {
                           className={ui.className("lead-form-555", "select")}
                           id={"v12cfuel"}
                           data-native-key="lead-form-555"
-                          value={ui.value("lead-form-555", "Furnace oil (FO)")}
+                          value={ui.leadOptionValue("fuels", ui.value("lead-form-555", "Furnace oil (FO)"))}
                           onChange={(event) => ui.change("lead-form-555", event.target.value, event)}
                         >
-                          <optgroup label={"Liquid fuels"} data-native-key="lead-form-556">
-                            <option data-native-key="lead-form-557">
-                              {ui.text("lead-form-558", "Furnace oil (FO)")}
-                            </option>
-                            <option data-native-key="lead-form-559">
-                              {ui.text("lead-form-560", "LSHS (low-sulphur heavy stock)")}
-                            </option>
-                            <option data-native-key="lead-form-561">
-                              {ui.text("lead-form-562", "Light diesel oil (LDO)")}
-                            </option>
-                            <option data-native-key="lead-form-563">
-                              {ui.text("lead-form-564", "HSD / diesel")}
-                            </option>
-                            <option data-native-key="lead-form-565">
-                              {ui.text("lead-form-566", "SKO / kerosene")}
-                            </option>
-                            <option data-native-key="lead-form-567">
-                              {ui.text("lead-form-568", "Tyre pyrolysis oil (sold as LDO)")}
-                            </option>
-                            <option data-native-key="lead-form-569">
-                              {ui.text("lead-form-570", "Plastic pyrolysis oil")}
-                            </option>
-                            <option data-native-key="lead-form-571">
-                              {ui.text("lead-form-572", "Used / waste lube oil")}
-                            </option>
-                            <option data-native-key="lead-form-573">
-                              {ui.text("lead-form-574", "Biodiesel (B100)")}
-                            </option>
-                            <option data-native-key="lead-form-575">
-                              {ui.text("lead-form-576", "Naphtha")}
-                            </option>
-                            <option data-native-key="lead-form-577">
-                              {ui.text("lead-form-578", "Spent solvent (co-fired)")}
-                            </option>
-                          </optgroup>
-                          <optgroup label={"Solid fuels"} data-native-key="lead-form-579">
-                            <option data-native-key="lead-form-580">
-                              {ui.text("lead-form-581", "Indian coal (G-grade)")}
-                            </option>
-                            <option data-native-key="lead-form-582">
-                              {ui.text("lead-form-583", "Imported coal")}
-                            </option>
-                            <option data-native-key="lead-form-584">
-                              {ui.text("lead-form-585", "Lignite")}
-                            </option>
-                            <option data-native-key="lead-form-586">
-                              {ui.text("lead-form-587", "Pet coke")}
-                            </option>
-                            <option data-native-key="lead-form-588">
-                              {ui.text("lead-form-589", "Met / foundry coke")}
-                            </option>
-                            <option data-native-key="lead-form-590">
-                              {ui.text("lead-form-591", "Firewood")}
-                            </option>
-                            <option data-native-key="lead-form-592">
-                              {ui.text("lead-form-593", "Biomass briquettes / pellets")}
-                            </option>
-                            <option data-native-key="lead-form-594">
-                              {ui.text("lead-form-595", "Rice husk")}
-                            </option>
-                            <option data-native-key="lead-form-596">
-                              {ui.text("lead-form-597", "Bagasse")}
-                            </option>
-                            <option data-native-key="lead-form-598">
-                              {ui.text("lead-form-599", "Saw dust / wood chips")}
-                            </option>
-                            <option data-native-key="lead-form-600">
-                              {ui.text("lead-form-601", "Groundnut / coconut shell")}
-                            </option>
-                            <option data-native-key="lead-form-602">
-                              {ui.text("lead-form-603", "Agro-waste (mustard husk, cotton stalk)")}
-                            </option>
-                            <option data-native-key="lead-form-604">
-                              {ui.text("lead-form-605", "Charcoal")}
-                            </option>
-                            <option data-native-key="lead-form-606">
-                              {ui.text("lead-form-607", "Cow-dung cake")}
-                            </option>
-                            <option data-native-key="lead-form-608">
-                              {ui.text("lead-form-609", "RDF / MSW pellets")}
-                            </option>
-                          </optgroup>
-                          <optgroup label={"Other"} data-native-key="lead-form-610">
-                            <option data-native-key="lead-form-611">
-                              {ui.text("lead-form-612", "Other — write the name below")}
-                            </option>
-                          </optgroup>
+                          {ui.leadOptions("fuels", "Select current fuel", true)}
                         </select>
                       </div>
                       <div className={ui.className("lead-form-613", "field")} data-native-key="lead-form-613">
@@ -1740,12 +1413,10 @@ export default function LeadFormScreen({ ui }) {
                             id={"v12cunit"}
                             style={{ width: "80px" }}
                             data-native-key="lead-form-618"
-                            value={ui.value("lead-form-618", "L")}
+                            value={ui.leadOptionValue("units", ui.value("lead-form-618", "L"))}
                             onChange={(event) => ui.change("lead-form-618", event.target.value, event)}
                           >
-                            <option data-native-key="lead-form-619">{ui.text("lead-form-620", "L")}</option>
-                            <option data-native-key="lead-form-621">{ui.text("lead-form-622", "kg")}</option>
-                            <option data-native-key="lead-form-623">{ui.text("lead-form-624", "SCM")}</option>
+                            {ui.leadOptions("units", "Select unit")}
                           </select>
                         </div>
                       </div>
@@ -1844,96 +1515,10 @@ export default function LeadFormScreen({ ui }) {
                           id={"fuelSel"}
                           data-other={"1"}
                           data-native-key="lead-form-657"
-                          value={ui.value("lead-form-657", "Furnace oil (FO)")}
+                          value={ui.leadOptionValue("fuels", ui.value("lead-form-657", "Furnace oil (FO)"))}
                           onChange={(event) => ui.change("lead-form-657", event.target.value, event)}
                         >
-                          <optgroup label={"Liquid fuels"} data-native-key="lead-form-658">
-                            <option data-native-key="lead-form-659">
-                              {ui.text("lead-form-660", "Furnace oil (FO)")}
-                            </option>
-                            <option data-native-key="lead-form-661">
-                              {ui.text("lead-form-662", "LSHS (low-sulphur heavy stock)")}
-                            </option>
-                            <option data-native-key="lead-form-663">
-                              {ui.text("lead-form-664", "Light diesel oil (LDO)")}
-                            </option>
-                            <option data-native-key="lead-form-665">
-                              {ui.text("lead-form-666", "HSD / diesel")}
-                            </option>
-                            <option data-native-key="lead-form-667">
-                              {ui.text("lead-form-668", "SKO / kerosene")}
-                            </option>
-                            <option data-native-key="lead-form-669">
-                              {ui.text("lead-form-670", "Tyre pyrolysis oil (sold as LDO)")}
-                            </option>
-                            <option data-native-key="lead-form-671">
-                              {ui.text("lead-form-672", "Plastic pyrolysis oil")}
-                            </option>
-                            <option data-native-key="lead-form-673">
-                              {ui.text("lead-form-674", "Used / waste lube oil")}
-                            </option>
-                            <option data-native-key="lead-form-675">
-                              {ui.text("lead-form-676", "Biodiesel (B100)")}
-                            </option>
-                            <option data-native-key="lead-form-677">
-                              {ui.text("lead-form-678", "Naphtha")}
-                            </option>
-                            <option data-native-key="lead-form-679">
-                              {ui.text("lead-form-680", "Spent solvent (co-fired)")}
-                            </option>
-                          </optgroup>
-                          <optgroup label={"Solid fuels"} data-native-key="lead-form-681">
-                            <option data-native-key="lead-form-682">
-                              {ui.text("lead-form-683", "Indian coal (G-grade)")}
-                            </option>
-                            <option data-native-key="lead-form-684">
-                              {ui.text("lead-form-685", "Imported coal")}
-                            </option>
-                            <option data-native-key="lead-form-686">
-                              {ui.text("lead-form-687", "Lignite")}
-                            </option>
-                            <option data-native-key="lead-form-688">
-                              {ui.text("lead-form-689", "Pet coke")}
-                            </option>
-                            <option data-native-key="lead-form-690">
-                              {ui.text("lead-form-691", "Met / foundry coke")}
-                            </option>
-                            <option data-native-key="lead-form-692">
-                              {ui.text("lead-form-693", "Firewood")}
-                            </option>
-                            <option data-native-key="lead-form-694">
-                              {ui.text("lead-form-695", "Biomass briquettes / pellets")}
-                            </option>
-                            <option data-native-key="lead-form-696">
-                              {ui.text("lead-form-697", "Rice husk")}
-                            </option>
-                            <option data-native-key="lead-form-698">
-                              {ui.text("lead-form-699", "Bagasse")}
-                            </option>
-                            <option data-native-key="lead-form-700">
-                              {ui.text("lead-form-701", "Saw dust / wood chips")}
-                            </option>
-                            <option data-native-key="lead-form-702">
-                              {ui.text("lead-form-703", "Groundnut / coconut shell")}
-                            </option>
-                            <option data-native-key="lead-form-704">
-                              {ui.text("lead-form-705", "Agro-waste (mustard husk, cotton stalk)")}
-                            </option>
-                            <option data-native-key="lead-form-706">
-                              {ui.text("lead-form-707", "Charcoal")}
-                            </option>
-                            <option data-native-key="lead-form-708">
-                              {ui.text("lead-form-709", "Cow-dung cake")}
-                            </option>
-                            <option data-native-key="lead-form-710">
-                              {ui.text("lead-form-711", "RDF / MSW pellets")}
-                            </option>
-                          </optgroup>
-                          <optgroup label={"Other"} data-native-key="lead-form-712">
-                            <option data-native-key="lead-form-713">
-                              {ui.text("lead-form-714", "Other — write the name below")}
-                            </option>
-                          </optgroup>
+                          {ui.leadOptions("fuels", "Select current fuel", true)}
                         </select>
                       </div>
                       {ui.text("lead-form-715", "\n      ")}
@@ -1997,33 +1582,10 @@ export default function LeadFormScreen({ ui }) {
                           id={"equipSel"}
                           data-other={"1"}
                           data-native-key="lead-form-737"
-                          value={ui.value("lead-form-737", "")}
+                          value={ui.leadOptionValue("equipment-types", ui.value("lead-form-737", ""))}
                           onChange={(event) => ui.change("lead-form-737", event.target.value, event)}
                         >
-                          <option data-native-key="lead-form-738">
-                            {ui.text("lead-form-739", "Select more equipment… (2 selected)")}
-                          </option>
-                          <option data-native-key="lead-form-740">
-                            {ui.text("lead-form-741", "✓ Dryer — selected")}
-                          </option>
-                          <option data-native-key="lead-form-742">
-                            {ui.text("lead-form-743", "✓ Parboiling boiler — selected")}
-                          </option>
-                          <option data-native-key="lead-form-744">
-                            {ui.text("lead-form-745", "Husk-fired boiler")}
-                          </option>
-                          <option data-native-key="lead-form-746">
-                            {ui.text("lead-form-747", "Rice mill dryer")}
-                          </option>
-                          <option data-native-key="lead-form-748">
-                            {ui.text("lead-form-749", "Spice roaster / sterilizer")}
-                          </option>
-                          <option data-native-key="lead-form-750">
-                            {ui.text("lead-form-751", "Tea dryer (fluid-bed)")}
-                          </option>
-                          <option data-native-key="lead-form-752">
-                            {ui.text("lead-form-753", "Other — write the name in the box")}
-                          </option>
+                          {ui.leadOptions("equipment-types", "Select equipment", true)}
                         </select>
                       </div>
                       {ui.text("lead-form-754", "\n      ")}
@@ -2077,52 +1639,7 @@ export default function LeadFormScreen({ ui }) {
                           id={"eqChips"}
                           data-native-key="lead-form-768"
                         >
-                          <span
-                            className={ui.className("lead-form-769", "chip on")}
-                            data-eq={"Dryer"}
-                            data-native-key="lead-form-769"
-                            onClick={(event) => ui.activate("lead-form-769", event)}
-                          >
-                            {ui.text("lead-form-770", "✓ Dryer ")}
-                            <input
-                              className={ui.className("lead-form-771", "cap")}
-                              placeholder={"capacity"}
-                              data-native-key="lead-form-771"
-                              value={ui.value("lead-form-771", "2 t/hr")}
-                              onChange={(event) => ui.change("lead-form-771", event.target.value, event)}
-                            />
-                            {ui.text("lead-form-772", " ")}
-                            <span
-                              className={ui.className("lead-form-773", "x")}
-                              title={"Remove"}
-                              data-native-key="lead-form-773"
-                            >
-                              {ui.text("lead-form-774", "✕")}
-                            </span>
-                          </span>
-                          <span
-                            className={ui.className("lead-form-775", "chip on")}
-                            data-eq={"Parboiling boiler"}
-                            data-native-key="lead-form-775"
-                            onClick={(event) => ui.activate("lead-form-775", event)}
-                          >
-                            {ui.text("lead-form-776", "✓ Parboiling boiler ")}
-                            <input
-                              className={ui.className("lead-form-777", "cap")}
-                              placeholder={"capacity"}
-                              data-native-key="lead-form-777"
-                              value={ui.value("lead-form-777", "")}
-                              onChange={(event) => ui.change("lead-form-777", event.target.value, event)}
-                            />
-                            {ui.text("lead-form-778", " ")}
-                            <span
-                              className={ui.className("lead-form-779", "x")}
-                              title={"Remove"}
-                              data-native-key="lead-form-779"
-                            >
-                              {ui.text("lead-form-780", "✕")}
-                            </span>
-                          </span>
+                          {ui.leadEquipmentChips()}
                         </div>
                       </div>
                       {ui.text("lead-form-781", "\n      ")}
@@ -2130,24 +1647,32 @@ export default function LeadFormScreen({ ui }) {
                         <label data-native-key="lead-form-783">
                           {ui.text("lead-form-784", "Daily consumption")}
                         </label>
-                        <div className={ui.className("lead-form-785", "qty")} data-native-key="lead-form-785">
+                        <div className={ui.className("lead-form-785", "qty qty-range")} data-native-key="lead-form-785">
                           <input
                             className={ui.className("lead-form-786", "input mono")}
                             data-native-key="lead-form-786"
-                            value={ui.value("lead-form-786", "1.8–2.2")}
+                            aria-label="Minimum daily consumption"
+                            placeholder="Min"
+                            value={ui.value("lead-form-786", "1.8")}
                             onChange={(event) => ui.change("lead-form-786", event.target.value, event)}
+                          />
+                          <span className="range-separator" aria-hidden="true">to</span>
+                          <input
+                            className="input mono"
+                            data-native-key="lead-daily-max-input"
+                            aria-label="Maximum daily consumption"
+                            placeholder="Max"
+                            value={ui.value("lead-form-daily-max", "")}
+                            onChange={(event) => ui.change("lead-form-daily-max", event.target.value, event)}
                           />
                           <span
                             className={ui.className("lead-form-787", "unit")}
                             data-native-key="lead-form-787"
                           >
-                            <span data-native-key="lead-form-788">{ui.text("lead-form-789", "L")}</span>
-                            <span
-                              className={ui.className("lead-form-790", "on")}
-                              data-native-key="lead-form-790"
-                            >
-                              {ui.text("lead-form-791", "KL")}
-                            </span>
+                            {ui.consumptionUnitChoices().map((unit, index) => {
+                              const key = index === 0 ? "lead-form-788" : "lead-form-790"
+                              return <span key={unit.id} data-native-key={key} className={ui.className(key, ui.consumptionUnit("daily") === unit.id ? "on" : "")} role="button" tabIndex={0} aria-pressed={ui.consumptionUnit("daily") === unit.id} onClick={() => ui.chooseConsumptionUnit("daily", unit.code)} onKeyDown={(event) => event.key === "Enter" && ui.chooseConsumptionUnit("daily", unit.code)}>{unit.code}</span>
+                            })}
                           </span>
                         </div>
                         <span className={ui.className("lead-form-792", "ok")} data-native-key="lead-form-792">
@@ -2177,13 +1702,10 @@ export default function LeadFormScreen({ ui }) {
                             className={ui.className("lead-form-802", "unit")}
                             data-native-key="lead-form-802"
                           >
-                            <span
-                              className={ui.className("lead-form-803", "on")}
-                              data-native-key="lead-form-803"
-                            >
-                              {ui.text("lead-form-804", "L")}
-                            </span>
-                            <span data-native-key="lead-form-805">{ui.text("lead-form-806", "KL")}</span>
+                            {ui.consumptionUnitChoices().map((unit, index) => {
+                              const key = index === 0 ? "lead-form-803" : "lead-form-805"
+                              return <span key={unit.id} data-native-key={key} className={ui.className(key, ui.consumptionUnit("monthly") === unit.id ? "on" : "")} role="button" tabIndex={0} aria-pressed={ui.consumptionUnit("monthly") === unit.id} onClick={() => ui.chooseConsumptionUnit("monthly", unit.code)} onKeyDown={(event) => event.key === "Enter" && ui.chooseConsumptionUnit("monthly", unit.code)}>{unit.code}</span>
+                            })}
                           </span>
                         </div>
                         <span
@@ -2206,7 +1728,7 @@ export default function LeadFormScreen({ ui }) {
                         </label>
                         <input
                           className={ui.className("lead-form-815", "input mono")}
-                          placeholder={"benchmark ₹73.30"}
+                          placeholder={ui.leadFuelBenchmark()}
                           data-native-key="lead-form-815"
                           value={ui.value("lead-form-815", "")}
                           onChange={(event) => ui.change("lead-form-815", event.target.value, event)}
@@ -2318,12 +1840,10 @@ export default function LeadFormScreen({ ui }) {
                         <select
                           className={ui.className("lead-form-850", "select")}
                           data-native-key="lead-form-850"
-                          value={ui.value("lead-form-850", "Qualified")}
+                          value={ui.leadOptionValue("lead-stages", ui.value("lead-form-850", "Qualified"))}
                           onChange={(event) => ui.change("lead-form-850", event.target.value, event)}
                         >
-                          <option data-native-key="lead-form-851">
-                            {ui.text("lead-form-852", "Qualified")}
-                          </option>
+                          {ui.leadOptions("lead-stages", "Select stage")}
                         </select>
                       </div>
                       {ui.text("lead-form-853", "\n      ")}

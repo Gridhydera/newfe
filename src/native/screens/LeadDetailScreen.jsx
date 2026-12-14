@@ -767,76 +767,26 @@ export default function LeadDetailScreen({ ui }) {
             <div className={ui.className("lead-detail-182", "content")} data-native-key="lead-detail-182">
               {ui.text("lead-detail-183", "\n  ")}
               <div className={ui.className("lead-detail-184", "stepper")} data-native-key="lead-detail-184">
-                <div
-                  className={ui.className("lead-detail-185", "step done")}
-                  title={"Move the lead to New"}
-                  data-native-key="lead-detail-185"
-                >
-                  {ui.text("lead-detail-186", "New")}
-                  <span className={ui.className("lead-detail-187", "d")} data-native-key="lead-detail-187">
-                    {ui.text("lead-detail-188", "✓")}
-                  </span>
-                </div>
-                <div
-                  className={ui.className("lead-detail-189", "step done")}
-                  title={"Move the lead to Contacted"}
-                  data-native-key="lead-detail-189"
-                >
-                  {ui.text("lead-detail-190", "Contacted")}
-                  <span className={ui.className("lead-detail-191", "d")} data-native-key="lead-detail-191">
-                    {ui.text("lead-detail-192", "✓")}
-                  </span>
-                </div>
-                <div
-                  className={ui.className("lead-detail-193", "step done")}
-                  title={"Move the lead to Qualified"}
-                  data-native-key="lead-detail-193"
-                >
-                  {ui.text("lead-detail-194", "Qualified")}
-                  <span className={ui.className("lead-detail-195", "d")} data-native-key="lead-detail-195">
-                    {ui.text("lead-detail-196", "✓")}
-                  </span>
-                </div>
-                <div
-                  className={ui.className("lead-detail-197", "step done")}
-                  title={"Move the lead to Site Survey"}
-                  data-native-key="lead-detail-197"
-                >
-                  {ui.text("lead-detail-198", "Site Survey")}
-                  <span className={ui.className("lead-detail-199", "d")} data-native-key="lead-detail-199">
-                    {ui.text("lead-detail-200", "✓")}
-                  </span>
-                </div>
-                <div
-                  className={ui.className("lead-detail-201", "step cur")}
-                  title={"Move the lead to Proposal Sent"}
-                  data-native-key="lead-detail-201"
-                >
-                  {ui.text("lead-detail-202", "Proposal Sent")}
-                  <span className={ui.className("lead-detail-203", "d")} data-native-key="lead-detail-203">
-                    {ui.text("lead-detail-204", "now")}
-                  </span>
-                </div>
-                <div
-                  className={ui.className("lead-detail-205", "step ")}
-                  title={"Move the lead to Negotiation"}
-                  data-native-key="lead-detail-205"
-                >
-                  {ui.text("lead-detail-206", "Negotiation")}
-                  <span className={ui.className("lead-detail-207", "d")} data-native-key="lead-detail-207">
-                    {ui.text("lead-detail-208", "—")}
-                  </span>
-                </div>
-                <div
-                  className={ui.className("lead-detail-209", "step ")}
-                  title={"Move the lead to Won"}
-                  data-native-key="lead-detail-209"
-                >
-                  {ui.text("lead-detail-210", "Won")}
-                  <span className={ui.className("lead-detail-211", "d")} data-native-key="lead-detail-211">
-                    {ui.text("lead-detail-212", "—")}
-                  </span>
-                </div>
+                {ui.leadStageSteps().map((stage) => (
+                  <div
+                    key={stage.id}
+                    className={`step ${stage.state}`.trim()}
+                    title={`Move the lead to ${stage.name}`}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={stage.state === "cur"}
+                    onClick={() => ui.changeLeadStage(stage.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault()
+                        ui.changeLeadStage(stage.id)
+                      }
+                    }}
+                  >
+                    {stage.name}
+                    <span className="d">{stage.marker}</span>
+                  </div>
+                ))}
               </div>
               {ui.text("lead-detail-213", "\n  ")}
               <div className={ui.className("lead-detail-214", "quick")} data-native-key="lead-detail-214">
@@ -1861,32 +1811,15 @@ export default function LeadDetailScreen({ ui }) {
                                   className={ui.className("lead-detail-556", "select")}
                                   id={"vmOutcome"}
                                   data-native-key="lead-detail-556"
-                                  value={ui.value(
+                                  value={ui.leadOptionValue("visit-outcomes", ui.value(
                                     "lead-detail-556",
-                                    "Positive — technical agreement, commercial pending",
-                                  )}
+                                    "",
+                                  ))}
                                   onChange={(event) =>
                                     ui.change("lead-detail-556", event.target.value, event)
                                   }
                                 >
-                                  <option data-native-key="lead-detail-557">
-                                    {ui.text(
-                                      "lead-detail-558",
-                                      "Positive — technical agreement, commercial pending",
-                                    )}
-                                  </option>
-                                  <option data-native-key="lead-detail-559">
-                                    {ui.text("lead-detail-560", "Positive — ready for proposal")}
-                                  </option>
-                                  <option data-native-key="lead-detail-561">
-                                    {ui.text("lead-detail-562", "Neutral — more information needed")}
-                                  </option>
-                                  <option data-native-key="lead-detail-563">
-                                    {ui.text("lead-detail-564", "Customer not available")}
-                                  </option>
-                                  <option data-native-key="lead-detail-565">
-                                    {ui.text("lead-detail-566", "Negative — not interested")}
-                                  </option>
+                                  {ui.leadOptions("visit-outcomes", "Select an outcome")}
                                 </select>
                                 {ui.text("lead-detail-567", "\n            ")}
                                 <div
@@ -1958,26 +1891,12 @@ export default function LeadDetailScreen({ ui }) {
                                   className={ui.className("lead-detail-586", "select")}
                                   id={"vmNext"}
                                   data-native-key="lead-detail-586"
-                                  value={ui.value("lead-detail-586", "")}
+                                  value={ui.leadOptionValue("next-step-types", ui.value("lead-detail-586", ""))}
                                   onChange={(event) =>
                                     ui.change("lead-detail-586", event.target.value, event)
                                   }
                                 >
-                                  <option data-native-key="lead-detail-587">
-                                    {ui.text("lead-detail-588", "Select the next step…")}
-                                  </option>
-                                  <option data-native-key="lead-detail-589">
-                                    {ui.text("lead-detail-590", "Send revised commercial with 7-year TESA")}
-                                  </option>
-                                  <option data-native-key="lead-detail-591">
-                                    {ui.text("lead-detail-592", "Send quotation")}
-                                  </option>
-                                  <option data-native-key="lead-detail-593">
-                                    {ui.text("lead-detail-594", "Schedule technical meeting")}
-                                  </option>
-                                  <option data-native-key="lead-detail-595">
-                                    {ui.text("lead-detail-596", "Arrange detailed site survey")}
-                                  </option>
+                                  {ui.leadOptions("next-step-types", "Select the next step…")}
                                   <option data-native-key="lead-detail-597">
                                     {ui.text("lead-detail-598", "Follow up on purchase order")}
                                   </option>
@@ -2362,6 +2281,7 @@ export default function LeadDetailScreen({ ui }) {
                         data-native-key="lead-detail-709"
                         value={ui.value("lead-detail-709", "2026-12-03")}
                         onChange={(event) => ui.change("lead-detail-709", event.target.value, event)}
+                        onBlur={ui.saveFollowUpDate}
                       />
                       <span
                         className={ui.className("lead-detail-710", "due")}
@@ -2392,6 +2312,7 @@ export default function LeadDetailScreen({ ui }) {
                       className={ui.className("lead-detail-716", "timeline")}
                       data-native-key="lead-detail-716"
                     >
+                      {ui.hasLiveLead ? ui.timeline() : <>
                       <div
                         className={ui.className("lead-detail-717", "tl")}
                         data-native-key="lead-detail-717"
@@ -2636,6 +2557,7 @@ export default function LeadDetailScreen({ ui }) {
                           </div>
                         </div>
                       </div>
+                      </>}
                     </div>
                     {ui.text("lead-detail-792", "\n      ")}
                   </div>

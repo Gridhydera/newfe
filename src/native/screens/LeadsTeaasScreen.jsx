@@ -944,18 +944,7 @@ export default function LeadsTeaasScreen({ ui }) {
                   value={ui.value("leads-teaas-247", "")}
                   onChange={(event) => ui.change("leads-teaas-247", event.target.value, event)}
                 >
-                  <option data-native-key="leads-teaas-248">
-                    {ui.text("leads-teaas-249", "All states")}
-                  </option>
-                  <option data-native-key="leads-teaas-250">{ui.text("leads-teaas-251", "Telangana")}</option>
-                  <option data-native-key="leads-teaas-252">
-                    {ui.text("leads-teaas-253", "Andhra Pradesh")}
-                  </option>
-                  <option data-native-key="leads-teaas-254">{ui.text("leads-teaas-255", "Karnataka")}</option>
-                  <option data-native-key="leads-teaas-256">{ui.text("leads-teaas-257", "Odisha")}</option>
-                  <option data-native-key="leads-teaas-258">
-                    {ui.text("leads-teaas-259", "Maharashtra")}
-                  </option>
+                  {ui.leadOptions("states", "All states")}
                 </select>
                 {ui.text("leads-teaas-260", "\n    ")}
                 <select
@@ -966,39 +955,7 @@ export default function LeadsTeaasScreen({ ui }) {
                   value={ui.value("leads-teaas-261", "")}
                   onChange={(event) => ui.change("leads-teaas-261", event.target.value, event)}
                 >
-                  <option data-native-key="leads-teaas-262">
-                    {ui.text("leads-teaas-263", "All sales engineers")}
-                  </option>
-                  <option data-native-key="leads-teaas-264">
-                    {ui.text("leads-teaas-265", "Sneha Verma · Telangana")}
-                  </option>
-                  <option data-native-key="leads-teaas-266">
-                    {ui.text("leads-teaas-267", "Akshay · Telangana")}
-                  </option>
-                  <option data-native-key="leads-teaas-268">
-                    {ui.text("leads-teaas-269", "Ravi Kumar · Telangana")}
-                  </option>
-                  <option data-native-key="leads-teaas-270">
-                    {ui.text("leads-teaas-271", "Anil · Telangana")}
-                  </option>
-                  <option data-native-key="leads-teaas-272">
-                    {ui.text("leads-teaas-273", "Dhiraj · Telangana")}
-                  </option>
-                  <option data-native-key="leads-teaas-274">
-                    {ui.text("leads-teaas-275", "Naveen Kumar S · Andhra Pradesh")}
-                  </option>
-                  <option data-native-key="leads-teaas-276">
-                    {ui.text("leads-teaas-277", "Ravi Teja · Karnataka")}
-                  </option>
-                  <option data-native-key="leads-teaas-278">
-                    {ui.text("leads-teaas-279", "Bijay Nayak · Odisha")}
-                  </option>
-                  <option data-native-key="leads-teaas-280">
-                    {ui.text("leads-teaas-281", "Amit Patil · Maharashtra")}
-                  </option>
-                  <option data-native-key="leads-teaas-282">
-                    {ui.text("leads-teaas-283", "Unassigned")}
-                  </option>
+                  {ui.leadOptions("employees", "All employees")}
                 </select>
                 <span className={ui.className("leads-teaas-284", "mk")} data-native-key="leads-teaas-284">
                   {ui.text("leads-teaas-285", "3")}
@@ -1012,24 +969,7 @@ export default function LeadsTeaasScreen({ ui }) {
                   value={ui.value("leads-teaas-287", "")}
                   onChange={(event) => ui.change("leads-teaas-287", event.target.value, event)}
                 >
-                  <option data-native-key="leads-teaas-288">
-                    {ui.text("leads-teaas-289", "All stages")}
-                  </option>
-                  <option data-native-key="leads-teaas-290">{ui.text("leads-teaas-291", "New")}</option>
-                  <option data-native-key="leads-teaas-292">{ui.text("leads-teaas-293", "Contacted")}</option>
-                  <option data-native-key="leads-teaas-294">{ui.text("leads-teaas-295", "Qualified")}</option>
-                  <option data-native-key="leads-teaas-296">
-                    {ui.text("leads-teaas-297", "Site Survey")}
-                  </option>
-                  <option data-native-key="leads-teaas-298">
-                    {ui.text("leads-teaas-299", "Proposal Sent")}
-                  </option>
-                  <option data-native-key="leads-teaas-300">
-                    {ui.text("leads-teaas-301", "Negotiation")}
-                  </option>
-                  <option data-native-key="leads-teaas-302">{ui.text("leads-teaas-303", "On Hold")}</option>
-                  <option data-native-key="leads-teaas-304">{ui.text("leads-teaas-305", "Won")}</option>
-                  <option data-native-key="leads-teaas-306">{ui.text("leads-teaas-307", "Lost")}</option>
+                  {ui.leadOptions("lead-stages", "All stages")}
                 </select>
                 {ui.text("leads-teaas-308", "\n    ")}
                 <select
@@ -1040,83 +980,7 @@ export default function LeadsTeaasScreen({ ui }) {
                   value={ui.value("leads-teaas-309", "")}
                   onChange={(event) => ui.change("leads-teaas-309", event.target.value, event)}
                 >
-                  <option data-native-key="leads-teaas-310">{ui.text("leads-teaas-311", "All fuels")}</option>
-                  <optgroup label={"Liquid fuels"} data-native-key="leads-teaas-312">
-                    <option data-native-key="leads-teaas-313">
-                      {ui.text("leads-teaas-314", "Furnace oil (FO)")}
-                    </option>
-                    <option data-native-key="leads-teaas-315">
-                      {ui.text("leads-teaas-316", "LSHS (low-sulphur heavy stock)")}
-                    </option>
-                    <option data-native-key="leads-teaas-317">
-                      {ui.text("leads-teaas-318", "Light diesel oil (LDO)")}
-                    </option>
-                    <option data-native-key="leads-teaas-319">
-                      {ui.text("leads-teaas-320", "HSD / diesel")}
-                    </option>
-                    <option data-native-key="leads-teaas-321">
-                      {ui.text("leads-teaas-322", "SKO / kerosene")}
-                    </option>
-                    <option data-native-key="leads-teaas-323">
-                      {ui.text("leads-teaas-324", "Tyre pyrolysis oil (sold as LDO)")}
-                    </option>
-                    <option data-native-key="leads-teaas-325">
-                      {ui.text("leads-teaas-326", "Plastic pyrolysis oil")}
-                    </option>
-                    <option data-native-key="leads-teaas-327">
-                      {ui.text("leads-teaas-328", "Used / waste lube oil")}
-                    </option>
-                    <option data-native-key="leads-teaas-329">
-                      {ui.text("leads-teaas-330", "Biodiesel (B100)")}
-                    </option>
-                    <option data-native-key="leads-teaas-331">{ui.text("leads-teaas-332", "Naphtha")}</option>
-                    <option data-native-key="leads-teaas-333">
-                      {ui.text("leads-teaas-334", "Spent solvent (co-fired)")}
-                    </option>
-                  </optgroup>
-                  <optgroup label={"Solid fuels"} data-native-key="leads-teaas-335">
-                    <option data-native-key="leads-teaas-336">
-                      {ui.text("leads-teaas-337", "Indian coal (G-grade)")}
-                    </option>
-                    <option data-native-key="leads-teaas-338">
-                      {ui.text("leads-teaas-339", "Imported coal")}
-                    </option>
-                    <option data-native-key="leads-teaas-340">{ui.text("leads-teaas-341", "Lignite")}</option>
-                    <option data-native-key="leads-teaas-342">
-                      {ui.text("leads-teaas-343", "Pet coke")}
-                    </option>
-                    <option data-native-key="leads-teaas-344">
-                      {ui.text("leads-teaas-345", "Met / foundry coke")}
-                    </option>
-                    <option data-native-key="leads-teaas-346">
-                      {ui.text("leads-teaas-347", "Firewood")}
-                    </option>
-                    <option data-native-key="leads-teaas-348">
-                      {ui.text("leads-teaas-349", "Biomass briquettes / pellets")}
-                    </option>
-                    <option data-native-key="leads-teaas-350">
-                      {ui.text("leads-teaas-351", "Rice husk")}
-                    </option>
-                    <option data-native-key="leads-teaas-352">{ui.text("leads-teaas-353", "Bagasse")}</option>
-                    <option data-native-key="leads-teaas-354">
-                      {ui.text("leads-teaas-355", "Saw dust / wood chips")}
-                    </option>
-                    <option data-native-key="leads-teaas-356">
-                      {ui.text("leads-teaas-357", "Groundnut / coconut shell")}
-                    </option>
-                    <option data-native-key="leads-teaas-358">
-                      {ui.text("leads-teaas-359", "Agro-waste (mustard husk, cotton stalk)")}
-                    </option>
-                    <option data-native-key="leads-teaas-360">
-                      {ui.text("leads-teaas-361", "Charcoal")}
-                    </option>
-                    <option data-native-key="leads-teaas-362">
-                      {ui.text("leads-teaas-363", "Cow-dung cake")}
-                    </option>
-                    <option data-native-key="leads-teaas-364">
-                      {ui.text("leads-teaas-365", "RDF / MSW pellets")}
-                    </option>
-                  </optgroup>
+                  {ui.leadOptions("fuels", "All fuels")}
                 </select>
                 {ui.text("leads-teaas-366", "\n    ")}
                 <select
@@ -1127,181 +991,7 @@ export default function LeadsTeaasScreen({ ui }) {
                   value={ui.value("leads-teaas-367", "")}
                   onChange={(event) => ui.change("leads-teaas-367", event.target.value, event)}
                 >
-                  <option data-native-key="leads-teaas-368">
-                    {ui.text("leads-teaas-369", "All plant types")}
-                  </option>
-                  <option data-native-key="leads-teaas-370">
-                    {ui.text("leads-teaas-371", "Asphalt / hot mix plants")}
-                  </option>
-                  <option data-native-key="leads-teaas-372">
-                    {ui.text("leads-teaas-373", "Hot-dip galvanizing")}
-                  </option>
-                  <option data-native-key="leads-teaas-374">
-                    {ui.text("leads-teaas-375", "Pharma & bulk drugs")}
-                  </option>
-                  <option data-native-key="leads-teaas-376">
-                    {ui.text("leads-teaas-377", "Food processing")}
-                  </option>
-                  <option data-native-key="leads-teaas-378">
-                    {ui.text("leads-teaas-379", "Bakery & biscuits")}
-                  </option>
-                  <option data-native-key="leads-teaas-380">{ui.text("leads-teaas-381", "Dairy")}</option>
-                  <option data-native-key="leads-teaas-382">
-                    {ui.text("leads-teaas-383", "Edible oil refinery / solvent extraction")}
-                  </option>
-                  <option data-native-key="leads-teaas-384">
-                    {ui.text("leads-teaas-385", "Textiles, dyeing & processing")}
-                  </option>
-                  <option data-native-key="leads-teaas-386">
-                    {ui.text("leads-teaas-387", "Chemicals, dyes & paints")}
-                  </option>
-                  <option data-native-key="leads-teaas-388">
-                    {ui.text("leads-teaas-389", "Powder coating & paint shops")}
-                  </option>
-                  <option data-native-key="leads-teaas-390">
-                    {ui.text("leads-teaas-391", "Forging & heat treatment")}
-                  </option>
-                  <option data-native-key="leads-teaas-392">{ui.text("leads-teaas-393", "Foundry")}</option>
-                  <option data-native-key="leads-teaas-394">
-                    {ui.text("leads-teaas-395", "Steel re-rolling mills")}
-                  </option>
-                  <option data-native-key="leads-teaas-396">
-                    {ui.text("leads-teaas-397", "Aluminium & non-ferrous")}
-                  </option>
-                  <option data-native-key="leads-teaas-398">
-                    {ui.text("leads-teaas-399", "Ceramics, tiles & sanitaryware")}
-                  </option>
-                  <option data-native-key="leads-teaas-400">{ui.text("leads-teaas-401", "Glass")}</option>
-                  <option data-native-key="leads-teaas-402">
-                    {ui.text("leads-teaas-403", "Rubber & tyre")}
-                  </option>
-                  <option data-native-key="leads-teaas-404">
-                    {ui.text("leads-teaas-405", "Paper & corrugated packaging")}
-                  </option>
-                  <option data-native-key="leads-teaas-406">
-                    {ui.text("leads-teaas-407", "Distillery & brewery")}
-                  </option>
-                  <option data-native-key="leads-teaas-408">
-                    {ui.text("leads-teaas-409", "Hotels, hospitals & laundries")}
-                  </option>
-                  <option data-native-key="leads-teaas-410">
-                    {ui.text("leads-teaas-411", "Agro processing (rice, spices, tea, seeds)")}
-                  </option>
-                  <option data-native-key="leads-teaas-412">
-                    {ui.text("leads-teaas-413", "Plastics & PVC")}
-                  </option>
-                  <option data-native-key="leads-teaas-414">{ui.text("leads-teaas-415", "Other")}</option>
-                  <option data-native-key="leads-teaas-416">
-                    {ui.text("leads-teaas-417", "Bitumen emulsion / modified bitumen")}
-                  </option>
-                  <option data-native-key="leads-teaas-418">
-                    {ui.text("leads-teaas-419", "Ready-mix concrete / aggregate & sand drying")}
-                  </option>
-                  <option data-native-key="leads-teaas-420">
-                    {ui.text("leads-teaas-421", "Precast concrete / AAC blocks")}
-                  </option>
-                  <option data-native-key="leads-teaas-422">
-                    {ui.text("leads-teaas-423", "Cement & lime (mini kilns)")}
-                  </option>
-                  <option data-native-key="leads-teaas-424">
-                    {ui.text("leads-teaas-425", "Wire drawing & annealing")}
-                  </option>
-                  <option data-native-key="leads-teaas-426">
-                    {ui.text("leads-teaas-427", "Steel pipe & tube")}
-                  </option>
-                  <option data-native-key="leads-teaas-428">
-                    {ui.text("leads-teaas-429", "Lead / zinc / battery recycling")}
-                  </option>
-                  <option data-native-key="leads-teaas-430">
-                    {ui.text("leads-teaas-431", "Auto components")}
-                  </option>
-                  <option data-native-key="leads-teaas-432">
-                    {ui.text("leads-teaas-433", "Electroplating / anodising")}
-                  </option>
-                  <option data-native-key="leads-teaas-434">
-                    {ui.text("leads-teaas-435", "Agrochemicals & fertilisers")}
-                  </option>
-                  <option data-native-key="leads-teaas-436">
-                    {ui.text("leads-teaas-437", "Resins, adhesives & polymers")}
-                  </option>
-                  <option data-native-key="leads-teaas-438">
-                    {ui.text("leads-teaas-439", "Soap, detergent & cosmetics")}
-                  </option>
-                  <option data-native-key="leads-teaas-440">
-                    {ui.text("leads-teaas-441", "Lubricants & grease blending")}
-                  </option>
-                  <option data-native-key="leads-teaas-442">
-                    {ui.text("leads-teaas-443", "Solvent recovery / incineration")}
-                  </option>
-                  <option data-native-key="leads-teaas-444">
-                    {ui.text("leads-teaas-445", "Snacks, namkeen & noodles")}
-                  </option>
-                  <option data-native-key="leads-teaas-446">
-                    {ui.text("leads-teaas-447", "Beverages & bottling")}
-                  </option>
-                  <option data-native-key="leads-teaas-448">
-                    {ui.text("leads-teaas-449", "Sugar & jaggery")}
-                  </option>
-                  <option data-native-key="leads-teaas-450">
-                    {ui.text("leads-teaas-451", "Cashew & nut processing")}
-                  </option>
-                  <option data-native-key="leads-teaas-452">
-                    {ui.text("leads-teaas-453", "Feed mills (cattle / poultry / aqua)")}
-                  </option>
-                  <option data-native-key="leads-teaas-454">
-                    {ui.text("leads-teaas-455", "Seafood, meat & poultry processing")}
-                  </option>
-                  <option data-native-key="leads-teaas-456">
-                    {ui.text("leads-teaas-457", "Tobacco curing")}
-                  </option>
-                  <option data-native-key="leads-teaas-458">
-                    {ui.text("leads-teaas-459", "Cold storage / ice plants (absorption)")}
-                  </option>
-                  <option data-native-key="leads-teaas-460">
-                    {ui.text("leads-teaas-461", "Spinning & weaving (sizing)")}
-                  </option>
-                  <option data-native-key="leads-teaas-462">
-                    {ui.text("leads-teaas-463", "Garment laundry & finishing")}
-                  </option>
-                  <option data-native-key="leads-teaas-464">
-                    {ui.text("leads-teaas-465", "Leather tanning & finishing")}
-                  </option>
-                  <option data-native-key="leads-teaas-466">
-                    {ui.text("leads-teaas-467", "Printing & lamination")}
-                  </option>
-                  <option data-native-key="leads-teaas-468">
-                    {ui.text("leads-teaas-469", "Refractory & insulation")}
-                  </option>
-                  <option data-native-key="leads-teaas-470">
-                    {ui.text("leads-teaas-471", "Enamel, frit & glaze")}
-                  </option>
-                  <option data-native-key="leads-teaas-472">
-                    {ui.text("leads-teaas-473", "FRP & composites")}
-                  </option>
-                  <option data-native-key="leads-teaas-474">
-                    {ui.text("leads-teaas-475", "Foam, mattress & coir")}
-                  </option>
-                  <option data-native-key="leads-teaas-476">
-                    {ui.text("leads-teaas-477", "Plywood, timber & MDF")}
-                  </option>
-                  <option data-native-key="leads-teaas-478">
-                    {ui.text("leads-teaas-479", "Match, agarbatti & candles")}
-                  </option>
-                  <option data-native-key="leads-teaas-480">
-                    {ui.text("leads-teaas-481", "Crematoria")}
-                  </option>
-                  <option data-native-key="leads-teaas-482">
-                    {ui.text("leads-teaas-483", "Laboratories & R&D")}
-                  </option>
-                  <option data-native-key="leads-teaas-484">
-                    {ui.text("leads-teaas-485", "DG-set / captive power")}
-                  </option>
-                  <option data-native-key="leads-teaas-486">
-                    {ui.text("leads-teaas-487", "Captive steam / hot-water utility")}
-                  </option>
-                  <option data-native-key="leads-teaas-488">
-                    {ui.text("leads-teaas-489", "Cooling via absorption chiller")}
-                  </option>
+                  {ui.leadOptions("plant-types", "All plant types")}
                 </select>
                 {ui.text("leads-teaas-490", "\n    ")}
                 <select

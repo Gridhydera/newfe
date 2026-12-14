@@ -1,8 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/router'
 import { useWorkspaceState } from './hooks/useWorkspaceState'
-import { canAccessModule, moduleForRoute } from '../lib/roleAccess'
-import routes from './routes.json'
 const NativeContext = createContext(null)
 const targets = {
   today: '/',
@@ -52,37 +50,14 @@ export function routeFor(target) {
 export function NativeProvider({ user, logout, children }) {
   const router = useRouter(),
     workspace = useWorkspaceState(user)
+  useEffect(() => {
+    if (router.asPath?.split('?')[0] === '/lead/new' && !router.query.leadId)
+      workspace.dispatch({ type: 'reset', screen: 'lead-form' })
+  }, [router.asPath, router.query.leadId, workspace.dispatch])
   const [toast, Toast] = useState(''),
     [dialog, Dialog] = useState(null),
     [view, View] = useState(null),
     [account, Account] = useState(false)
-  useEffect(() => {
-    const applySidebarPermissions = () => {
-      document.querySelectorAll('.side .nav a').forEach((link) => {
-        const route =
-          link.getAttribute('data-v4') ||
-          link.getAttribute('data-v4tab') ||
-          link.getAttribute('data-v101go') ||
-          link.getAttribute('data-pfopen') ||
-          link.getAttribute('data-go')
-        if (!route) return
-        const hidden = !canAccessModule(user, moduleForRoute(route), 'read')
-        link.classList.toggle('native-access-hidden', hidden)
-        link.hidden = hidden
-        if (hidden) link.setAttribute('aria-hidden', 'true')
-        else link.removeAttribute('aria-hidden')
-      })
-    }
-    applySidebarPermissions()
-    const observer = new MutationObserver(applySidebarPermissions)
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['data-v4', 'data-v4tab', 'data-v101go', 'data-pfopen', 'data-go'],
-    })
-    return () => observer.disconnect()
-  }, [user?.id, user?.roleCode, user?.modulePermissions])
   const navigate = (target) => {
     View(null)
     Dialog(null)

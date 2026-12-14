@@ -18,7 +18,7 @@ export const PERMISSION_PRESETS = {
   },
 }
 export function permissionLevel(grant) {
-  if (!grant) return 'No access'
+  if (!grant) return 'Use backend default'
   if (!grant.actions?.length) return 'No access'
   const exact = (a, b) => a.length === b.length && a.every((x) => b.includes(x))
   return (

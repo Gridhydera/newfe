@@ -163,6 +163,9 @@
 .native-outer .field .err{font-size:11px;color:var(--red);font-weight:600}
 .native-outer .field.wide{grid-column:1/-1}
 .native-outer .qty{display:grid;grid-template-columns:1fr auto;gap:6px}
+.native-outer .qty-range{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;align-items:center;gap:5px}
+.native-outer .qty-range .input{min-width:0;padding-left:8px;padding-right:8px}
+.native-outer .qty-range .range-separator{font-size:11px;color:var(--muted)}
 .native-outer .unit{display:inline-flex;border:1px solid var(--border);border-radius:9px;overflow:hidden}
 .native-outer .unit span{padding:8px 10px;font:600 12px var(--font-body);color:var(--muted);background:var(--cream)}
 .native-outer .unit span.on{background:var(--primary);color:var(--on-primary)}

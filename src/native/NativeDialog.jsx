@@ -148,7 +148,7 @@ export default function NativeDialog() {
                   const name = typeof field === 'string' ? field : field.name,
                     key = typeof field === 'string' ? field : field.key || field.name,
                     required = typeof field === 'string' ? i === 0 : typeof field.required === 'function' ? field.required(values) : !!field.required
-                  return <label key={key} htmlFor={'native-dialog-' + i}>
+                  return field.type === 'link' ? <a key={key} href={field.href} download>{name}</a> : <label key={key} htmlFor={'native-dialog-' + i}>
                     {name}
                     {required ? ' *' : ''}
                     {field.type === 'checkbox' ? (
@@ -157,6 +157,14 @@ export default function NativeDialog() {
                         type="checkbox"
                         checked={!!values[key]}
                         onChange={(e) => Values((v) => ({ ...v, [key]: e.target.checked }))}
+                      />
+                    ) : field.type === 'file' ? (
+                      <input
+                        id={'native-dialog-' + i}
+                        type="file"
+                        accept={field.accept || '.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}
+                        required={required}
+                        onChange={(e) => Values((v) => ({ ...v, [key]: e.target.files?.[0] || null }))}
                       />
                     ) : field.type === 'select' ? (
                       <select

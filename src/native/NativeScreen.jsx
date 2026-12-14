@@ -5,6 +5,9 @@ import { screenFor } from './screenRouting'
 import { useNative } from './NativeContext'
 import { useScreenUI } from './hooks/useScreenUI'
 import { useNativeRoles } from './RoleManagement'
+import { useLeadManagement } from './hooks/useLeadManagement'
+import { useProposalManagement } from './hooks/useProposalManagement'
+import { usePriorityManagement } from './hooks/usePriorityManagement'
 import NativeDialog from './NativeDialog'
 import { canAccessModule, moduleForRoute, moduleForScreen } from '../lib/roleAccess'
 const cache = new Map()
@@ -61,7 +64,12 @@ function Page({ name, support = {} }) {
       </Head>
       {support.error && (
         <div className="native-roles-error" role="alert">
-          {support.error}
+          {support.error} {support.priority && <button type="button" onClick={support.priority.refresh}>Retry</button>}
+        </div>
+      )}
+      {support.lead?.error && (
+        <div className="native-roles-error" role="alert">
+          {support.lead.error} <button type="button" onClick={support.lead.refresh}>Retry</button>
         </div>
       )}
       {metadata ? (
@@ -78,6 +86,22 @@ function RolesPage() {
   const support = useNativeRoles()
   return <Page name="settings-roles" support={support} />
 }
+function LeadPage({ name }) {
+  const { router, dispatch } = useNative()
+  const support = useLeadManagement(name, router.query.leadId)
+  useLayoutEffect(() => {
+    if (name === 'lead-form') dispatch({ type: 'reset', screen: 'lead-form' })
+  }, [name, router.query.leadId, dispatch])
+  return <Page name={name} support={{ lead: support }} />
+}
+function ProposalPage() {
+  const support = useProposalManagement('proposal')
+  return <Page name="proposal" support={{ proposalCalculation: support.calculation, proposalFuel: support.selectedFuel, proposalModel: support.model, error: support.error }} />
+}
+function PriorityPage() {
+  const priority = usePriorityManagement()
+  return <Page name="priority" support={{ priority, error: priority.error }} />
+}
 export default function NativeScreen({ target }) {
   const ctx = useNative(),
     name = screenFor(target, ctx.router.asPath, ctx.view)
@@ -93,7 +117,7 @@ export default function NativeScreen({ target }) {
   return (
     <>
       {permitted ? (
-        name === 'settings-roles' ? <RolesPage /> : <Page key={name} name={name} />
+        name === 'settings-roles' ? <RolesPage /> : name === 'proposal' ? <ProposalPage key={name} /> : name === 'priority' ? <PriorityPage key={name} /> : name === 'leads' || name === 'leads-retail' || name === 'leads-teaas' || name === 'lead-form' || name === 'lead-detail' || name === 'lead-followups' ? <LeadPage key={name + String(ctx.router.query.leadId || '')} name={name} /> : <Page key={name} name={name} />
       ) : (
         <main className="native-loading" role="alert">
           Your role does not allow access to this page. <a href="/">Go to Today</a>

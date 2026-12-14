@@ -880,12 +880,7 @@ export default function LeadsScreen({ ui }) {
                   value={ui.value("leads-247", "")}
                   onChange={(event) => ui.change("leads-247", event.target.value, event)}
                 >
-                  <option data-native-key="leads-248">{ui.text("leads-249", "All states")}</option>
-                  <option data-native-key="leads-250">{ui.text("leads-251", "Telangana")}</option>
-                  <option data-native-key="leads-252">{ui.text("leads-253", "Andhra Pradesh")}</option>
-                  <option data-native-key="leads-254">{ui.text("leads-255", "Karnataka")}</option>
-                  <option data-native-key="leads-256">{ui.text("leads-257", "Odisha")}</option>
-                  <option data-native-key="leads-258">{ui.text("leads-259", "Maharashtra")}</option>
+                  {ui.leadOptions("states", "All states")}
                 </select>
                 {ui.text("leads-260", "\n    ")}
                 <select
@@ -896,25 +891,7 @@ export default function LeadsScreen({ ui }) {
                   value={ui.value("leads-261", "")}
                   onChange={(event) => ui.change("leads-261", event.target.value, event)}
                 >
-                  <option data-native-key="leads-262">{ui.text("leads-263", "All sales engineers")}</option>
-                  <option data-native-key="leads-264">
-                    {ui.text("leads-265", "Sneha Verma · Telangana")}
-                  </option>
-                  <option data-native-key="leads-266">{ui.text("leads-267", "Akshay · Telangana")}</option>
-                  <option data-native-key="leads-268">
-                    {ui.text("leads-269", "Ravi Kumar · Telangana")}
-                  </option>
-                  <option data-native-key="leads-270">{ui.text("leads-271", "Anil · Telangana")}</option>
-                  <option data-native-key="leads-272">{ui.text("leads-273", "Dhiraj · Telangana")}</option>
-                  <option data-native-key="leads-274">
-                    {ui.text("leads-275", "Naveen Kumar S · Andhra Pradesh")}
-                  </option>
-                  <option data-native-key="leads-276">{ui.text("leads-277", "Ravi Teja · Karnataka")}</option>
-                  <option data-native-key="leads-278">{ui.text("leads-279", "Bijay Nayak · Odisha")}</option>
-                  <option data-native-key="leads-280">
-                    {ui.text("leads-281", "Amit Patil · Maharashtra")}
-                  </option>
-                  <option data-native-key="leads-282">{ui.text("leads-283", "Unassigned")}</option>
+                  {ui.leadOptions("employees", "All employees")}
                 </select>
                 <span className={ui.className("leads-284", "mk")} data-native-key="leads-284">
                   {ui.text("leads-285", "3")}
@@ -928,16 +905,7 @@ export default function LeadsScreen({ ui }) {
                   value={ui.value("leads-287", "")}
                   onChange={(event) => ui.change("leads-287", event.target.value, event)}
                 >
-                  <option data-native-key="leads-288">{ui.text("leads-289", "All stages")}</option>
-                  <option data-native-key="leads-290">{ui.text("leads-291", "New")}</option>
-                  <option data-native-key="leads-292">{ui.text("leads-293", "Contacted")}</option>
-                  <option data-native-key="leads-294">{ui.text("leads-295", "Qualified")}</option>
-                  <option data-native-key="leads-296">{ui.text("leads-297", "Site Survey")}</option>
-                  <option data-native-key="leads-298">{ui.text("leads-299", "Proposal Sent")}</option>
-                  <option data-native-key="leads-300">{ui.text("leads-301", "Negotiation")}</option>
-                  <option data-native-key="leads-302">{ui.text("leads-303", "On Hold")}</option>
-                  <option data-native-key="leads-304">{ui.text("leads-305", "Won")}</option>
-                  <option data-native-key="leads-306">{ui.text("leads-307", "Lost")}</option>
+                  {ui.leadOptions("lead-stages", "All stages")}
                 </select>
                 {ui.text("leads-308", "\n    ")}
                 <select
@@ -948,59 +916,7 @@ export default function LeadsScreen({ ui }) {
                   value={ui.value("leads-309", "")}
                   onChange={(event) => ui.change("leads-309", event.target.value, event)}
                 >
-                  <option data-native-key="leads-310">{ui.text("leads-311", "All fuels")}</option>
-                  <optgroup label={"Liquid fuels"} data-native-key="leads-312">
-                    <option data-native-key="leads-313">{ui.text("leads-314", "Furnace oil (FO)")}</option>
-                    <option data-native-key="leads-315">
-                      {ui.text("leads-316", "LSHS (low-sulphur heavy stock)")}
-                    </option>
-                    <option data-native-key="leads-317">
-                      {ui.text("leads-318", "Light diesel oil (LDO)")}
-                    </option>
-                    <option data-native-key="leads-319">{ui.text("leads-320", "HSD / diesel")}</option>
-                    <option data-native-key="leads-321">{ui.text("leads-322", "SKO / kerosene")}</option>
-                    <option data-native-key="leads-323">
-                      {ui.text("leads-324", "Tyre pyrolysis oil (sold as LDO)")}
-                    </option>
-                    <option data-native-key="leads-325">
-                      {ui.text("leads-326", "Plastic pyrolysis oil")}
-                    </option>
-                    <option data-native-key="leads-327">
-                      {ui.text("leads-328", "Used / waste lube oil")}
-                    </option>
-                    <option data-native-key="leads-329">{ui.text("leads-330", "Biodiesel (B100)")}</option>
-                    <option data-native-key="leads-331">{ui.text("leads-332", "Naphtha")}</option>
-                    <option data-native-key="leads-333">
-                      {ui.text("leads-334", "Spent solvent (co-fired)")}
-                    </option>
-                  </optgroup>
-                  <optgroup label={"Solid fuels"} data-native-key="leads-335">
-                    <option data-native-key="leads-336">
-                      {ui.text("leads-337", "Indian coal (G-grade)")}
-                    </option>
-                    <option data-native-key="leads-338">{ui.text("leads-339", "Imported coal")}</option>
-                    <option data-native-key="leads-340">{ui.text("leads-341", "Lignite")}</option>
-                    <option data-native-key="leads-342">{ui.text("leads-343", "Pet coke")}</option>
-                    <option data-native-key="leads-344">{ui.text("leads-345", "Met / foundry coke")}</option>
-                    <option data-native-key="leads-346">{ui.text("leads-347", "Firewood")}</option>
-                    <option data-native-key="leads-348">
-                      {ui.text("leads-349", "Biomass briquettes / pellets")}
-                    </option>
-                    <option data-native-key="leads-350">{ui.text("leads-351", "Rice husk")}</option>
-                    <option data-native-key="leads-352">{ui.text("leads-353", "Bagasse")}</option>
-                    <option data-native-key="leads-354">
-                      {ui.text("leads-355", "Saw dust / wood chips")}
-                    </option>
-                    <option data-native-key="leads-356">
-                      {ui.text("leads-357", "Groundnut / coconut shell")}
-                    </option>
-                    <option data-native-key="leads-358">
-                      {ui.text("leads-359", "Agro-waste (mustard husk, cotton stalk)")}
-                    </option>
-                    <option data-native-key="leads-360">{ui.text("leads-361", "Charcoal")}</option>
-                    <option data-native-key="leads-362">{ui.text("leads-363", "Cow-dung cake")}</option>
-                    <option data-native-key="leads-364">{ui.text("leads-365", "RDF / MSW pellets")}</option>
-                  </optgroup>
+                  {ui.leadOptions("fuels", "All fuels")}
                 </select>
                 {ui.text("leads-366", "\n    ")}
                 <select
@@ -1011,141 +927,7 @@ export default function LeadsScreen({ ui }) {
                   value={ui.value("leads-367", "")}
                   onChange={(event) => ui.change("leads-367", event.target.value, event)}
                 >
-                  <option data-native-key="leads-368">{ui.text("leads-369", "All plant types")}</option>
-                  <option data-native-key="leads-370">
-                    {ui.text("leads-371", "Asphalt / hot mix plants")}
-                  </option>
-                  <option data-native-key="leads-372">{ui.text("leads-373", "Hot-dip galvanizing")}</option>
-                  <option data-native-key="leads-374">{ui.text("leads-375", "Pharma & bulk drugs")}</option>
-                  <option data-native-key="leads-376">{ui.text("leads-377", "Food processing")}</option>
-                  <option data-native-key="leads-378">{ui.text("leads-379", "Bakery & biscuits")}</option>
-                  <option data-native-key="leads-380">{ui.text("leads-381", "Dairy")}</option>
-                  <option data-native-key="leads-382">
-                    {ui.text("leads-383", "Edible oil refinery / solvent extraction")}
-                  </option>
-                  <option data-native-key="leads-384">
-                    {ui.text("leads-385", "Textiles, dyeing & processing")}
-                  </option>
-                  <option data-native-key="leads-386">
-                    {ui.text("leads-387", "Chemicals, dyes & paints")}
-                  </option>
-                  <option data-native-key="leads-388">
-                    {ui.text("leads-389", "Powder coating & paint shops")}
-                  </option>
-                  <option data-native-key="leads-390">
-                    {ui.text("leads-391", "Forging & heat treatment")}
-                  </option>
-                  <option data-native-key="leads-392">{ui.text("leads-393", "Foundry")}</option>
-                  <option data-native-key="leads-394">
-                    {ui.text("leads-395", "Steel re-rolling mills")}
-                  </option>
-                  <option data-native-key="leads-396">
-                    {ui.text("leads-397", "Aluminium & non-ferrous")}
-                  </option>
-                  <option data-native-key="leads-398">
-                    {ui.text("leads-399", "Ceramics, tiles & sanitaryware")}
-                  </option>
-                  <option data-native-key="leads-400">{ui.text("leads-401", "Glass")}</option>
-                  <option data-native-key="leads-402">{ui.text("leads-403", "Rubber & tyre")}</option>
-                  <option data-native-key="leads-404">
-                    {ui.text("leads-405", "Paper & corrugated packaging")}
-                  </option>
-                  <option data-native-key="leads-406">{ui.text("leads-407", "Distillery & brewery")}</option>
-                  <option data-native-key="leads-408">
-                    {ui.text("leads-409", "Hotels, hospitals & laundries")}
-                  </option>
-                  <option data-native-key="leads-410">
-                    {ui.text("leads-411", "Agro processing (rice, spices, tea, seeds)")}
-                  </option>
-                  <option data-native-key="leads-412">{ui.text("leads-413", "Plastics & PVC")}</option>
-                  <option data-native-key="leads-414">{ui.text("leads-415", "Other")}</option>
-                  <option data-native-key="leads-416">
-                    {ui.text("leads-417", "Bitumen emulsion / modified bitumen")}
-                  </option>
-                  <option data-native-key="leads-418">
-                    {ui.text("leads-419", "Ready-mix concrete / aggregate & sand drying")}
-                  </option>
-                  <option data-native-key="leads-420">
-                    {ui.text("leads-421", "Precast concrete / AAC blocks")}
-                  </option>
-                  <option data-native-key="leads-422">
-                    {ui.text("leads-423", "Cement & lime (mini kilns)")}
-                  </option>
-                  <option data-native-key="leads-424">
-                    {ui.text("leads-425", "Wire drawing & annealing")}
-                  </option>
-                  <option data-native-key="leads-426">{ui.text("leads-427", "Steel pipe & tube")}</option>
-                  <option data-native-key="leads-428">
-                    {ui.text("leads-429", "Lead / zinc / battery recycling")}
-                  </option>
-                  <option data-native-key="leads-430">{ui.text("leads-431", "Auto components")}</option>
-                  <option data-native-key="leads-432">
-                    {ui.text("leads-433", "Electroplating / anodising")}
-                  </option>
-                  <option data-native-key="leads-434">
-                    {ui.text("leads-435", "Agrochemicals & fertilisers")}
-                  </option>
-                  <option data-native-key="leads-436">
-                    {ui.text("leads-437", "Resins, adhesives & polymers")}
-                  </option>
-                  <option data-native-key="leads-438">
-                    {ui.text("leads-439", "Soap, detergent & cosmetics")}
-                  </option>
-                  <option data-native-key="leads-440">
-                    {ui.text("leads-441", "Lubricants & grease blending")}
-                  </option>
-                  <option data-native-key="leads-442">
-                    {ui.text("leads-443", "Solvent recovery / incineration")}
-                  </option>
-                  <option data-native-key="leads-444">
-                    {ui.text("leads-445", "Snacks, namkeen & noodles")}
-                  </option>
-                  <option data-native-key="leads-446">{ui.text("leads-447", "Beverages & bottling")}</option>
-                  <option data-native-key="leads-448">{ui.text("leads-449", "Sugar & jaggery")}</option>
-                  <option data-native-key="leads-450">
-                    {ui.text("leads-451", "Cashew & nut processing")}
-                  </option>
-                  <option data-native-key="leads-452">
-                    {ui.text("leads-453", "Feed mills (cattle / poultry / aqua)")}
-                  </option>
-                  <option data-native-key="leads-454">
-                    {ui.text("leads-455", "Seafood, meat & poultry processing")}
-                  </option>
-                  <option data-native-key="leads-456">{ui.text("leads-457", "Tobacco curing")}</option>
-                  <option data-native-key="leads-458">
-                    {ui.text("leads-459", "Cold storage / ice plants (absorption)")}
-                  </option>
-                  <option data-native-key="leads-460">
-                    {ui.text("leads-461", "Spinning & weaving (sizing)")}
-                  </option>
-                  <option data-native-key="leads-462">
-                    {ui.text("leads-463", "Garment laundry & finishing")}
-                  </option>
-                  <option data-native-key="leads-464">
-                    {ui.text("leads-465", "Leather tanning & finishing")}
-                  </option>
-                  <option data-native-key="leads-466">{ui.text("leads-467", "Printing & lamination")}</option>
-                  <option data-native-key="leads-468">
-                    {ui.text("leads-469", "Refractory & insulation")}
-                  </option>
-                  <option data-native-key="leads-470">{ui.text("leads-471", "Enamel, frit & glaze")}</option>
-                  <option data-native-key="leads-472">{ui.text("leads-473", "FRP & composites")}</option>
-                  <option data-native-key="leads-474">{ui.text("leads-475", "Foam, mattress & coir")}</option>
-                  <option data-native-key="leads-476">{ui.text("leads-477", "Plywood, timber & MDF")}</option>
-                  <option data-native-key="leads-478">
-                    {ui.text("leads-479", "Match, agarbatti & candles")}
-                  </option>
-                  <option data-native-key="leads-480">{ui.text("leads-481", "Crematoria")}</option>
-                  <option data-native-key="leads-482">{ui.text("leads-483", "Laboratories & R&D")}</option>
-                  <option data-native-key="leads-484">
-                    {ui.text("leads-485", "DG-set / captive power")}
-                  </option>
-                  <option data-native-key="leads-486">
-                    {ui.text("leads-487", "Captive steam / hot-water utility")}
-                  </option>
-                  <option data-native-key="leads-488">
-                    {ui.text("leads-489", "Cooling via absorption chiller")}
-                  </option>
+                  {ui.leadOptions("plant-types", "All plant types")}
                 </select>
                 {ui.text("leads-490", "\n    ")}
                 <select

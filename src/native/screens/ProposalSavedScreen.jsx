@@ -1575,7 +1575,7 @@ export default function ProposalSavedScreen({ ui }) {
                         <input
                           type={"text"}
                           id={"area"}
-                          placeholder={"25 m × 6 m"}
+                          placeholder={"—"}
                           data-native-key="proposal-saved-572"
                           value={ui.value("proposal-saved-572", "")}
                           onChange={(event) => ui.change("proposal-saved-572", event.target.value, event)}
@@ -1642,7 +1642,7 @@ export default function ProposalSavedScreen({ ui }) {
                         >
                           {ui.text(
                             "proposal-saved-591",
-                            "From the consumption entered: 476 kg/hr of LPG over 10 hours a day. Cylinders capped at 18 to stay under 8,000 kg connected storage (no explosives licence).",
+                            "From the consumption entered: — of LPG over 10 hours a day. Cylinders capped at 18 to stay under 8,000 kg connected storage (no explosives licence).",
                           )}
                         </span>
                         <button
@@ -1685,7 +1685,7 @@ export default function ProposalSavedScreen({ ui }) {
                           data-native-key="proposal-saved-602"
                         >
                           <b data-native-key="proposal-saved-603">
-                            {ui.text("proposal-saved-604", "476 kg/hr")}
+                            {ui.text("proposal-saved-604", "—")}
                           </b>
                           <span data-native-key="proposal-saved-605">
                             {ui.text("proposal-saved-606", "LPG draw")}
@@ -1734,7 +1734,7 @@ export default function ProposalSavedScreen({ ui }) {
                           data-native-key="proposal-saved-627"
                         >
                           <b data-native-key="proposal-saved-628">
-                            {ui.text("proposal-saved-629", "25 m × 6 m")}
+                            {ui.text("proposal-saved-629", "—")}
                           </b>
                           <span data-native-key="proposal-saved-630">
                             {ui.text("proposal-saved-631", "area to be provided · 150 sqm")}
@@ -3353,7 +3353,7 @@ export default function ProposalSavedScreen({ ui }) {
                         data-native-key="proposal-saved-994"
                       >
                         <b data-native-key="proposal-saved-995">
-                          {ui.text("proposal-saved-996", "₹42.56 L")}
+                          {ui.text("proposal-saved-996", "—")}
                         </b>
                         <span data-native-key="proposal-saved-997">
                           {ui.text("proposal-saved-998", "saved a month, 19-month average")}
@@ -3364,10 +3364,10 @@ export default function ProposalSavedScreen({ ui }) {
                         data-native-key="proposal-saved-999"
                       >
                         <b data-native-key="proposal-saved-1000">
-                          {ui.text("proposal-saved-1001", "₹8.09 Cr")}
+                          {ui.text("proposal-saved-1001", "—")}
                         </b>
                         <span data-native-key="proposal-saved-1002">
-                          {ui.text("proposal-saved-1003", "saved over 19 months")}
+                          {ui.text("proposal-saved-1003", "saved across the historical price records")}
                         </span>
                       </div>
                       <div
@@ -3375,7 +3375,7 @@ export default function ProposalSavedScreen({ ui }) {
                         data-native-key="proposal-saved-1004"
                       >
                         <b data-native-key="proposal-saved-1005">
-                          {ui.text("proposal-saved-1006", "₹5.11 Cr")}
+                          {ui.text("proposal-saved-1006", "—")}
                         </b>
                         <span data-native-key="proposal-saved-1007">
                           {ui.text("proposal-saved-1008", "saved a year, annualised")}
@@ -3386,7 +3386,7 @@ export default function ProposalSavedScreen({ ui }) {
                         data-native-key="proposal-saved-1009"
                       >
                         <b data-native-key="proposal-saved-1010">
-                          {ui.text("proposal-saved-1011", "1,635 t")}
+                          {ui.text("proposal-saved-1011", "—")}
                         </b>
                         <span data-native-key="proposal-saved-1012">
                           {ui.text("proposal-saved-1013", "CO₂ avoided a year (−24.2%)")}
@@ -3397,10 +3397,10 @@ export default function ProposalSavedScreen({ ui }) {
                         data-native-key="proposal-saved-1014"
                       >
                         <b data-native-key="proposal-saved-1015">
-                          {ui.text("proposal-saved-1016", "₹0.19 Cr")}
+                          {ui.text("proposal-saved-1016", "—")}
                         </b>
                         <span data-native-key="proposal-saved-1017">
-                          {ui.text("proposal-saved-1018", "vs furnace oil over 19 months (Annexure II)")}
+                          {ui.text("proposal-saved-1018", "vs furnace oil (Annexure II)")}
                         </span>
                       </div>
                       <div
@@ -3408,7 +3408,7 @@ export default function ProposalSavedScreen({ ui }) {
                         data-native-key="proposal-saved-1019"
                       >
                         <b data-native-key="proposal-saved-1020">
-                          {ui.text("proposal-saved-1021", "₹89.85 L")}
+                          {ui.text("proposal-saved-1021", "—")}
                         </b>
                         <span data-native-key="proposal-saved-1022">
                           {ui.text("proposal-saved-1023", "funded by Clear Energy (zero capex)")}
@@ -3419,7 +3419,7 @@ export default function ProposalSavedScreen({ ui }) {
                         data-native-key="proposal-saved-1024"
                       >
                         <b data-native-key="proposal-saved-1025">
-                          {ui.text("proposal-saved-1026", "476 kg/hr")}
+                          {ui.text("proposal-saved-1026", "—")}
                         </b>
                         <span data-native-key="proposal-saved-1027">
                           {ui.text("proposal-saved-1028", "LPG draw vs 750 kg/hr of vaporisers")}
@@ -3429,7 +3429,7 @@ export default function ProposalSavedScreen({ ui }) {
                         className={ui.className("proposal-saved-1029", "kpi")}
                         data-native-key="proposal-saved-1029"
                       >
-                        <b data-native-key="proposal-saved-1030">{ui.text("proposal-saved-1031", "9 × 2")}</b>
+                        <b data-native-key="proposal-saved-1030">{ui.text("proposal-saved-1031", "—")}</b>
                         <span data-native-key="proposal-saved-1032">
                           {ui.text(
                             "proposal-saved-1033",
@@ -3442,7 +3442,7 @@ export default function ProposalSavedScreen({ ui }) {
                         data-native-key="proposal-saved-1034"
                       >
                         <b data-native-key="proposal-saved-1035">
-                          {ui.text("proposal-saved-1036", "25 m × 6 m")}
+                          {ui.text("proposal-saved-1036", "—")}
                         </b>
                         <span data-native-key="proposal-saved-1037">
                           {ui.text("proposal-saved-1038", "area to be provided at site")}
@@ -3458,7 +3458,7 @@ export default function ProposalSavedScreen({ ui }) {
                       <svg
                         viewBox={"0 0 320 84"}
                         role={"img"}
-                        aria-label={"Monthly saving, March 2025 to September 2026"}
+                        aria-label={"Monthly savings across available historical price periods"}
                         data-native-key="proposal-saved-1041"
                         onClick={(event) => ui.activate("proposal-saved-1041", event)}
                       >
@@ -3471,177 +3471,14 @@ export default function ProposalSavedScreen({ ui }) {
                           strokeWidth={"1"}
                           data-native-key="proposal-saved-1042"
                         ></line>
-                        <rect
-                          x={"1.5"}
-                          y={"38.2"}
-                          width={"13.8"}
-                          height={"5.2"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1043"
-                        ></rect>
-                        <rect
-                          x={"18.3"}
-                          y={"39.3"}
-                          width={"13.8"}
-                          height={"4.1"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1044"
-                        ></rect>
-                        <rect
-                          x={"35.2"}
-                          y={"40.0"}
-                          width={"13.8"}
-                          height={"3.4"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1045"
-                        ></rect>
-                        <rect
-                          x={"52.0"}
-                          y={"39.7"}
-                          width={"13.8"}
-                          height={"3.7"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1046"
-                        ></rect>
-                        <rect
-                          x={"68.9"}
-                          y={"36.9"}
-                          width={"13.8"}
-                          height={"6.5"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1047"
-                        ></rect>
-                        <rect
-                          x={"85.7"}
-                          y={"36.5"}
-                          width={"13.8"}
-                          height={"6.9"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1048"
-                        ></rect>
-                        <rect
-                          x={"102.6"}
-                          y={"37.2"}
-                          width={"13.8"}
-                          height={"6.2"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1049"
-                        ></rect>
-                        <rect
-                          x={"119.4"}
-                          y={"36.0"}
-                          width={"13.8"}
-                          height={"7.4"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1050"
-                        ></rect>
-                        <rect
-                          x={"136.2"}
-                          y={"35.8"}
-                          width={"13.8"}
-                          height={"7.6"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1051"
-                        ></rect>
-                        <rect
-                          x={"153.1"}
-                          y={"36.2"}
-                          width={"13.8"}
-                          height={"7.2"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1052"
-                        ></rect>
-                        <rect
-                          x={"169.9"}
-                          y={"39.5"}
-                          width={"13.8"}
-                          height={"3.9"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1053"
-                        ></rect>
-                        <rect
-                          x={"186.8"}
-                          y={"39.0"}
-                          width={"13.8"}
-                          height={"4.4"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1054"
-                        ></rect>
-                        <rect
-                          x={"203.6"}
-                          y={"33.0"}
-                          width={"13.8"}
-                          height={"10.4"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1055"
-                        ></rect>
-                        <rect
-                          x={"220.4"}
-                          y={"4.0"}
-                          width={"13.8"}
-                          height={"39.4"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1056"
-                        ></rect>
-                        <rect
-                          x={"237.3"}
-                          y={"32.6"}
-                          width={"13.8"}
-                          height={"10.8"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1057"
-                        ></rect>
-                        <rect
-                          x={"254.1"}
-                          y={"37.3"}
-                          width={"13.8"}
-                          height={"6.1"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1058"
-                        ></rect>
-                        <rect
-                          x={"271.0"}
-                          y={"43.4"}
-                          width={"13.8"}
-                          height={"1.0"}
-                          rx={"1.5"}
-                          fill={"var(--red)"}
-                          data-native-key="proposal-saved-1059"
-                        ></rect>
-                        <rect
-                          x={"287.8"}
-                          y={"31.9"}
-                          width={"13.8"}
-                          height={"11.5"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1060"
-                        ></rect>
-                        <rect
-                          x={"304.7"}
-                          y={"31.3"}
-                          width={"13.8"}
-                          height={"12.1"}
-                          rx={"1.5"}
-                          fill={"var(--accent)"}
-                          data-native-key="proposal-saved-1061"
-                        ></rect>
+                        {ui.proposalRows().map((row, index, rows) => {
+  const amount = Number(row.saveMonth || 0)
+  const limit = Math.max(1, ...rows.map((entry) => Math.abs(Number(entry.saveMonth || 0))))
+  const slot = 320 / Math.max(rows.length, 1)
+  const width = Math.max(2, Math.min(13.8, slot - 3))
+  const height = Math.max(1, Math.abs(amount) / limit * 39.4)
+  return <rect key={row.month || index} x={index * slot + (slot - width) / 2} y={amount >= 0 ? 43.4 - height : 43.4} width={width} height={height} rx={1.5} fill={amount >= 0 ? "var(--accent)" : "var(--red)"} data-native-key={"proposal-bar-" + index}></rect>
+})}
                         <text
                           x={"0"}
                           y={"82"}
@@ -3649,7 +3486,7 @@ export default function ProposalSavedScreen({ ui }) {
                           fill={"var(--faint)"}
                           data-native-key="proposal-saved-1062"
                         >
-                          {ui.text("proposal-saved-1063", "Mar-25")}
+                          {ui.text("proposal-saved-1063", "—")}
                         </text>
                         <text
                           x={"320"}
@@ -3659,11 +3496,11 @@ export default function ProposalSavedScreen({ ui }) {
                           textAnchor={"end"}
                           data-native-key="proposal-saved-1064"
                         >
-                          {ui.text("proposal-saved-1065", "Sep-26")}
+                          {ui.text("proposal-saved-1065", "—")}
                         </text>
                       </svg>
                       <p data-native-key="proposal-saved-1066">
-                        {ui.text("proposal-saved-1067", "Monthly saving with LPG; red = LPG dearer (Jul-26)")}
+                        {ui.text("proposal-saved-1067", "Monthly savings across the available historical price periods.")}
                       </p>
                     </div>
                     {ui.text("proposal-saved-1068", "\n              ")}
@@ -5833,7 +5670,7 @@ export default function ProposalSavedScreen({ ui }) {
               >
                 {ui.text(
                   "proposal-saved-1459",
-                  "Built-in prices (Mar-25 to Sep-26). Save after editing to keep your changes.",
+                  "DEMO-PRICE sample data copied from the original HTML. Confirm the current effective prices before relying on an estimate.",
                 )}
               </p>
               {ui.text("proposal-saved-1460", "\n        ")}
