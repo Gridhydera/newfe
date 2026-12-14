@@ -1028,19 +1028,21 @@ export default function LeadsRetailScreen({ ui }) {
               >
                 {ui.text("leads-retail-505", "\n    ")}
                 <span
-                  className={ui.className("leads-retail-506", "chip")}
+                  className={ui.className("leads-retail-506", `chip${ui.leadScopeActive("mine") ? " on" : ""}`)}
                   id={"ldMineChip"}
                   style={{ cursor: "pointer" }}
                   data-native-key="leads-retail-506"
+                  onClick={(event) => { event.preventDefault(); ui.toggleLeadScope("mine") }}
                 >
                   {ui.text("leads-retail-507", "My leads")}
                 </span>
                 {ui.text("leads-retail-508", "\n    ")}
                 <span
-                  className={ui.className("leads-retail-509", "chip")}
+                  className={ui.className("leads-retail-509", `chip${ui.leadScopeActive("due") ? " on" : ""}`)}
                   id={"ldDueChip"}
                   style={{ cursor: "pointer" }}
                   data-native-key="leads-retail-509"
+                  onClick={(event) => { event.preventDefault(); ui.toggleLeadScope("due") }}
                 >
                   {ui.text("leads-retail-510", "Follow-ups due ")}
                   <span
@@ -1052,10 +1054,11 @@ export default function LeadsRetailScreen({ ui }) {
                 </span>
                 {ui.text("leads-retail-513", "\n    ")}
                 <span
-                  className={ui.className("leads-retail-514", "chip")}
+                  className={ui.className("leads-retail-514", `chip${ui.leadScopeActive("open") ? " on" : ""}`)}
                   id={"ldOpenChip"}
                   style={{ cursor: "pointer" }}
                   data-native-key="leads-retail-514"
+                  onClick={(event) => { event.preventDefault(); ui.toggleLeadScope("open") }}
                 >
                   {ui.text("leads-retail-515", "Open only")}
                 </span>

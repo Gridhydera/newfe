@@ -1020,19 +1020,21 @@ export default function LeadsTeaasScreen({ ui }) {
               >
                 {ui.text("leads-teaas-505", "\n    ")}
                 <span
-                  className={ui.className("leads-teaas-506", "chip")}
+                  className={ui.className("leads-teaas-506", `chip${ui.leadScopeActive("mine") ? " on" : ""}`)}
                   id={"ldMineChip"}
                   style={{ cursor: "pointer" }}
                   data-native-key="leads-teaas-506"
+                  onClick={(event) => { event.preventDefault(); ui.toggleLeadScope("mine") }}
                 >
                   {ui.text("leads-teaas-507", "My leads")}
                 </span>
                 {ui.text("leads-teaas-508", "\n    ")}
                 <span
-                  className={ui.className("leads-teaas-509", "chip")}
+                  className={ui.className("leads-teaas-509", `chip${ui.leadScopeActive("due") ? " on" : ""}`)}
                   id={"ldDueChip"}
                   style={{ cursor: "pointer" }}
                   data-native-key="leads-teaas-509"
+                  onClick={(event) => { event.preventDefault(); ui.toggleLeadScope("due") }}
                 >
                   {ui.text("leads-teaas-510", "Follow-ups due ")}
                   <span className={ui.className("leads-teaas-511", "cnt")} data-native-key="leads-teaas-511">
@@ -1041,10 +1043,11 @@ export default function LeadsTeaasScreen({ ui }) {
                 </span>
                 {ui.text("leads-teaas-513", "\n    ")}
                 <span
-                  className={ui.className("leads-teaas-514", "chip")}
+                  className={ui.className("leads-teaas-514", `chip${ui.leadScopeActive("open") ? " on" : ""}`)}
                   id={"ldOpenChip"}
                   style={{ cursor: "pointer" }}
                   data-native-key="leads-teaas-514"
+                  onClick={(event) => { event.preventDefault(); ui.toggleLeadScope("open") }}
                 >
                   {ui.text("leads-teaas-515", "Open only")}
                 </span>

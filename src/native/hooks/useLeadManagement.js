@@ -9,14 +9,17 @@ export function useLeadManagement(screen, leadId) {
   const [options, setOptions] = useState(null)
   const [employees, setEmployees] = useState([])
   const [states, setStates] = useState([])
+  const [fieldPolicy, setFieldPolicy] = useState(null)
   const [followUpTasks, setFollowUpTasks] = useState([])
   const [summary, setSummary] = useState(null)
   const [priceBasis, setPriceBasis] = useState(null)
   const [priceBasisError, setPriceBasisError] = useState('')
   const [detail, setDetail] = useState(null)
-  const [related, setRelated] = useState({ estimate: null, score: null, timeline: [], tasks: [], followUps: [], contacts: [], visits: [] })
+  const [related, setRelated] = useState({ estimate: null, score: null, timeline: [], tasks: [], followUps: [], contacts: [], visits: [], notes: [], comments: [] })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [contactError, setContactError] = useState('')
+  const [visitError, setVisitError] = useState('')
 
   const loadList = useCallback(async (filters = {}) => {
     setLoading(true)
@@ -51,14 +54,16 @@ export function useLeadManagement(screen, leadId) {
     const query = new URLSearchParams(params)
     const response = await apiRequest(`/leads/form-options${query.size ? `?${query}` : ''}`)
     const data = unwrap(response)
-    const [employeeResponse, stateResponse, outcomeResponse, nextStepResponse] = await Promise.all([
+    const [employeeResponse, stateResponse, outcomeResponse, nextStepResponse, fieldPolicyResponse] = await Promise.all([
       apiRequest('/employees?page=1&pageSize=200').catch(() => null),
       apiRequest('/masters/states?page=1&pageSize=200').catch(() => null),
-      apiRequest('/masters/visit-outcomes?page=1&pageSize=200').catch(() => null),
-      apiRequest('/masters/next-step-types?page=1&pageSize=200').catch(() => null),
+      apiRequest('/masters/visit-outcomes?page=1&pageSize=200&sortBy=sortOrder&sortOrder=asc').catch(() => null),
+      apiRequest('/masters/next-step-types?page=1&pageSize=200&sortBy=sortOrder&sortOrder=asc').catch(() => null),
+      apiRequest('/settings/field-policy').catch(() => null),
     ])
     setEmployees(asList(unwrap(employeeResponse)))
     setStates(asList(unwrap(stateResponse)))
+    setFieldPolicy(unwrap(fieldPolicyResponse))
     const merged = {
       ...data,
       'visit-outcomes': asList(unwrap(outcomeResponse)),
@@ -69,26 +74,38 @@ export function useLeadManagement(screen, leadId) {
   }, [])
 
   const loadDetail = useCallback(async (id = leadId) => {
-    if (!id || id === 'example') { setDetail(null); return null }
+    if (!id || id === 'example') { setDetail(null); setContactError(''); setVisitError(''); return null }
     setLoading(true)
     setError('')
+    setContactError('')
+    setVisitError('')
     try {
-      const [leadResponse, estimateResponse, scoreResponse, timelineResponse, tasksResponse, followUpsResponse, contactsResponse, visitsResponse] = await Promise.all([
+      const [leadResponse, estimateResponse, scoreResponse, timelineResponse, tasksResponse, followUpsResponse, contactsResponse, visitsResponse, notesResponse, commentsResponse] = await Promise.all([
         apiRequest(`/leads/${encodeURIComponent(id)}`),
         apiRequest(`/leads/${encodeURIComponent(id)}/estimate`).catch(() => null),
         apiRequest(`/leads/${encodeURIComponent(id)}/score`).catch(() => null),
         apiRequest(`/leads/${encodeURIComponent(id)}/timeline?page=1&pageSize=200`).catch(() => null),
         apiRequest(`/leads/${encodeURIComponent(id)}/tasks?page=1&pageSize=200`).catch(() => null),
         apiRequest(`/leads/${encodeURIComponent(id)}/follow-ups?page=1&pageSize=200`).catch(() => null),
-        apiRequest(`/leads/${encodeURIComponent(id)}/contact-logs?page=1&pageSize=200`).catch(() => null),
-        apiRequest(`/visits?page=1&pageSize=200&leadId=${encodeURIComponent(id)}`).catch(() => null),
+        apiRequest(`/leads/${encodeURIComponent(id)}/contact-logs?page=1&pageSize=200`).catch((cause) => { setContactError(cause?.payload?.error?.message || cause?.message || 'Could not load contact history.'); return null }),
+        apiRequest(`/visits?page=1&pageSize=200&leadId=${encodeURIComponent(id)}`).catch((cause) => { setVisitError(cause?.payload?.error?.message || cause?.message || 'Could not load site visits.'); return null }),
+        apiRequest(`/notes?${new URLSearchParams({ entityType: 'leads', entityId: id, page: '1', pageSize: '200' })}`).catch(() => null),
+        apiRequest(`/comments?${new URLSearchParams({ entityType: 'leads', entityId: id, page: '1', pageSize: '200' })}`).catch(() => null),
       ])
       const lead = unwrap(leadResponse)
+      const visitRows = asList(unwrap(visitsResponse))
+      const visitsWithAttachments = await Promise.all(visitRows.map(async (visit, index) => {
+        if (index >= 10 || !Array.isArray(visit.attachmentIds) || !visit.attachmentIds.length) return visit
+        const attachments = await Promise.all(visit.attachmentIds.slice(0, 8).map((fileId) => apiRequest(`/files/${encodeURIComponent(fileId)}`).then(unwrap).catch(() => null)))
+        return { ...visit, attachments: attachments.filter(Boolean) }
+      }))
       setDetail(lead)
+      if (contactsResponse) setContactError('')
+      if (visitsResponse) setVisitError('')
       setRelated({
         estimate: unwrap(estimateResponse), score: unwrap(scoreResponse),
         timeline: asList(unwrap(timelineResponse)), tasks: asList(unwrap(tasksResponse)),
-        followUps: asList(unwrap(followUpsResponse)), contacts: asList(unwrap(contactsResponse)), visits: asList(unwrap(visitsResponse)),
+        followUps: asList(unwrap(followUpsResponse)), contacts: asList(unwrap(contactsResponse)), visits: visitsWithAttachments, notes: asList(unwrap(notesResponse)), comments: asList(unwrap(commentsResponse)),
       })
       return lead
     } catch (cause) {
@@ -108,7 +125,7 @@ export function useLeadManagement(screen, leadId) {
     if (leadId && leadId !== 'example') loadDetail(leadId).catch(() => {})
     else {
       setDetail(null)
-      setRelated({ estimate: null, score: null, timeline: [], tasks: [], followUps: [], contacts: [], visits: [] })
+      setRelated({ estimate: null, score: null, timeline: [], tasks: [], followUps: [], contacts: [], visits: [], notes: [], comments: [] })
     }
   }, [screen, leadId, loadList, loadOptions, loadDetail])
 
@@ -122,7 +139,20 @@ export function useLeadManagement(screen, leadId) {
   const changeOwner = useCallback(async (id, ownerId, version) => { const result = await call(`/leads/${encodeURIComponent(id)}/owner`, 'PATCH', { ownerId: ownerId || null, version }); await refresh(); return result }, [call, refresh])
   const changeFollowUp = useCallback(async (id, body) => { const result = await call(`/leads/${encodeURIComponent(id)}/follow-up`, 'PATCH', body); await refresh(); return result }, [call, refresh])
   const logFollowUp = useCallback(async (id, body) => { const result = await call(`/leads/${encodeURIComponent(id)}/follow-ups`, 'POST', body); await loadDetail(id); return result }, [call, loadDetail])
-  const logContact = useCallback(async (id, body) => { const result = await call(`/leads/${encodeURIComponent(id)}/contact-logs`, 'POST', body); await loadDetail(id); return result }, [call, loadDetail])
+  const logContact = useCallback(async (id, body) => { const result = await call(`/leads/${encodeURIComponent(id)}/contact-logs`, 'POST', body); await loadDetail(id).catch(() => {}); return result }, [call, loadDetail])
+  const uploadContactAttachment = useCallback(async (id, file) => {
+    const body = new FormData()
+    body.append('file', file)
+    body.append('purpose', 'contact-log')
+    body.append('entityType', 'leads')
+    body.append('entityId', id)
+    return unwrap(await apiRequest('/files', { method: 'POST', body }))
+  }, [])
+  const deleteContactAttachment = useCallback(async (fileId) => {
+    await apiRequest(`/files/${encodeURIComponent(fileId)}`, { method: 'DELETE' })
+  }, [])
+  const addNote = useCallback(async (id, text) => { const result = await call('/notes', 'POST', { entityType: 'leads', entityId: id, text, internal: true }); await loadDetail(id); return result }, [call, loadDetail])
+  const addComment = useCallback(async (id, text) => { const result = await call('/comments', 'POST', { entityType: 'leads', entityId: id, text, internal: true }); await loadDetail(id); return result }, [call, loadDetail])
   const remove = useCallback(async (id, version) => { const result = await call(`/leads/${encodeURIComponent(id)}?version=${encodeURIComponent(version)}`, 'DELETE'); await refresh(); return result }, [call, refresh])
   const previewEstimate = useCallback((body) => call('/leads/estimate-preview', 'POST', body), [call])
   const loadEffectivePriceBasis = useCallback(async () => {
@@ -142,7 +172,18 @@ export function useLeadManagement(screen, leadId) {
     if (screen === 'lead-form') loadEffectivePriceBasis()
   }, [screen, loadEffectivePriceBasis])
   const getDuplicate = useCallback(async (companyName, excludeLeadId) => { const query = new URLSearchParams({ companyName, ...(excludeLeadId ? { excludeLeadId } : {}) }); return unwrap(await apiRequest(`/leads/check-duplicate?${query}`)) }, [])
-  const changeSiteLocation = useCallback((id, body) => call(`/leads/${encodeURIComponent(id)}/site-location`, 'PUT', body), [call])
+  const changeSiteLocation = useCallback(async (id, body) => { const result = await call(`/leads/${encodeURIComponent(id)}/site-location`, 'PUT', body); await refresh(); return result }, [call, refresh])
+  const checkIn = useCallback(async (body) => { const result = await call('/visits/check-in', 'POST', body); await loadDetail(body.leadId); return result }, [call, loadDetail])
+  const checkOut = useCallback(async (visitId, body, id = leadId) => { const result = await call(`/visits/${encodeURIComponent(visitId)}/check-out`, 'POST', body); await loadDetail(id); return result }, [call, leadId, loadDetail])
+  const saveVisitOutcome = useCallback((visitId, body) => call(`/visits/${encodeURIComponent(visitId)}/outcome`, 'PATCH', body), [call])
+  const uploadVisitAttachment = useCallback(async (visitId, file, purpose) => {
+    const body = new FormData()
+    body.append('file', file)
+    body.append('purpose', purpose)
+    body.append('entityType', 'visits')
+    body.append('entityId', visitId)
+    return unwrap(await apiRequest('/files', { method: 'POST', body }))
+  }, [])
   const uploadImportFile = useCallback(async (file) => {
     const body = new FormData()
     body.append('file', file)
@@ -154,5 +195,5 @@ export function useLeadManagement(screen, leadId) {
   const importCommit = useCallback((body) => call('/leads/import/commit', 'POST', body), [call])
   const importTemplate = useCallback((params = {}) => apiRequest(`/leads/import/template?${new URLSearchParams(params)}`), [])
 
-  return useMemo(() => ({ leads, options, employees, states, followUpTasks, summary, priceBasis, priceBasisError, detail, related, loading, error, loadList, loadOptions, loadDetail, refresh, save, changeStage, changeOwner, changeFollowUp, logFollowUp, logContact, remove, previewEstimate, getDuplicate, changeSiteLocation, exportLeads, uploadImportFile, importPreview, importCommit, importTemplate }), [leads, options, employees, states, followUpTasks, summary, priceBasis, priceBasisError, detail, related, loading, error, loadList, loadOptions, loadDetail, refresh, save, changeStage, changeOwner, changeFollowUp, logFollowUp, logContact, remove, previewEstimate, getDuplicate, changeSiteLocation, exportLeads, uploadImportFile, importPreview, importCommit, importTemplate])
+  return useMemo(() => ({ leads, options, employees, states, fieldPolicy, followUpTasks, summary, priceBasis, priceBasisError, detail, related, loading, error, contactError, visitError, loadList, loadOptions, loadDetail, refresh, save, changeStage, changeOwner, changeFollowUp, logFollowUp, logContact, uploadContactAttachment, deleteContactAttachment, addNote, addComment, remove, previewEstimate, getDuplicate, changeSiteLocation, checkIn, checkOut, saveVisitOutcome, uploadVisitAttachment, exportLeads, uploadImportFile, importPreview, importCommit, importTemplate }), [leads, options, employees, states, fieldPolicy, followUpTasks, summary, priceBasis, priceBasisError, detail, related, loading, error, contactError, visitError, loadList, loadOptions, loadDetail, refresh, save, changeStage, changeOwner, changeFollowUp, logFollowUp, logContact, uploadContactAttachment, deleteContactAttachment, addNote, addComment, remove, previewEstimate, getDuplicate, changeSiteLocation, checkIn, checkOut, saveVisitOutcome, uploadVisitAttachment, exportLeads, uploadImportFile, importPreview, importCommit, importTemplate])
 }

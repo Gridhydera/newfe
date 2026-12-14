@@ -839,38 +839,13 @@ export default function LeadFollowupsScreen({ ui }) {
                 className={ui.className("lead-followups-221", "sel")}
                 id={"lown"}
                 data-native-key="lead-followups-221"
-                value={ui.value("lead-followups-221", "All")}
+                value={ui.value("lead-followups-221", "All owners")}
                 onChange={(event) => ui.change("lead-followups-221", event.target.value, event)}
               >
                 <option data-native-key="lead-followups-222">
                   {ui.text("lead-followups-223", "All owners")}
                 </option>
-                <option data-native-key="lead-followups-224">
-                  {ui.text("lead-followups-225", "Sneha Verma")}
-                </option>
-                <option data-native-key="lead-followups-226">
-                  {ui.text("lead-followups-227", "Naveen Kumar S")}
-                </option>
-                <option data-native-key="lead-followups-228">
-                  {ui.text("lead-followups-229", "Bijay Nayak")}
-                </option>
-                <option data-native-key="lead-followups-230">
-                  {ui.text("lead-followups-231", "Ravi Teja")}
-                </option>
-                <option data-native-key="lead-followups-232">
-                  {ui.text("lead-followups-233", "Amit Patil")}
-                </option>
-                <option data-native-key="lead-followups-234"></option>
-                <option data-native-key="lead-followups-235">{ui.text("lead-followups-236", "Anil")}</option>
-                <option data-native-key="lead-followups-237">
-                  {ui.text("lead-followups-238", "Ravi Kumar")}
-                </option>
-                <option data-native-key="lead-followups-239">
-                  {ui.text("lead-followups-240", "Akshay")}
-                </option>
-                <option data-native-key="lead-followups-241">
-                  {ui.text("lead-followups-242", "Dhiraj")}
-                </option>
+                {ui.followUpOwners().map((owner) => <option key={owner} value={owner}>{owner}</option>)}
               </select>
             </div>
             <div className={ui.className("lead-followups-243", "fl")} data-native-key="lead-followups-243">
@@ -879,33 +854,13 @@ export default function LeadFollowupsScreen({ ui }) {
                 className={ui.className("lead-followups-246", "sel")}
                 id={"lst"}
                 data-native-key="lead-followups-246"
-                value={ui.value("lead-followups-246", "All")}
+                value={ui.value("lead-followups-246", "All stages")}
                 onChange={(event) => ui.change("lead-followups-246", event.target.value, event)}
               >
                 <option data-native-key="lead-followups-247">
                   {ui.text("lead-followups-248", "All stages")}
                 </option>
-                <option data-native-key="lead-followups-249">{ui.text("lead-followups-250", "New")}</option>
-                <option data-native-key="lead-followups-251">
-                  {ui.text("lead-followups-252", "Contacted")}
-                </option>
-                <option data-native-key="lead-followups-253">
-                  {ui.text("lead-followups-254", "Qualified")}
-                </option>
-                <option data-native-key="lead-followups-255">
-                  {ui.text("lead-followups-256", "Site Survey")}
-                </option>
-                <option data-native-key="lead-followups-257">
-                  {ui.text("lead-followups-258", "Proposal Sent")}
-                </option>
-                <option data-native-key="lead-followups-259">
-                  {ui.text("lead-followups-260", "Negotiation")}
-                </option>
-                <option data-native-key="lead-followups-261">
-                  {ui.text("lead-followups-262", "On Hold")}
-                </option>
-                <option data-native-key="lead-followups-263">{ui.text("lead-followups-264", "Won")}</option>
-                <option data-native-key="lead-followups-265">{ui.text("lead-followups-266", "Lost")}</option>
+                {ui.followUpStages().map((stage) => <option key={stage} value={stage}>{stage}</option>)}
               </select>
             </div>
             <div className={ui.className("lead-followups-267", "fl")} data-native-key="lead-followups-267">

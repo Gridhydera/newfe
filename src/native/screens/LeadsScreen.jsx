@@ -778,9 +778,6 @@ export default function LeadsScreen({ ui }) {
                     <span id={"kOpenS"} data-native-key="leads-194">
                       {ui.text("leads-195", "29 total · 3 won")}
                     </span>
-                    <span className={ui.className("leads-196", "mk")} data-native-key="leads-196">
-                      {ui.text("leads-197", "2")}
-                    </span>
                   </div>
                 </div>
                 {ui.text("leads-198", "\n    ")}
@@ -954,19 +951,21 @@ export default function LeadsScreen({ ui }) {
               >
                 {ui.text("leads-505", "\n    ")}
                 <span
-                  className={ui.className("leads-506", "chip")}
+                  className={ui.className("leads-506", `chip${ui.leadScopeActive("mine") ? " on" : ""}`)}
                   id={"ldMineChip"}
                   style={{ cursor: "pointer" }}
                   data-native-key="leads-506"
+                  onClick={(event) => { event.preventDefault(); ui.toggleLeadScope("mine") }}
                 >
                   {ui.text("leads-507", "My leads")}
                 </span>
                 {ui.text("leads-508", "\n    ")}
                 <span
-                  className={ui.className("leads-509", "chip")}
+                  className={ui.className("leads-509", `chip${ui.leadScopeActive("due") ? " on" : ""}`)}
                   id={"ldDueChip"}
                   style={{ cursor: "pointer" }}
                   data-native-key="leads-509"
+                  onClick={(event) => { event.preventDefault(); ui.toggleLeadScope("due") }}
                 >
                   {ui.text("leads-510", "Follow-ups due ")}
                   <span className={ui.className("leads-511", "cnt")} data-native-key="leads-511">
@@ -975,10 +974,11 @@ export default function LeadsScreen({ ui }) {
                 </span>
                 {ui.text("leads-513", "\n    ")}
                 <span
-                  className={ui.className("leads-514", "chip")}
+                  className={ui.className("leads-514", `chip${ui.leadScopeActive("open") ? " on" : ""}`)}
                   id={"ldOpenChip"}
                   style={{ cursor: "pointer" }}
                   data-native-key="leads-514"
+                  onClick={(event) => { event.preventDefault(); ui.toggleLeadScope("open") }}
                 >
                   {ui.text("leads-515", "Open only")}
                 </span>

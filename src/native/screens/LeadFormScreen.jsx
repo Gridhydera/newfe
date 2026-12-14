@@ -1852,8 +1852,10 @@ export default function LeadFormScreen({ ui }) {
                           {ui.text("lead-form-856", "Follow-up date")}
                         </label>
                         <input
+                          type="date"
                           className={ui.className("lead-form-857", "input mono")}
                           data-native-key="lead-form-857"
+                          min={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10)}
                           value={ui.value("lead-form-857", "10-Dec-2026")}
                           onChange={(event) => ui.change("lead-form-857", event.target.value, event)}
                         />

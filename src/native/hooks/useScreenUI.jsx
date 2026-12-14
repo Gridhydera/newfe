@@ -1,4 +1,4 @@
-import { Children, useEffect, useMemo, useState } from 'react'
+import { Children, useEffect, useMemo, useRef, useState } from 'react'
 import seed from '../demo-data.json'
 import { useNative, routeFor } from '../NativeContext'
 import { canAccessModule, canUseAction, moduleForRoute, moduleForScreen } from '../../lib/roleAccess'
@@ -32,7 +32,23 @@ export function useScreenUI(screen, metadata, support = {}) {
   const [filters, Filters] = useState(initialFilters),
     [menu, Menu] = useState(null),
     [active, Active] = useState({}),
+    [leadScopes, LeadScopes] = useState([]),
+    [followUpRange, FollowUpRange] = useState('all'),
+    [contactFilter, ContactFilter] = useState('All'),
+    [contactFiles, ContactFiles] = useState([]),
+    [contactUploading, ContactUploading] = useState(false),
+    [contactSaving, ContactSaving] = useState(false),
+    [visitPosition, VisitPosition] = useState(null),
+    [visitLocationMessage, VisitLocationMessage] = useState(''),
+    [visitDetecting, VisitDetecting] = useState(false),
+    [visitSubmitting, VisitSubmitting] = useState(false),
+    [visitPinSaving, VisitPinSaving] = useState(false),
+    [visitFiles, VisitFiles] = useState([]),
+    [visitRecording, VisitRecording] = useState(false),
+    [visitUploading, VisitUploading] = useState(false),
+    [visitNow, VisitNow] = useState(Date.now()),
     [estimate, Estimate] = useState(null),
+    [followUpSaving, FollowUpSaving] = useState(false),
     [estimateMessage, EstimateMessage] = useState('Re-calculates as you type. Shown to the sales engineer only; the customer proposal is generated from the Proposal Builder.')
   const entries = metadata?.entries || {},
     fields = metadata?.fields || [],
@@ -40,6 +56,11 @@ export function useScreenUI(screen, metadata, support = {}) {
     values = state.forms[screen] || EMPTY_VALUES
   const recordId =
     router.query.leadId || router.query.vendorId || router.query.personId || router.query.taskId
+  const visitRecords = support.lead?.related?.visits || []
+  const activeLeadVisit = visitRecords.find((visit) => !visit.checkOutAt && !['completed', 'checked_out', 'closed'].includes(String(visit.status || '').toLowerCase()))
+  const visitPhotoInputRef = useRef(null)
+  const visitRecorderRef = useRef(null)
+  const visitFilePreviews = useMemo(() => visitFiles.map((file) => ({ file, url: typeof URL !== 'undefined' && URL.createObjectURL ? URL.createObjectURL(file) : '' })), [visitFiles])
   const selected = support.lead?.detail || (support.lead ? null :
     (state.records[module] || []).find((r) => r.id === recordId) ||
     (module === 'leads' ? seed.leads : module === 'tasks' ? seed.tasks : [])?.find((r) => r.id === recordId))
@@ -55,6 +76,39 @@ export function useScreenUI(screen, metadata, support = {}) {
   const leadOptions = support.lead?.options
   const leadEmployees = support.lead?.employees || []
   const leadStates = support.lead?.states || []
+  useEffect(() => {
+    ContactFiles([])
+    ContactFilter('All')
+    VisitPosition(null)
+    VisitLocationMessage('')
+    field(screen, 'lead-detail-live-visit-outcome', '')
+    field(screen, 'lead-detail-live-visit-result', '')
+    field(screen, 'lead-detail-live-visit-next', '')
+    field(screen, 'lead-detail-live-visit-next-text', '')
+    field(screen, 'lead-detail-live-visit-achievement', '')
+    field(screen, 'lead-detail-live-visit-follow-up', '')
+    field(screen, 'lead-detail-live-visit-notes', '')
+    VisitFiles([])
+  }, [support.lead?.detail?.id, field, screen])
+  useEffect(() => {
+    if (!activeLeadVisit?.checkInAt) return undefined
+    VisitNow(Date.now())
+    const timer = setInterval(() => VisitNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [activeLeadVisit?.id, activeLeadVisit?.checkInAt])
+  useEffect(() => () => {
+    const session = visitRecorderRef.current
+    if (session?.recorder) {
+      session.recorder.onstop = null
+      if (session.recorder.state === 'recording') session.recorder.stop()
+    }
+    session?.stream?.getTracks?.().forEach((track) => track.stop())
+  }, [])
+  useEffect(() => () => visitFilePreviews.forEach(({ url }) => { if (url) URL.revokeObjectURL(url) }), [visitFilePreviews])
+  function toggleLeadScope(scope) {
+    LeadScopes((current) => current.includes(scope) ? current.filter((item) => item !== scope) : [...current, scope])
+  }
+  function leadScopeActive(scope) { return leadScopes.includes(scope) }
   useEffect(() => {
     if (!support.lead || !['leads', 'leads-retail', 'leads-teaas'].includes(screen)) return
     const timer = setTimeout(() => {
@@ -182,6 +236,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       f = fields.find((x) => x.key === key)
     if (
       e?.type === 'search' ||
+      (screen === 'lead-followups' && key === 'lead-followups-217') ||
       /search|filter|^tq$|^ppq$|^ldq$|^saQ$/i.test(e?.id || '') ||
       /search/i.test(f?.label || '')
     )
@@ -418,13 +473,761 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (result?.duplicate) Toast(`A lead for ${result.lead?.companyName || companyName} already exists.`)
     }).catch((cause) => Toast(cause?.payload?.error?.message || 'Could not check for a duplicate lead.'))
   }
-  function saveFollowUpDate() {
+  function followUpDateDirty() {
     const lead = support.lead?.detail
     const nextDate = value('lead-detail-709', '')
-    if (!lead?.id || !nextDate || nextDate === String(lead.followUpDate || '').slice(0, 10)) return
-    support.lead.changeFollowUp(lead.id, { followUpDate: nextDate, version: lead.version })
-      .then(() => Toast('Follow-up date saved'))
-      .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not save the follow-up date.'))
+    return Boolean(lead?.id && nextDate && nextDate !== String(lead.followUpDate || '').slice(0, 10))
+  }
+  async function saveFollowUpDate() {
+    const lead = support.lead?.detail
+    const nextDate = value('lead-detail-709', '')
+    if (!lead?.id || !nextDate || !followUpDateDirty() || followUpSaving) return
+    FollowUpSaving(true)
+    try {
+      await support.lead.changeFollowUp(lead.id, { followUpDate: nextDate, version: lead.version })
+      Toast('Next follow-up saved')
+    } catch (cause) {
+      Toast(cause?.payload?.error?.message || cause?.message || 'Could not save the follow-up date.')
+    } finally {
+      FollowUpSaving(false)
+    }
+  }
+  function leadListKpiText(key, fallback) {
+    const leadSupport = support.lead
+    if (!leadSupport) return '—'
+    const rows = leadSupport.leads || []
+    if (leadSupport.loading && !rows.length) return '…'
+    const stages = leadSupport.options?.['lead-stages'] || []
+    const stageFor = (lead) => stages.find((stage) => stage.id === lead.stageId)
+    const isWon = (lead) => {
+      const stage = stageFor(lead)
+      return String(stage?.code || stage?.name || '').toLowerCase() === 'won'
+    }
+    const isOpen = (lead) => {
+      const stage = stageFor(lead)
+      const state = String(stage?.code || stage?.name || '').toLowerCase()
+      return stage?.closesLead === false ? true : stage?.closesLead === true ? false : !['won', 'lost'].includes(state)
+    }
+    const openRows = rows.filter(isOpen)
+    const wonRows = rows.filter(isWon)
+    const getKg = (lead) => Number(lead.calculation?.lpgKgPerMonth ?? lead.lpgKgPerMonth ?? 0) || 0
+    const getSavings = (lead) => Number(lead.calculation?.monthlySavings ?? lead.monthlySavings ?? 0) || 0
+    const sum = (list, mapper) => list.reduce((total, row) => total + mapper(row), 0)
+    const number = (value, fractionDigits = 0) => Number(value).toLocaleString('en-IN', { maximumFractionDigits: fractionDigits })
+    const tons = (kg) => `${number(kg / 1000, kg < 100000 ? 1 : 0)} t`
+    const rupees = (amount) => amount >= 10000000 ? `₹${number(amount / 10000000, 2)} Cr` : amount >= 100000 ? `₹${number(amount / 100000, 2)} L` : `₹${number(amount)}`
+    const summary = leadSupport.summary || {}
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const dueRows = openRows.filter((lead) => lead.followUpDate).map((lead) => String(lead.followUpDate).slice(0, 10))
+    const overdue = dueRows.filter((date) => date < today).length
+    const dueToday = dueRows.filter((date) => date === today).length
+    const bands = rows.reduce((counts, lead) => {
+      const band = String(lead.priorityBand || '').toLowerCase()
+      if (band === 'medium') counts.medium += 1
+      if (band === 'low') counts.low += 1
+      return counts
+    }, { medium: 0, low: 0 })
+    const pipelineKg = sum(openRows, getKg)
+    const wonKg = sum(wonRows, getKg)
+    switch (key) {
+      case 'leads-190': return number(summary.open ?? openRows.length)
+      case 'leads-195': return `${number(summary.total ?? rows.length)} total · ${number(wonRows.length)} won`
+      case 'leads-201': return number(summary.highPriority ?? rows.filter((lead) => String(lead.priorityBand).toLowerCase() === 'high').length)
+      case 'leads-205': return `${number(bands.medium)} medium · ${number(bands.low)} low`
+      case 'leads-209': return number(summary.followUpsDue ?? overdue + dueToday)
+      case 'leads-213': return `${number(overdue)} overdue · ${number(dueToday)} today`
+      case 'leads-219': return tons(pipelineKg)
+      case 'leads-223': return `≈ ${number(pipelineKg / 1000 / 30 / 0.425)} × 425 kg cylinders a day`
+      case 'leads-227': return rupees(sum(openRows, getSavings))
+      case 'leads-231': return 'Current estimates across open leads'
+      case 'leads-235': return tons(wonKg)
+      case 'leads-239': return `${number(wonRows.filter((lead) => getKg(lead) > 0).length)} plants supplied`
+      default: return fallback
+    }
+  }
+  function followUpRows(applyRange = true) {
+    const leadSupport = support.lead
+    if (!leadSupport) return []
+    const employees = leadSupport.employees || []
+    const stages = leadSupport.options?.['lead-stages'] || []
+    const selectedOwner = String(value('lead-followups-221', 'All owners')).trim()
+    const selectedStage = String(value('lead-followups-246', 'All stages')).trim()
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const todayDate = new Date(`${today}T00:00:00Z`)
+    const weekEnd = new Date(todayDate)
+    const daysUntilSunday = 7 - (todayDate.getUTCDay() || 7)
+    weekEnd.setUTCDate(weekEnd.getUTCDate() + daysUntilSunday)
+    const weekEndKey = weekEnd.toISOString().slice(0, 10)
+    const leads = leadSupport.leads || []
+    const openTasks = (leadSupport.followUpTasks || []).filter((task) => task.status !== 'done' && !task.completedAt)
+    const tasksByLead = new Map()
+    for (const task of openTasks) {
+      const leadId = task.leadId || task.followUpOf
+      if (leadId && !tasksByLead.has(leadId)) tasksByLead.set(leadId, task)
+    }
+    const scheduledLeadIds = new Set()
+    const scheduledRows = leads.flatMap((lead) => {
+      const task = tasksByLead.get(lead.id)
+      const dueDate = String(lead.followUpDate || task?.dueDate || '').slice(0, 10)
+      if (!dueDate) return []
+      scheduledLeadIds.add(lead.id)
+      return [{
+        task: task || { id: `scheduled-${lead.id}`, leadId: lead.id, dueDate, updatedAt: lead.updatedAt, createdAt: lead.updatedAt, automatic: true },
+        lead,
+        dueDate,
+      }]
+    })
+    const taskOnlyRows = openTasks.flatMap((task) => {
+      const leadId = task.leadId || task.followUpOf
+      if (!leadId || scheduledLeadIds.has(leadId)) return []
+      const lead = leads.find((row) => row.id === leadId) || task.lead
+      const dueDate = String(task.dueDate || '').slice(0, 10)
+      if (!dueDate) return []
+      scheduledLeadIds.add(leadId)
+      const fallbackCompany = String(task.title || '').replace(/^(?:Follow up|Assign an owner)\s*[·:]\s*/i, '').trim()
+      return [{
+        task,
+        lead: lead || { id: leadId, companyName: fallbackCompany || `Lead ${leadId}`, ownerId: task.ownerId },
+        dueDate,
+      }]
+    })
+    return [...scheduledRows, ...taskOnlyRows].flatMap(({ task, lead, dueDate }) => {
+      const stageRecord = stages.find((row) => row.id === lead.stageId)
+      if (stageRecord?.closesLead) return []
+      const owner = employees.find((row) => row.id === (lead.ownerId || task.ownerId))?.fullName || lead.ownerName || 'Unassigned'
+      const stage = stages.find((row) => row.id === lead.stageId)?.name || lead.stageId || '—'
+      if (filters.search && !`${lead.companyName || ''} ${lead.city || ''} ${lead.code || ''}`.toLowerCase().includes(filters.search.toLowerCase())) return []
+      if (selectedOwner && !/^all/i.test(selectedOwner) && owner !== selectedOwner) return []
+      if (selectedStage && !/^all/i.test(selectedStage) && stage !== selectedStage) return []
+      if (applyRange && followUpRange === 'over' && dueDate >= today) return []
+      if (applyRange && followUpRange === 'today' && dueDate !== today) return []
+      if (applyRange && followUpRange === 'week' && (dueDate < today || dueDate > weekEndKey)) return []
+      return [{ task, lead, dueDate, owner, stage }]
+    }).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+  }
+  function leadFollowUpKpiText(key, fallback) {
+    if (!support.lead) return '—'
+    const allRows = followUpRows(false)
+    if (support.lead.loading && !support.lead.followUpTasks?.length) return '…'
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const overdue = allRows.filter((row) => row.dueDate < today).length
+    const dueToday = allRows.filter((row) => row.dueDate === today).length
+    const upcoming = allRows.filter((row) => row.dueDate > today).length
+    const leads = new Set(allRows.map((row) => row.lead.id))
+    const number = (value) => Number(value).toLocaleString('en-IN')
+    if (key === 'lead-followups-185') return number(leads.size)
+    if (key === 'lead-followups-192') return number(overdue)
+    if (key === 'lead-followups-199') return number(dueToday)
+    if (key === 'lead-followups-206') return number(upcoming)
+    return fallback
+  }
+  function leadListRecords(ignoredScope = '') {
+    const leadSupport = support.lead
+    const options = leadSupport?.options || {}
+    const stages = options['lead-stages'] || []
+    const expected = screen === 'leads' ? 'industrial' : screen === 'leads-retail' ? 'retail' : 'teaas'
+    const stageFor = (lead) => stages.find((stage) => stage.id === lead.stageId)
+    const isOpen = (lead) => {
+      const stage = stageFor(lead)
+      const code = String(stage?.code || stage?.name || '').toLowerCase()
+      return stage?.closesLead === false ? true : stage?.closesLead === true ? false : !['won', 'lost'].includes(code)
+    }
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const currentEmployeeId = user?.employeeId || leadEmployees.find((employee) => employee.userId === user?.id)?.id
+    return (leadSupport?.leads || []).filter((lead) => {
+      const type = (options['lead-types'] || []).find((row) => row.id === lead.leadTypeId)
+      const typeValue = String(type?.code || type?.name || '').toLowerCase()
+      if (expected && !(expected === 'industrial' ? typeValue === 'ind' || typeValue.includes('industrial') : expected === 'teaas' ? typeValue.includes('teaas') || typeValue.includes('saas') : typeValue.includes(expected))) return false
+      if (filters.search && !JSON.stringify(lead).toLowerCase().includes(filters.search.toLowerCase())) return false
+      if (filters.facets.leadStageId && lead.stageId !== filters.facets.leadStageId) return false
+      if (filters.facets.leadOwnerId && lead.ownerId !== filters.facets.leadOwnerId) return false
+      if (filters.facets.leadStateId && lead.stateId !== filters.facets.leadStateId) return false
+      if (filters.facets.leadFuelId && lead.fuelId !== filters.facets.leadFuelId) return false
+      if (filters.facets.leadPlantTypeId && lead.plantTypeId !== filters.facets.leadPlantTypeId) return false
+      if (filters.facets.leadPriorityBand && lead.priorityBand !== filters.facets.leadPriorityBand) return false
+      if (leadScopes.includes('mine') && ignoredScope !== 'mine' && (!currentEmployeeId || lead.ownerId !== currentEmployeeId)) return false
+      if (leadScopes.includes('open') && ignoredScope !== 'open' && !isOpen(lead)) return false
+      if (leadScopes.includes('due') && ignoredScope !== 'due') {
+        const dueDate = lead.followUpDate ? String(lead.followUpDate).slice(0, 10) : ''
+        if (!isOpen(lead) || !dueDate || dueDate > today) return false
+      }
+      return true
+    })
+  }
+  function leadListCountText() {
+    if (support.lead?.loading && !(support.lead?.leads || []).length) return 'Loading leads…'
+    const visibleCount = leadListRecords().length
+    const totalCount = Number(support.lead?.summary?.total ?? support.lead?.leads?.length ?? 0)
+    return `${visibleCount} of ${totalCount}`
+  }
+  function leadDueCountText() {
+    if (support.lead?.loading && !(support.lead?.leads || []).length) return '…'
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const stages = support.lead?.options?.['lead-stages'] || []
+    const dueCount = leadListRecords('due').filter((lead) => {
+      const stage = stages.find((row) => row.id === lead.stageId)
+      const code = String(stage?.code || stage?.name || '').toLowerCase()
+      const isOpen = stage?.closesLead === false ? true : stage?.closesLead === true ? false : !['won', 'lost'].includes(code)
+      const dueDate = lead.followUpDate ? String(lead.followUpDate).slice(0, 10) : ''
+      return isOpen && dueDate && dueDate <= today
+    }).length
+    return String(dueCount)
+  }
+  function contactHistory() {
+    const logs = support.lead?.related?.contacts || []
+    const channels = ['All', ...new Set(['Call', 'WhatsApp', 'Email', 'Meeting', ...logs.map((log) => log.channel).filter(Boolean)])]
+    const channelCount = (channel) => channel === 'All' ? logs.length : logs.filter((log) => String(log.channel || '').toLowerCase() === channel.toLowerCase()).length
+    const visibleLogs = logs
+      .filter((log) => contactFilter === 'All' || String(log.channel || '').toLowerCase() === contactFilter.toLowerCase())
+      .slice()
+      .sort((a, b) => Date.parse(b.contactedAt || b.createdAt || 0) - Date.parse(a.contactedAt || a.createdAt || 0))
+    const employees = support.lead?.employees || []
+    const iconFor = (channel) => ({ Call: '📞', WhatsApp: '💬', Email: '✉️', Meeting: '👥' })[channel] || '•'
+    const dateFor = (log) => {
+      const timestamp = log.contactedAt || log.createdAt
+      return timestamp ? new Date(timestamp).toLocaleString() : '—'
+    }
+    return <>
+      <div className="v7chips">
+        {channels.map((channel) => <button key={channel} type="button" className={`chip ${contactFilter === channel ? 'on' : ''}`} aria-pressed={contactFilter === channel} onClick={() => ContactFilter(channel)}>
+          {channel} <span className="cnt">{channelCount(channel)}</span>
+        </button>)}
+      </div>
+      <div className="v7clog">
+        {support.lead?.loading && !support.lead?.detail ? <div className="note">Loading contact history…</div> : support.lead?.contactError ? <div className="note" role="alert">{support.lead.contactError} <button type="button" className="btn sm" onClick={() => support.lead.loadDetail(support.lead.detail?.id).catch(() => {})}>Retry</button></div> : !visibleLogs.length ? <div className="note">No contact history recorded.</div> : visibleLogs.map((log) => {
+          const owner = employees.find((employee) => employee.id === log.ownerId || employee.employeeId === log.ownerId)?.fullName || log.employeeName || '—'
+          return <div className="v7cl" key={log.id}>
+            <span className={`v7ico ${String(log.channel || '').toLowerCase()}`}>{iconFor(log.channel)}</span>
+            <div>
+              <b>{log.channel || 'Contact'}{log.direction ? ` · ${log.direction.toLowerCase()}` : ''}</b>
+              {log.outcome ? <> <span className="muted">{log.outcome}</span></> : null}
+              {log.notes ? <div>{log.notes}</div> : null}
+            {Array.isArray(log.attachmentIds) && log.attachmentIds.length ? <div className="v7files">{log.attachmentIds.map((fileId, index) => <a key={fileId} href={`/api/v1/files/${encodeURIComponent(fileId)}/download`} download>Attachment {index + 1}</a>)}</div> : null}
+              <small className="muted">{dateFor(log)} · {owner}{log.durationSeconds ? ` · ${Math.round(Number(log.durationSeconds) / 60)} min` : ''}</small>
+            </div>
+          </div>
+        })}
+      </div>
+    </>
+  }
+  async function selectContactFiles(fileList) {
+    const leadId = support.lead?.detail?.id
+    const files = Array.from(fileList || [])
+    if (!files.length) return
+    if (!leadId || leadId === 'example') { Toast('Save this lead before attaching files.'); return }
+    if (!canUseAction(user, moduleForScreen(screen), 'write')) { Toast('Your role does not allow this action.'); return }
+    const allowedTypes = new Set(['application/pdf', 'text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/png', 'image/jpeg', 'image/webp', 'audio/mpeg', 'audio/webm', 'audio/wav'])
+    const unsupported = files.find((file) => file.size > 10 * 1024 * 1024 || !allowedTypes.has(file.type))
+    if (unsupported) { Toast(`${unsupported.name} is not a supported file type or exceeds 10 MB.`); return }
+    ContactFiles((current) => [...current, ...files])
+    Toast(`${files.length} attachment${files.length === 1 ? '' : 's'} selected`)
+  }
+  function removeContactFile(fileName) { ContactFiles((current) => current.filter((file, index) => `${file.name}-${index}` !== fileName)) }
+  function contactOwnerStatus() {
+    const lead = support.lead?.detail
+    if (!lead?.ownerId) return 'No lead owner assigned'
+    const owner = (support.lead?.employees || []).find((employee) => employee.id === lead.ownerId || employee.employeeId === lead.ownerId)
+    const currentUserOwnsLead = [user?.id, user?.employeeId].filter(Boolean).includes(lead.ownerId)
+    return currentUserOwnsLead ? 'You own this lead' : `Owned by ${owner?.fullName || lead.ownerName || 'another team member'}`
+  }
+  async function submitContactLog() {
+    const lead = support.lead?.detail
+    if (!lead?.id || lead.id === 'example') { Toast('Open a saved lead before logging contact.'); return }
+    if (!canUseAction(user, moduleForScreen(screen), 'write')) { Toast('Your role does not allow this action.'); return }
+    if (contactSaving || contactUploading) return
+    const channel = String(value('lead-detail-962', 'Call')).trim()
+    const outcome = String(value('lead-detail-986', '')).trim()
+    const notes = String(value('lead-detail-998', '')).trim()
+    const contactedAt = String(value('lead-detail-982', '')).trim()
+    if (!channel) { Toast('Choose a contact channel.'); return }
+    ContactSaving(true)
+    const attachmentIds = []
+    try {
+      ContactUploading(true)
+      for (const file of contactFiles) {
+        const result = await support.lead.uploadContactAttachment(lead.id, file)
+        const item = result?.file || result
+        if (!item?.id) throw new Error(`The server did not return an attachment ID for ${file.name}.`)
+        attachmentIds.push(item.id)
+      }
+      await support.lead.logContact(lead.id, {
+        channel,
+        ...(outcome ? { outcome } : {}),
+        ...(contactedAt ? { contactedAt: new Date(contactedAt).toISOString() } : {}),
+        ...(notes ? { notes } : {}),
+        ...(attachmentIds.length ? { attachmentIds } : {}),
+      })
+      field(screen, 'lead-detail-998', '')
+      field(screen, 'lead-detail-982', '')
+      ContactFiles([])
+      Toast('Contact logged')
+    } catch (cause) {
+      if (attachmentIds.length) await Promise.allSettled(attachmentIds.map((fileId) => support.lead.deleteContactAttachment(fileId)))
+      Toast(cause?.payload?.error?.message || cause?.message || 'Could not log this contact.')
+    } finally {
+      ContactUploading(false)
+      ContactSaving(false)
+    }
+  }
+  function leadNotes() {
+    const lead = support.lead?.detail
+    const notes = (support.lead?.related?.notes || []).slice().sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
+    if (lead?.notes?.trim()) notes.unshift({ id: `lead-note-${lead.id}`, text: lead.notes, createdBy: lead.updatedBy || lead.createdBy, createdAt: lead.updatedAt || lead.createdAt, isLeadRemarks: true })
+    const employees = support.lead?.employees || []
+    if (support.lead?.loading && !lead) return <div className="note">Loading notes…</div>
+    if (!notes.length) return <div className="note">No notes recorded for this lead.</div>
+    return notes.map((note) => {
+      const author = note.ownerName || employees.find((employee) => employee.id === note.ownerId || employee.id === note.createdBy)?.fullName || 'Team member'
+      const date = note.createdAt ? new Date(note.createdAt).toLocaleString() : ''
+      return <div className="n" key={note.id}><small><b>{author}</b>{date ? ` · ${date}` : ''}{note.isLeadRemarks ? ' · lead remarks' : ''}</small>{note.text || '—'}</div>
+    })
+  }
+  function leadComments() {
+    const comments = (support.lead?.related?.comments || []).slice().sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
+    const employees = support.lead?.employees || []
+    if (support.lead?.loading && !support.lead?.detail) return <div className="note">Loading comments…</div>
+    if (!comments.length) return <div className="note">No comments yet. Start the conversation below.</div>
+    return comments.map((comment) => {
+      const author = comment.ownerName || employees.find((employee) => employee.id === comment.ownerId || employee.id === comment.createdBy)?.fullName || 'Team member'
+      return <div className="n" key={comment.id}><small><b>{author}</b>{comment.createdAt ? ` · ${new Date(comment.createdAt).toLocaleString()}` : ''}</small>{comment.text || '—'}</div>
+    })
+  }
+  function leadSiteLocation() {
+    const lead = support.lead?.detail
+    const latitude = lead?.siteLatitude
+    const longitude = lead?.siteLongitude
+    const address = lead?.siteAddress || [lead?.city, (support.lead?.states || []).find((row) => row.id === lead?.stateId)?.name].filter(Boolean).join(', ')
+    if (!hasCoordinate(latitude) || !hasCoordinate(longitude)) return <div className="note">No site pin has been saved for this lead yet.{address ? ` Site address: ${address}` : ''}</div>
+    const coordinates = `${Number(latitude).toFixed(5)}, ${Number(longitude).toFixed(5)}`
+    const mapUrl = `https://maps.google.com/maps?q=${encodeURIComponent(`${latitude},${longitude}`)}&z=15&output=embed`
+    return <div className="vm-location-map">
+      <div className="vm-map" style={{ position: 'relative', overflow: 'hidden', borderRadius: 10, minHeight: 190, background: '#EDF2E6' }}>
+        <iframe title={`Map for ${address || 'lead site pin'}`} src={mapUrl} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" style={{ display: 'block', width: '100%', height: 210, border: 0 }} />
+        <span className="vm-badge" style={{ position: 'absolute', top: 8, left: 8, background: '#fff', borderRadius: 6, padding: '3px 7px', boxShadow: '0 1px 4px #0002' }}>Google Maps</span>
+      </div>
+      <div className="vm-meta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
+        <span>Site pin <b className="mono">{coordinates}</b>{address ? <span className="sub">{address}</span> : null}</span>
+        <a href={`https://www.google.com/maps?q=${encodeURIComponent(coordinates)}`} target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>
+      </div>
+    </div>
+  }
+  function leadVisitPanel() {
+    const visits = (support.lead?.related?.visits || []).slice().sort((a, b) => Date.parse(b.checkInAt || b.createdAt || 0) - Date.parse(a.checkInAt || a.createdAt || 0))
+    const activeVisit = visits.find((visit) => !visit.checkOutAt && !['completed', 'checked_out', 'closed'].includes(String(visit.status || '').toLowerCase()))
+    const lastVisit = visits[0]
+    const displayedPosition = visitPosition || (activeVisit && hasCoordinate(activeVisit.latitude ?? activeVisit.checkInLatitude) && hasCoordinate(activeVisit.longitude ?? activeVisit.checkInLongitude) ? { latitude: Number(activeVisit.latitude ?? activeVisit.checkInLatitude), longitude: Number(activeVisit.longitude ?? activeVisit.checkInLongitude), accuracyMetres: activeVisit.accuracyMetres } : null)
+    const displayedCoordinates = displayedPosition ? `${Number(displayedPosition.latitude).toFixed(5)}, ${Number(displayedPosition.longitude).toFixed(5)}` : '—'
+    const outcomeId = value('lead-detail-live-visit-outcome', activeVisit?.outcomeId || '')
+    const achievement = value('lead-detail-live-visit-achievement', activeVisit?.objectiveResult || '')
+    const nextStepId = value('lead-detail-live-visit-next', activeVisit?.nextStepTypeId || '')
+    const nextStepText = value('lead-detail-live-visit-next-text', activeVisit?.nextStepText || '')
+    const selectedNextStep = (support.lead?.options?.['next-step-types'] || []).find((row) => row.id === nextStepId)
+    const isOtherNextStep = String(selectedNextStep?.code || selectedNextStep?.name || '').toLowerCase() === 'other'
+    const distance = displayedPosition ? visitDistanceFromPin(displayedPosition) : null
+    const visitDistance = activeVisit?.distanceMetres ?? distance
+    const currentStage = (support.lead?.options?.['lead-stages'] || []).find((row) => row.id === support.lead?.detail?.stageId)
+    const suggestedDays = Number(currentStage?.followUpDays)
+    const suggestedFollowUp = Number.isInteger(suggestedDays) && suggestedDays >= 0 ? dateAfterDays(suggestedDays) : ''
+    const followUpDate = value('lead-detail-live-visit-follow-up', activeVisit?.followUpDate || support.lead?.detail?.followUpDate || suggestedFollowUp)
+    const followUpHint = activeVisit?.followUpDate || support.lead?.detail?.followUpDate ? 'Current follow-up date · saved to the lead on check-out' : suggestedFollowUp ? `Auto · ${currentStage.name} +${suggestedDays} day${suggestedDays === 1 ? '' : 's'}` : 'Optional · saved to the lead and follow-up task'
+    const hasSitePin = hasCoordinate(support.lead?.detail?.siteLatitude) && hasCoordinate(support.lead?.detail?.siteLongitude)
+    const radius = Number(support.lead?.fieldPolicy?.siteRadiusMetres)
+    const hasRadius = Number.isFinite(radius) && radius > 0
+    const isInsideRadius = distance != null && hasRadius ? distance <= radius : null
+    const siteAddress = support.lead?.detail?.siteAddress || [support.lead?.detail?.city, (support.lead?.states || []).find((row) => row.id === support.lead?.detail?.stateId)?.name].filter(Boolean).join(', ')
+    return <div className="vm-side" style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
+      <div className="vm-state">{support.lead?.visitError ? support.lead.visitError : activeVisit ? `Checked in · ${activeVisit.checkInAt ? new Date(activeVisit.checkInAt).toLocaleString() : 'time unavailable'}` : lastVisit ? `Last visit · ${lastVisit.checkInAt ? new Date(lastVisit.checkInAt).toLocaleString() : 'time unavailable'}` : 'Not checked in'}</div>
+      {support.lead?.visitError ? <button type="button" className="btn sm" onClick={() => support.lead.loadDetail(support.lead.detail?.id).catch(() => {})}>Retry loading visits</button> : null}
+      {displayedPosition && !support.lead?.visitError ? <div className="vm-meta" style={{ display: 'grid', gap: 7, padding: 10, border: '1px solid var(--border)', borderRadius: 9, background: '#fff' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}><span className="muted">Coordinates</span><span className="mono">{displayedCoordinates}</span></div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}><span className="muted">Accuracy</span><span>{displayedPosition.accuracyMetres != null ? `±${Math.round(displayedPosition.accuracyMetres)} m` : '—'}</span></div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}><span className="muted">Site address</span><span style={{ textAlign: 'right' }}>{siteAddress || 'No site address saved'}</span></div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}><span className="muted">From site pin</span><span>{distance == null ? '—' : `${Math.round(distance)} m`}</span></div>
+        {isInsideRadius == null ? <small className="muted">{hasSitePin ? 'The workspace radius is checked when you check in.' : 'Save a site pin to compare your location.'}</small> : <div style={{ padding: '6px 8px', borderRadius: 7, background: isInsideRadius ? '#e5f1ea' : '#fff0e8', color: isInsideRadius ? 'var(--green,#1E5B3E)' : '#a64b18', fontWeight: 700 }}>{isInsideRadius ? `✓ Inside the ${radius} m check-in radius` : `${Math.round(distance)} m away · a reason will be required`}</div>}
+      </div> : null}
+      {support.lead?.visitError ? null : activeVisit ? <div style={{ display: 'grid', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <span className="btn primary" style={{ pointerEvents: 'none', opacity: .65 }}>Checked in {activeVisit.checkInAt ? new Date(activeVisit.checkInAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
+          <span style={{ color: 'var(--green,#1E5B3E)', fontVariantNumeric: 'tabular-nums' }}>● {(() => { const startedAt = Date.parse(activeVisit.checkInAt || ''); const elapsed = Number.isFinite(startedAt) ? Math.max(0, Math.floor((visitNow - startedAt) / 1000)) : 0; return `${String(Math.floor(elapsed / 3600)).padStart(2, '0')}:${String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}` })()} on site</span>
+        </div>
+        <div><b>Log the visit while you are on it</b><div className="muted">Fill these in after check-in, then check out. Outcome and next step are required.</div></div>
+        <div style={{ borderLeft: '2px solid var(--border)', marginLeft: 10, paddingLeft: 16, display: 'grid', gap: 14 }}>
+          <div><b style={{ color: 'var(--green,#1E5B3E)' }}>1&nbsp; CHECK IN</b><div style={{ marginTop: 5 }}>Checked in {activeVisit.checkInAt ? new Date(activeVisit.checkInAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}{visitDistance == null ? '' : ` · ${Math.round(Number(visitDistance))} m from the site pin`}</div></div>
+          <div>
+            <label className="field">2&nbsp; OUTCOME<select className="select" value={outcomeId} onChange={(event) => change('lead-detail-live-visit-outcome', event.target.value, event)}><option value="">Choose an outcome</option>{(support.lead?.options?.['visit-outcomes'] || []).filter((row) => row.active !== false).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
+            <div role="group" aria-label="Visit objective result" style={{ display: 'flex', gap: 4, marginTop: 6 }}>
+              {['Met', 'Partly met', 'Not met'].map((status) => <button key={status} type="button" className="btn sm" aria-pressed={achievement === status} style={{ background: achievement === status ? 'var(--green,#1E5B3E)' : undefined, color: achievement === status ? '#fff' : undefined }} onClick={(event) => change('lead-detail-live-visit-achievement', status, event)}>{status}</button>)}
+            </div>
+            <small className="muted">Choose how much of the visit objective was achieved.</small>
+          </div>
+          <div>
+            <label className="field">3&nbsp; NEXT STEP<select className="select" value={nextStepId} onChange={(event) => change('lead-detail-live-visit-next', event.target.value, event)}><option value="">Select the next step…</option>{(support.lead?.options?.['next-step-types'] || []).filter((row) => row.active !== false).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
+            {isOtherNextStep ? <input className="input" style={{ marginTop: 6 }} placeholder="Describe the next step" value={nextStepText} onChange={(event) => change('lead-detail-live-visit-next-text', event.target.value, event)} /> : null}
+            <div style={{ marginTop: 7, padding: 9, borderRadius: 9, background: 'var(--surface-muted,#f3f4f1)', display: 'grid', gap: 5 }}>
+              <label className="field">Next follow-up<input type="date" className="input" value={followUpDate} onChange={(event) => change('lead-detail-live-visit-follow-up', event.target.value, event)} /></label>
+              <small className="muted">{followUpHint}</small>
+            </div>
+          </div>
+          <div>
+            <label className="field">4&nbsp; NOTES, PHOTOS AND VOICE<textarea className="input" style={{ minHeight: 72 }} placeholder="What happened on this visit…" value={value('lead-detail-live-visit-notes', activeVisit.notes || '')} onChange={(event) => change('lead-detail-live-visit-notes', event.target.value, event)} /></label>
+            <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginTop: 6 }}>
+              <input ref={visitPhotoInputRef} type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime" multiple hidden onChange={selectVisitPhotos} />
+              <button type="button" className="btn sm" onClick={() => visitPhotoInputRef.current?.click()}>📷 Add photo/video</button>
+              <button type="button" className="btn sm" disabled={visitUploading} onClick={toggleVisitVoiceRecording}>{visitRecording ? '■ Stop voice note' : '🎙 Record voice note'}</button>
+            </div>
+            {visitFilePreviews.length || activeVisit.attachments?.length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(130px,1fr))', gap: 6, marginTop: 7 }}>
+              {visitFilePreviews.map((preview, index) => visitMediaPreview(preview, index, preview.url, true))}
+              {(activeVisit.attachments || []).map((attachment, index) => visitMediaPreview(attachment, visitFilePreviews.length + index))}
+              {(activeVisit.attachmentIds || []).filter((fileId) => !(activeVisit.attachments || []).some((file) => file.id === fileId)).map((fileId, index) => <a key={fileId} href={`/api/v1/files/${encodeURIComponent(fileId)}/download`} download>Attachment {index + 1}</a>)}
+            </div> : null}
+          </div>
+          <div>
+            <b style={{ color: 'var(--green,#1E5B3E)' }}>5&nbsp; CHECK OUT</b>
+            <div className="muted" style={{ margin: '5px 0 8px' }}>{nextStepId || nextStepText ? 'Check-out works from anywhere. Your location will be saved with the visit.' : 'Choose a next step to enable check-out.'}</div>
+            <button type="button" className="btn primary" disabled={visitSubmitting || visitRecording || !(outcomeId && achievement && (nextStepId || nextStepText)) || !canUseAction(user, 'field', 'write')} onClick={() => checkOutLead(activeVisit)}>{visitSubmitting ? (visitUploading ? 'Uploading visit files…' : 'Saving visit…') : '📍 Detect location & check out'}</button>
+          </div>
+        </div>
+      </div>
+        : <>
+          {visitLocationMessage ? <small className="note" role="status">{visitLocationMessage}</small> : null}
+          <button type="button" className="btn" disabled={visitDetecting || visitSubmitting || !canUseAction(user, 'field', 'write')} onClick={detectVisitLocation}>{visitDetecting ? 'Detecting location…' : visitPosition ? '📍 Detect my location again' : '📍 Detect my location'}</button>
+          {hasSitePin ? <button type="button" className="btn primary" disabled={support.lead?.loading || visitDetecting || visitSubmitting || visitPinSaving || !visitPosition || !canUseAction(user, 'field', 'write')} onClick={checkInLead}>{visitSubmitting ? 'Checking in…' : 'Check in'}</button> : <div className="note">
+            Save the customer site pin before checking in.
+            {visitPosition ? <button type="button" className="btn sm" disabled={visitPinSaving || visitSubmitting || !canUseAction(user, 'field', 'write')} onClick={saveDetectedSitePin}>{visitPinSaving ? 'Saving site pin…' : 'Use detected location as site pin'}</button> : null}
+            <button type="button" className="btn sm" disabled={!canUseAction(user, 'leads', 'write')} onClick={() => navigate(`/lead/${encodeURIComponent(support.lead?.detail?.id || '')}/edit`)}>Edit site pin</button>
+          </div>}
+        </>}
+      {lastVisit?.outcomeName || lastVisit?.outcome ? <small className="muted">Last outcome: {lastVisit.outcomeName || lastVisit.outcome}</small> : null}
+      {!activeVisit && lastVisit?.attachments?.length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(130px,1fr))', gap: 6 }}>{lastVisit.attachments.map((attachment, index) => visitMediaPreview(attachment, index))}</div> : null}
+    </div>
+  }
+  function hasCoordinate(value) {
+    return value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
+  }
+  function getCurrentPosition() {
+    return new Promise((resolve, reject) => {
+      if (!globalThis.navigator?.geolocation) { reject(new Error('Location is not available in this browser.')); return }
+      globalThis.navigator.geolocation.getCurrentPosition(
+        (position) => resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracyMetres: position.coords.accuracy }),
+        (error) => reject(new Error(error?.message || 'Could not read your location.')),
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+      )
+    })
+  }
+  function visitDistanceMetres(a, b) {
+    const radians = (degrees) => degrees * Math.PI / 180
+    const dLat = radians(b.latitude - a.latitude)
+    const dLon = radians(b.longitude - a.longitude)
+    const lat1 = radians(a.latitude)
+    const lat2 = radians(b.latitude)
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2
+    return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))
+  }
+  function visitDistanceFromPin(position) {
+    const lead = support.lead?.detail
+    if (!lead || lead.siteLatitude == null || lead.siteLongitude == null) return null
+    return visitDistanceMetres(position, { latitude: Number(lead.siteLatitude), longitude: Number(lead.siteLongitude) })
+  }
+  function dateAfterDays(days) {
+    const date = new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())}T12:00:00Z`)
+    date.setUTCDate(date.getUTCDate() + days)
+    return date.toISOString().slice(0, 10)
+  }
+  async function detectVisitLocation() {
+    if (!canUseAction(user, 'field', 'write')) { Toast('Your role does not allow this action.'); return }
+    VisitDetecting(true)
+    VisitLocationMessage('')
+    try {
+      const position = await getCurrentPosition()
+      VisitPosition(position)
+      VisitLocationMessage('')
+    } catch (cause) {
+      VisitPosition(null)
+      VisitLocationMessage(cause?.message || 'Could not read your location.')
+    } finally {
+      VisitDetecting(false)
+    }
+  }
+  async function saveDetectedSitePin() {
+    const lead = support.lead?.detail
+    if (!lead?.id || !visitPosition || visitPinSaving) return
+    if (!canUseAction(user, 'field', 'write')) { Toast('Your role does not allow this action.'); return }
+    VisitPinSaving(true)
+    try {
+      const address = lead.siteAddress || [lead.city, (support.lead?.states || []).find((row) => row.id === lead.stateId)?.name].filter(Boolean).join(', ') || undefined
+      await support.lead.changeSiteLocation(lead.id, {
+        latitude: visitPosition.latitude,
+        longitude: visitPosition.longitude,
+        accuracyMetres: visitPosition.accuracyMetres,
+        ...(address ? { address } : {}),
+        version: lead.version,
+      })
+      Toast('Site pin saved from detected location')
+    } catch (cause) {
+      Toast(cause?.payload?.error?.message || cause?.message || 'Could not save the site pin.')
+    } finally {
+      VisitPinSaving(false)
+    }
+  }
+  function selectVisitPhotos(event) {
+    const selectedFiles = Array.from(event.target.files || [])
+    VisitFiles((current) => [...current, ...selectedFiles].slice(0, 8))
+    event.target.value = ''
+  }
+  function removeVisitFile(index) {
+    VisitFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))
+  }
+  function visitMediaPreview(media, index, previewUrl, removable = false) {
+    const file = media?.file || media
+    const mimeType = String(file?.type || media?.mimeType || '').toLowerCase()
+    const name = file?.name || media?.originalName || `Visit attachment ${index + 1}`
+    const fileId = media?.id
+    const src = previewUrl || (fileId ? `/api/v1/files/${encodeURIComponent(fileId)}/preview` : '')
+    const mediaStyle = { display: 'block', width: '100%', maxHeight: 180, objectFit: 'contain', borderRadius: 7, background: '#111' }
+    return <div key={fileId || `${name}-${index}`} style={{ minWidth: 120, maxWidth: 210, padding: 6, border: '1px solid var(--border)', borderRadius: 8, background: '#fff' }}>
+      {mimeType.startsWith('image/') && src ? <img src={src} alt={name} loading="lazy" style={mediaStyle} /> : mimeType.startsWith('video/') && src ? <video src={src} controls playsInline preload="metadata" aria-label={name} style={mediaStyle} /> : mimeType.startsWith('audio/') && src ? <audio src={src} controls preload="metadata" aria-label={name} style={{ display: 'block', width: '100%' }} /> : null}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5, marginTop: 5 }}>
+        {fileId ? <a href={`/api/v1/files/${encodeURIComponent(fileId)}/download`} download>{name}</a> : <small>{name}</small>}
+        {removable ? <button type="button" className="btn sm" aria-label={`Remove ${name}`} onClick={() => removeVisitFile(index)}>Remove</button> : null}
+      </div>
+    </div>
+  }
+  async function toggleVisitVoiceRecording() {
+    const session = visitRecorderRef.current
+    if (session?.recorder?.state === 'recording') {
+      session.recorder.stop()
+      return
+    }
+    if (!globalThis.navigator?.mediaDevices?.getUserMedia || !globalThis.MediaRecorder) {
+      Toast('Voice recording is not available in this browser.')
+      return
+    }
+    try {
+      const stream = await globalThis.navigator.mediaDevices.getUserMedia({ audio: true })
+      const preferredType = globalThis.MediaRecorder.isTypeSupported?.('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm'
+      const recorder = new globalThis.MediaRecorder(stream, { mimeType: preferredType })
+      const chunks = []
+      recorder.ondataavailable = (event) => { if (event.data?.size) chunks.push(event.data) }
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop())
+        if (chunks.length) {
+          const blob = new Blob(chunks, { type: 'audio/webm' })
+          const file = new File([blob], `visit-voice-note-${Date.now()}.webm`, { type: 'audio/webm' })
+          VisitFiles((current) => [...current, file].slice(0, 8))
+        }
+        VisitRecording(false)
+        visitRecorderRef.current = null
+      }
+      visitRecorderRef.current = { recorder, stream }
+      recorder.start()
+      VisitRecording(true)
+    } catch (cause) {
+      visitRecorderRef.current?.stream?.getTracks?.().forEach((track) => track.stop())
+      visitRecorderRef.current = null
+      VisitRecording(false)
+      Toast(cause?.message || 'Could not start voice recording.')
+    }
+  }
+  async function checkInLead() {
+    const lead = support.lead?.detail
+    if (!lead?.id) return
+    if (!canUseAction(user, 'field', 'write')) { Toast('Your role does not allow this action.'); return }
+    if (!hasCoordinate(lead.siteLatitude) || !hasCoordinate(lead.siteLongitude)) { Toast('Save a site pin in Edit before checking in.'); return }
+    if (!visitPosition) { Toast('Detect your location before checking in.'); return }
+    if (visitSubmitting) return
+    VisitSubmitting(true)
+    try {
+      const position = visitPosition
+      try { await support.lead.checkIn({ leadId: lead.id, ...position }) }
+      catch (cause) {
+        if (!/radius|outside|reason/i.test(cause?.payload?.error?.message || cause?.message || '')) throw cause
+        const outsideRadiusReason = globalThis.prompt?.('You are outside the site radius. Enter a reason to check in:')?.trim()
+        if (!outsideRadiusReason) return
+        await support.lead.checkIn({ leadId: lead.id, ...position, outsideRadiusReason })
+      }
+      VisitPosition(null)
+      VisitLocationMessage('')
+      Toast('Checked in at site')
+    } catch (cause) { Toast(cause?.payload?.error?.message || cause?.message || 'Could not check in.') }
+    finally { VisitSubmitting(false) }
+  }
+  async function checkOutLead(visit) {
+    if (!visit?.id) return
+    if (visitSubmitting) return
+    try {
+      const outcomeId = value('lead-detail-live-visit-outcome', '')
+      const achievement = value('lead-detail-live-visit-achievement', visit.objectiveResult || '')
+      const nextStepTypeId = value('lead-detail-live-visit-next', '')
+      const nextStepText = String(value('lead-detail-live-visit-next-text', '')).trim()
+      const notes = String(value('lead-detail-live-visit-notes', visit.notes || '')).trim()
+      const currentStage = (support.lead?.options?.['lead-stages'] || []).find((row) => row.id === support.lead?.detail?.stageId)
+      const suggestedDays = Number(currentStage?.followUpDays)
+      const suggestedFollowUp = Number.isInteger(suggestedDays) && suggestedDays >= 0 ? dateAfterDays(suggestedDays) : ''
+      const followUpDate = String(value('lead-detail-live-visit-follow-up', visit.followUpDate || support.lead?.detail?.followUpDate || suggestedFollowUp)).trim()
+      if (!outcomeId || !achievement || (!nextStepTypeId && !nextStepText)) { Toast('Choose an outcome, whether the objective was met, and the next step before checking out.'); return }
+      if (visitRecording) { Toast('Stop the voice recording before checking out.'); return }
+      if (!canUseAction(user, 'field', 'write')) { Toast('Your role does not allow this action.'); return }
+      VisitSubmitting(true)
+      VisitUploading(visitFiles.length > 0)
+      const uploadedFiles = []
+      for (const file of visitFiles) {
+        const purpose = file.type.startsWith('audio/') ? 'visit-voice-note' : file.type.startsWith('video/') ? 'visit-video' : 'visit-photo'
+        const uploaded = await support.lead.uploadVisitAttachment(visit.id, file, purpose)
+        if (uploaded?.id) uploadedFiles.push(uploaded.id)
+      }
+      const attachmentIds = [...new Set([...(visit.attachmentIds || []), ...uploadedFiles])]
+      const updatedVisit = await support.lead.saveVisitOutcome(visit.id, {
+        outcomeId,
+        objectiveResult: achievement,
+        ...(nextStepTypeId ? { nextStepTypeId } : {}),
+        ...(nextStepText ? { nextStepText } : {}),
+        followUpDate: followUpDate || undefined,
+        notes,
+        attachmentIds,
+        version: visit.version,
+      })
+      if (uploadedFiles.length) VisitFiles([])
+      let position
+      try { position = await getCurrentPosition() }
+      catch (cause) {
+        const locationUnavailableReason = globalThis.prompt?.(`Could not read your location (${cause.message}). Enter a reason to check out:`)?.trim()
+        if (!locationUnavailableReason) { await support.lead.loadDetail(support.lead.detail?.id); return }
+        position = { locationUnavailableReason }
+      }
+      await support.lead.checkOut(visit.id, { ...position, version: updatedVisit.version }, support.lead.detail?.id)
+      field(screen, 'lead-detail-live-visit-outcome', '')
+      field(screen, 'lead-detail-live-visit-result', '')
+      field(screen, 'lead-detail-live-visit-next', '')
+      field(screen, 'lead-detail-live-visit-next-text', '')
+      field(screen, 'lead-detail-live-visit-achievement', '')
+      field(screen, 'lead-detail-live-visit-follow-up', '')
+      field(screen, 'lead-detail-live-visit-notes', '')
+      Toast('Checked out')
+    } catch (cause) { Toast(cause?.payload?.error?.message || cause?.message || 'Could not check out.') }
+    finally { VisitSubmitting(false); VisitUploading(false) }
+  }
+  function leadContactLink(kind) {
+    const lead = support.lead?.detail
+    const phone = String(lead?.phone || '').trim()
+    const phoneDigits = phone.replace(/\D/g, '')
+    const phoneWithCountry = phoneDigits.length === 10 ? `91${phoneDigits}` : phoneDigits
+    if (kind === 'tel') return phone ? `tel:${phone.startsWith('+') ? '+' : ''}${phoneDigits.length === 10 ? `91${phoneDigits}` : phoneDigits}` : undefined
+    if (kind === 'whatsapp') return phone ? `https://wa.me/${phoneWithCountry}?text=${encodeURIComponent(`Hello ${lead.contactName || 'there'}, this is ${user?.fullName || ''} from Clear Energy about ${lead.companyName || 'your enquiry'}.`)}` : undefined
+    if (kind === 'email') return lead?.email ? `mailto:${lead.email}` : undefined
+    return undefined
+  }
+  function leadDetailText(key, fallback) {
+    const lead = support.lead?.detail
+    if (!lead) return support.lead?.loading ? 'Loading…' : '—'
+    const options = support.lead.options || {}
+    const label = (kind, id) => (options[kind] || []).find((row) => row.id === id)?.name || ''
+    const unitLabel = (id) => { const unit = (options.units || []).find((row) => row.id === id); return unit?.code || unit?.name || '' }
+    const number = (value, digits = 0) => value == null || value === '' || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString('en-IN', { maximumFractionDigits: digits })
+    const rupees = (value) => value == null || value === '' || !Number.isFinite(Number(value)) ? '—' : `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
+    const calculation = lead.calculation || support.lead.related?.estimate?.calculation || support.lead.related?.estimate || {}
+    const liveScore = support.lead.related?.score || {}
+    const scoreValue = liveScore.score ?? lead.score ?? calculation.score
+    const priorityValue = liveScore.priorityBand || lead.priorityBand || calculation.priorityBand
+    const stateName = (support.lead.states || []).find((row) => row.id === lead.stateId)?.name || label('states', lead.stateId)
+    const location = [lead.city, stateName].filter(Boolean).join(', ') || lead.address || lead.siteAddress
+    const ownerName = (support.lead.employees || []).find((row) => row.id === lead.ownerId)?.fullName || lead.ownerName
+    const equipment = (lead.equipment || []).map((line) => {
+      const name = line.otherName || label('equipment-types', line.equipmentTypeId)
+      const capacity = [line.capacity, unitLabel(line.capacityUnitId)].filter(Boolean).join(' ')
+      return [name, capacity].filter(Boolean).join(' · ')
+    }).filter(Boolean).join(', ')
+    const fuelName = lead.otherFuel || label('fuels', lead.fuelId)
+    const monthlyUnit = unitLabel(lead.monthlyUnitId) || calculation.fuelUnitCode || 'unit'
+    const dailyUnit = unitLabel(lead.dailyUnitId) || calculation.fuelUnitCode || 'unit'
+    const monthlyConsumption = lead.monthlyConsumption || calculation.monthlyConsumptionBase
+    const hours = Number(lead.operatingHoursPerDay || 0)
+    const liquidPerHour = calculation.liquidFuelPerHour ?? (hours > 0 && monthlyConsumption ? Number(monthlyConsumption) / Number(lead.workingDaysPerMonth || 30) / hours : null)
+    const lpgPerHour = calculation.lpgKgPerHour
+    const source = label('lead-sources', lead.sourceId)
+    const noteRows = (support.lead.related?.notes || []).slice().sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
+    const latestNote = noteRows[0]
+    const noteCount = noteRows.length + (lead.notes?.trim() ? 1 : 0)
+    const commentCount = support.lead.related?.comments?.length || 0
+    switch (key) {
+      case 'lead-detail-164': return lead.code || lead.id || '—'
+      case 'lead-detail-169': return `${label('lead-stages', lead.stageId) || '—'} ▾`
+      case 'lead-detail-171': return `${priorityValue || '—'}${scoreValue == null ? '' : ` · ${scoreValue}`}`
+      case 'lead-detail-173': return `📍 ${support.lead.related?.visits?.length || 0} check-ins`
+      case 'lead-detail-273': return rupees(calculation.monthlySavings)
+      case 'lead-detail-278': return calculation.annualSavings == null ? '—' : `₹${(Number(calculation.annualSavings) / 100000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} L`
+      case 'lead-detail-283': return calculation.lpgKgPerMonth == null ? '—' : `${number(calculation.lpgKgPerMonth)} kg`
+      case 'lead-detail-288': return calculation.co2AvoidedKg == null ? '—' : `${number(Number(calculation.co2AvoidedKg) * 12 / 1000, 1)} t`
+      case 'lead-detail-303': return lead.contactName || '—'
+      case 'lead-detail-304': return lead.designation ? ` · ${lead.designation}` : ''
+      case 'lead-detail-308': return lead.phone || '—'
+      case 'lead-detail-318': return lead.email || '—'
+      case 'lead-detail-322': return location || '—'
+      case 'lead-detail-326': return lead.gstin || '—'
+      case 'lead-detail-330': return ownerName || 'Unassigned'
+      case 'lead-detail-334': return source || '—'
+      case 'lead-detail-344': return equipment || '—'
+      case 'lead-detail-348': return location || '—'
+      case 'lead-detail-352': return label('plant-types', lead.plantTypeId) || lead.otherPlantType || '—'
+      case 'lead-detail-356': return fuelName || '—'
+      case 'lead-detail-360': return monthlyConsumption ? `${number(monthlyConsumption)} ${monthlyUnit}/month${liquidPerHour == null ? '' : ` · ${number(liquidPerHour, 1)} ${calculation.fuelUnitCode || monthlyUnit}/hr`}` : lead.dailyConsumption ? `${number(lead.dailyConsumption, 2)}${lead.dailyConsumptionMax && lead.dailyConsumptionMax !== lead.dailyConsumption ? `–${number(lead.dailyConsumptionMax, 2)}` : ''} ${dailyUnit}/day` : '—'
+      case 'lead-detail-364': return lead.operatingHoursPerDay ? `${number(lead.operatingHoursPerDay)} hrs/day` : '—'
+      case 'lead-detail-368': return calculation.lpgKgPerMonth == null ? '—' : `${number(calculation.lpgKgPerMonth)} kg/month${lpgPerHour == null ? '' : ` · ${number(lpgPerHour, 1)} kg/hr`}`
+      case 'lead-detail-372': return `${calculation.hourlySavings == null ? '—' : `${rupees(calculation.hourlySavings)}/hr`}${calculation.savingPercent == null ? '' : ` · ${number(calculation.savingPercent, 1)}%`}`
+      case 'lead-detail-824': return scoreValue == null ? '—' : String(scoreValue)
+      case 'lead-detail-826': return priorityValue || '—'
+      case 'lead-detail-830': return isThermalLead ? 'Heat load' : 'Volume'
+      case 'lead-detail-870': return String(noteCount)
+      case 'lead-detail-883': return latestNote ? `Last note ${latestNote.createdAt ? new Date(latestNote.createdAt).toLocaleString() : ''} · ${(support.lead.employees || []).find((employee) => employee.id === latestNote.ownerId)?.fullName || 'Team member'}` : lead.notes?.trim() ? 'Lead remarks saved' : 'No notes yet'
+      case 'lead-detail-797': return `${commentCount} comments · same thread as Lead follow-ups`
+      case 'lead-detail-801': return commentCount ? '' : 'No comments yet. Start the conversation below.'
+      case 'lead-detail-383': return support.lead.visitError ? 'Check-in count unavailable' : `${support.lead.related?.visits?.length || 0} check-ins on this lead`
+      case 'lead-detail-393': {
+        const radius = Number(support.lead.fieldPolicy?.siteRadiusMetres)
+        return Number.isFinite(radius) && radius > 0 ? ` The engineer must be inside the ${radius} m site radius (or give a reason).` : ' The engineer must be inside the workspace site radius (or give a reason).'
+      }
+      case 'lead-detail-379': return lead.siteAddress || location || 'Site location not set'
+      case 'lead-detail-451': return lead.siteLatitude != null && lead.siteLongitude != null ? `${lead.siteLatitude}, ${lead.siteLongitude}` : 'No site pin saved'
+      case 'lead-detail-861': return `Score uses the current lead details and estimate${scoreValue == null ? '; score unavailable' : ` · ${scoreValue} points`}.`
+      case 'lead-detail-700': return String((support.lead.related?.tasks?.length || 0) + (support.lead.related?.followUps?.length || 0))
+      case 'lead-detail-711': {
+        if (!lead.followUpDate) return 'No follow-up scheduled'
+        const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+        const due = String(lead.followUpDate).slice(0, 10)
+        const days = Math.round((Date.parse(`${due}T00:00:00`) - Date.parse(`${today}T00:00:00`)) / 86400000)
+        return days < 0 ? `Overdue by ${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'}` : days === 0 ? 'Due today' : `Due in ${days} day${days === 1 ? '' : 's'}`
+      }
+      case 'lead-detail-715': return `Follow-up thread · ${commentCount} comments`
+      default: return fallback
+    }
+  }
+  function priorityPillClass() {
+    const band = String(support.lead?.related?.score?.priorityBand || support.lead?.detail?.priorityBand || '').toLowerCase()
+    return `pill${band === 'high' ? ' hot' : band === 'medium' ? ' hold' : ''}`
+  }
+  function scoreBreakdownRows() {
+    const lead = support.lead?.detail
+    if (!lead) return []
+    const score = support.lead?.related?.score || {}
+    const parts = score.parts || lead.calculation?.parts || score.scoreBreakdown || lead.calculation?.scoreBreakdown || {}
+    const leadType = (support.lead?.options?.['lead-types'] || []).find((row) => row.id === lead.leadTypeId)
+    const typeCode = String(leadType?.code || leadType?.name || '').toLowerCase()
+    const total = score.score ?? lead.score ?? lead.calculation?.score
+    if (typeCode.includes('retail')) {
+      const value = total == null || !Number.isFinite(Number(total)) ? null : Number(total)
+      return [{ key: 'retail-margin', label: 'Retail margin', value, maximum: 100, width: `${value == null ? 0 : Math.max(0, Math.min(100, value))}%` }]
+    }
+    const thermal = typeCode.includes('teaas') || typeCode.includes('saas')
+    const definitions = [
+      { key: thermal ? 'heatLoad' : 'volume', label: thermal ? 'Heat load' : 'Volume', maximum: 30 },
+      { key: 'savings', label: 'Savings', maximum: 20 },
+      { key: 'fuelFit', label: 'Fuel fit', maximum: 15 },
+      { key: 'contact', label: 'Contact', maximum: 15 },
+      { key: 'stage', label: 'Stage', maximum: 20 },
+    ]
+    return definitions.map((row) => {
+      const value = parts[row.key] == null || !Number.isFinite(Number(parts[row.key])) ? null : Number(parts[row.key])
+      return { ...row, value, width: `${value == null ? 0 : Math.max(0, Math.min(100, value / row.maximum * 100))}%` }
+    })
   }
   function leadStageSteps() {
     const stages = (leadOptions?.['lead-stages'] || [])
@@ -630,6 +1433,10 @@ export function useScreenUI(screen, metadata, support = {}) {
       event.preventDefault()
       event.stopPropagation()
     }
+    if (screen === 'lead-followups' && d.fu) {
+      FollowUpRange(d.fu)
+      return
+    }
     if (screen === 'priority' && support.priority) {
       if (key === 'priority-844') { support.priority.save(); return }
       if (key === 'priority-846') { support.priority.reset(); return }
@@ -682,7 +1489,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         Dialog({ kind: 'confirm', title: 'Move lead to trash?', message: `Move ${lead?.companyName || 'this lead'} to Trash?`, onConfirm: async () => { await support.lead.remove(leadId, lead?.version); Toast('Lead moved to Trash'); navigate('/lead') } })
         return
       }
-      if (/log contact|record a call|record contact/i.test(text) && leadId && leadId !== 'example') {
+      if (key !== 'lead-detail-1007' && /log contact|record a call|record contact/i.test(text) && leadId && leadId !== 'example') {
         Dialog({ kind: 'form', title: 'Log contact', fields: [
           { name: 'Channel', type: 'select', required: true, options: ['Call', 'WhatsApp', 'Email', 'Meeting'].map((label) => ({ value: label, label })) },
           { name: 'Outcome', type: 'text' },
@@ -695,6 +1502,26 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (key === 'lead-detail-168' && leadId && leadId !== 'example') {
         if (!canUseAction(user, moduleForScreen(screen), 'write')) { Toast('Your role does not allow this action.'); return }
         Dialog({ kind: 'form', title: 'Change lead stage', fields: [{ name: 'Stage', key: 'stageId', type: 'select', required: true, options: (support.lead.options?.['lead-stages'] || []).filter((stage) => stage.active !== false).map((stage) => ({ value: stage.id, label: stage.name })) }], onSave: async (input) => { await support.lead.changeStage(leadId, input.stageId, lead?.version); Toast('Lead stage updated') } })
+        return
+      }
+      if (key === 'lead-detail-888' && leadId && leadId !== 'example') {
+        const note = String(value('lead-detail-879', '')).trim()
+        if (!note) { Toast('Write a note before adding it.'); return }
+        support.lead.addNote(leadId, note)
+          .then(() => { field(screen, 'lead-detail-879', ''); Toast('Note added') })
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not add the note.'))
+        return
+      }
+      if (key === 'lead-detail-811' && leadId && leadId !== 'example') {
+        const comment = String(value('lead-detail-804', '')).trim()
+        if (!comment) { Toast('Write a comment before posting it.'); return }
+        support.lead.addComment(leadId, comment)
+          .then(() => { field(screen, 'lead-detail-804', ''); Toast('Comment posted') })
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not post the comment.'))
+        return
+      }
+      if (key === 'lead-detail-1007' && leadId && leadId !== 'example') {
+        submitContactLog()
         return
       }
       if (/log follow-up done|save follow-up|complete follow-up/i.test(text) && leadId && leadId !== 'example') {
@@ -1069,6 +1896,24 @@ export function useScreenUI(screen, metadata, support = {}) {
       const stageFor = (lead) => label('lead-stages', lead.stageId)
       const ownerFor = (lead) => support.lead.employees.find((row) => row.id === lead.ownerId)?.fullName || lead.ownerName || 'Unassigned'
       const dateFor = (value) => value ? String(value).slice(0, 10) : '—'
+      const scoreFor = (lead) => lead.score ?? lead.calculation?.score ?? '—'
+      const priorityFor = (lead) => lead.priorityBand || lead.calculation?.priorityBand || ''
+      const contactActions = (lead) => {
+        const phone = String(lead.phone || '').trim()
+        const digits = phone.replace(/\D/g, '')
+        if (!digits) return null
+        const internationalPhone = digits.length === 10 ? `91${digits}` : digits
+        const telPhone = `${phone.startsWith('+') ? '+' : digits.length === 10 ? '+91' : ''}${digits}`
+        const message = `Hello ${lead.contactName || 'there'}, this is ${user?.fullName || ''} from Clear Energy about ${lead.companyName || 'your enquiry'}.`
+        return <div style={{ marginTop: 4, whiteSpace: 'nowrap' }}>
+          <a className="ico" href={`tel:${telPhone}`} title={`Call ${lead.phone}`} aria-label={`Call ${lead.contactName || lead.companyName}`} onClick={(event) => event.stopPropagation()}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.6a2 2 0 0 1-.5 2.1L8 9.7a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.8.3 1.7.5 2.6.7a2 2 0 0 1 1.7 2z" /></svg>
+          </a>
+          <a className="ico wa" href={`https://wa.me/${internationalPhone}?text=${encodeURIComponent(message)}`} title={`WhatsApp ${lead.phone}`} aria-label={`Message ${lead.contactName || lead.companyName} on WhatsApp`} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1l-.9 1.1c-.2.2-.3.2-.6.1-1.6-.8-2.9-2-3.9-3.7-.1-.3 0-.4.1-.6l.6-.8c.1-.2.1-.4 0-.6l-.9-2.1c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.7s1.2 3.2 1.3 3.4c.2.2 2.3 3.6 5.7 5 .8.3 1.4.5 1.9.7.8.2 1.5.2 2.1.1.6-.1 1.8-.8 2.1-1.5.3-.7.3-1.3.2-1.5-.1-.1-.3-.2-.7-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2z" /></svg>
+          </a>
+        </div>
+      }
       if (screen === 'lead-form' && key === 'lead-form-487') {
         const lines = values['lead-cylinder-lines'] || support.lead.detail?.cylinderLines || []
         const brands = (leadOptions.brands || []).filter((row) => row.active !== false)
@@ -1084,51 +1929,67 @@ export function useScreenUI(screen, metadata, support = {}) {
       }
       if (screen === 'lead-detail' && key === 'lead-detail-664') {
         const visits = support.lead.related?.visits || []
-        if (support.lead.loading) return <tr><td colSpan="10">Loading visits…</td></tr>
-        if (!visits.length) return <tr><td colSpan="10">No site visits recorded.</td></tr>
+        if (support.lead.loading) return <tr><td colSpan="5">Loading visits…</td></tr>
+        if (support.lead.visitError) return <tr><td colSpan="5">{support.lead.visitError} <button type="button" className="btn sm" onClick={() => support.lead.loadDetail(support.lead.detail?.id).catch(() => {})}>Retry</button></td></tr>
+        if (!visits.length) return <tr><td colSpan="5">No site visits recorded.</td></tr>
         return visits.map((visit) => {
           const minutes = visit.checkOutAt ? Math.max(0, Math.round((Date.parse(visit.checkOutAt) - Date.parse(visit.checkInAt)) / 60000)) : null
-          const hours = minutes == null ? 'In progress' : `${Math.floor(minutes / 60)} h ${minutes % 60} m`
-          return <tr key={visit.id}><td>{dateFor(visit.checkInAt)}</td><td>{visit.checkInAt ? new Date(visit.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</td><td>{visit.checkOutAt ? new Date(visit.checkOutAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</td><td>{hours}</td><td>{visit.insideRadius ? 'On site' : visit.distanceMetres == null ? '—' : `${Math.round(visit.distanceMetres)} m from pin`}</td><td>{visit.outcomeName || label('visit-outcomes', visit.outcomeId)}</td><td>{visit.employeeName || support.lead.employees.find((employee) => employee.id === visit.employeeId)?.fullName || '—'}</td><td>{visit.checkInLatitude != null ? `${visit.checkInLatitude}, ${visit.checkInLongitude}` : '—'}</td><td>{visit.checkOutLatitude != null ? `${visit.checkOutLatitude}, ${visit.checkOutLongitude}` : '—'}</td><td>{visit.outsideRadiusReason || visit.objective || '—'}</td></tr>
+          const checkInLatitude = visit.checkInLatitude ?? visit.latitude ?? visit.checkInLocation?.latitude
+          const checkInLongitude = visit.checkInLongitude ?? visit.longitude ?? visit.checkInLocation?.longitude
+          const checkOutLatitude = visit.checkOutLatitude ?? visit.checkOutLocation?.latitude
+          const checkOutLongitude = visit.checkOutLongitude ?? visit.checkOutLocation?.longitude
+          const checkInCoordinates = checkInLatitude == null || checkInLongitude == null ? '—' : `${Number(checkInLatitude).toFixed(5)}, ${Number(checkInLongitude).toFixed(5)}`
+          const checkOutCoordinates = checkOutLatitude == null || checkOutLongitude == null ? '—' : `${Number(checkOutLatitude).toFixed(5)}, ${Number(checkOutLongitude).toFixed(5)}`
+          const employeeName = visit.employeeName || support.lead.employees.find((employee) => employee.id === visit.employeeId || employee.employeeId === visit.employeeId)?.fullName || '—'
+          const outcomeName = visit.outcomeName || label('visit-outcomes', visit.outcomeId) || visit.outcome || 'Not recorded'
+          return <tr key={visit.id}>
+            <td className="nowrap">{dateFor(visit.checkInAt)}<span className="sub">{employeeName}{minutes == null ? ' · In progress' : ` · ${Math.floor(minutes / 60)} h ${minutes % 60} m`}</span></td>
+            <td className="mono nowrap">{visit.checkInAt ? new Date(visit.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}<span className="sub">{checkInCoordinates}</span></td>
+            <td className="mono nowrap">{visit.checkOutAt ? new Date(visit.checkOutAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}<span className="sub">{checkOutCoordinates}</span></td>
+            <td>{visit.distanceMetres == null ? visit.insideRadius ? 'On site' : '—' : `${Math.round(visit.distanceMetres)} m from pin${visit.insideRadius ? ' · inside radius' : ' · outside radius'}`}</td>
+            <td>{outcomeName}<span className="sub">{visit.objectiveResult || visit.outsideRadiusReason || '—'}</span></td>
+          </tr>
         })
       }
       if (screen === 'lead-followups' && key === 'lead-followups-281') {
-        const taskRows = support.lead.followUpTasks.filter((task) => {
-          const linked = support.lead.leads.find((lead) => lead.id === task.leadId)
-          if (!linked) return false
-          if (filters.search && !`${linked.companyName} ${linked.city || ''} ${linked.code || ''}`.toLowerCase().includes(filters.search.toLowerCase())) return false
-          if (filters.facets.leadOwnerId && task.ownerId !== filters.facets.leadOwnerId) return false
-          if (filters.facets.leadStageId && linked.stageId !== filters.facets.leadStageId) return false
-          return true
-        })
+        const taskRows = followUpRows()
         if (support.lead.loading) return <tr><td colSpan="10">Loading follow-ups…</td></tr>
         if (!taskRows.length) return <tr><td colSpan="10">No follow-ups match these filters.</td></tr>
-        return taskRows.map((task, index) => {
-          const lead = support.lead.leads.find((row) => row.id === task.leadId)
-          return <tr key={task.id} className="rw" onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td>{index + 1}</td><td><b>{lead.companyName}</b><span className="sub">{lead.code || lead.id} · {lead.city || '—'}</span></td><td>{ownerFor(lead)}</td><td>{stageFor(lead)}</td><td>{label('fuels', lead.fuelId)} · {lead.monthlyConsumption || '—'}</td><td>{dateFor(task.dueDate || lead.followUpDate)}</td><td>{dateFor(task.updatedAt || task.createdAt)}</td><td></td><td></td><td><button className="btn sm" onClick={(event) => { event.stopPropagation(); navigate(`/lead/${encodeURIComponent(lead.id)}`) }}>Remind</button></td></tr>
+        return taskRows.map(({ task, lead, dueDate, owner, stage }, index) => {
+          const dueStatus = dueDate < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) ? 'overdue' : ''
+          return <tr key={task.id} className="rw" onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td>{index + 1}</td><td><b>{lead.companyName}</b><span className="sub">{lead.code || lead.id} · {lead.city || '—'}</span></td><td>{owner}</td><td>{stage}</td><td>{label('fuels', lead.fuelId)} · {lead.monthlyConsumption || '—'}</td><td className={dueStatus}>{dateFor(dueDate)}</td><td>{dateFor(task.updatedAt || task.createdAt)}</td><td></td><td></td><td><button className="btn sm" onClick={(event) => { event.stopPropagation(); navigate(`/lead/${encodeURIComponent(lead.id)}`) }}>Remind</button></td></tr>
         })
       }
-      const records = support.lead.leads.filter((lead) => {
-        const type = (leadOptions['lead-types'] || []).find((row) => row.id === lead.leadTypeId)
-        const expected = screen === 'leads' ? 'industrial' : screen === 'leads-retail' ? 'retail' : screen === 'leads-teaas' ? 'teaas' : ''
-        const typeValue = String(type?.code || type?.name || '').toLowerCase()
-        if (expected && !(expected === 'industrial' ? typeValue === 'ind' || typeValue.includes('industrial') : expected === 'teaas' ? typeValue.includes('teaas') || typeValue.includes('saas') : typeValue.includes(expected))) return false
-        if (filters.search && !JSON.stringify(lead).toLowerCase().includes(filters.search.toLowerCase())) return false
-        if (filters.facets.leadStageId && lead.stageId !== filters.facets.leadStageId) return false
-        if (filters.facets.leadOwnerId && lead.ownerId !== filters.facets.leadOwnerId) return false
-        if (filters.facets.leadStateId && lead.stateId !== filters.facets.leadStateId) return false
-        if (filters.facets.leadFuelId && lead.fuelId !== filters.facets.leadFuelId) return false
-        if (filters.facets.leadPlantTypeId && lead.plantTypeId !== filters.facets.leadPlantTypeId) return false
-        if (filters.facets.leadPriorityBand && lead.priorityBand !== filters.facets.leadPriorityBand) return false
-        return true
-      })
+      const records = leadListRecords()
       const tableKey = screen === 'leads' ? 'leads-621' : screen === 'leads-retail' ? 'leads-retail-2931' : 'leads-teaas-3861'
       if (key === tableKey) {
         if (support.lead.loading) return <tr><td colSpan={metadata?.tables?.[0]?.columns || 14}>Loading leads…</td></tr>
         if (!records.length) return <tr><td colSpan={metadata?.tables?.[0]?.columns || 14}>No leads match these filters.</td></tr>
         if (screen === 'leads-retail') return records.map((lead, index) => <tr key={lead.id} data-lid={lead.id} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td className="sno">{index + 1}</td><td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td><td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId)}</span></td><td>{label('retail-business-types', lead.retailBusinessTypeId)}</td><td>{(lead.cylinderLines || []).map((line) => `${line.quantityPerMonth || line.quantity || ''} ${label('cylinder-types', line.cylinderTypeId)}`).filter(Boolean).join(' · ') || '—'}</td><td>{(lead.cylinderLines || []).map((line) => line.brandId ? label('brands', line.brandId) : line.supplierName).filter(Boolean).join(' · ') || '—'}</td><td className="r num">{lead.calculation?.annualRevenue != null ? `₹${lead.calculation.annualRevenue}` : '—'}</td><td className="r num">{lead.score ?? '—'}<span className="sub">{lead.priorityBand || ''}</span></td><td><span className="pill stage">{stageFor(lead)}</span></td><td>{dateFor(lead.followUpDate)}</td><td>{ownerFor(lead)}</td></tr>)
-        if (screen === 'leads-teaas') return records.map((lead, index) => <tr key={lead.id} data-lid={lead.id} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td className="sno">{index + 1}</td><td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td><td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId)}</span></td><td>{label('plant-types', lead.plantTypeId)}</td><td>{(lead.thermalEquipment || []).map((item) => label('equipment-types', item.equipmentTypeId)).join(' · ') || '—'}</td><td className="r num">{lead.calculation?.heatKcalPerHour ?? '—'}</td><td>{label('fuels', lead.fuelId)}</td><td>{lead.steamTariff || lead.heatTariff || '—'}</td><td className="r num">{lead.calculation?.monthlySavings ?? '—'}</td><td className="r num">{lead.score ?? '—'} {lead.priorityBand || ''}</td><td>{stageFor(lead)}</td><td>{dateFor(lead.followUpDate)}</td><td>{ownerFor(lead)}</td><td></td></tr>)
-        return records.map((lead, index) => <tr key={lead.id} data-lid={lead.id} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td className="sno">{index + 1}</td><td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td><td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId)}</span></td><td>{label('plant-types', lead.plantTypeId)}</td><td>{lead.contactName || '—'}<span className="sub">{lead.designation || ''}</span></td><td>{label('fuels', lead.fuelId)}</td><td className="r num">{lead.monthlyConsumption || '—'}</td><td className="r num">{lead.operatingHoursPerDay || '—'}</td><td className="r num">{lead.calculation?.lpgKgPerMonth ?? '—'}</td><td className="r num">{lead.calculation?.monthlySavings ?? '—'}</td><td className="r num">{lead.score ?? '—'}<span className="sub">{lead.priorityBand || ''}</span></td><td>{stageFor(lead)}</td><td>{dateFor(lead.followUpDate)}</td><td>{ownerFor(lead)}</td><td></td></tr>)
+        if (screen === 'leads-teaas') return records.map((lead, index) => <tr key={lead.id} data-lid={lead.id} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td className="sno">{index + 1}</td><td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td><td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId)}</span></td><td>{label('plant-types', lead.plantTypeId)}</td><td>{(lead.thermalEquipment || []).map((item) => label('equipment-types', item.equipmentTypeId)).join(' · ') || '—'}</td><td className="r num">{lead.calculation?.heatKcalPerHour ?? '—'}</td><td>{label('fuels', lead.fuelId)}</td><td>{lead.steamTariff || lead.heatTariff || '—'}</td><td className="r num">{lead.calculation?.monthlySavings ?? '—'}</td><td className="r num">{scoreFor(lead)}<span className="sub">{priorityFor(lead)}</span></td><td>{stageFor(lead)}</td><td>{dateFor(lead.followUpDate)}</td><td>{ownerFor(lead)}</td><td></td></tr>)
+        return records.map((lead, index) => {
+          const score = scoreFor(lead)
+          const scoreNumber = Number(score)
+          const priority = priorityFor(lead)
+          const priorityClass = String(priority).toLowerCase() === 'high' ? 'pill hot' : String(priority).toLowerCase() === 'medium' ? 'pill hold' : 'pill cold'
+          return <tr key={lead.id} data-lid={lead.id} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}>
+            <td className="sno">{index + 1}</td>
+            <td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td>
+            <td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId)}</span></td>
+            <td>{label('plant-types', lead.plantTypeId)}</td>
+            <td>{lead.contactName || '—'}<span className="sub">{lead.designation || ''}</span>{contactActions(lead)}</td>
+            <td>{label('fuels', lead.fuelId)}</td>
+            <td className="r num">{lead.monthlyConsumption || '—'}</td>
+            <td className="r num">{lead.operatingHoursPerDay || '—'}</td>
+            <td className="r num">{lead.calculation?.lpgKgPerMonth ?? '—'}</td>
+            <td className="r num">{lead.calculation?.monthlySavings ?? '—'}</td>
+            <td className="r num"><span title="Current lead score">{score}</span>{Number.isFinite(scoreNumber) ? <span className="scorebar" aria-label={`Score ${score} of 100`}><i style={{ width: `${Math.max(0, Math.min(100, scoreNumber))}%` }} /></span> : null}<span className="sub">{priority ? <span className={priorityClass}>{priority}</span> : ''}</span></td>
+            <td><span className="pill stage">{stageFor(lead)}</span></td>
+            <td>{dateFor(lead.followUpDate)}</td>
+            <td>{ownerFor(lead)}</td>
+            <td></td>
+          </tr>
+        })
       }
     }
     let children = Children.toArray(fragment.props.children)
@@ -1214,31 +2075,99 @@ export function useScreenUI(screen, metadata, support = {}) {
   }
   return {
     boardColumn,
+    followUpOwners: () => (support.lead?.employees || []).filter((employee) => employee.active !== false).map((employee) => employee.fullName).filter(Boolean),
+    followUpStages: () => (support.lead?.options?.['lead-stages'] || []).filter((stage) => stage.active !== false).map((stage) => stage.name).filter(Boolean),
     heading: (key, text) => screen === 'lead-form'
       ? (support.lead?.detail ? 'Edit lead' : 'New lead')
-      : selected?.companyName || selected?.name || selected?.n || selected?.t || text,
+      : screen === 'lead-detail'
+        ? support.lead?.detail?.companyName || (support.lead?.loading ? 'Loading lead…' : 'Lead unavailable')
+        : selected?.companyName || selected?.name || selected?.n || selected?.t || text,
     hidden: (key, original) => {
       if (screen === 'lead-form' && key === 'lead-form-441') return value('lead-form-type', router.query.type || 'ind') !== 'retail'
       if (screen === 'lead-form' && key === 'lead-form-493') return value('lead-form-type', router.query.type || 'ind') !== 'teaas'
       return original
     },
-    hasLiveLead: Boolean(support.lead?.detail),
+    hasLiveLead: screen === 'lead-detail',
+    leadWriteAllowed: canUseAction(user, moduleForScreen(screen), 'write'),
     timeline: () => {
-      const events = support.lead?.related?.timeline || []
+      const related = support.lead?.related || {}
+      const employees = support.lead?.employees || []
+      const actorName = (actorId, fallback) => fallback || employees.find((employee) => employee.id === actorId || employee.userId === actorId || employee.employeeId === actorId)?.fullName || (actorId === user?.id ? user?.fullName : '') || 'Team member'
+      const events = []
+      const push = (id, type, title, description, at, actorId, actor) => {
+        if (!at) return
+        events.push({ id: id || `${type}-${at}`, type, title, description: String(description || '').trim(), at, actorName: actorName(actorId, actor) })
+      }
+      for (const event of related.timeline || []) {
+        const action = String(event.actionCode || '').toLowerCase()
+        if (action === 'create') push(event.id, 'lead', 'Lead created', '', event.createdAt, event.actorId, event.actorName)
+        else if (action === 'update') {
+          const before = event.changes?.before || {}
+          const after = event.changes?.after || {}
+          const ignored = new Set(['id', 'kind', 'organizationId', 'version', 'updatedAt', 'updatedBy', 'calculation', 'score', 'priorityBand'])
+          const changed = Object.keys(after).filter((key) => !ignored.has(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+          if (!changed.length) continue
+          const labels = { stageId: 'stage', ownerId: 'owner', followUpDate: 'next follow-up', siteLatitude: 'site pin', siteLongitude: 'site pin', siteAddress: 'site address', companyName: 'company', contactName: 'contact', phone: 'phone', email: 'email', notes: 'lead notes' }
+          const unique = [...new Set(changed.map((key) => labels[key] || key.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)))]
+          const description = unique.slice(0, 3).join(', ')
+          push(event.id, 'lead', `Lead updated${description ? ` · ${description}` : ''}`, '', event.createdAt, event.actorId, event.actorName)
+        }
+      }
+      for (const visit of related.visits || []) {
+        const employee = employees.find((row) => row.id === visit.employeeId || row.employeeId === visit.employeeId)
+        const distance = visit.distanceMetres == null ? '' : `${Math.round(Number(visit.distanceMetres))} m from site pin${visit.insideRadius ? ' · inside radius' : ' · outside radius'}`
+        push(`${visit.id}-check-in`, 'visit', 'Checked in at site', [distance, visit.outsideRadiusReason].filter(Boolean).join(' · '), visit.checkInAt || visit.createdAt, visit.createdBy, visit.employeeName || employee?.fullName)
+        if (visit.checkOutAt) {
+          const outcome = visit.outcomeName || (support.lead?.options?.['visit-outcomes'] || []).find((row) => row.id === visit.outcomeId)?.name || visit.outcome || ''
+          const attachmentCount = Array.isArray(visit.attachmentIds) ? visit.attachmentIds.length : 0
+          push(`${visit.id}-check-out`, 'visit', 'Checked out from site', [outcome, visit.objectiveResult || visit.objective, visit.nextStepText, visit.notes, attachmentCount ? `${attachmentCount} attachment${attachmentCount === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '), visit.checkOutAt, visit.updatedBy || visit.createdBy, visit.employeeName || employee?.fullName)
+        }
+      }
+      for (const log of related.contacts || []) {
+        const channel = log.channel || 'Contact'
+        push(log.id, 'contact', `${channel} logged${log.outcome ? ` · ${log.outcome}` : ''}`, log.notes, log.contactedAt || log.createdAt, log.createdBy, log.employeeName)
+      }
+      for (const note of related.notes || []) push(note.id, 'note', 'Note added', note.text, note.createdAt, note.createdBy || note.ownerId, note.ownerName)
+      for (const comment of related.comments || []) push(comment.id, 'comment', 'Comment posted', comment.text, comment.createdAt, comment.createdBy || comment.ownerId, comment.ownerName)
+      for (const followUp of related.followUps || []) {
+        const outcome = followUp.outcomeName || (support.lead?.options?.['visit-outcomes'] || []).find((row) => row.id === followUp.outcomeId)?.name || ''
+        push(followUp.id, 'follow-up', 'Follow-up logged', [outcome, followUp.notes].filter(Boolean).join(' · '), followUp.createdAt, followUp.createdBy || followUp.ownerId, followUp.employeeName)
+      }
+      events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+      if (support.lead?.loading && !support.lead?.detail) return <div className="note">Loading lead activity…</div>
       if (!events.length) return <div className="note">No activity recorded for this lead.</div>
-      return events.map((event) => <div className="tl" key={event.id || `${event.type}-${event.createdAt}`}>
-        <div className={`dot ${String(event.type || event.eventType || '').toLowerCase().includes('task') ? 'task' : String(event.type || '').toLowerCase().includes('note') ? 'note' : ''}`} />
-        <div><div className="t"><b>{event.title || event.summary || event.label || event.type || 'Lead activity'}</b>{event.description || event.message ? ` — ${event.description || event.message}` : ''}</div>
-          <div className="m">{event.createdAt ? new Date(event.createdAt).toLocaleString() : ''}{event.actorName || event.employeeName ? ` · ${event.actorName || event.employeeName}` : ''}</div>
+      return events.map((event) => <div className="tl" key={event.id}>
+        <div className={`dot ${['visit', 'contact'].includes(event.type) ? 'task' : event.type === 'note' || event.type === 'comment' ? 'note' : ''}`} />
+        <div><div className="t"><b>{event.title}</b>{event.description ? ` — ${event.description}` : ''}</div>
+          <div className="m">{new Date(event.at).toLocaleString()} · {event.actorName}</div>
         </div>
       </div>)
     },
     value,
     checkLeadDuplicate,
     saveFollowUpDate,
+    followUpDateDirty,
+    followUpSaving,
     leadOptions: leadOptionRows,
     leadStageSteps,
     changeLeadStage,
+    toggleLeadScope,
+    leadScopeActive,
+    leadNotes,
+    leadComments,
+    leadSiteLocation,
+    leadVisitPanel,
+    contactHistory,
+    selectContactFiles,
+    removeContactFile,
+    contactFiles,
+    contactUploading,
+    contactSaving,
+    submitContactLog,
+    contactOwnerStatus,
+    leadContactLink,
+    scoreBreakdownRows,
+    priorityPillClass,
     leadOptionValue,
     leadEquipmentChips,
     removeCylinderLine,
@@ -1294,6 +2223,10 @@ export function useScreenUI(screen, metadata, support = {}) {
     className: (key, name) => {
       const entry = entries[key]
       const data = entry?.data || {}
+      if (screen === 'lead-followups' && data.fu) {
+        name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
+        if (followUpRange === data.fu) name = `${name} on`.trim()
+      }
       if (screen === 'lead-form' && data.m) {
         const selectedType = value('lead-form-type', router.query.type || 'ind')
         const isSelected = selectedType === data.m
@@ -1310,6 +2243,21 @@ export function useScreenUI(screen, metadata, support = {}) {
       )
     },
     text: (key, text) => {
+      if (screen === 'lead-followups') {
+        if (['lead-followups-185', 'lead-followups-192', 'lead-followups-199', 'lead-followups-206'].includes(key)) return leadFollowUpKpiText(key, text)
+        if (key === 'lead-followups-187') return 'matching follow-ups'
+        if (key === 'lead-followups-194') return 'need a reminder'
+        if (key === 'lead-followups-201') return 'follow-ups'
+        if (key === 'lead-followups-208') return 'upcoming follow-ups'
+        if (key === 'lead-followups-204') return 'Upcoming follow-ups'
+      }
+      if (['leads', 'leads-retail', 'leads-teaas'].includes(screen)) {
+        const leadCardKey = key.match(/^leads(?:-retail|-teaas)?-(190|195|201|205|209|213|219|223|227|231|235|239)$/)?.[1]
+        if (leadCardKey) return leadListKpiText(`leads-${leadCardKey}`, text)
+        const leadToolbarKey = key.match(/^leads(?:-retail|-teaas)?-(512|525)$/)?.[1]
+        if (leadToolbarKey === '512') return leadDueCountText()
+        if (leadToolbarKey === '525') return leadListCountText()
+      }
       if (screen === 'priority' && support.priority) {
         if (key === 'priority-849') return support.priority.saving ? 'Saving parameters…' : support.priority.message || (support.priority.loading ? 'Loading saved parameters…' : support.priority.basis ? `Price basis: ${support.priority.basis.priceMonth || support.priority.basis.effectiveFrom} · version ${support.priority.basis.version}` : 'No saved price basis')
         if (key === 'priority-862') return support.priority.basis?.priceMonth || text
@@ -1399,11 +2347,9 @@ export function useScreenUI(screen, metadata, support = {}) {
         return basis ? `${basis.priceMonth || basis.effectiveFrom || 'Effective'} prices` : (support.lead?.priceBasisError ? 'Prices unavailable' : 'Loading prices…')
       }
       if (screen === 'lead-form' && key === 'lead-form-879') return String(support.lead?.priceBasis?.fuelPrices?.length ?? '—')
-      if (screen === 'lead-detail' && support.lead?.detail) {
-        const lead = support.lead.detail
-        if (key === 'lead-detail-164') return lead.code || lead.id || text
-        if (key === 'lead-detail-169') return `${(leadOptions?.['lead-stages'] || []).find((row) => row.id === lead.stageId)?.name || 'New'} ▾`
-        if (key === 'lead-detail-171') return `${lead.priorityBand || '—'}${lead.score == null ? '' : ` · ${lead.score}`}`
+      if (screen === 'lead-detail') {
+        const liveKeys = ['lead-detail-164', 'lead-detail-169', 'lead-detail-171', 'lead-detail-173', 'lead-detail-273', 'lead-detail-278', 'lead-detail-283', 'lead-detail-288', 'lead-detail-303', 'lead-detail-304', 'lead-detail-308', 'lead-detail-318', 'lead-detail-322', 'lead-detail-326', 'lead-detail-330', 'lead-detail-334', 'lead-detail-344', 'lead-detail-348', 'lead-detail-352', 'lead-detail-356', 'lead-detail-360', 'lead-detail-364', 'lead-detail-368', 'lead-detail-372', 'lead-detail-379', 'lead-detail-383', 'lead-detail-393', 'lead-detail-451', 'lead-detail-700', 'lead-detail-711', 'lead-detail-715', 'lead-detail-797', 'lead-detail-801', 'lead-detail-824', 'lead-detail-826', 'lead-detail-830', 'lead-detail-834', 'lead-detail-840', 'lead-detail-846', 'lead-detail-852', 'lead-detail-858', 'lead-detail-861', 'lead-detail-870', 'lead-detail-883']
+        if (liveKeys.includes(key)) return leadDetailText(key, text)
       }
       if (screen === 'lead-form' && estimate) {
         const number = (value) => Number.isFinite(Number(value)) ? Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 }) : value

@@ -793,8 +793,8 @@ export default function LeadDetailScreen({ ui }) {
                 {ui.text("lead-detail-215", "\n    ")}
                 <a
                   className={ui.className("lead-detail-216", "btn")}
-                  href={"tel:+919000020421"}
-                  title={"Call Venu Komuravelli · +91 90000 20421"}
+                  href={ui.leadContactLink("tel")}
+                  title={`Call ${ui.text("lead-detail-303", "contact")} · ${ui.text("lead-detail-308", "—")}`}
                   data-native-key="lead-detail-216"
                   onClick={(event) => ui.activate("lead-detail-216", event)}
                 >
@@ -820,11 +820,9 @@ export default function LeadDetailScreen({ ui }) {
                 </a>
                 <a
                   className={ui.className("lead-detail-220", "btn")}
-                  href={
-                    "https://wa.me/919000020421?text=Hello%20Venu%2C%20this%20is%20Sneha%20Verma%20from%20Clear%20Energy%20about%20the%20LPG%20conversion%20for%20SLMI%20Infra%20Projects%20Pvt%20Ltd."
-                  }
+                  href={ui.leadContactLink("whatsapp")}
                   style={{ color: "#1E8E3E" }}
-                  title={"WhatsApp +91 90000 20421"}
+                  title={`WhatsApp ${ui.text("lead-detail-308", "—")}`}
                   target={"_blank"}
                   rel={"noopener"}
                   data-native-key="lead-detail-220"
@@ -848,10 +846,8 @@ export default function LeadDetailScreen({ ui }) {
                 </a>
                 <a
                   className={ui.className("lead-detail-224", "btn")}
-                  href={
-                    "mailto:?subject=SLMI%20Infra%20Projects%20Pvt%20Ltd%20%C2%B7%20LPG%20conversion%20%E2%80%94%20Clear%20Energy&body=Dear%20Venu%2C%0A%0A"
-                  }
-                  title={"Email Venu Komuravelli (no address on file yet — add it on the lead)"}
+                  href={ui.leadContactLink("email")}
+                  title={`Email ${ui.text("lead-detail-303", "contact")}`}
                   data-native-key="lead-detail-224"
                   onClick={(event) => ui.activate("lead-detail-224", event)}
                 >
@@ -878,7 +874,7 @@ export default function LeadDetailScreen({ ui }) {
                   </svg>
                   {ui.text("lead-detail-228", " Email")}
                 </a>
-                <span className={ui.className("lead-detail-229", "mk")} data-native-key="lead-detail-229">
+                <span className={ui.className("lead-detail-229", "mk")} hidden={ui.hasLiveLead} data-native-key="lead-detail-229">
                   {ui.text("lead-detail-230", "2")}
                 </span>
                 {ui.text("lead-detail-231", "\n    ")}
@@ -933,7 +929,7 @@ export default function LeadDetailScreen({ ui }) {
                   </svg>
                   {ui.text("lead-detail-241", " Generate proposal")}
                 </button>
-                <span className={ui.className("lead-detail-242", "mk")} data-native-key="lead-detail-242">
+                <span className={ui.className("lead-detail-242", "mk")} hidden={ui.hasLiveLead} data-native-key="lead-detail-242">
                   {ui.text("lead-detail-243", "3")}
                 </span>
                 {ui.text("lead-detail-244", "\n    ")}
@@ -947,7 +943,7 @@ export default function LeadDetailScreen({ ui }) {
                 >
                   {ui.text("lead-detail-246", "📍 Check in")}
                 </button>
-                <span className={ui.className("lead-detail-247", "mk")} data-native-key="lead-detail-247">
+                <span className={ui.className("lead-detail-247", "mk")} hidden={ui.hasLiveLead} data-native-key="lead-detail-247">
                   {ui.text("lead-detail-248", "7")}
                 </span>
                 {ui.text("lead-detail-249", "\n    ")}
@@ -1118,10 +1114,10 @@ export default function LeadDetailScreen({ ui }) {
                           data-native-key="lead-detail-307"
                         >
                           {ui.text("lead-detail-308", "+91 90000 20421 ")}
-                          <a
+                          {ui.leadContactLink("tel") && <a
                             className={ui.className("lead-detail-309", "ico")}
-                            href={"tel:+919000020421"}
-                            title={"Call +91 90000 20421"}
+                            href={ui.leadContactLink("tel")}
+                            title={`Call ${ui.text("lead-detail-308", "—")}`}
                             data-native-key="lead-detail-309"
                             onClick={(event) => ui.activate("lead-detail-309", event)}
                           >
@@ -1143,11 +1139,11 @@ export default function LeadDetailScreen({ ui }) {
                                 data-native-key="lead-detail-311"
                               ></path>
                             </svg>
-                          </a>
-                          <a
+                          </a>}
+                          {ui.leadContactLink("whatsapp") && <a
                             className={ui.className("lead-detail-312", "ico wa")}
-                            href={"https://wa.me/919000020421"}
-                            title={"WhatsApp +91 90000 20421"}
+                            href={ui.leadContactLink("whatsapp")}
+                            title={`WhatsApp ${ui.text("lead-detail-308", "—")}`}
                             target={"_blank"}
                             rel={"noopener"}
                             data-native-key="lead-detail-312"
@@ -1169,7 +1165,7 @@ export default function LeadDetailScreen({ ui }) {
                                 data-native-key="lead-detail-314"
                               ></path>
                             </svg>
-                          </a>
+                          </a>}
                         </dd>
                         <dt data-native-key="lead-detail-315">{ui.text("lead-detail-316", "Email")}</dt>
                         <dd
@@ -1277,6 +1273,7 @@ export default function LeadDetailScreen({ ui }) {
                       </small>
                       <span
                         className={ui.className("lead-detail-380", "mk")}
+                        hidden={ui.hasLiveLead}
                         data-native-key="lead-detail-380"
                       >
                         {ui.text("lead-detail-381", "7")}
@@ -1314,7 +1311,7 @@ export default function LeadDetailScreen({ ui }) {
                           </b>
                           {ui.text(
                             "lead-detail-393",
-                            " The engineer must be inside the 200 m site radius (or give a reason).",
+                            " The app checks the workspace site radius; give a reason if you are outside it.",
                           )}
                         </div>
                       </div>
@@ -1331,7 +1328,7 @@ export default function LeadDetailScreen({ ui }) {
                           </b>
                           {ui.text(
                             "lead-detail-400",
-                            " At the site, on the road or at the next customer — no radius, no reason. The place is saved with the visit.",
+                            " The visit records your check-out location. If location is unavailable, provide a reason.",
                           )}
                         </div>
                       </div>
@@ -1342,7 +1339,7 @@ export default function LeadDetailScreen({ ui }) {
                       data-native-key="lead-detail-402"
                     >
                       {ui.text("lead-detail-403", "\n    ")}
-                      <div data-native-key="lead-detail-404">
+                      <div data-native-key="lead-detail-404" hidden={ui.hasLiveLead} style={{ display: ui.hasLiveLead ? "none" : undefined }}>
                         <div
                           className={ui.className("lead-detail-405", "vm-map")}
                           data-native-key="lead-detail-405"
@@ -1551,13 +1548,17 @@ export default function LeadDetailScreen({ ui }) {
                         </div>
                       </div>
                       {ui.text("lead-detail-454", "\n    ")}
+                      {ui.hasLiveLead ? <div data-native-key="lead-site-location-live">{ui.leadSiteLocation()}</div> : null}
                       <div
                         className={ui.className("lead-detail-455", "vm-side")}
+                        hidden={ui.hasLiveLead}
+                        style={{ display: ui.hasLiveLead ? "none" : undefined }}
                         data-native-key="lead-detail-455"
                       >
                         {ui.text("lead-detail-456", "\n      ")}
                         <div
                           className={ui.className("lead-detail-457", "vm-demo")}
+                          hidden={ui.hasLiveLead}
                           data-native-key="lead-detail-457"
                         >
                           <label data-native-key="lead-detail-458">
@@ -1584,6 +1585,7 @@ export default function LeadDetailScreen({ ui }) {
                         {ui.text("lead-detail-467", "\n      ")}
                         <div
                           className={ui.className("lead-detail-468", "vm-state")}
+                          hidden={ui.hasLiveLead}
                           id={"vmState"}
                           data-native-key="lead-detail-468"
                         >
@@ -1593,6 +1595,7 @@ export default function LeadDetailScreen({ ui }) {
                         <button
                           type={"button"}
                           className={ui.className("lead-detail-471", "btn")}
+                          hidden={ui.hasLiveLead}
                           id={"vmDetect"}
                           data-native-key="lead-detail-471"
                           onClick={(event) => ui.activate("lead-detail-471", event)}
@@ -2076,6 +2079,7 @@ export default function LeadDetailScreen({ ui }) {
                         </div>
                         {ui.text("lead-detail-647", "\n    ")}
                       </div>
+                      {ui.hasLiveLead ? ui.leadVisitPanel() : null}
                       {ui.text("lead-detail-648", "\n  ")}
                     </div>
                     {ui.text("lead-detail-649", "\n  ")}
@@ -2277,12 +2281,20 @@ export default function LeadDetailScreen({ ui }) {
                         type={"date"}
                         id={"v6fuDate"}
                         className={ui.className("lead-detail-709", "input")}
-                        min={"2026-12-03"}
+                        min={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())}
                         data-native-key="lead-detail-709"
                         value={ui.value("lead-detail-709", "2026-12-03")}
                         onChange={(event) => ui.change("lead-detail-709", event.target.value, event)}
-                        onBlur={ui.saveFollowUpDate}
                       />
+                      <button
+                        type={"button"}
+                        className={ui.className("lead-detail-1015", "btn sm")}
+                        data-native-key="lead-detail-1015"
+                        disabled={!ui.followUpDateDirty() || ui.followUpSaving}
+                        onClick={ui.saveFollowUpDate}
+                      >
+                        {ui.followUpSaving ? "Saving…" : "Save next follow-up"}
+                      </button>
                       <span
                         className={ui.className("lead-detail-710", "due")}
                         data-native-key="lead-detail-710"
@@ -2588,16 +2600,16 @@ export default function LeadDetailScreen({ ui }) {
                         onClick={(event) => ui.activate("lead-detail-798", event)}
                       ></button>
                     </h3>
-                    <div
+                      <div
                       className={ui.className("lead-detail-799", "v7clist")}
                       data-native-key="lead-detail-799"
                     >
-                      <div
+                      {ui.hasLiveLead ? ui.leadComments() : <div
                         className={ui.className("lead-detail-800", "note")}
                         data-native-key="lead-detail-800"
                       >
                         {ui.text("lead-detail-801", "No comments yet — start the conversation below.")}
-                      </div>
+                      </div>}
                     </div>
                     <div
                       className={ui.className("lead-detail-802", "v7comp")}
@@ -2688,7 +2700,7 @@ export default function LeadDetailScreen({ ui }) {
                         {ui.text("lead-detail-824", "85")}
                       </span>
                       <span
-                        className={ui.className("lead-detail-825", "pill hot")}
+                        className={ui.className("lead-detail-825", ui.hasLiveLead ? ui.priorityPillClass() : "pill hot")}
                         data-native-key="lead-detail-825"
                       >
                         {ui.text("lead-detail-826", "High")}
@@ -2699,46 +2711,11 @@ export default function LeadDetailScreen({ ui }) {
                       className={ui.className("lead-detail-828", "breakdown")}
                       data-native-key="lead-detail-828"
                     >
-                      <span data-native-key="lead-detail-829">{ui.text("lead-detail-830", "Volume")}</span>
-                      <span
-                        className={ui.className("lead-detail-831", "bar")}
-                        data-native-key="lead-detail-831"
-                      >
-                        <i style={{ width: "100%" }} data-native-key="lead-detail-832"></i>
-                      </span>
-                      <span data-native-key="lead-detail-833">{ui.text("lead-detail-834", "30 / 30")}</span>
-                      <span data-native-key="lead-detail-835">{ui.text("lead-detail-836", "Savings")}</span>
-                      <span
-                        className={ui.className("lead-detail-837", "bar")}
-                        data-native-key="lead-detail-837"
-                      >
-                        <i style={{ width: "80%" }} data-native-key="lead-detail-838"></i>
-                      </span>
-                      <span data-native-key="lead-detail-839">{ui.text("lead-detail-840", "16 / 20")}</span>
-                      <span data-native-key="lead-detail-841">{ui.text("lead-detail-842", "Fuel fit")}</span>
-                      <span
-                        className={ui.className("lead-detail-843", "bar")}
-                        data-native-key="lead-detail-843"
-                      >
-                        <i style={{ width: "100%" }} data-native-key="lead-detail-844"></i>
-                      </span>
-                      <span data-native-key="lead-detail-845">{ui.text("lead-detail-846", "15 / 15")}</span>
-                      <span data-native-key="lead-detail-847">{ui.text("lead-detail-848", "Contact")}</span>
-                      <span
-                        className={ui.className("lead-detail-849", "bar")}
-                        data-native-key="lead-detail-849"
-                      >
-                        <i style={{ width: "60%" }} data-native-key="lead-detail-850"></i>
-                      </span>
-                      <span data-native-key="lead-detail-851">{ui.text("lead-detail-852", "9 / 15")}</span>
-                      <span data-native-key="lead-detail-853">{ui.text("lead-detail-854", "Stage")}</span>
-                      <span
-                        className={ui.className("lead-detail-855", "bar")}
-                        data-native-key="lead-detail-855"
-                      >
-                        <i style={{ width: "75%" }} data-native-key="lead-detail-856"></i>
-                      </span>
-                      <span data-native-key="lead-detail-857">{ui.text("lead-detail-858", "15 / 20")}</span>
+                      {ui.scoreBreakdownRows().flatMap((row) => [
+                        <span key={`${row.key}-label`}>{row.label}</span>,
+                        <span className="bar" key={`${row.key}-bar`}><i style={{ width: row.width }} /></span>,
+                        <span key={`${row.key}-value`}>{row.value == null ? "—" : row.value} / {row.maximum}</span>,
+                      ])}
                     </div>
                     {ui.text("lead-detail-859", "\n        ")}
                     <div
@@ -2788,26 +2765,14 @@ export default function LeadDetailScreen({ ui }) {
                       className={ui.className("lead-detail-872", "v4notes")}
                       data-native-key="lead-detail-872"
                     >
-                      <div className={ui.className("lead-detail-873", "n")} data-native-key="lead-detail-873">
-                        <small data-native-key="lead-detail-874">
-                          <b data-native-key="lead-detail-875">{ui.text("lead-detail-876", "Sneha Verma")}</b>
-                          {ui.text("lead-detail-877", " · 02-Dec-2026 18:20")}
-                        </small>
-                        {ui.text(
-                          "lead-detail-878",
-                          "Venu wants the 19-month FO benchmark table explained on a call before it goes to the MD. Plant moves to the next package in Mar-2027 — relocation clause matters.",
-                        )}
-                      </div>
+                      {ui.leadNotes()}
                     </div>
                     <textarea
                       placeholder={
                         "Write a note for the team… (shows on the lead page and in the follow-up thread)"
                       }
                       data-native-key="lead-detail-879"
-                      value={ui.value(
-                        "lead-detail-879",
-                        "Venu wants the 19-month FO benchmark table explained on a call before it goes to the MD. Plant moves to the next package in Mar-2027 — relocation clause matters.",
-                      )}
+                      value={ui.value("lead-detail-879", "")}
                       onChange={(event) => ui.change("lead-detail-879", event.target.value, event)}
                     ></textarea>
                     <div
@@ -2875,6 +2840,7 @@ export default function LeadDetailScreen({ ui }) {
                         onClick={(event) => ui.activate("lead-detail-895", event)}
                       ></button>
                     </h3>
+                    {ui.hasLiveLead ? ui.contactHistory() : <>
                     <div
                       className={ui.className("lead-detail-896", "v7chips")}
                       data-native-key="lead-detail-896"
@@ -3065,6 +3031,7 @@ export default function LeadDetailScreen({ ui }) {
                         </div>
                       </div>
                     </div>
+                    </>}
                     <div
                       className={ui.className("lead-detail-957", "v7cform")}
                       data-native-key="lead-detail-957"
@@ -3101,27 +3068,6 @@ export default function LeadDetailScreen({ ui }) {
                           </select>
                         </div>
                         <div
-                          className={ui.className("lead-detail-971", "field")}
-                          data-native-key="lead-detail-971"
-                        >
-                          <label data-native-key="lead-detail-972">
-                            {ui.text("lead-detail-973", "Direction")}
-                          </label>
-                          <select
-                            className={ui.className("lead-detail-974", "select v7dir")}
-                            data-native-key="lead-detail-974"
-                            value={ui.value("lead-detail-974", "Outgoing")}
-                            onChange={(event) => ui.change("lead-detail-974", event.target.value, event)}
-                          >
-                            <option data-native-key="lead-detail-975">
-                              {ui.text("lead-detail-976", "Outgoing")}
-                            </option>
-                            <option data-native-key="lead-detail-977">
-                              {ui.text("lead-detail-978", "Incoming")}
-                            </option>
-                          </select>
-                        </div>
-                        <div
                           className={ui.className("lead-detail-979", "field")}
                           data-native-key="lead-detail-979"
                         >
@@ -3131,7 +3077,6 @@ export default function LeadDetailScreen({ ui }) {
                           <input
                             type={"datetime-local"}
                             className={ui.className("lead-detail-982", "input v7when")}
-                            max={"2026-12-03T23:59"}
                             data-native-key="lead-detail-982"
                             value={ui.value("lead-detail-982", "")}
                             onChange={(event) => ui.change("lead-detail-982", event.target.value, event)}
@@ -3186,7 +3131,12 @@ export default function LeadDetailScreen({ ui }) {
                       <div
                         className={ui.className("lead-detail-999", "v7files v7cfl")}
                         data-native-key="lead-detail-999"
-                      ></div>
+                      >
+                        {ui.contactFiles.map((file, index) => <span className="v7f" key={`${file.name}-${index}`}>
+                          {file.name}
+                          <button type="button" aria-label={`Remove ${file.name}`} disabled={ui.contactSaving || ui.contactUploading} onClick={() => ui.removeContactFile(`${file.name}-${index}`)}>×</button>
+                        </span>)}
+                      </div>
                       <div
                         className={ui.className("lead-detail-1000", "toolbar")}
                         data-native-key="lead-detail-1000"
@@ -3195,9 +3145,10 @@ export default function LeadDetailScreen({ ui }) {
                           type={"button"}
                           className={ui.className("lead-detail-1001", "btn sm v7catt")}
                           data-native-key="lead-detail-1001"
-                          onClick={(event) => ui.activate("lead-detail-1001", event)}
+                          disabled={!ui.leadWriteAllowed || ui.contactUploading || ui.contactSaving}
+                          onClick={(event) => { event.preventDefault(); event.stopPropagation(); event.currentTarget.parentElement?.querySelector('input[type="file"]')?.click() }}
                         >
-                          {ui.text("lead-detail-1002", "📎 Attach")}
+                          {ui.contactUploading ? "Uploading…" : ui.text("lead-detail-1002", "📎 Attach")}
                         </button>
                         <input
                           type={"file"}
@@ -3205,22 +3156,23 @@ export default function LeadDetailScreen({ ui }) {
                           hidden={true}
                           className={ui.className("lead-detail-1003", "v7cfi")}
                           data-native-key="lead-detail-1003"
-                          onChange={(event) => ui.file("lead-detail-1003", event.target.files)}
+                          onChange={(event) => { ui.selectContactFiles(event.target.files); event.target.value = "" }}
                         />
                         <span
                           className={ui.className("lead-detail-1004", "v7perm muted")}
                           data-native-key="lead-detail-1004"
                         >
-                          {ui.text("lead-detail-1005", "You own this lead")}
+                          {ui.contactOwnerStatus()}
                         </span>
                         <span style={{ flex: "1" }} data-native-key="lead-detail-1006"></span>
                         <button
                           type={"button"}
                           className={ui.className("lead-detail-1007", "btn primary sm v7log")}
                           data-native-key="lead-detail-1007"
+                          disabled={!ui.leadWriteAllowed || ui.contactSaving || ui.contactUploading}
                           onClick={(event) => ui.activate("lead-detail-1007", event)}
                         >
-                          {ui.text("lead-detail-1008", "Log contact")}
+                          {ui.contactSaving ? "Saving…" : ui.text("lead-detail-1008", "Log contact")}
                         </button>
                       </div>
                     </div>
