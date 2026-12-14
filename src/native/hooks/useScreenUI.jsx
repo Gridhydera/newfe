@@ -2243,6 +2243,16 @@ export function useScreenUI(screen, metadata, support = {}) {
       )
     },
     text: (key, text) => {
+      const textKeyMatch = key.match(/^(.*)-(\d+)$/)
+      const parentEntry = textKeyMatch
+        ? entries[`${textKeyMatch[1]}-${Number(textKeyMatch[2]) - 1}`]
+        : null
+      const navCountType = entries[key]?.data?.v6cnt || parentEntry?.data?.v6cnt
+      if (navCountType === 'leads') {
+        const liveCount = support.lead?.summary?.open ?? support.navCounts?.leads
+        if (liveCount != null && Number.isFinite(Number(liveCount))) return Number(liveCount).toLocaleString('en-IN')
+        return support.navCounts?.loading ? '…' : '—'
+      }
       if (screen === 'lead-followups') {
         if (['lead-followups-185', 'lead-followups-192', 'lead-followups-199', 'lead-followups-206'].includes(key)) return leadFollowUpKpiText(key, text)
         if (key === 'lead-followups-187') return 'matching follow-ups'

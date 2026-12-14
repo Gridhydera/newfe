@@ -12,10 +12,10 @@ import NativeDialog from './NativeDialog'
 import { canAccessModule, moduleForRoute, moduleForScreen } from '../lib/roleAccess'
 const cache = new Map()
 function Page({ name, support = {} }) {
-  const { router, user } = useNative(),
+  const { router, user, navCounts } = useNative(),
     [metadata, Metadata] = useState(cache.get(name) || null)
   const entry = screens[name],
-    ui = useScreenUI(name, metadata, support)
+    ui = useScreenUI(name, metadata, { ...support, navCounts })
   useEffect(() => {
     let current = true
     if (cache.has(name)) {

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/router'
 import { useWorkspaceState } from './hooks/useWorkspaceState'
+import { apiRequest } from '../lib/api'
 const NativeContext = createContext(null)
 const targets = {
   today: '/',
@@ -50,6 +51,22 @@ export function routeFor(target) {
 export function NativeProvider({ user, logout, children }) {
   const router = useRouter(),
     workspace = useWorkspaceState(user)
+  const [navCounts, NavCounts] = useState({ leads: null, loading: true })
+  useEffect(() => {
+    let current = true
+    NavCounts({ leads: null, loading: true })
+    apiRequest('/leads/summary')
+      .then((response) => {
+        if (!current) return
+        const summary = response?.data ?? response
+        const leads = Number(summary?.open)
+        NavCounts({ leads: Number.isFinite(leads) ? leads : null, loading: false })
+      })
+      .catch(() => {
+        if (current) NavCounts({ leads: null, loading: false })
+      })
+    return () => { current = false }
+  }, [user?.id, router.asPath])
   useEffect(() => {
     if (router.asPath?.split('?')[0] === '/lead/new' && !router.query.leadId)
       workspace.dispatch({ type: 'reset', screen: 'lead-form' })
@@ -68,6 +85,7 @@ export function NativeProvider({ user, logout, children }) {
     <NativeContext.Provider
       value={{
         ...workspace,
+        navCounts,
         user,
         logout,
         router,
