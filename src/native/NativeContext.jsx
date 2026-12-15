@@ -4,6 +4,7 @@ import { useWorkspaceState } from './hooks/useWorkspaceState'
 import { apiRequest } from '../lib/api'
 import { setCacheScope } from '../lib/apiCache'
 const NativeContext = createContext(null)
+const NativeShellContext = createContext(null)
 const targets = {
   today: '/today',
   dashboard: '/dashboard',
@@ -119,14 +120,29 @@ export function NativeProvider({ user, logout, children }) {
     toast,
     Toast,
   }), [workspace, navCounts, refreshNavCounts, user, logout, router, navigate, view, dialog, account, toast])
+  const shellValue = useMemo(() => ({
+    user,
+    navCounts,
+    logout,
+    router,
+    navigate,
+    Account,
+  }), [user, navCounts, logout, router, navigate, Account])
   return (
     <NativeContext.Provider value={contextValue}>
-      {children}
+      <NativeShellContext.Provider value={shellValue}>
+        {children}
+      </NativeShellContext.Provider>
     </NativeContext.Provider>
   )
 }
 export function useNative() {
   const value = useContext(NativeContext)
+  if (!value) throw new Error('NativeProvider is required')
+  return value
+}
+export function useNativeShell() {
+  const value = useContext(NativeShellContext)
   if (!value) throw new Error('NativeProvider is required')
   return value
 }

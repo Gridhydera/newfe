@@ -1,8 +1,10 @@
-import { useNative } from './NativeContext'
+import { memo } from 'react'
+import { routeFor, useNativeShell } from './NativeContext'
 import { canAccessModule, moduleForRoute } from '../lib/roleAccess'
 
 const CRUMB_LABELS = {
   today: 'Today',
+  leads: 'Leads',
   dashboard: 'Dashboard',
   'task-filters': 'Tasks',
   'tasks-list': 'Tasks · List',
@@ -19,13 +21,14 @@ function isNavActive(v4, name) {
   if (v4 === 'dashboard') return name === 'dashboard'
   if (v4 === 'task-filters') return name === 'task-filters' || (name.startsWith('tasks-') && name !== 'tasks-trash')
   if (v4 === 'task-filters:trash') return name === 'tasks-trash'
+  if (v4 === 'leads') return name === 'leads'
   return v4 === name
 }
 
 export const SHARED_SHELL_SCREENS = new Set(Object.keys(CRUMB_LABELS))
 
-export default function SharedShell({ name, children }) {
-  const { user, navCounts, navigate, Account } = useNative()
+function SharedShell({ name, children }) {
+  const { user, navCounts, navigate, Account } = useNativeShell()
   const fullName = user?.fullName || ''
   const initials = fullName.trim().split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 2).toUpperCase()
   const roleCode = user?.roleCode || ''
@@ -44,6 +47,8 @@ export default function SharedShell({ name, children }) {
       className,
       'aria-current': active ? 'page' : undefined,
       'aria-hidden': !allowed ? 'true' : undefined,
+      onMouseEnter: allowed ? () => router.prefetch(routeFor(v4)) : undefined,
+      onFocus: allowed ? () => router.prefetch(routeFor(v4)) : undefined,
       onClick: (event) => {
         event.preventDefault()
         event.stopPropagation()
@@ -261,3 +266,5 @@ export default function SharedShell({ name, children }) {
     </div>
   )
 }
+
+export default memo(SharedShell)

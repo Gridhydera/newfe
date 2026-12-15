@@ -18,6 +18,7 @@ test('App wraps authenticated pages with persistent AppShell and SharedShell', (
 test('Priority 1 native-shared screens support shell content-only mode', () => {
   const screens = [
     'TodayScreen.jsx',
+    'LeadsScreen.jsx',
     'DashboardScreen.jsx',
     'TaskFiltersScreen.jsx',
     'TasksListScreen.jsx',
@@ -32,6 +33,28 @@ test('Priority 1 native-shared screens support shell content-only mode', () => {
     assert.match(src, /shell\s*=\s*false/, `${file} should accept shell prop`)
     assert.match(src, /if\s*\(shell\)\s*return\s*<\w+Content\s+ui=\{ui\}\s*\/>/, `${file} should return content-only when shell=true`)
   }
+})
+
+test('main Leads listing uses SharedShell content-only rendering', () => {
+  const shell = fs.readFileSync(path.join(root, 'src/native/SharedShell.jsx'), 'utf8')
+  assert.match(shell, /leads:\s*'Leads'/)
+  assert.match(shell, /if \(v4 === 'leads'\) return name === 'leads'/)
+  const nativeScreen = fs.readFileSync(path.join(root, 'src/native/NativeScreen.jsx'), 'utf8')
+  assert.match(nativeScreen, /shell=\{name === 'leads' && hasSharedShell\}/)
+  const leads = fs.readFileSync(path.join(root, 'src/native/screens/LeadsScreen.jsx'), 'utf8')
+  assert.match(leads, /if \(shell\) return <LeadsContent ui=\{ui\} \/>/)
+  assert.match(leads, /function LeadsContent\(\{ ui \}\)/)
+  assert.match(leads, /data-native-key="leads-147"/)
+})
+
+test('SharedShell avoids workspace-wide context updates and prefetches allowed routes on intent', () => {
+  const shell = fs.readFileSync(path.join(root, 'src/native/SharedShell.jsx'), 'utf8')
+  const context = fs.readFileSync(path.join(root, 'src/native/NativeContext.jsx'), 'utf8')
+  assert.match(shell, /export default memo\(SharedShell\)/)
+  assert.match(shell, /useNativeShell\(\)/)
+  assert.match(shell, /router\.prefetch\(routeFor\(v4\)\)/)
+  assert.match(context, /const NativeShellContext = createContext\(null\)/)
+  assert.match(context, /export function useNativeShell\(\)/)
 })
 
 test('useTaskManagement retains data across Tasks views and clears state when leaving Tasks', () => {

@@ -2,6 +2,7 @@ import { Children, useEffect, useMemo, useRef, useState } from 'react'
 import seed from '../demo-data.json'
 import { useNative, routeFor } from '../NativeContext'
 import { apiRequest } from '../../lib/api'
+import { apiUrl } from '../../lib/apiUrl'
 import { canAccessModule, canUseAction, moduleForRoute, moduleForScreen } from '../../lib/roleAccess'
 import { buildLeadConsumptionFields, parseLeadConsumption, parseLeadConsumptionRange } from '../lib/leadCalculationPayload'
 import fieldActivityData from '../lib/fieldActivityData.cjs'
@@ -946,7 +947,7 @@ export function useScreenUI(screen, metadata, support = {}) {
               <b>{log.channel || 'Contact'}{log.direction ? ` · ${log.direction.toLowerCase()}` : ''}</b>
               {log.outcome ? <> <span className="muted">{log.outcome}</span></> : null}
               {log.notes ? <div>{log.notes}</div> : null}
-            {Array.isArray(log.attachmentIds) && log.attachmentIds.length ? <div className="v7files">{log.attachmentIds.map((fileId, index) => <a key={fileId} href={`/api/v1/files/${encodeURIComponent(fileId)}/download`} download>Attachment {index + 1}</a>)}</div> : null}
+            {Array.isArray(log.attachmentIds) && log.attachmentIds.length ? <div className="v7files">{log.attachmentIds.map((fileId, index) => <a key={fileId} href={apiUrl(`/files/${encodeURIComponent(fileId)}/download`)} download>Attachment {index + 1}</a>)}</div> : null}
               <small className="muted">{dateFor(log)} · {owner}{log.durationSeconds ? ` · ${Math.round(Number(log.durationSeconds) / 60)} min` : ''}</small>
             </div>
           </div>
@@ -1122,7 +1123,7 @@ export function useScreenUI(screen, metadata, support = {}) {
             {visitFilePreviews.length || activeVisit.attachments?.length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(130px,1fr))', gap: 6, marginTop: 7 }}>
               {visitFilePreviews.map((preview, index) => visitMediaPreview(preview, index, preview.url, true))}
               {(activeVisit.attachments || []).map((attachment, index) => visitMediaPreview(attachment, visitFilePreviews.length + index))}
-              {(activeVisit.attachmentIds || []).filter((fileId) => !(activeVisit.attachments || []).some((file) => file.id === fileId)).map((fileId, index) => <a key={fileId} href={`/api/v1/files/${encodeURIComponent(fileId)}/download`} download>Attachment {index + 1}</a>)}
+              {(activeVisit.attachmentIds || []).filter((fileId) => !(activeVisit.attachments || []).some((file) => file.id === fileId)).map((fileId, index) => <a key={fileId} href={apiUrl(`/files/${encodeURIComponent(fileId)}/download`)} download>Attachment {index + 1}</a>)}
             </div> : null}
           </div>
           <div>
@@ -1226,12 +1227,12 @@ export function useScreenUI(screen, metadata, support = {}) {
     const mimeType = String(file?.type || media?.mimeType || '').toLowerCase()
     const name = file?.name || media?.originalName || `Visit attachment ${index + 1}`
     const fileId = media?.id
-    const src = previewUrl || (fileId ? `/api/v1/files/${encodeURIComponent(fileId)}/preview` : '')
+    const src = previewUrl || (fileId ? apiUrl(`/files/${encodeURIComponent(fileId)}/preview`) : '')
     const mediaStyle = { display: 'block', width: '100%', maxHeight: 180, objectFit: 'contain', borderRadius: 7, background: '#111' }
     return <div key={fileId || `${name}-${index}`} style={{ minWidth: 120, maxWidth: 210, padding: 6, border: '1px solid var(--border)', borderRadius: 8, background: '#fff' }}>
       {mimeType.startsWith('image/') && src ? <img src={src} alt={name} loading="lazy" style={mediaStyle} /> : mimeType.startsWith('video/') && src ? <video src={src} controls playsInline preload="metadata" aria-label={name} style={mediaStyle} /> : mimeType.startsWith('audio/') && src ? <audio src={src} controls preload="metadata" aria-label={name} style={{ display: 'block', width: '100%' }} /> : null}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5, marginTop: 5 }}>
-        {fileId ? <a href={`/api/v1/files/${encodeURIComponent(fileId)}/download`} download>{name}</a> : <small>{name}</small>}
+        {fileId ? <a href={apiUrl(`/files/${encodeURIComponent(fileId)}/download`)} download>{name}</a> : <small>{name}</small>}
         {removable ? <button type="button" className="btn sm" aria-label={`Remove ${name}`} onClick={() => removeVisitFile(index)}>Remove</button> : null}
       </div>
     </div>
@@ -2055,14 +2056,14 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (/export/i.test(text)) {
         support.lead.exportLeads({ format: 'csv', filters: { search: filters.search }, sortBy: state.sort.leads?.column, sortOrder: state.sort.leads?.order === -1 ? 'desc' : 'asc' }).then((result) => {
           const fileId = result?.resultFileId || result?.file?.id
-          if (fileId) Dialog({ kind: 'download', title: 'Download leads', url: `/api/v1/files/${encodeURIComponent(fileId)}/download`, filename: 'leads.csv' })
+          if (fileId) Dialog({ kind: 'download', title: 'Download leads', url: apiUrl(`/files/${encodeURIComponent(fileId)}/download`), filename: 'leads.csv' })
           else Toast(result?.message || 'Lead export submitted.')
         }).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not export leads.'))
         return
       }
       if (/^import\b/i.test(text.trim())) {
         Dialog({ kind: 'form', title: 'Import leads', fields: [
-          { name: 'Download CSV template', type: 'link', href: `/api/v1/leads/import/template?format=csv&leadTypeId=${encodeURIComponent((support.lead.options?.['lead-types'] || []).find((row) => { const code = String(row.code || row.name || '').toLowerCase(); return screen === 'leads' ? code === 'ind' || code.includes('industrial') : screen === 'leads-retail' ? code.includes('retail') : code.includes('teaas') || code.includes('saas') })?.id || '')}` },
+          { name: 'Download CSV template', type: 'link', href: apiUrl(`/leads/import/template?format=csv&leadTypeId=${encodeURIComponent((support.lead.options?.['lead-types'] || []).find((row) => { const code = String(row.code || row.name || '').toLowerCase(); return screen === 'leads' ? code === 'ind' || code.includes('industrial') : screen === 'leads-retail' ? code.includes('retail') : code.includes('teaas') || code.includes('saas') })?.id || '')}`) },
           { name: 'CSV or XLSX file', key: 'file', type: 'file', required: true },
           { name: 'Default lead type', key: 'defaultLeadTypeId', type: 'select', required: true, options: (support.lead.options?.['lead-types'] || []).map((row) => ({ value: row.id, label: row.name })) },
           { name: 'Duplicate handling', key: 'duplicateStrategy', type: 'select', required: true, options: [{ value: 'skip', label: 'Skip existing companies' }, { value: 'error', label: 'Stop on first duplicate' }] },

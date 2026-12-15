@@ -99,7 +99,8 @@ function LeadPage({ name }) {
   useLayoutEffect(() => {
     if (name === 'lead-form') dispatch({ type: 'reset', screen: 'lead-form' })
   }, [name, router.query.leadId, dispatch])
-  return <Page key={name + String(router.query.leadId || '')} name={name} support={{ lead: leadSupport }} />
+  const { hasSharedShell } = useContext(ModuleSupportContext)
+  return <Page key={name + String(router.query.leadId || '')} name={name} support={{ lead: leadSupport }} shell={name === 'leads' && hasSharedShell} />
 }
 function ProposalPage() {
   const support = useProposalManagement('proposal')

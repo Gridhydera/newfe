@@ -1,4 +1,5 @@
-import { cachedGet, clearApiCache, invalidationPrefixesForMutation, invalidateApiCache, setCacheScope } from './apiCache'
+import { cachedGet, clearApiCache, invalidationPrefixesForMutation, invalidateApiCache, setCacheScope } from './apiCache.js'
+import { apiUrl } from './apiUrl.js'
 
 const CSRF_KEY = 'grid.csrfToken'
 let csrfToken = null
@@ -48,11 +49,12 @@ export async function apiRequest(
     if (token) headers.set('X-CSRF-Token', token)
   }
   const execute = async () => {
-    const response = await fetch(`/api/v1${path}`, {
+    const response = await fetch(apiUrl(path), {
       ...options,
       method: verb,
       headers,
       credentials: 'include',
+      cache: 'no-store',
       body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
     })
     let payload = null
