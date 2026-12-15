@@ -1,5 +1,6 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function TaskFiltersScreen({ ui }) {
+export default function TaskFiltersScreen({ ui, shell = false }) {
+  if (shell) return <TaskFiltersContent ui={ui} />;
   return (
     <div className="native-document native-shared" data-native-screen="task-filters">
       <aside className={ui.className("task-filters-1", "side")} data-native-key="task-filters-1">
@@ -699,6 +700,21 @@ export default function TaskFiltersScreen({ ui }) {
           {ui.text("task-filters-164", "\n  ")}
         </header>
         {ui.text("task-filters-165", "\n  ")}
+        <TaskFiltersContent ui={ui} />
+        {ui.text("task-filters-1631", "\n")}
+      </div>
+      {ui.text("task-filters-1632", "\n")}
+      <div
+        className={ui.className("task-filters-1633", "toast")}
+        id={"toast"}
+        data-native-key="task-filters-1633"
+      ></div>
+      {ui.text("task-filters-1634", "\n\n\n\n")}
+    </div>
+  );
+}
+function TaskFiltersContent({ ui }) {
+  return (
         <div
           className={ui.className("task-filters-166", "wrap")}
           id={"view"}
@@ -8294,15 +8310,5 @@ export default function TaskFiltersScreen({ ui }) {
             </div>
           </div>
         </div>
-        {ui.text("task-filters-1631", "\n")}
-      </div>
-      {ui.text("task-filters-1632", "\n")}
-      <div
-        className={ui.className("task-filters-1633", "toast")}
-        id={"toast"}
-        data-native-key="task-filters-1633"
-      ></div>
-      {ui.text("task-filters-1634", "\n\n\n\n")}
-    </div>
   );
 }

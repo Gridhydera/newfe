@@ -1,5 +1,6 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function TasksTrashScreen({ ui }) {
+export default function TasksTrashScreen({ ui, shell = false }) {
+  if (shell) return <TasksTrashContent ui={ui} />;
   return (
     <div className="native-document native-shared" data-native-screen="tasks-trash">
       <aside className={ui.className("tasks-trash-1", "side")} data-native-key="tasks-trash-1">
@@ -697,6 +698,21 @@ export default function TasksTrashScreen({ ui }) {
           {ui.text("tasks-trash-164", "\n  ")}
         </header>
         {ui.text("tasks-trash-165", "\n  ")}
+        <TasksTrashContent ui={ui} />
+        {ui.text("tasks-trash-463", "\n")}
+      </div>
+      {ui.text("tasks-trash-464", "\n")}
+      <div
+        className={ui.className("tasks-trash-465", "toast")}
+        id={"toast"}
+        data-native-key="tasks-trash-465"
+      ></div>
+      {ui.text("tasks-trash-466", "\n\n\n\n")}
+    </div>
+  );
+}
+function TasksTrashContent({ ui }) {
+  return (
         <div
           className={ui.className("tasks-trash-166", "wrap")}
           id={"view"}
@@ -1760,15 +1776,5 @@ export default function TasksTrashScreen({ ui }) {
             </table>
           </div>
         </div>
-        {ui.text("tasks-trash-463", "\n")}
-      </div>
-      {ui.text("tasks-trash-464", "\n")}
-      <div
-        className={ui.className("tasks-trash-465", "toast")}
-        id={"toast"}
-        data-native-key="tasks-trash-465"
-      ></div>
-      {ui.text("tasks-trash-466", "\n\n\n\n")}
-    </div>
   );
 }

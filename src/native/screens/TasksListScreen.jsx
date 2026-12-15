@@ -1,5 +1,6 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function TasksListScreen({ ui }) {
+export default function TasksListScreen({ ui, shell = false }) {
+  if (shell) return <TasksListContent ui={ui} />;
   return (
     <div className="native-document native-shared" data-native-screen="tasks-list">
       <aside className={ui.className("tasks-list-1", "side")} data-native-key="tasks-list-1">
@@ -699,6 +700,21 @@ export default function TasksListScreen({ ui }) {
           {ui.text("tasks-list-164", "\n  ")}
         </header>
         {ui.text("tasks-list-165", "\n  ")}
+        <TasksListContent ui={ui} />
+        {ui.text("tasks-list-2160", "\n")}
+      </div>
+      {ui.text("tasks-list-2161", "\n")}
+      <div
+        className={ui.className("tasks-list-2162", "toast")}
+        id={"toast"}
+        data-native-key="tasks-list-2162"
+      ></div>
+      {ui.text("tasks-list-2163", "\n\n\n\n")}
+    </div>
+  );
+}
+function TasksListContent({ ui }) {
+  return (
         <div className={ui.className("tasks-list-166", "wrap")} id={"view"} data-native-key="tasks-list-166">
           <button
             className={ui.className("tasks-list-167", "back")}
@@ -7616,15 +7632,5 @@ export default function TasksListScreen({ ui }) {
             </div>
           </div>
         </div>
-        {ui.text("tasks-list-2160", "\n")}
-      </div>
-      {ui.text("tasks-list-2161", "\n")}
-      <div
-        className={ui.className("tasks-list-2162", "toast")}
-        id={"toast"}
-        data-native-key="tasks-list-2162"
-      ></div>
-      {ui.text("tasks-list-2163", "\n\n\n\n")}
-    </div>
   );
 }

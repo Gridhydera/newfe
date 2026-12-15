@@ -1,0 +1,24 @@
+const defaultApiBase = process.env.NODE_ENV === 'production'
+  ? 'https://gridv2api.clearenergy.ai/api/v1'
+  : 'http://localhost:4000/api/v1'
+
+export const GRID_API_BASE_URL = normalizeApiBase(
+  process.env.NEXT_PUBLIC_GRID_API_BASE_URL || defaultApiBase,
+)
+
+export function normalizeApiBase(base) {
+  const withoutTrailingSlashes = String(base || '').trim().replace(/\/+$/, '')
+  const withoutRepeatedPrefixes = withoutTrailingSlashes.replace(/(?:\/api\/v1)+$/i, '')
+  return `${withoutRepeatedPrefixes}/api/v1`
+}
+
+export function buildApiUrl(path = '', base = GRID_API_BASE_URL) {
+  const apiBase = normalizeApiBase(base)
+  const withoutLeadingSlashes = String(path || '').trim().replace(/^\/+/, '')
+  const withoutRepeatedPrefixes = withoutLeadingSlashes.replace(/^(?:api\/v1\/?)+/i, '')
+  return withoutRepeatedPrefixes ? `${apiBase}/${withoutRepeatedPrefixes}` : apiBase
+}
+
+export function apiUrl(path = '') {
+  return buildApiUrl(path, GRID_API_BASE_URL)
+}

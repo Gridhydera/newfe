@@ -1,5 +1,6 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function TasksDetailScreen({ ui }) {
+export default function TasksDetailScreen({ ui, shell = false }) {
+  if (shell) return <TasksDetailContent ui={ui} />;
   return (
     <div className="native-document native-shared" data-native-screen="tasks-detail">
       <aside className={ui.className("tasks-detail-1", "side")} data-native-key="tasks-detail-1">
@@ -710,6 +711,21 @@ export default function TasksDetailScreen({ ui }) {
           {ui.text("tasks-detail-167", "\n  ")}
         </header>
         {ui.text("tasks-detail-168", "\n  ")}
+        <TasksDetailContent ui={ui} />
+        {ui.text("tasks-detail-374", "\n")}
+      </div>
+      {ui.text("tasks-detail-375", "\n")}
+      <div
+        className={ui.className("tasks-detail-376", "toast")}
+        id={"toast"}
+        data-native-key="tasks-detail-376"
+      ></div>
+      {ui.text("tasks-detail-377", "\n\n\n\n")}
+    </div>
+  );
+}
+function TasksDetailContent({ ui }) {
+  return (
         <div
           className={ui.className("tasks-detail-169", "wrap")}
           id={"view"}
@@ -1340,15 +1356,5 @@ export default function TasksDetailScreen({ ui }) {
             </aside>
           </div>
         </div>
-        {ui.text("tasks-detail-374", "\n")}
-      </div>
-      {ui.text("tasks-detail-375", "\n")}
-      <div
-        className={ui.className("tasks-detail-376", "toast")}
-        id={"toast"}
-        data-native-key="tasks-detail-376"
-      ></div>
-      {ui.text("tasks-detail-377", "\n\n\n\n")}
-    </div>
   );
 }

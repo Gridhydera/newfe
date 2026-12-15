@@ -8,12 +8,15 @@ import '../native/activity.css'
 import '../native/native.css'
 import AuthGate from '../components/AuthGate'
 import { NativeProvider } from '../native/NativeContext'
+import { AppShell } from '../native/NativeScreen'
 export default function App({ Component, pageProps }) {
   return (
     <AuthGate>
       {(user, logout) => (
         <NativeProvider user={user} logout={logout}>
-          <Component {...pageProps} />
+          <AppShell>
+            <Component {...pageProps} />
+          </AppShell>
         </NativeProvider>
       )}
     </AuthGate>

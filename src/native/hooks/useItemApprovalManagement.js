@@ -19,8 +19,9 @@ async function loadAll(path) {
   return rows
 }
 
-export function useItemApprovalManagement(screen, user) {
+export function useItemApprovalManagement(screen, user, todayData = null) {
   const enabled = ['items', 'masters', 'vendors', 'today'].includes(screen)
+  const autoLoad = ['items', 'masters', 'vendors'].includes(screen)
   const [requests, Requests] = useState([])
   const [items, Items] = useState([])
   const [categories, Categories] = useState([])
@@ -28,8 +29,16 @@ export function useItemApprovalManagement(screen, user) {
   const [units, Units] = useState([])
   const [taxRates, TaxRates] = useState([])
   const [employees, Employees] = useState([])
-  const [loading, Loading] = useState(enabled)
+  const [loading, Loading] = useState(autoLoad)
   const [error, ErrorMessage] = useState('')
+
+  useEffect(() => {
+    if (screen !== 'today' || !todayData) return
+    if (Array.isArray(todayData.categories)) Categories(todayData.categories)
+    if (Array.isArray(todayData.subcategories)) Subcategories(todayData.subcategories)
+    if (Array.isArray(todayData.units)) Units(todayData.units)
+    if (Array.isArray(todayData.employees)) Employees(todayData.employees)
+  }, [screen, todayData])
 
   const refresh = useCallback(async () => {
     if (!enabled) return { requests: [], items: [] }
@@ -55,7 +64,11 @@ export function useItemApprovalManagement(screen, user) {
     return { requests: requestRows, items: itemRows }
   }, [enabled])
 
-  useEffect(() => { refresh().catch(() => {}) }, [refresh])
+  useEffect(() => {
+    if (!autoLoad) return undefined
+    refresh().catch(() => {})
+    return undefined
+  }, [autoLoad, refresh])
 
   const submit = useCallback(async (body) => {
     const response = await apiRequest('/item-requests', { method: 'POST', body })
@@ -67,17 +80,24 @@ export function useItemApprovalManagement(screen, user) {
     await refresh()
     return unwrap(response)
   }, [refresh])
-  const loadRequest = useCallback(async (id) => unwrap(await apiRequest(`/item-requests/${encodeURIComponent(id)}`)), [])
+  const loadRequest = useCallback(async (id) => {
+    const [requestResponse, taxResponse] = await Promise.all([
+      apiRequest(`/item-requests/${encodeURIComponent(id)}`),
+      taxRates.length ? Promise.resolve(null) : loadAll('/masters/tax-rates').catch(() => []),
+    ])
+    if (Array.isArray(taxResponse) && taxResponse.length) TaxRates(taxResponse)
+    return unwrap(requestResponse)
+  }, [taxRates.length])
   const approve = useCallback(async (request, edits) => {
     const response = await apiRequest(`/item-requests/${encodeURIComponent(request.id)}/approve`, { method: 'POST', body: { edits, version: request.version } })
-    await refresh()
+    if (autoLoad) await refresh()
     return unwrap(response)
-  }, [refresh])
+  }, [autoLoad, refresh])
   const reject = useCallback(async (request, reason) => {
     const response = await apiRequest(`/item-requests/${encodeURIComponent(request.id)}/reject`, { method: 'POST', body: { reason: String(reason || '').trim(), version: request.version } })
-    await refresh()
+    if (autoLoad) await refresh()
     return unwrap(response)
-  }, [refresh])
+  }, [autoLoad, refresh])
   const upload = useCallback(async (file) => {
     const form = new FormData()
     form.append('file', file)

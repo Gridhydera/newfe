@@ -1,5 +1,6 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function DashboardScreen({ ui }) {
+export default function DashboardScreen({ ui, shell = false }) {
+  if (shell) return <DashboardContent ui={ui} />;
   return (
     <div className="native-document native-shared" data-native-screen="dashboard">
       <aside className={ui.className("dashboard-1", "side")} data-native-key="dashboard-1">
@@ -685,6 +686,21 @@ export default function DashboardScreen({ ui }) {
           {ui.text("dashboard-164", "\n  ")}
         </header>
         {ui.text("dashboard-165", "\n  ")}
+        <DashboardContent ui={ui} />
+        {ui.text("dashboard-604", "\n")}
+      </div>
+      {ui.text("dashboard-605", "\n")}
+      <div
+        className={ui.className("dashboard-606", "toast")}
+        id={"toast"}
+        data-native-key="dashboard-606"
+      ></div>
+      {ui.text("dashboard-607", "\n\n\n\n")}
+    </div>
+  );
+}
+function DashboardContent({ ui }) {
+  return (
         <div className={ui.className("dashboard-166", "wrap")} id={"view"} data-native-key="dashboard-166">
           <div className={ui.className("dashboard-167", "v4pg")} data-native-key="dashboard-167">
             <div className={ui.className("dashboard-168", "hd")} data-native-key="dashboard-168">
@@ -1948,15 +1964,5 @@ export default function DashboardScreen({ ui }) {
             </div>
           </div>
         </div>
-        {ui.text("dashboard-604", "\n")}
-      </div>
-      {ui.text("dashboard-605", "\n")}
-      <div
-        className={ui.className("dashboard-606", "toast")}
-        id={"toast"}
-        data-native-key="dashboard-606"
-      ></div>
-      {ui.text("dashboard-607", "\n\n\n\n")}
-    </div>
   );
 }
