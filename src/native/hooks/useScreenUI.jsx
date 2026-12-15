@@ -8,6 +8,8 @@ import fieldActivityData from '../lib/fieldActivityData.cjs'
 const { listFromResponse, normalizeContactChannel, contactChannelCount, filterContactHistory, filterFieldEmployees, visitDurationLabel, projectFieldMapLocations } = fieldActivityData
 import taskManagementData from '../lib/taskManagementData.cjs'
 const { localDate: taskLocalDate, taskAgeDays, taskPriority, taskStatus, filterTasks, taskBoardColumn } = taskManagementData
+import itemApprovalData from '../lib/itemApprovals.cjs'
+const { itemRequestBody, quoteItems, requestStatus } = itemApprovalData
 const baseModule = (screen) =>
   screen.startsWith('leads-')
     ? 'leads'
@@ -382,6 +384,11 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (option) field(screen, period === 'daily' ? 'lead-daily-unit-id' : 'lead-monthly-unit-id', option.id)
   }
   function change(key, next, event) {
+    if (screen === 'vendors' && key === 'vendors-346') {
+      if (next === '+ Create new item…') { openItemForm('quote'); return }
+      field(screen, key, next)
+      return
+    }
     if (screen === 'priority' && support.priority) { support.priority.change(key, next); return }
     if (screen === 'tasks-detail' && key === 'tasks-detail-193') {
       if (!taskDetail?.id || !next || next === taskStatusSelectId) return
@@ -1683,6 +1690,80 @@ export function useScreenUI(screen, metadata, support = {}) {
   function toggleTaskCommentReaction(comment) {
     support.task.toggleCommentReaction(comment, 'like').catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not update the reaction.'))
   }
+  function itemFormFields() {
+    const approval = support.itemApprovals
+    return [
+      { name: 'Name', key: 'name', required: true, minLength: 2 },
+      { name: 'Category', key: 'categoryId', type: 'select', required: true, options: (approval?.categories || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.name })), resets: ['subcategoryId'] },
+      { name: 'Sub-category', key: 'subcategoryId', type: 'select', required: true, options: (input) => (approval?.subcategories || []).filter((row) => row.active !== false && row.categoryId === input.categoryId).map((row) => ({ value: row.id, label: row.name })) },
+      { name: 'Purchase cost', key: 'purchaseCost', type: 'number', required: true, min: 0, step: 'any' },
+      { name: 'Selling price', key: 'sellingPrice', type: 'number', min: 0, step: 'any' },
+      { name: 'HSN', key: 'hsnCode', maxLength: 8 },
+      { name: 'GST rate', key: 'gstRateId', type: 'select', options: (approval?.taxRates || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: `${row.name || `${row.percent}%`} ` })) },
+      { name: 'Unit', key: 'unitId', type: 'select', required: true, options: (approval?.units || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.code || row.name })) },
+      { name: 'Pack quantity', key: 'packQuantity', type: 'number', min: 1, step: '1' },
+      { name: 'Description', key: 'description' },
+      { name: 'Specifications', key: 'specifications' },
+      { name: 'SKU / part code', key: 'sku' },
+      { name: 'Make / brand', key: 'make' },
+      { name: 'Attachments', key: 'attachments', type: 'file', multiple: true, accept: 'image/*,.pdf' },
+    ]
+  }
+  async function itemBody(input, origin, existing) {
+    const files = Array.isArray(input.attachments) ? input.attachments : input.attachments ? [input.attachments] : []
+    const uploaded = files.length ? await Promise.all(files.map((file) => support.itemApprovals.upload(file))) : []
+    const attachmentIds = [...(existing?.attachmentIds || []), ...uploaded.map((file) => file.id).filter(Boolean)]
+    return itemRequestBody(input, origin, attachmentIds)
+  }
+  function itemInitialValues(row = {}) {
+    const spec = row.specifications
+    return {
+      name: row.name || '', categoryId: row.categoryId || '', subcategoryId: row.subcategoryId || '',
+      purchaseCost: row.purchaseCost ?? '', sellingPrice: row.sellingPrice ?? '', hsnCode: row.hsnCode || '',
+      gstRateId: row.gstRateId || '', unitId: row.unitId || '', packQuantity: row.packQuantity ?? '',
+      description: row.description || '', specifications: typeof spec === 'string' ? spec : spec?.notes || (spec ? JSON.stringify(spec) : ''),
+      sku: row.sku || '', make: row.make || '', reason: '',
+    }
+  }
+  function openItemForm(origin = 'items', request = null, direct = false) {
+    const approval = support.itemApprovals
+    if (!approval) { Toast('Item approval service is unavailable.'); return }
+    if (request && user?.roleCode !== 'Admin') { Toast('Only an Admin can review item requests.'); return }
+    if (direct && user?.roleCode !== 'Admin') { Toast('Only an Admin can create an item directly.'); return }
+    if (!request && !direct && !canUseAction(user, 'item-requests', 'write')) { Toast('You do not have permission to request a new item.'); return }
+    const title = request ? `Review ${request.code || 'item request'}` : 'Create new item'
+    Dialog({
+      kind: 'form', title, fields: itemFormFields(),
+      initialValues: itemInitialValues(request || {}),
+      onSave: async (input) => {
+        const purchaseCost = Number(input.purchaseCost)
+        if (!String(input.name || '').trim()) throw new Error('Item name is required.')
+        if (!input.categoryId) throw new Error('Pick a category.')
+        if (!input.subcategoryId) throw new Error('Pick a sub-category.')
+        if (!(purchaseCost > 0)) throw new Error('Enter a positive purchase cost.')
+        if (input.hsnCode && !/^\d{4}(?:\d{2}|\d{4})?$/.test(String(input.hsnCode).trim())) throw new Error('HSN must be 4, 6 or 8 digits.')
+        const body = await itemBody(input, origin, request)
+        if (direct) delete body.origin
+        if (request) {
+          await approval.approve(request, body)
+          Toast(`${request.code || 'Item request'} approved and added to the item master.`)
+        } else if (direct) {
+          await approval.createDirect(body)
+          Toast('Item created in the item master.')
+        } else {
+          const created = await approval.submit(body)
+          if (origin === 'quote' && created?.status === 'pending') field('vendors', 'vendors-346', `request:${created.id}`)
+          Toast(created?.status === 'approved' ? 'Item created in the item master.' : `${created?.code || 'Item request'} sent for Admin approval.`)
+        }
+      },
+    })
+  }
+  async function reviewItemRequest(request) {
+    try {
+      const row = await support.itemApprovals.loadRequest(request.id)
+      openItemForm('items', row || request)
+    } catch (cause) { Toast(cause?.payload?.error?.message || cause?.message || 'Could not load this item request.') }
+  }
   function activate(key, event) {
     const e = entries[key]
     if (!e) return
@@ -1693,6 +1774,8 @@ export function useScreenUI(screen, metadata, support = {}) {
       event.preventDefault()
       event.stopPropagation()
     }
+    if (screen === 'items' && key === 'items-222') { openItemForm('items'); return }
+    if (screen === 'masters' && key === 'masters-183') { openItemForm('items', null, true); return }
     if (screen === 'tasks-detail' && d.act === 'filt') {
       TaskActivityFilter(({ all: 'all', c: 'comments', s: 'updates' })[d.f] || 'all')
       return
@@ -2168,6 +2251,52 @@ export function useScreenUI(screen, metadata, support = {}) {
     return true
   }
   function rows(key, fragment) {
+    if (screen === 'masters' && key === 'masters-207') {
+      const approval = support.itemApprovals
+      if (approval?.loading && !approval.requests.length) return <tr><td colSpan="8" className="muted">Loading item approvals…</td></tr>
+      const pending = (approval?.requests || []).filter((row) => requestStatus(row) === 'pending')
+      if (!pending.length) return <tr><td colSpan="8" className="muted">No item requests are waiting for review.</td></tr>
+      const byId = (rows, id) => (rows || []).find((row) => row.id === id)
+      const money = (value) => value == null || value === '' ? '—' : `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      const dateLabel = (value) => value ? new Date(value).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
+      return pending.map((request) => {
+        const category = byId(approval?.categories, request.categoryId)?.name || '—'
+        const subcategory = byId(approval?.subcategories, request.subcategoryId)?.name || '—'
+        const unit = byId(approval?.units, request.unitId)?.code || byId(approval?.units, request.unitId)?.name || '—'
+        const tax = byId(approval?.taxRates, request.gstRateId)
+        const employee = byId(approval?.employees, request.ownerId)
+        const quote = request.proposedQuote
+        const quoteLabel = quote ? [quote.vendorName || quote.vendorNameSnapshot, quote.unitPrice ? money(quote.unitPrice) : ''].filter(Boolean).join(' · ') : '—'
+        return <tr key={request.id} data-v10id={request.code || request.id}>
+          <td><b>{request.name || 'Untitled item'}</b><span className="sub mono">{request.code || request.id}</span></td>
+          <td>{category}<span className="sub">{subcategory}</span></td>
+          <td className="r mono">{money(request.purchaseCost)}</td><td className="r mono">{money(request.sellingPrice)}</td>
+          <td>HSN {request.hsnCode || '—'}<span className="sub">GST {tax?.percent ?? '—'} % · {unit}{request.packQuantity ? ` · ${request.packQuantity} per pack` : ''}</span></td>
+          <td>{request.submittedByName || employee?.fullName || 'Team member'}<span className="sub">{dateLabel(request.submittedAt || request.createdAt)}{request.origin === 'quote' ? ' · from a quotation' : ''}</span></td>
+          <td>{quoteLabel}</td><td className="nowrap"><button type="button" className="btn sm primary" onClick={() => reviewItemRequest(request)}>Review</button></td>
+        </tr>
+      })
+    }
+    if (screen === 'items' && key === 'items-418') {
+      const approval = support.itemApprovals
+      const children = Children.toArray(fragment?.props?.children)
+      const activeItems = (approval?.items || []).filter((item) => item.active !== false && item.status !== 'inactive')
+      const byId = (rows, id) => (rows || []).find((row) => row.id === id)
+      const money = (value) => value == null || value === '' ? '—' : `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      const dynamicRows = activeItems.map((item) => {
+        const category = byId(approval?.categories, item.categoryId)?.name || '—'
+        const subcategory = byId(approval?.subcategories, item.subcategoryId)?.name || '—'
+        const unit = byId(approval?.units, item.unitId)?.code || byId(approval?.units, item.unitId)?.name || '—'
+        return <tr key={`api-item-${item.id}`} className="v7pgh" data-item-id={item.id}>
+          <td><span className="co">{item.name}</span><span className="sub mono">{item.sku || 'no SKU'} · HSN {item.hsnCode || '—'}</span></td>
+          <td>{category}<span className="sub">{subcategory}</span></td><td className="mono">{unit}</td>
+          <td className="r mono">{money(item.purchaseCost)}</td><td className="r mono">{money(item.sellingPrice)}</td>
+          <td className="r">—</td><td className="r">—</td><td><span className="pill active">Active</span></td><td>—</td>
+        </tr>
+      })
+      if (approval?.loading && !activeItems.length) return <>{children}<tr><td colSpan="9" className="muted">Loading items…</td></tr></>
+      return <>{children}{dynamicRows}</>
+    }
     if (screen === 'tasks-list' && key === 'tasks-list-285' && support.task) {
       if (support.task.loading && !support.task.tasks.length) return <tr><td colSpan={10}>Loading tasks…</td></tr>
       if (support.task.error && !support.task.tasks.length) return <tr><td colSpan={10} role="alert">{support.task.error}</td></tr>
@@ -2864,6 +2993,20 @@ export function useScreenUI(screen, metadata, support = {}) {
       )
     },
     text: (key, text) => {
+      if (screen === 'items' && key === 'items-220') {
+        const actorIds = new Set([user?.id, user?.employeeId].filter(Boolean).map(String))
+        const mine = (support.itemApprovals?.requests || []).filter((row) => actorIds.has(String(row.ownerId || '')) || actorIds.has(String(row.createdBy || '')))
+        const waiting = mine.filter((row) => requestStatus(row) === 'pending').length
+        return support.itemApprovals?.loading && !mine.length ? 'Loading…' : `${mine.length} · ${waiting} waiting for Admin`
+      }
+      if (screen === 'masters' && key === 'masters-181') {
+        const pending = (support.itemApprovals?.requests || []).filter((row) => requestStatus(row) === 'pending').length
+        return support.itemApprovals?.loading && !support.itemApprovals.requests.length ? 'Loading approvals…' : `${pending} waiting · reviewing as ${user?.fullName || 'Admin'} · ${user?.roleCode || 'Admin'}`
+      }
+      if (screen === 'masters' && key === 'masters-269') {
+        const decided = (support.itemApprovals?.requests || []).filter((row) => requestStatus(row) !== 'pending').length
+        return support.itemApprovals?.loading && !support.itemApprovals.requests.length ? 'Decided · loading…' : `Decided · ${decided}`
+      }
       if (screen === 'task-filters' && support.task) {
         const countKeys = { '289': 'todo', '867': 'week', '1449': 'progress', '1535': 'done' }
         const column = countKeys[key.slice(key.lastIndexOf('-') + 1)]
@@ -3133,5 +3276,43 @@ export function useScreenUI(screen, metadata, support = {}) {
     permissionHistory: () => support.history || <div className="note">No changes recorded yet.</div>,
     proposalCalculation: support.proposalCalculation || null,
     proposalRows: () => support.proposalCalculation?.savingsComparison?.rows || [],
+    itemApprovals: support.itemApprovals,
+    itemApprovalQuoteItems: () => {
+      const staticOptions = String(entries['vendors-346']?.text || '').toLocaleLowerCase()
+      return quoteItems(support.itemApprovals?.items, support.itemApprovals?.requests, user)
+        .filter((row) => row.pending || !staticOptions.includes(row.name.toLocaleLowerCase()))
+    },
+    itemApprovalOwnRows: () => {
+      const approval = support.itemApprovals
+      const actorIds = new Set([user?.id, user?.employeeId].filter(Boolean).map(String))
+      const mine = (approval?.requests || []).filter((row) => actorIds.has(String(row.ownerId || '')) || actorIds.has(String(row.createdBy || '')))
+      if (approval?.loading && !mine.length) return <div className="muted">Loading item requests…</div>
+      if (!mine.length) return <p className="muted" style={{ margin: '6px 0 0' }}>Nothing submitted yet. Items you create go to Admin for approval, then join this list for everyone.</p>
+      const statusLabel = { pending: 'Pending approval', approved: 'Approved', rejected: 'Rejected' }
+      const statusClass = { pending: 'pill hold v10st', approved: 'pill active v10st', rejected: 'pill v10rej v10st' }
+      const dateLabel = (value) => value ? new Date(value).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
+      return mine.map((row) => {
+        const status = requestStatus(row)
+        const category = (approval?.categories || []).find((entry) => entry.id === row.categoryId)?.name || '—'
+        const subcategory = (approval?.subcategories || []).find((entry) => entry.id === row.subcategoryId)?.name || '—'
+        const decisionName = row.decisionByName || (approval?.employees || []).find((entry) => entry.id === row.decisionBy)?.fullName || (row.decisionBy === user?.id ? user?.fullName : '') || 'Admin'
+        return <div className="v10row" key={row.id}><div><b>{row.name}</b><small>{row.code || row.id} · {category} › {subcategory} · submitted {dateLabel(row.submittedAt || row.createdAt)}</small>{status !== 'pending' && <small className={status === 'rejected' ? 'v10why' : ''}>{status === 'approved' ? 'Approved' : 'Rejected'} by {decisionName} · {dateLabel(row.decisionAt)}{row.reason ? ` · ${row.reason}` : ''}{row.changedFields?.length ? ` · Admin changed: ${row.changedFields.join('; ')}` : ''}</small>}</div><div><span className={statusClass[status]}>{statusLabel[status]}</span></div></div>
+      })
+    },
+    itemApprovalHistoryRows: () => {
+      const approval = support.itemApprovals
+      const history = (approval?.requests || []).filter((row) => requestStatus(row) !== 'pending').sort((a, b) => String(b.decisionAt || b.updatedAt || '').localeCompare(String(a.decisionAt || a.updatedAt || '')))
+      if (approval?.loading && !history.length) return <div className="v10row muted">Loading decided requests…</div>
+      if (!history.length) return <div className="v10row muted">No decided requests yet.</div>
+      return history.map((row) => {
+        const status = requestStatus(row)
+        const category = (approval?.categories || []).find((entry) => entry.id === row.categoryId)?.name || '—'
+        const subcategory = (approval?.subcategories || []).find((entry) => entry.id === row.subcategoryId)?.name || '—'
+        const decisionName = row.decisionByName || (approval?.employees || []).find((entry) => entry.id === row.decisionBy)?.fullName || (row.decisionBy === user?.id ? user?.fullName : '') || 'Admin'
+        const dateLabel = (value) => value ? new Date(value).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
+        return <div className="v10row" key={row.id}><div><b>{row.name}</b><small>{row.code || row.id} · by {row.submittedByName || 'Team member'} · {category} › {subcategory}</small><small className={status === 'rejected' ? 'v10why' : ''}>{status === 'approved' ? 'Approved' : 'Rejected'} by {decisionName} · {dateLabel(row.decisionAt)}{row.reason ? ` · ${row.reason}` : ''}{row.changedFields?.length ? ` · changed: ${row.changedFields.join('; ')}` : ''}</small></div><div><span className={status === 'approved' ? 'pill active v10st' : 'pill v10rej v10st'}>{status === 'approved' ? 'Approved' : 'Rejected'}</span></div></div>
+      })
+    },
+    openItemRequestForm: (origin = 'items') => openItemForm(origin),
   }
 }

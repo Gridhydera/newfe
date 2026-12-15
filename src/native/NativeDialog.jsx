@@ -6,7 +6,7 @@ export default function NativeDialog() {
     [error, Error] = useState(''),
     [busy, Busy] = useState(false)
   useEffect(() => {
-    Values({})
+    Values(dialog?.initialValues || {})
     Error('')
   }, [dialog])
   useEffect(() => {
@@ -163,20 +163,25 @@ export default function NativeDialog() {
                         id={'native-dialog-' + i}
                         type="file"
                         accept={field.accept || '.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}
+                        multiple={!!field.multiple}
                         required={required}
-                        onChange={(e) => Values((v) => ({ ...v, [key]: e.target.files?.[0] || null }))}
+                        onChange={(e) => Values((v) => ({ ...v, [key]: field.multiple ? Array.from(e.target.files || []) : e.target.files?.[0] || null }))}
                       />
                     ) : field.type === 'select' ? (
                       <select
                         id={'native-dialog-' + i}
                         required={required}
                         value={values[key] || ''}
-                        onChange={(e) => Values((v) => ({ ...v, [key]: e.target.value }))}
+                        onChange={(e) => Values((v) => {
+                          const next = { ...v, [key]: e.target.value }
+                          for (const resetKey of field.resets || []) next[resetKey] = ''
+                          return next
+                        })}
                       >
                         <option value="">Select {name.toLowerCase()}</option>
-                        {(field.options || []).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                        {(typeof field.options === 'function' ? field.options(values) : field.options || []).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </select>
-                    ) : /description|reason|message/i.test(name) ? (
+                    ) : /description|specification|reason|message/i.test(name) ? (
                       <textarea
                         id={'native-dialog-' + i}
                         required={required}
@@ -190,7 +195,9 @@ export default function NativeDialog() {
                         type={field.type || (name === 'Quantity' ? 'number' : 'text')}
                         minLength={field.minLength}
                         maxLength={field.maxLength}
-                        min={name === 'Quantity' ? 1 : undefined}
+                        min={field.min ?? (name === 'Quantity' ? 1 : undefined)}
+                        max={field.max}
+                        step={field.step}
                         value={values[key] || ''}
                         onChange={(e) => Values((v) => ({ ...v, [key]: e.target.value }))}
                       />

@@ -5211,6 +5211,11 @@ export default function VendorsScreen({ ui }) {
                                   label={"Not in the list?"}
                                   data-native-key="vendors-2328"
                                 >
+                                  {ui.itemApprovalQuoteItems().map((row) => (
+                                    <option key={row.id} value={row.id}>
+                                      {row.name}{row.pending ? " · Pending approval" : ""}
+                                    </option>
+                                  ))}
                                   <option data-native-key="vendors-2329">
                                     {ui.text("vendors-2330", "+ Create new item…")}
                                   </option>

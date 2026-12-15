@@ -1177,60 +1177,7 @@ export default function MastersScreen({ ui }) {
                 </div>
                 <details className={ui.className("masters-267", "v10hist")} data-native-key="masters-267">
                   <summary data-native-key="masters-268">{ui.text("masters-269", "Decided · 2")}</summary>
-                  <div className={ui.className("masters-270", "v10row")} data-native-key="masters-270">
-                    <div data-native-key="masters-271">
-                      <b data-native-key="masters-272">
-                        {ui.text("masters-273", "Pressure gauge 0–4 bar, 100 mm dial, glycerine filled")}
-                      </b>
-                      <small data-native-key="masters-274">
-                        {ui.text(
-                          "masters-275",
-                          "NI-0006 · by Akshay · Gauges & instruments › Pressure gauges",
-                        )}
-                      </small>
-                      <small className={ui.className("masters-276", "")} data-native-key="masters-276">
-                        {ui.text(
-                          "masters-277",
-                          "Approved by Rajender Reddy · 29 Nov, 10:20 · changed: Selling price ₹820.00 → ₹850.00",
-                        )}
-                      </small>
-                    </div>
-                    <div data-native-key="masters-278">
-                      <span
-                        className={ui.className("masters-279", "pill active v10st")}
-                        data-native-key="masters-279"
-                      >
-                        {ui.text("masters-280", "Approved")}
-                      </span>
-                    </div>
-                  </div>
-                  <div className={ui.className("masters-281", "v10row")} data-native-key="masters-281">
-                    <div data-native-key="masters-282">
-                      <b data-native-key="masters-283">
-                        {ui.text("masters-284", "Gas filter 1 inch (local make)")}
-                      </b>
-                      <small data-native-key="masters-285">
-                        {ui.text(
-                          "masters-286",
-                          "NI-0005 · by Ravi Kumar · Filters & strainers › Gas filters & filter elements",
-                        )}
-                      </small>
-                      <small className={ui.className("masters-287", "v10why")} data-native-key="masters-287">
-                        {ui.text(
-                          "masters-288",
-                          "Rejected by Rajender Reddy · 26 Nov, 09:40 · Duplicate of “FM060000-D20 Madas Make, Gas Filter” — use the master item; no make or pressure rating given.",
-                        )}
-                      </small>
-                    </div>
-                    <div data-native-key="masters-289">
-                      <span
-                        className={ui.className("masters-290", "pill v10rej v10st")}
-                        data-native-key="masters-290"
-                      >
-                        {ui.text("masters-291", "Rejected")}
-                      </span>
-                    </div>
-                  </div>
+                  {ui.itemApprovalHistoryRows()}
                 </details>
               </div>
               {ui.text("masters-292", "\n  ")}

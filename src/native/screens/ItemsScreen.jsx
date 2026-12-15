@@ -824,27 +824,7 @@ export default function ItemsScreen({ ui }) {
                   ></button>
                 </h3>
                 <div className={ui.className("items-225", "v10list")} data-native-key="items-225">
-                  <div className={ui.className("items-226", "v10row")} data-native-key="items-226">
-                    <div data-native-key="items-227">
-                      <b data-native-key="items-228">
-                        {ui.text("items-229", "Gas filter Madas FM25 (DN25, 6 bar, 50 µ)")}
-                      </b>
-                      <small data-native-key="items-230">
-                        {ui.text(
-                          "items-231",
-                          "NI-0008 · Filters & strainers › Gas filters & filter elements · submitted 03 Dec, 11:15",
-                        )}
-                      </small>
-                    </div>
-                    <div data-native-key="items-232">
-                      <span
-                        className={ui.className("items-233", "pill hold v10st")}
-                        data-native-key="items-233"
-                      >
-                        {ui.text("items-234", "Pending approval")}
-                      </span>
-                    </div>
-                  </div>
+                  {ui.itemApprovalOwnRows()}
                 </div>
               </div>
               {ui.text("items-235", "\n  ")}
