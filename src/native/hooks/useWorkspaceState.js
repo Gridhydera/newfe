@@ -65,9 +65,12 @@ export function useWorkspaceState(user) {
     } catch {}
   }, [storageKey])
   useEffect(() => {
-    try {
-      sessionStorage.setItem(storageKey, JSON.stringify(state))
-    } catch {}
+    const timer = setTimeout(() => {
+      try {
+        sessionStorage.setItem(storageKey, JSON.stringify(state))
+      } catch {}
+    }, 250)
+    return () => clearTimeout(timer)
   }, [state, storageKey])
   const field = useCallback((screen, key, value) => dispatch({ type: 'field', screen, key, value }), [])
   return { state, dispatch, field }

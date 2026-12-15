@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest } from '../../lib/api'
 import fieldActivityData from '../lib/fieldActivityData.cjs'
 
@@ -21,7 +21,7 @@ async function loadAllContactLogs(leadId) {
   return rows
 }
 
-export function useLeadManagement(screen, leadId) {
+export function useLeadManagement(screen, leadId, onMutate, actorKey = '') {
   const [leads, setLeads] = useState([])
   const [options, setOptions] = useState(null)
   const [employees, setEmployees] = useState([])
@@ -37,61 +37,93 @@ export function useLeadManagement(screen, leadId) {
   const [error, setError] = useState('')
   const [contactError, setContactError] = useState('')
   const [visitError, setVisitError] = useState('')
+  const listReqSeq = useRef(0)
+  const optionsLoadedRef = useRef('')
+  const optionsPromiseRef = useRef(null)
+  const activeSessionRef = useRef('')
+  activeSessionRef.current = screen ? `${actorKey || 'anon'}|${screen}` : ''
 
-  const loadList = useCallback(async (filters = {}) => {
+  const loadList = useCallback(async (filters = {}, { skipSummary = false } = {}) => {
+    const seq = ++listReqSeq.current
     setLoading(true)
     setError('')
     try {
       const params = new URLSearchParams({ page: '1', pageSize: '200', sortBy: 'updatedAt', sortOrder: 'desc' })
       for (const [key, value] of Object.entries(filters)) if (value !== '' && value != null) params.set(key, String(value))
+      const summaryQuery = new URLSearchParams()
+      for (const [key, value] of Object.entries(filters)) if (value !== '' && value != null) summaryQuery.set(key, String(value))
+      const summaryPromise = skipSummary
+        ? Promise.resolve(null)
+        : apiRequest(`/leads/summary${summaryQuery.size ? `?${summaryQuery}` : ''}`).catch(() => null)
       const rows = []
       let page = 1
       let total = 0
+      let summaryResponse = null
       do {
         params.set('page', String(page))
-        const response = await apiRequest(`/leads?${params}`)
+        const [response, maybeSummary] = await Promise.all([
+          apiRequest(`/leads?${params}`),
+          page === 1 ? summaryPromise : Promise.resolve(null),
+        ])
+        if (page === 1) summaryResponse = maybeSummary
+        if (seq !== listReqSeq.current) return rows
         const result = unwrap(response)
-      const pageRows = asList(result)
+        const pageRows = asList(result)
         rows.push(...pageRows)
         total = Number(response?.meta?.total ?? result?.meta?.total ?? rows.length)
         page += 1
         if (!pageRows.length) break
       } while (rows.length < total)
+      if (seq !== listReqSeq.current) return rows
       setLeads(rows)
-      const summaryResponse = await apiRequest(`/leads/summary?${new URLSearchParams(filters)}`)
-      setSummary(unwrap(summaryResponse))
+      if (!skipSummary && summaryResponse) setSummary(unwrap(summaryResponse))
       return rows
     } catch (cause) {
-      setError(cause?.payload?.error?.message || cause?.message || 'Could not load leads.')
+      if (seq === listReqSeq.current) setError(cause?.payload?.error?.message || cause?.message || 'Could not load leads.')
       throw cause
-    } finally { setLoading(false) }
+    } finally {
+      if (seq === listReqSeq.current) setLoading(false)
+    }
   }, [])
 
-  const loadOptions = useCallback(async (params = {}) => {
+  const loadOptions = useCallback(async (params = {}, { force = false } = {}) => {
     const query = new URLSearchParams(params)
-    const response = await apiRequest(`/leads/form-options${query.size ? `?${query}` : ''}`)
-    const data = unwrap(response)
-    const [employeeResponse, stateResponse, outcomeResponse, nextStepResponse, fieldPolicyResponse] = await Promise.all([
-      apiRequest('/employees?page=1&pageSize=200').catch(() => null),
-      apiRequest('/masters/states?page=1&pageSize=200').catch(() => null),
-      apiRequest('/masters/visit-outcomes?page=1&pageSize=200&sortBy=sortOrder&sortOrder=asc').catch(() => null),
-      apiRequest('/masters/next-step-types?page=1&pageSize=200&sortBy=sortOrder&sortOrder=asc').catch(() => null),
-      apiRequest('/settings/field-policy').catch(() => null),
-    ])
-    setEmployees(asList(unwrap(employeeResponse)))
-    setStates(asList(unwrap(stateResponse)))
-    setFieldPolicy(unwrap(fieldPolicyResponse))
-    const merged = {
-      ...data,
-      'visit-outcomes': asList(unwrap(outcomeResponse)),
-      'next-step-types': asList(unwrap(nextStepResponse)),
-    }
-    setOptions(merged)
-    return merged
-  }, [])
+    const sessionKey = `${actorKey || 'anon'}|${query.toString()}`
+    if (!force && optionsLoadedRef.current === sessionKey && options) return options
+    if (!force && optionsPromiseRef.current?.key === sessionKey) return optionsPromiseRef.current.promise
+    const startedActor = actorKey || 'anon'
+    const promise = (async () => {
+      const response = await apiRequest(`/leads/form-options${query.size ? `?${query}` : ''}`).catch(() => null)
+      const data = unwrap(response) || {}
+      const [employeeResponse, stateResponse, outcomeResponse, nextStepResponse, fieldPolicyResponse] = await Promise.all([
+        apiRequest('/employees?page=1&pageSize=200').catch(() => null),
+        apiRequest('/masters/states?page=1&pageSize=200').catch(() => null),
+        apiRequest('/masters/visit-outcomes?page=1&pageSize=200&sortBy=sortOrder&sortOrder=asc').catch(() => null),
+        apiRequest('/masters/next-step-types?page=1&pageSize=200&sortBy=sortOrder&sortOrder=asc').catch(() => null),
+        apiRequest('/settings/field-policy').catch(() => null),
+      ])
+      if (!activeSessionRef.current.startsWith(`${startedActor}|`)) return null
+      setEmployees(asList(unwrap(employeeResponse)))
+      setStates(asList(unwrap(stateResponse)))
+      setFieldPolicy(unwrap(fieldPolicyResponse))
+      const merged = {
+        ...data,
+        'visit-outcomes': asList(unwrap(outcomeResponse)),
+        'next-step-types': asList(unwrap(nextStepResponse)),
+      }
+      optionsLoadedRef.current = sessionKey
+      setOptions(merged)
+      return merged
+    })().finally(() => {
+      if (optionsPromiseRef.current?.key === sessionKey) optionsPromiseRef.current = null
+    })
+    optionsPromiseRef.current = { key: sessionKey, promise }
+    return promise
+  }, [actorKey, options])
 
   const loadDetail = useCallback(async (id = leadId) => {
     if (!id || id === 'example') { setDetail(null); setContactError(''); setVisitError(''); return null }
+    const startedActor = actorKey || 'anon'
     setLoading(true)
     setError('')
     setContactError('')
@@ -104,11 +136,12 @@ export function useLeadManagement(screen, leadId) {
         apiRequest(`/leads/${encodeURIComponent(id)}/timeline?page=1&pageSize=200`).catch(() => null),
         apiRequest(`/leads/${encodeURIComponent(id)}/tasks?page=1&pageSize=200`).catch(() => null),
         apiRequest(`/leads/${encodeURIComponent(id)}/follow-ups?page=1&pageSize=200`).catch(() => null),
-        loadAllContactLogs(id).catch((cause) => { setContactError(cause?.payload?.error?.message || cause?.message || 'Could not load contact history.'); return null }),
-        apiRequest(`/visits?page=1&pageSize=200&leadId=${encodeURIComponent(id)}`).catch((cause) => { setVisitError(cause?.payload?.error?.message || cause?.message || 'Could not load site visits.'); return null }),
+        loadAllContactLogs(id).catch((cause) => { if (activeSessionRef.current.startsWith(`${startedActor}|`)) setContactError(cause?.payload?.error?.message || cause?.message || 'Could not load contact history.'); return null }),
+        apiRequest(`/visits?page=1&pageSize=200&leadId=${encodeURIComponent(id)}`).catch((cause) => { if (activeSessionRef.current.startsWith(`${startedActor}|`)) setVisitError(cause?.payload?.error?.message || cause?.message || 'Could not load site visits.'); return null }),
         apiRequest(`/notes?${new URLSearchParams({ entityType: 'leads', entityId: id, page: '1', pageSize: '200' })}`).catch(() => null),
         apiRequest(`/comments?${new URLSearchParams({ entityType: 'leads', entityId: id, page: '1', pageSize: '200' })}`).catch(() => null),
       ])
+      if (!activeSessionRef.current.startsWith(`${startedActor}|`)) return null
       const lead = unwrap(leadResponse)
       const visitRows = asList(unwrap(visitsResponse))
       const visitsWithAttachments = await Promise.all(visitRows.map(async (visit, index) => {
@@ -116,6 +149,7 @@ export function useLeadManagement(screen, leadId) {
         const attachments = await Promise.all(visit.attachmentIds.slice(0, 8).map((fileId) => apiRequest(`/files/${encodeURIComponent(fileId)}`).then(unwrap).catch(() => null)))
         return { ...visit, attachments: attachments.filter(Boolean) }
       }))
+      if (!activeSessionRef.current.startsWith(`${startedActor}|`)) return null
       setDetail(lead)
       if (contactsResponse) setContactError('')
       if (visitsResponse) setVisitError('')
@@ -126,19 +160,43 @@ export function useLeadManagement(screen, leadId) {
       })
       return lead
     } catch (cause) {
-      setError(cause?.payload?.error?.message || cause?.message || 'Could not load this lead.')
+      if (activeSessionRef.current.startsWith(`${startedActor}|`)) setError(cause?.payload?.error?.message || cause?.message || 'Could not load this lead.')
       throw cause
-    } finally { setLoading(false) }
-  }, [leadId])
+    } finally {
+      if (activeSessionRef.current.startsWith(`${startedActor}|`)) setLoading(false)
+    }
+  }, [actorKey, leadId])
 
   const refresh = useCallback(async () => {
-    await Promise.all([loadList(), loadOptions()])
+    await loadList()
     if (leadId && leadId !== 'example') await loadDetail(leadId)
-  }, [leadId, loadDetail, loadList, loadOptions])
+  }, [leadId, loadDetail, loadList])
 
   useEffect(() => {
-    Promise.all([loadList(), loadOptions()]).catch(() => {})
-    if (screen === 'lead-followups') apiRequest('/follow-ups?page=1&pageSize=200').then((response) => setFollowUpTasks(asList(unwrap(response)))).catch((cause) => { setError(cause?.payload?.error?.message || cause?.message || 'Could not load follow-ups.') })
+    if (!screen) {
+      listReqSeq.current += 1
+      optionsLoadedRef.current = ''
+      optionsPromiseRef.current = null
+      setLeads([])
+      setOptions(null)
+      setEmployees([])
+      setStates([])
+      setFieldPolicy(null)
+      setFollowUpTasks([])
+      setSummary(null)
+      setPriceBasis(null)
+      setPriceBasisError('')
+      setDetail(null)
+      setRelated({ estimate: null, score: null, timeline: [], tasks: [], followUps: [], contacts: [], visits: [], notes: [], comments: [] })
+      setError('')
+      setLoading(false)
+      return
+    }
+    loadOptions().catch(() => {})
+    if (screen === 'lead-followups') {
+      loadList({}, { skipSummary: true }).catch(() => {})
+      apiRequest('/follow-ups?page=1&pageSize=200').then((response) => setFollowUpTasks(asList(unwrap(response)))).catch((cause) => { setError(cause?.payload?.error?.message || cause?.message || 'Could not load follow-ups.') })
+    }
     if (leadId && leadId !== 'example') loadDetail(leadId).catch(() => {})
     else {
       setDetail(null)
@@ -149,10 +207,10 @@ export function useLeadManagement(screen, leadId) {
   const call = useCallback(async (path, method, body) => unwrap(await apiRequest(path, { method, ...(body === undefined ? {} : { body }) })), [])
   const save = useCallback(async (body, id = leadId) => {
     const result = await call(`/leads${id && id !== 'example' ? `/${encodeURIComponent(id)}` : ''}`, id && id !== 'example' ? 'PATCH' : 'POST', id && id !== 'example' ? { ...body, version: detail?.version } : body)
-    await refresh()
+    await refresh(); onMutate?.(['leads'])
     return result
-  }, [call, detail?.version, leadId, refresh])
-  const changeStage = useCallback(async (id, stageId, version, reason) => { const result = await call(`/leads/${encodeURIComponent(id)}/stage`, 'PATCH', { stageId, version, ...(reason ? { reason } : {}) }); await refresh(); return result }, [call, refresh])
+  }, [call, detail?.version, leadId, onMutate, refresh])
+  const changeStage = useCallback(async (id, stageId, version, reason) => { const result = await call(`/leads/${encodeURIComponent(id)}/stage`, 'PATCH', { stageId, version, ...(reason ? { reason } : {}) }); await refresh(); onMutate?.(['leads']); return result }, [call, onMutate, refresh])
   const changeOwner = useCallback(async (id, ownerId, version) => { const result = await call(`/leads/${encodeURIComponent(id)}/owner`, 'PATCH', { ownerId: ownerId || null, version }); await refresh(); return result }, [call, refresh])
   const changeFollowUp = useCallback(async (id, body) => { const result = await call(`/leads/${encodeURIComponent(id)}/follow-up`, 'PATCH', body); await refresh(); return result }, [call, refresh])
   const logFollowUp = useCallback(async (id, body) => { const result = await call(`/leads/${encodeURIComponent(id)}/follow-ups`, 'POST', body); await loadDetail(id); return result }, [call, loadDetail])
@@ -170,7 +228,7 @@ export function useLeadManagement(screen, leadId) {
   }, [])
   const addNote = useCallback(async (id, text) => { const result = await call('/notes', 'POST', { entityType: 'leads', entityId: id, text, internal: true }); await loadDetail(id); return result }, [call, loadDetail])
   const addComment = useCallback(async (id, text) => { const result = await call('/comments', 'POST', { entityType: 'leads', entityId: id, text, internal: true }); await loadDetail(id); return result }, [call, loadDetail])
-  const remove = useCallback(async (id, version) => { const result = await call(`/leads/${encodeURIComponent(id)}?version=${encodeURIComponent(version)}`, 'DELETE'); await refresh(); return result }, [call, refresh])
+  const remove = useCallback(async (id, version) => { const result = await call(`/leads/${encodeURIComponent(id)}?version=${encodeURIComponent(version)}`, 'DELETE'); await refresh(); onMutate?.(['leads']); return result }, [call, onMutate, refresh])
   const previewEstimate = useCallback((body) => call('/leads/estimate-preview', 'POST', body), [call])
   const loadEffectivePriceBasis = useCallback(async () => {
     const asOfDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())

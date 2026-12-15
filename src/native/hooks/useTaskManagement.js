@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest } from '../../lib/api'
 import fieldActivityData from '../lib/fieldActivityData.cjs'
 
@@ -19,8 +19,10 @@ async function loadAll(path) {
   return rows
 }
 
-export function useTaskManagement(screen, taskId, actorId) {
-  const enabled = screen === 'task-filters' || screen.startsWith('tasks-')
+export function useTaskManagement(screen, taskId, actorId, onMutate, actorKey = '') {
+  const enabled = screen === 'task-filters' || (screen.startsWith('tasks-') && screen !== 'tasks-trash')
+  const needTasks = enabled && screen !== 'tasks-new'
+  const needEngagement = ['tasks-list', 'tasks-detail', 'tasks-edit'].includes(screen)
   const [tasks, Tasks] = useState([])
   const [employees, Employees] = useState([])
   const [priorities, Priorities] = useState([])
@@ -31,47 +33,85 @@ export function useTaskManagement(screen, taskId, actorId) {
   const [detail, Detail] = useState(null)
   const [loading, Loading] = useState(enabled)
   const [error, ErrorMessage] = useState('')
+  const loadedCoreRef = useRef('')
+  const loadedTasksRef = useRef('')
+  const loadedEngagementRef = useRef('')
+  const reqSeqRef = useRef(0)
+  const tasksRef = useRef([])
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async ({ force = true } = {}) => {
     if (!enabled) return []
+    const sessionKey = actorKey || actorId || 'anon'
+    const fetchCore = force || loadedCoreRef.current !== sessionKey
+    const fetchTasks = needTasks && (force || loadedTasksRef.current !== sessionKey)
+    const fetchEngagement = needEngagement && (force || loadedEngagementRef.current !== sessionKey)
+    if (!fetchCore && !fetchTasks && !fetchEngagement) {
+      Loading(false)
+      return tasksRef.current
+    }
+    const seq = ++reqSeqRef.current
     Loading(true); ErrorMessage('')
     try {
       const [taskRows, employeeRows, priorityRows, statusRows, leadRows, commentRows, reminderRows] = await Promise.all([
-        loadAll('/tasks?sortBy=dueDate&sortOrder=asc'),
-        loadAll('/employees').catch(() => []),
-        loadAll('/masters/task-priorities').catch(() => []),
-        loadAll('/masters/task-statuses').catch(() => []),
-        loadAll('/leads').catch(() => []),
-        loadAll('/comments?entityType=tasks').catch(() => []),
-        loadAll('/reminders?entityType=tasks').catch(() => []),
+        fetchTasks ? loadAll('/tasks?sortBy=dueDate&sortOrder=asc') : Promise.resolve(null),
+        fetchCore ? loadAll('/employees').catch(() => []) : Promise.resolve(null),
+        fetchCore ? loadAll('/masters/task-priorities').catch(() => []) : Promise.resolve(null),
+        fetchCore ? loadAll('/masters/task-statuses').catch(() => []) : Promise.resolve(null),
+        fetchCore ? loadAll('/leads').catch(() => []) : Promise.resolve(null),
+        fetchEngagement ? loadAll('/comments?entityType=tasks').catch(() => []) : Promise.resolve(null),
+        fetchEngagement ? loadAll('/reminders?entityType=tasks').catch(() => []) : Promise.resolve(null),
       ])
-      Tasks(taskRows); Employees(employeeRows); Priorities(priorityRows); Statuses(statusRows); Leads(leadRows); Comments(commentRows); Reminders(reminderRows)
-      return taskRows
+      if (seq !== reqSeqRef.current) return tasksRef.current
+      if (taskRows !== null) { tasksRef.current = taskRows; Tasks(taskRows); loadedTasksRef.current = sessionKey }
+      if (employeeRows !== null) Employees(employeeRows)
+      if (priorityRows !== null) Priorities(priorityRows)
+      if (statusRows !== null) Statuses(statusRows)
+      if (leadRows !== null) Leads(leadRows)
+      if (fetchCore) loadedCoreRef.current = sessionKey
+      if (commentRows !== null) Comments(commentRows)
+      if (reminderRows !== null) Reminders(reminderRows)
+      if (fetchEngagement) loadedEngagementRef.current = sessionKey
+      return taskRows ?? tasksRef.current
     } catch (cause) {
-      ErrorMessage(cause?.payload?.error?.message || cause?.message || 'Could not load tasks.')
+      if (seq === reqSeqRef.current) ErrorMessage(cause?.payload?.error?.message || cause?.message || 'Could not load tasks.')
       throw cause
-    } finally { Loading(false) }
-  }, [enabled])
+    } finally {
+      if (seq === reqSeqRef.current) Loading(false)
+    }
+  }, [actorId, actorKey, enabled, needEngagement, needTasks])
 
   const loadDetail = useCallback(async (id = taskId) => {
     if (!enabled || !id || id === 'example') { Detail(null); return null }
+    const seq = reqSeqRef.current
     const response = await apiRequest(`/tasks/${encodeURIComponent(id)}`)
+    if (seq !== reqSeqRef.current) return null
     const task = unwrap(response)
     Detail(task)
     return task
   }, [enabled, taskId])
   const markRead = useCallback(async (id) => {
+    const seq = reqSeqRef.current
     const response = await apiRequest(`/tasks/${encodeURIComponent(id)}/read`, { method: 'POST' })
+    if (seq !== reqSeqRef.current) return null
     const task = unwrap(response)
     Detail(task)
     return task
   }, [])
 
   useEffect(() => {
-    if (!enabled) return undefined
-    refresh().catch(() => {})
+    if (!enabled) {
+      reqSeqRef.current += 1
+      loadedCoreRef.current = ''
+      loadedTasksRef.current = ''
+      loadedEngagementRef.current = ''
+      tasksRef.current = []
+      Tasks([]); Employees([]); Priorities([]); Statuses([]); Leads([]); Comments([]); Reminders([]); Detail(null); ErrorMessage('')
+      Loading(false)
+      return undefined
+    }
+    refresh({ force: false }).catch(() => {})
     return undefined
-  }, [enabled, refresh])
+  }, [actorKey, enabled, refresh])
 
   useEffect(() => {
     if (!enabled || !taskId || !['tasks-detail', 'tasks-edit'].includes(screen)) return
@@ -84,27 +124,27 @@ export function useTaskManagement(screen, taskId, actorId) {
 
   const create = useCallback(async (body) => {
     const response = await apiRequest('/tasks', { method: 'POST', body })
-    await refresh()
+    await refresh(); onMutate?.(['tasks'])
     return unwrap(response)
-  }, [refresh])
+  }, [onMutate, refresh])
   const update = useCallback(async (id, body) => {
     const task = tasks.find((row) => row.id === id) || detail
     const response = await apiRequest(`/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: { ...body, version: task?.version } })
-    await refresh(); if (taskId) await loadDetail(taskId).catch(() => {})
+    await refresh(); if (taskId) await loadDetail(taskId).catch(() => {}); onMutate?.(['tasks'])
     return unwrap(response)
-  }, [detail, loadDetail, refresh, taskId, tasks])
+  }, [detail, loadDetail, onMutate, refresh, taskId, tasks])
   const complete = useCallback(async (id) => {
     const task = tasks.find((row) => row.id === id) || detail
     const response = await apiRequest(`/tasks/${encodeURIComponent(id)}/complete`, { method: 'POST', body: { version: task?.version } })
-    await refresh(); if (taskId) await loadDetail(taskId).catch(() => {})
+    await refresh(); if (taskId) await loadDetail(taskId).catch(() => {}); onMutate?.(['tasks'])
     return unwrap(response)
-  }, [detail, loadDetail, refresh, taskId, tasks])
+  }, [detail, loadDetail, onMutate, refresh, taskId, tasks])
   const changeStatus = useCallback(async (id, statusId, versionOverride) => {
     const task = tasks.find((row) => row.id === id) || detail
     const response = await apiRequest(`/tasks/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { statusId, version: versionOverride ?? task?.version } })
-    await refresh(); if (taskId) await loadDetail(taskId).catch(() => {})
+    await refresh(); if (taskId) await loadDetail(taskId).catch(() => {}); onMutate?.(['tasks'])
     return unwrap(response)
-  }, [detail, loadDetail, refresh, taskId, tasks])
+  }, [detail, loadDetail, onMutate, refresh, taskId, tasks])
   const addComment = useCallback(async (id, text, internal = false, parentCommentId) => {
     const response = await apiRequest('/comments', { method: 'POST', body: { entityType: 'tasks', entityId: id, text, internal, ...(parentCommentId ? { parentCommentId } : {}) } })
     await refresh(); if (taskId) await loadDetail(taskId).catch(() => {})
