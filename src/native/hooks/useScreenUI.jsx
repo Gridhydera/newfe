@@ -4,6 +4,10 @@ import { useNative, routeFor } from '../NativeContext'
 import { apiRequest } from '../../lib/api'
 import { canAccessModule, canUseAction, moduleForRoute, moduleForScreen } from '../../lib/roleAccess'
 import { buildLeadConsumptionFields, parseLeadConsumption, parseLeadConsumptionRange } from '../lib/leadCalculationPayload'
+import fieldActivityData from '../lib/fieldActivityData.cjs'
+const { listFromResponse, normalizeContactChannel, contactChannelCount, filterContactHistory, filterFieldEmployees, visitDurationLabel, projectFieldMapLocations } = fieldActivityData
+import taskManagementData from '../lib/taskManagementData.cjs'
+const { localDate: taskLocalDate, taskAgeDays, taskPriority, taskStatus, filterTasks, taskBoardColumn } = taskManagementData
 const baseModule = (screen) =>
   screen.startsWith('leads-')
     ? 'leads'
@@ -36,10 +40,13 @@ export function useScreenUI(screen, metadata, support = {}) {
     [leadScopes, LeadScopes] = useState([]),
     [followUpRange, FollowUpRange] = useState('all'),
     [contactFilter, ContactFilter] = useState('All'),
+    [taskActivityFilter, TaskActivityFilter] = useState('all'),
+    [taskReplyToCommentId, TaskReplyToCommentId] = useState(''),
     [contactFiles, ContactFiles] = useState([]),
     [contactUploading, ContactUploading] = useState(false),
     [contactSaving, ContactSaving] = useState(false),
     [visitPosition, VisitPosition] = useState(null),
+    [visitCollapsed, VisitCollapsed] = useState(false),
     [visitLocationMessage, VisitLocationMessage] = useState(''),
     [visitDetecting, VisitDetecting] = useState(false),
     [visitSubmitting, VisitSubmitting] = useState(false),
@@ -52,15 +59,66 @@ export function useScreenUI(screen, metadata, support = {}) {
     [dashboard, Dashboard] = useState(null),
     [dashboardLoading, DashboardLoading] = useState(false),
     [dashboardError, DashboardError] = useState(''),
+    [fieldActivity, FieldActivity] = useState(null),
+    [fieldActivityLoading, FieldActivityLoading] = useState(screen.startsWith('field-activity')),
+    [fieldActivityError, FieldActivityError] = useState(''),
     [followUpSaving, FollowUpSaving] = useState(false),
     [estimateMessage, EstimateMessage] = useState('Re-calculates as you type. Shown to the sales engineer only; the customer proposal is generated from the Proposal Builder.')
   const entries = metadata?.entries || {},
     fields = metadata?.fields || [],
     module = baseModule(screen),
     values = state.forms[screen] || EMPTY_VALUES
+  const sharedTaskFilters = state.forms['task-filters-shared'] || EMPTY_VALUES
+  const taskToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+  const taskFilterValue = (suffix, fallback) => sharedTaskFilters[suffix] ?? values[`${screen}-${suffix}`] ?? fallback
+  const taskMemberId = sharedTaskFilters.memberId || ''
+  const taskPriorityFilter = sharedTaskFilters.priority ?? filters.priority
+  const taskDateMode = taskFilterValue('213', 'due')
+  const taskDateRange = taskFilterValue('220', 'any')
+  const taskAgeRange = taskFilterValue('238', 'any')
+  const taskRows = useMemo(() => filterTasks(support.task?.tasks || [], {
+    search: taskFilterValue('208', filters.search),
+    dateMode: taskDateMode,
+    dateRange: taskDateRange,
+    age: taskAgeRange,
+    memberId: taskMemberId,
+    priority: taskPriorityFilter,
+    customFrom: sharedTaskFilters.customFrom,
+    customTo: sharedTaskFilters.customTo,
+  }, { today: taskToday, employees: support.task?.employees, priorities: support.task?.priorities, leads: support.task?.leads }), [support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.leads, filters.search, taskPriorityFilter, taskDateMode, taskDateRange, taskAgeRange, taskMemberId, taskToday, sharedTaskFilters])
+  const taskAssigneeIds = values['task-assignee-ids'] ?? (screen === 'tasks-edit'
+    ? support.task?.detail?.assigneeIds || []
+    : user?.employeeId ? [user.employeeId] : [])
+  const selectedTaskAssignees = (support.task?.employees || []).filter((employee) => taskAssigneeIds.includes(employee.id))
+  const taskDetail = support.task?.detail
+  const taskDetailComments = (support.task?.comments || []).filter((comment) => comment.entityId === taskDetail?.id && !comment.deletedAt && taskActivityFilter !== 'updates').slice().sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
+  const taskDetailReminders = (support.task?.reminders || []).filter((reminder) => reminder.entityId === taskDetail?.id && !reminder.deletedAt && reminder.status !== 'cancelled' && taskActivityFilter !== 'comments').slice().sort((a, b) => Date.parse(b.createdAt || b.scheduledAt || 0) - Date.parse(a.createdAt || a.scheduledAt || 0))
+  const taskStatusRow = (support.task?.statuses || []).find((row) => row.id === taskDetail?.statusId || row.systemStateCode === taskDetail?.status || row.code === taskDetail?.status || row.name === taskDetail?.status)
+  const taskStatusSelectId = taskStatusRow?.id || ''
+  const taskDetailLead = (support.task?.leads || []).find((lead) => lead.id === taskDetail?.leadId)
+  const formatTaskDate = (date) => date ? new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(date.length === 10 ? `${date}T12:00:00` : date)) : '—'
+  const formatTaskDateTime = (date) => date ? new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date(date)) : '—'
+  const taskDisplayStatus = taskStatusRow?.name || taskDetail?.status || '—'
+  const taskDueDate = taskManagementData.localDate(taskDetail?.dueDate)
+  const taskOverdueDays = taskDueDate && taskDueDate < taskToday ? Math.floor((Date.parse(`${taskToday}T00:00:00Z`) - Date.parse(`${taskDueDate}T00:00:00Z`)) / 86400000) : 0
+  const taskCreator = (support.task?.employees || []).find((employee) => employee.id === taskDetail?.createdBy)
+  const taskCommentAuthor = (comment) => (support.task?.employees || []).find((employee) => employee.id === comment.createdBy || employee.id === comment.ownerId)?.fullName || comment.ownerName || 'Team member'
   const recordId =
     router.query.leadId || router.query.vendorId || router.query.personId || router.query.taskId
   const visitRecords = support.lead?.related?.visits || []
+
+  const fieldDateKey = screen === 'field-activity' ? 'field-activity-204' : screen === 'field-activity-checkins' || screen === 'field-activity-report' ? 'field-activity-879' : 'field-activity-1732'
+  const fieldToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+  const fieldDate = values[fieldDateKey] || fieldToday
+  const fieldFromDate = screen === 'field-activity-perf' ? values['field-activity-1737'] || fieldDate : fieldDate
+  const fieldToDate = screen === 'field-activity-perf' ? values['field-activity-1740'] || fieldDate : fieldDate
+  const fieldEmployeeSelection = values['field-activity-1773'] || ''
+  const fieldEmployeeId = ''
+  const fieldManagerId = /^[0-9a-f-]{36}$/i.test(fieldEmployeeSelection) ? fieldEmployeeSelection : ''
+  const fieldOfficeSelection = values['field-activity-1761'] || ''
+  const fieldOfficeId = /^[0-9a-f-]{36}$/i.test(fieldOfficeSelection) ? fieldOfficeSelection : ''
+  const fieldStatus = values['field-activity-1785'] || ''
+  const fieldSearch = values[screen === 'field-activity-checkins' ? 'field-activity-980' : 'field-activity-1757'] || ''
   const activeLeadVisit = visitRecords.find((visit) => !visit.checkOutAt && !['completed', 'checked_out', 'closed'].includes(String(visit.status || '').toLowerCase()))
   const visitPhotoInputRef = useRef(null)
   const visitRecorderRef = useRef(null)
@@ -84,6 +142,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     ContactFiles([])
     ContactFilter('All')
     VisitPosition(null)
+    VisitCollapsed(false)
     VisitLocationMessage('')
     field(screen, 'lead-detail-live-visit-outcome', '')
     field(screen, 'lead-detail-live-visit-result', '')
@@ -100,6 +159,59 @@ export function useScreenUI(screen, metadata, support = {}) {
     const timer = setInterval(() => VisitNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [activeLeadVisit?.id, activeLeadVisit?.checkInAt])
+  useEffect(() => {
+    if (!screen.startsWith('field-activity')) return undefined
+    let current = true
+    let timer
+    const load = async () => {
+      FieldActivityLoading(true)
+      try {
+        const summaryParams = new URLSearchParams()
+        if (screen === 'field-activity-perf') {
+          if (fieldFromDate) summaryParams.set('fromDate', fieldFromDate)
+          if (fieldToDate) summaryParams.set('toDate', fieldToDate)
+        } else if (fieldDate) summaryParams.set('date', fieldDate)
+        if (fieldEmployeeId) summaryParams.set('employeeId', fieldEmployeeId)
+        if (fieldManagerId) summaryParams.set('managerId', fieldManagerId)
+        if (fieldOfficeId) summaryParams.set('officeId', fieldOfficeId)
+        const managerParams = new URLSearchParams(summaryParams)
+        managerParams.delete('managerId')
+        const locationQuery = new URLSearchParams()
+        if (fieldEmployeeId) locationQuery.set('employeeId', fieldEmployeeId)
+        if (fieldOfficeId) locationQuery.set('officeId', fieldOfficeId)
+        const [summaryResponse, managerSummaryResponse, visitsResponse, liveResponse, leadResponse] = await Promise.all([
+          apiRequest(`/field/${screen === 'field-activity-perf' ? 'performance' : 'day-report'}?${summaryParams.toString()}`),
+          apiRequest(`/field/${screen === 'field-activity-perf' ? 'performance' : 'day-report'}?${managerParams.toString()}`),
+          apiRequest(`/visits?page=1&pageSize=200&fromDate=${encodeURIComponent(fieldFromDate)}&toDate=${encodeURIComponent(fieldToDate)}${fieldEmployeeId ? `&employeeId=${encodeURIComponent(fieldEmployeeId)}` : ''}`),
+          apiRequest(`/field/live?${locationQuery.toString()}`),
+          apiRequest('/leads?page=1&pageSize=200').catch(() => null),
+        ])
+        const summary = listFromResponse(summaryResponse)
+        const visits = listFromResponse(visitsResponse)
+        const locations = listFromResponse(liveResponse)
+        const leads = listFromResponse(leadResponse)
+        const managerSummary = listFromResponse(managerSummaryResponse)
+        const managers = [...new Map(managerSummary.filter((row) => row.managerId && row.managerName).map((row) => [row.managerId, { id: row.managerId, name: row.managerName }])).values()].sort((a, b) => a.name.localeCompare(b.name))
+        const permittedEmployeeIds = new Set(summary.map((row) => row.employeeId))
+        const visibleVisits = fieldManagerId ? visits.filter((visit) => permittedEmployeeIds.has(visit.employeeId)) : visits
+        const visibleLocations = fieldManagerId ? locations.filter((location) => permittedEmployeeIds.has(location.employeeId)) : locations
+        if (current) {
+          FieldActivity({ summaries: Array.isArray(summary) ? summary : [], visits: Array.isArray(visibleVisits) ? visibleVisits : [], locations: Array.isArray(visibleLocations) ? visibleLocations : [], leads: Array.isArray(leads) ? leads : [], managers })
+          FieldActivityError('')
+        }
+      } catch (cause) {
+        if (current) {
+          FieldActivity(null)
+          FieldActivityError(cause?.payload?.error?.message || cause?.message || 'Could not load field activity.')
+        }
+      } finally {
+        if (current) FieldActivityLoading(false)
+      }
+    }
+    load()
+    timer = setInterval(load, 60000)
+    return () => { current = false; if (timer) clearInterval(timer) }
+  }, [screen, fieldFromDate, fieldToDate, fieldEmployeeId, fieldManagerId, fieldOfficeId])
   useEffect(() => () => {
     const session = visitRecorderRef.current
     if (session?.recorder) {
@@ -138,11 +250,32 @@ export function useScreenUI(screen, metadata, support = {}) {
   }, [screen, filters.search, filters.facets, leadLoadList, leadOptions, leadEmployees, leadStates])
   function value(key, fallback) {
     if (screen === 'priority' && support.priority) return support.priority.value(key, fallback)
+    if (screen === 'tasks-new' && key === 'tasks-new-244') {
+      const dueDate = String(values[key] ?? fallback ?? '')
+      return dueDate >= taskToday ? dueDate : taskToday
+    }
+    if (screen === 'tasks-detail' && key === 'tasks-detail-193') return taskStatusSelectId
+    if (module === 'tasks') {
+      const match = /-(208|213|220|238)$/.exec(key)
+      if (match && sharedTaskFilters[match[1]] !== undefined) return sharedTaskFilters[match[1]]
+    }
+    if (screen.startsWith('field-activity') && ['204', '879', '1238', '1732'].includes(key.slice(key.lastIndexOf('-') + 1)) && values[key] === undefined) return fieldToday
     if (screen === 'dashboard' && key === 'dashboard-177') {
       const selected = values[key] ?? fallback ?? '6'
       return ({ Today: 'today', Yesterday: 'yesterday', 'Last week': 'lastweek', 'Last 3 months': '3', 'Last 6 months': '6', 'Last 12 months': '12', 'Custom dates…': 'custom' })[selected] || selected
     }
     if (values[key] !== undefined) return values[key]
+    if (screen === 'tasks-edit' && support.task?.detail) {
+      const task = support.task.detail
+      if (key === 'tasks-new-191') return task.title || ''
+      if (key === 'tasks-new-232') {
+        const priority = (support.task.priorities || []).find((row) => row.id === task.priorityId)
+        return priority?.name || priority?.code || 'Medium'
+      }
+      if (key === 'tasks-new-244') return String(task.dueDate || '').slice(0, 10)
+      if (key === 'tasks-new-248') return task.leadId || ''
+      if (key === 'tasks-new-360') return task.description || ''
+    }
     if (screen === 'dashboard' && ['dashboard-193', 'dashboard-194'].includes(key)) {
       const current = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
       if (key === 'dashboard-194') return current
@@ -250,6 +383,30 @@ export function useScreenUI(screen, metadata, support = {}) {
   }
   function change(key, next, event) {
     if (screen === 'priority' && support.priority) { support.priority.change(key, next); return }
+    if (screen === 'tasks-detail' && key === 'tasks-detail-193') {
+      if (!taskDetail?.id || !next || next === taskStatusSelectId) return
+      support.task.changeStatus(taskDetail.id, next).then(() => Toast('Task status updated')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not update task status.'))
+      return
+    }
+    if (['tasks-new', 'tasks-edit'].includes(screen) && key === 'tasks-new-204') {
+      const employee = (support.task?.employees || []).find((row) => row.id === next || row.fullName === next)
+      if (employee && !taskAssigneeIds.includes(employee.id)) field(screen, 'task-assignee-ids', [...taskAssigneeIds, employee.id])
+      field(screen, key, '')
+      return
+    }
+    if (module === 'tasks' && /-220$/.test(key) && String(next).toLowerCase().includes('custom')) {
+      field(screen, key, next)
+      field('task-filters-shared', '220', next)
+      Dialog({ kind: 'form', title: 'Custom task date range', fields: [
+        { name: 'From', key: 'fromDate', type: 'date', required: true },
+        { name: 'To', key: 'toDate', type: 'date', required: true },
+      ], onSave: (input) => {
+        if (input.toDate < input.fromDate) throw new Error('The end date must be on or after the start date.')
+        field('task-filters-shared', 'customFrom', input.fromDate)
+        field('task-filters-shared', 'customTo', input.toDate)
+      } })
+      return
+    }
     if (screen === 'lead-form' && key === 'lead-form-737') {
       selectLeadEquipment(next)
       return
@@ -270,6 +427,10 @@ export function useScreenUI(screen, metadata, support = {}) {
       return
     }
     field(screen, key, next)
+    if (module === 'tasks') {
+      const match = /-(208|213|220|238)$/.exec(key)
+      if (match) field('task-filters-shared', match[1], next)
+    }
     if (screen === 'lead-form' && key === 'lead-form-244') {
       field(screen, 'lead-equipment', selectedLeadEquipment(next))
       field(screen, 'lead-form-737', '')
@@ -717,10 +878,9 @@ export function useScreenUI(screen, metadata, support = {}) {
   }
   function contactHistory() {
     const logs = support.lead?.related?.contacts || []
-    const channels = ['All', ...new Set(['Call', 'WhatsApp', 'Email', 'Meeting', ...logs.map((log) => log.channel).filter(Boolean)])]
-    const channelCount = (channel) => channel === 'All' ? logs.length : logs.filter((log) => String(log.channel || '').toLowerCase() === channel.toLowerCase()).length
-    const visibleLogs = logs
-      .filter((log) => contactFilter === 'All' || String(log.channel || '').toLowerCase() === contactFilter.toLowerCase())
+    const channels = ['All', ...new Set(['Call', 'WhatsApp', 'Email', 'Meeting', ...logs.map((log) => normalizeContactChannel(log.channel)).filter(Boolean)])]
+    const channelCount = (channel) => contactChannelCount(logs, channel)
+    const visibleLogs = filterContactHistory(logs, contactFilter)
       .slice()
       .sort((a, b) => Date.parse(b.contactedAt || b.createdAt || 0) - Date.parse(a.contactedAt || a.createdAt || 0))
     const employees = support.lead?.employees || []
@@ -778,7 +938,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (!canUseAction(user, moduleForScreen(screen), 'write')) { Toast('Your role does not allow this action.'); return }
     if (contactSaving || contactUploading) return
     const channel = String(value('lead-detail-962', 'Call')).trim()
-    const outcome = String(value('lead-detail-986', '')).trim()
+      const outcome = String(value('lead-detail-986', '')).trim()
     const notes = String(value('lead-detail-998', '')).trim()
     const contactedAt = String(value('lead-detail-982', '')).trim()
     if (!channel) { Toast('Choose a contact channel.'); return }
@@ -844,7 +1004,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     const mapUrl = `https://maps.google.com/maps?q=${encodeURIComponent(`${latitude},${longitude}`)}&z=15&output=embed`
     return <div className="vm-location-map">
       <div className="vm-map" style={{ position: 'relative', overflow: 'hidden', borderRadius: 10, minHeight: 190, background: '#EDF2E6' }}>
-        <iframe title={`Map for ${address || 'lead site pin'}`} src={mapUrl} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" style={{ display: 'block', width: '100%', height: 210, border: 0 }} />
+        <iframe title={`Map for ${address || 'lead site pin'}`} src={mapUrl} loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" style={{ display: 'block', width: '100%', height: 210, border: 0 }} />
         <span className="vm-badge" style={{ position: 'absolute', top: 8, left: 8, background: '#fff', borderRadius: 6, padding: '3px 7px', boxShadow: '0 1px 4px #0002' }}>Google Maps</span>
       </div>
       <div className="vm-meta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
@@ -855,7 +1015,7 @@ export function useScreenUI(screen, metadata, support = {}) {
   }
   function leadVisitPanel() {
     const visits = (support.lead?.related?.visits || []).slice().sort((a, b) => Date.parse(b.checkInAt || b.createdAt || 0) - Date.parse(a.checkInAt || a.createdAt || 0))
-    const activeVisit = visits.find((visit) => !visit.checkOutAt && !['completed', 'checked_out', 'closed'].includes(String(visit.status || '').toLowerCase()))
+    const activeVisit = visitCollapsed ? null : visits.find((visit) => !visit.checkOutAt && !['completed', 'checked_out', 'closed'].includes(String(visit.status || '').toLowerCase()))
     const lastVisit = visits[0]
     const displayedPosition = visitPosition || (activeVisit && hasCoordinate(activeVisit.latitude ?? activeVisit.checkInLatitude) && hasCoordinate(activeVisit.longitude ?? activeVisit.checkInLongitude) ? { latitude: Number(activeVisit.latitude ?? activeVisit.checkInLatitude), longitude: Number(activeVisit.longitude ?? activeVisit.checkInLongitude), accuracyMetres: activeVisit.accuracyMetres } : null)
     const displayedCoordinates = displayedPosition ? `${Number(displayedPosition.latitude).toFixed(5)}, ${Number(displayedPosition.longitude).toFixed(5)}` : '—'
@@ -926,13 +1086,13 @@ export function useScreenUI(screen, metadata, support = {}) {
           <div>
             <b style={{ color: 'var(--green,#1E5B3E)' }}>5&nbsp; CHECK OUT</b>
             <div className="muted" style={{ margin: '5px 0 8px' }}>{nextStepId || nextStepText ? 'Check-out works from anywhere. Your location will be saved with the visit.' : 'Choose a next step to enable check-out.'}</div>
-            <button type="button" className="btn primary" disabled={visitSubmitting || visitRecording || !(outcomeId && achievement && (nextStepId || nextStepText)) || !canUseAction(user, 'field', 'write')} onClick={() => checkOutLead(activeVisit)}>{visitSubmitting ? (visitUploading ? 'Uploading visit files…' : 'Saving visit…') : '📍 Detect location & check out'}</button>
+            <button type="button" className="btn primary" aria-busy={visitDetecting || visitSubmitting} disabled={visitSubmitting || visitDetecting || visitRecording || !canUseAction(user, 'field', 'write')} onClick={() => checkOutLead(activeVisit)}>{visitDetecting ? 'Detecting location…' : visitSubmitting ? (visitUploading ? 'Uploading visit files…' : 'Saving visit…') : '📍 Detect location & check out'}</button>
           </div>
         </div>
       </div>
         : <>
           {visitLocationMessage ? <small className="note" role="status">{visitLocationMessage}</small> : null}
-          <button type="button" className="btn" disabled={visitDetecting || visitSubmitting || !canUseAction(user, 'field', 'write')} onClick={detectVisitLocation}>{visitDetecting ? 'Detecting location…' : visitPosition ? '📍 Detect my location again' : '📍 Detect my location'}</button>
+          <button type="button" className="btn" aria-busy={visitDetecting} disabled={visitDetecting || visitSubmitting || !canUseAction(user, 'field', 'write')} onClick={detectVisitLocation}>{visitDetecting ? 'Detecting location…' : visitPosition ? '📍 Detect my location again' : '📍 Detect my location'}</button>
           {hasSitePin ? <button type="button" className="btn primary" disabled={support.lead?.loading || visitDetecting || visitSubmitting || visitPinSaving || !visitPosition || !canUseAction(user, 'field', 'write')} onClick={checkInLead}>{visitSubmitting ? 'Checking in…' : 'Check in'}</button> : <div className="note">
             Save the customer site pin before checking in.
             {visitPosition ? <button type="button" className="btn sm" disabled={visitPinSaving || visitSubmitting || !canUseAction(user, 'field', 'write')} onClick={saveDetectedSitePin}>{visitPinSaving ? 'Saving site pin…' : 'Use detected location as site pin'}</button> : null}
@@ -1076,7 +1236,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (!canUseAction(user, 'field', 'write')) { Toast('Your role does not allow this action.'); return }
     if (!hasCoordinate(lead.siteLatitude) || !hasCoordinate(lead.siteLongitude)) { Toast('Save a site pin in Edit before checking in.'); return }
     if (!visitPosition) { Toast('Detect your location before checking in.'); return }
-    if (visitSubmitting) return
+    if (visitSubmitting || visitDetecting) return
     VisitSubmitting(true)
     try {
       const position = visitPosition
@@ -1088,6 +1248,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         await support.lead.checkIn({ leadId: lead.id, ...position, outsideRadiusReason })
       }
       VisitPosition(null)
+      VisitCollapsed(false)
       VisitLocationMessage('')
       Toast('Checked in at site')
     } catch (cause) { Toast(cause?.payload?.error?.message || cause?.message || 'Could not check in.') }
@@ -1095,7 +1256,7 @@ export function useScreenUI(screen, metadata, support = {}) {
   }
   async function checkOutLead(visit) {
     if (!visit?.id) return
-    if (visitSubmitting) return
+    if (visitSubmitting || visitDetecting) return
     try {
       const outcomeId = value('lead-detail-live-visit-outcome', '')
       const achievement = value('lead-detail-live-visit-achievement', visit.objectiveResult || '')
@@ -1130,13 +1291,17 @@ export function useScreenUI(screen, metadata, support = {}) {
       })
       if (uploadedFiles.length) VisitFiles([])
       let position
+      VisitDetecting(true)
       try { position = await getCurrentPosition() }
       catch (cause) {
         const locationUnavailableReason = globalThis.prompt?.(`Could not read your location (${cause.message}). Enter a reason to check out:`)?.trim()
         if (!locationUnavailableReason) { await support.lead.loadDetail(support.lead.detail?.id); return }
         position = { locationUnavailableReason }
-      }
+      } finally { VisitDetecting(false) }
       await support.lead.checkOut(visit.id, { ...position, version: updatedVisit.version }, support.lead.detail?.id)
+      VisitCollapsed(true)
+      VisitPosition(null)
+      VisitLocationMessage('')
       field(screen, 'lead-detail-live-visit-outcome', '')
       field(screen, 'lead-detail-live-visit-result', '')
       field(screen, 'lead-detail-live-visit-next', '')
@@ -1327,6 +1492,40 @@ export function useScreenUI(screen, metadata, support = {}) {
       Toast('Please complete ' + missing.label.replace('*', '').trim())
       return false
     }
+    if ((screen === 'tasks-new' || screen === 'tasks-edit') && support.task) {
+      const taskTitle = String(value('tasks-new-191', '') || '').trim()
+      const priorityName = String(value('tasks-new-232', 'Medium') || '').trim()
+      const priority = (support.task.priorities || []).find((row) => row.id === priorityName || row.name?.toLowerCase() === priorityName.toLowerCase() || row.code?.toLowerCase() === priorityName.toLowerCase())
+      const dueDate = String(value('tasks-new-244', taskToday) || '').slice(0, 10)
+      const selectedLead = String(value('tasks-new-248', '') || '').trim()
+      const lead = (support.task.leads || []).find((row) => row.id === selectedLead || row.companyName?.toLowerCase() === selectedLead.toLowerCase() || row.code === selectedLead)
+      const editing = screen === 'tasks-edit'
+      const uiTaskEditStatus = String(values['tasks-edit-status'] ?? taskStatusRow?.systemStateCode ?? taskStatusRow?.code ?? taskDetail?.status ?? '')
+      const selectedTaskStatus = (support.task.statuses || []).find((row) => [row.id, row.systemStateCode, row.code, row.name].includes(uiTaskEditStatus))
+      if (!taskTitle) { Toast('Enter what needs doing.'); return false }
+      if (!taskAssigneeIds.length) { Toast('Assign this task to at least one active person.'); return false }
+      if (!priority?.id) { Toast('Choose a valid task priority.'); return false }
+      if (!dueDate || (screen === 'tasks-new' && dueDate < taskToday)) { Toast('Choose a due date that is today or later.'); return false }
+      if (editing && !selectedTaskStatus) { Toast('Choose a valid task status.'); return false }
+      const body = {
+        title: taskTitle,
+        assigneeIds: taskAssigneeIds,
+        priorityId: priority.id,
+        dueDate,
+        description: String(value('tasks-new-360', '') || '').trim(),
+        ...(lead ? { leadId: lead.id } : editing ? { leadId: null } : {}),
+      }
+      const taskId = support.task.detail?.id || router.query.taskId
+      if (editing && !support.task.detail) { Toast('Task details are still loading. Try again shortly.'); return false }
+      const request = editing ? support.task.update(taskId, body) : support.task.create(body)
+      request
+        .then((updated) => editing && selectedTaskStatus.id !== taskStatusRow?.id
+          ? support.task.changeStatus(taskId, selectedTaskStatus.id, updated?.version)
+          : updated)
+        .then(() => { Toast(editing ? 'Task updated' : 'Task created'); navigate(editing ? `/task/${encodeURIComponent(taskId)}` : '/task') })
+        .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || (editing ? 'Could not update the task.' : 'Could not create task.')))
+      return true
+    }
     if (module === 'leads' && support.lead) {
       const read = (fieldId, labelPattern) => {
         const fieldInfo = (fieldId ? fields.find((f) => f.id === fieldId) : null) || fields.find((f) => labelPattern?.test(f.label || ''))
@@ -1465,6 +1664,25 @@ export function useScreenUI(screen, metadata, support = {}) {
   function openGeneric(title, kind = 'form', extra = {}) {
     Dialog({ kind, title, ...extra })
   }
+  function submitTaskComment() {
+    const commentText = String(value('tasks-detail-304', '') || '').trim()
+    if (!taskDetail?.id || !commentText) { Toast('Write a comment before sending.'); return }
+    support.task.addComment(taskDetail.id, commentText, Boolean(values['tasks-detail-333']), taskReplyToCommentId || undefined)
+      .then(() => { field(screen, 'tasks-detail-304', ''); TaskReplyToCommentId(''); Toast(taskReplyToCommentId ? 'Reply sent' : 'Comment sent') })
+      .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send the comment.'))
+  }
+  function replyToTaskComment(commentId) {
+    if (!commentId) return
+    TaskReplyToCommentId(commentId)
+    document.querySelector('[data-native-key="tasks-detail-304"]')?.focus()
+  }
+  function toggleTaskCommentPin(comment) {
+    support.task.pinComment(comment).then(() => Toast(comment.pinned ? 'Comment unpinned' : 'Comment pinned'))
+      .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not update the pin.'))
+  }
+  function toggleTaskCommentReaction(comment) {
+    support.task.toggleCommentReaction(comment, 'like').catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not update the reaction.'))
+  }
   function activate(key, event) {
     const e = entries[key]
     if (!e) return
@@ -1475,8 +1693,36 @@ export function useScreenUI(screen, metadata, support = {}) {
       event.preventDefault()
       event.stopPropagation()
     }
+    if (screen === 'tasks-detail' && d.act === 'filt') {
+      TaskActivityFilter(({ all: 'all', c: 'comments', s: 'updates' })[d.f] || 'all')
+      return
+    }
+    if (screen === 'tasks-detail' && (d.act === 'reply' || /\breply\b/i.test(text))) {
+      document.querySelector('[data-native-key="tasks-detail-304"]')?.focus()
+      return
+    }
+    if (screen === 'tasks-detail' && key === 'tasks-detail-340') {
+      submitTaskComment()
+      return
+    }
+    if (screen === 'tasks-detail' && key === 'tasks-detail-210') {
+      if (!taskDetail?.id) { Toast('Task details are still loading.'); return }
+      support.task.remind(taskDetail.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.'))
+      return
+    }
     if (screen === 'lead-followups' && d.fu) {
       FollowUpRange(d.fu)
+      return
+    }
+    if (module === 'tasks' && id === 'tmem') {
+      const options = [{ value: '', label: 'All members' }, ...(support.task?.employees || []).filter((employee) => employee.active !== false).map((employee) => ({ value: employee.id, label: employee.fullName }))]
+      Dialog({ kind: 'form', title: 'Filter tasks by member', fields: [{ name: 'Member', key: 'memberId', type: 'select', options }], onSave: (input) => field('task-filters-shared', 'memberId', input.memberId || '') })
+      return
+    }
+    if (module === 'tasks' && d.rem) {
+      const task = (support.task?.tasks || []).find((row) => row.id === d.rem || row.code === d.rem)
+      if (!task) { Toast('This task is not available. Refresh the task list and try again.'); return }
+      support.task.remind(task.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.'))
       return
     }
     if (screen === 'dashboard' && key === 'dashboard-195') {
@@ -1646,6 +1892,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       View(null)
       Dialog(null)
       if (screen === 'settings-roles' && support.discard) support.discard()
+      else if (screen === 'tasks-edit') navigate(`/task/${encodeURIComponent(router.query.taskId || support.task?.detail?.id || '')}`)
       else if (/-new$|-detail$/.test(screen))
         navigate(
           { tasks: '/task', people: '/people', announcements: '/announcements', leave: '/leave' }[module] ||
@@ -1691,7 +1938,9 @@ export function useScreenUI(screen, metadata, support = {}) {
       return
     }
     if (d.pri) {
-      Filters((v) => ({ ...v, priority: d.pri }))
+      const next = taskPriorityFilter === d.pri ? '' : d.pri
+      Filters((v) => ({ ...v, priority: next }))
+      field('task-filters-shared', 'priority', next)
       return
     }
     if (d.seg) {
@@ -1796,6 +2045,11 @@ export function useScreenUI(screen, metadata, support = {}) {
       return
     }
     if (/complete|mark.*done/i.test(text) || d.v6 === 'done') {
+      const task = support.task?.detail || support.task?.tasks?.find((row) => row.id === router.query.taskId || row.code === router.query.taskId)
+      if (module === 'tasks' && task?.id) {
+        support.task.complete(task.id).then(() => Toast('Task marked complete')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not complete the task.'))
+        return
+      }
       Toast('Task marked complete')
       dispatch({
         type: 'record',
@@ -1914,6 +2168,86 @@ export function useScreenUI(screen, metadata, support = {}) {
     return true
   }
   function rows(key, fragment) {
+    if (screen === 'tasks-list' && key === 'tasks-list-285' && support.task) {
+      if (support.task.loading && !support.task.tasks.length) return <tr><td colSpan={10}>Loading tasks…</td></tr>
+      if (support.task.error && !support.task.tasks.length) return <tr><td colSpan={10} role="alert">{support.task.error}</td></tr>
+      if (!taskRows.length) return <tr><td colSpan={10}>No tasks match these filters.</td></tr>
+      const labelDate = (value) => { const date = taskLocalDate(value); return date ? new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—' }
+      return taskRows.map((task) => {
+        const priority = taskPriority(task, support.task.priorities) || 'Medium'
+        const priorityClass = ['Urgent', 'High', 'Medium', 'Low'].find((value) => value.toLowerCase() === priority.toLowerCase()) || 'Medium'
+        const employee = (support.task.employees || []).find((row) => (task.assigneeIds || []).includes(row.id))
+        const age = taskAgeDays(task, taskToday)
+        const due = taskLocalDate(task.dueDate)
+        const status = (support.task.statuses || []).find((row) => row.systemStateCode === task.status || row.code === task.status || row.name === task.status)?.name || task.status || '—'
+        const lead = (support.task.leads || []).find((row) => row.id === task.leadId)
+        const comments = (support.task.comments || []).filter((row) => row.entityId === task.id).length
+        const reminders = (support.task.reminders || []).filter((row) => row.entityId === task.id && row.status !== 'cancelled').length
+        const overdue = due && due < taskToday && taskBoardColumn(task, support.task.statuses) !== 'done'
+        return <tr key={task.id} className="rw" data-t={task.id} onClick={() => navigate(`/task/${encodeURIComponent(task.id)}`)}>
+          <td><input type="checkbox" className="rs" checked={!!values[`task-select-${task.id}`]} onClick={(event) => event.stopPropagation()} onChange={(event) => field(screen, `task-select-${task.id}`, event.target.checked)} /></td>
+          <td><b>{task.title || 'Untitled task'}</b><small>{[task.code || task.id, lead?.companyName].filter(Boolean).join(' · ')}</small></td>
+          <td><span className={`pr ${priorityClass}`}>{priority}</span></td>
+          <td>{employee ? <span className="avs" title={employee.fullName}><span className="avt">{employee.fullName.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span></span> : null}{employee?.fullName || 'Unassigned'}</td>
+          <td><span className={`age${age > 30 ? ' old' : ''}`}>{age} d</span></td>
+          <td><span className={`due${overdue ? ' over' : ''}`}>{labelDate(due)}</span></td>
+          <td>{status}</td><td>{comments || ''}</td><td>{reminders || ''}</td>
+          <td><button className="btn sm" type="button" onClick={(event) => { event.stopPropagation(); support.task.remind(task.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.')) }}>Remind</button></td>
+        </tr>
+      })
+    }
+    if (screen.startsWith('field-activity')) {
+      const suffix = key.slice(key.lastIndexOf('-') + 1)
+      const summaries = fieldActivity?.summaries || []
+      const visits = fieldActivity?.visits || []
+      const locations = fieldActivity?.locations || []
+        const employeeSelectionMatches = !!fieldManagerId && summaries.some((row) => row.managerId === fieldManagerId)
+      const employeeById = new Map(summaries.map((row) => [row.employeeId, row]))
+      const leads = fieldActivity?.leads?.length ? fieldActivity.leads : state.records.leads || []
+      const leadName = (id) => leads.find((row) => row.id === id)?.companyName || id || '—'
+      const employeeName = (visit) => visit.employeeName || employeeById.get(visit.employeeId)?.name || (visit.employeeId === user?.employeeId ? user?.fullName : '') || '—'
+      const time = (value) => value ? new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'
+      const duration = visitDurationLabel
+      const emptyRows = (colSpan) => <tr key={`${key}-empty`}><td colSpan={colSpan}>{fieldActivityLoading ? 'Loading field activity…' : fieldActivityError ? fieldActivityError : 'No field activity recorded for this date.'}</td></tr>
+      if (suffix === '1283') {
+        if (fieldActivityLoading && !summaries.length) return emptyRows(10)
+        const matching = filterFieldEmployees(summaries, { search: fieldSearch, status: fieldStatus, employeeSelection: fieldEmployeeSelection, employeeSelectionMatches })
+        return matching.length ? matching.map((row) => {
+          const point = locations.filter((location) => location.employeeId === row.employeeId).sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))[0] || row.points?.at(-1)
+          const activeVisit = row.visitRecords?.find((visit) => !visit.checkOutAt)
+          const attendance = row.attendance || {}
+          const current = activeVisit ? 'At customer' : row.missingSignal ? 'No recent GPS' : attendance.status || 'No check-in'
+          return <tr key={row.employeeId}>
+            <th scope="row" style={{ fontWeight: 600 }}>{row.name}<span style={{ fontWeight: 400, color: 'var(--muted)' }}> · {row.roleName || 'Employee'}</span></th>
+            <td>{time(attendance.checkInAt)}</td><td>{time(attendance.checkOutAt)}</td>
+            <td className="r">{Number(row.recordedDistanceKm || 0).toFixed(1)} km</td><td className="r">—</td>
+            <td className="r">{Math.round(Number(row.minutesAtCustomers || 0))} m</td>
+            <td className="r">{Number(row.unplannedStops?.length || 0)}{row.missingSignal ? ' / no signal' : ''}</td>
+            <td className="r">{row.visits}</td><td>{point ? time(point.timestamp) : current}</td>
+          </tr>
+        }) : emptyRows(10)
+      }
+      if (suffix === '1472') {
+        if (fieldActivityLoading && !visits.length) return emptyRows(6)
+        const selectedVisits = visits.filter((visit) => !employeeSelectionMatches || employeeName(visit) === fieldEmployeeSelection || visit.employeeId === fieldEmployeeId)
+        return selectedVisits.length ? selectedVisits.map((visit) => <tr key={visit.id}>
+          <td style={{ fontWeight: 600 }}>{employeeName(visit)}</td><td>{leadName(visit.leadId)}</td>
+          <td>{time(visit.checkInAt)}</td><td>{time(visit.checkOutAt)}</td><td className="r" style={{ fontWeight: 600, color: 'var(--primary)' }}>{duration(visit)}</td><td className="r">—</td>
+        </tr>) : emptyRows(6)
+      }
+      if (suffix === '1887') {
+        if (fieldActivityLoading && !summaries.length) return emptyRows(9)
+        return summaries.length ? summaries.map((row) => {
+          const attendance = row.attendance || {}
+          const hours = attendance.checkInAt && attendance.checkOutAt ? Math.max(0, (Date.parse(attendance.checkOutAt) - Date.parse(attendance.checkInAt)) / 3600000) : null
+          return <tr key={row.employeeId} className="pfr">
+            <th scope="row">{row.name}</th><td>{time(attendance.checkInAt)}</td><td>{hours == null ? '—' : `${time(attendance.checkOutAt)} · ${hours.toFixed(1)} h`}</td>
+            <td>{row.visits}</td><td>—</td><td>—</td><td>{Number(row.recordedDistanceKm || 0).toFixed(1)} km</td>
+            <td>{row.points?.length ? 'GPS recorded' : 'No GPS samples'}</td><td>{row.attendance?.status || (row.visits ? 'Visit recorded' : 'No activity')}</td>
+          </tr>
+        }) : emptyRows(9)
+      }
+    }
     if (screen === 'dashboard' && key === 'dashboard-356') {
       const people = dashboard?.team || []
       if (!dashboard) return [<tr key="dashboard-team-status"><td colSpan="7" className="muted">{dashboardLoading ? 'Loading team data…' : 'Team data unavailable.'}</td></tr>]
@@ -2127,6 +2461,12 @@ export function useScreenUI(screen, metadata, support = {}) {
     ]
   }
   function boardColumn(key, title, fragment) {
+    if (screen === 'task-filters' && support.task) {
+      const column = title.startsWith('This Week') ? 'week' : title.startsWith('In Progress') ? 'progress' : title.startsWith('Done') ? 'done' : 'todo'
+      const children = Children.toArray(fragment?.props?.children)
+      const columnTasks = taskRows.filter((task) => taskBoardColumn(task, support.task.statuses) === column)
+      return <>{children[0]}{support.task.loading && !support.task.tasks.length ? <div className="muted">Loading tasks…</div> : support.task.error && !support.task.tasks.length ? <div className="muted" role="alert">{support.task.error}</div> : columnTasks.length ? columnTasks.map((task) => taskCard(task)) : <div className="muted">No tasks match these filters.</div>}</>
+    }
     const added = state.records.tasks || []
     if (!title.startsWith('To-Do')) return fragment
     return (
@@ -2144,6 +2484,30 @@ export function useScreenUI(screen, metadata, support = {}) {
         ))}
       </>
     )
+  }
+  function taskCard(task) {
+    const priority = taskPriority(task, support.task?.priorities) || 'Medium'
+    const priorityClass = ['Urgent', 'High', 'Medium', 'Low'].find((value) => value.toLowerCase() === priority.toLowerCase()) || 'Medium'
+    const age = taskAgeDays(task, taskToday)
+    const due = taskLocalDate(task.dueDate)
+    const modified = taskLocalDate(task.updatedAt || task.createdAt)
+    const employee = (support.task?.employees || []).find((row) => (task.assigneeIds || []).includes(row.id))
+    const initials = (employee?.fullName || '').trim().split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
+    const comments = (support.task?.comments || []).filter((row) => row.entityId === task.id).length
+    const reminders = (support.task?.reminders || []).filter((row) => row.entityId === task.id && row.status !== 'cancelled').length
+    const overdue = due && due < taskToday && taskBoardColumn(task, support.task?.statuses) !== 'done'
+    const avatarColors = ['#3B82F6', '#A855F7', '#0F766E', '#C2410C', '#6D5AE6', '#D9534F', '#087F8C', '#B01854']
+    const avatarColor = avatarColors[[...(employee?.id || employee?.fullName || '')].reduce((sum, character) => sum + character.charCodeAt(0), 0) % avatarColors.length]
+    const dateLabel = (value) => value ? new Date(`${value}T12:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date'
+    return <div className="tc" key={task.id} role="button" tabIndex={0} data-t={task.id} onClick={() => navigate(`/task/${encodeURIComponent(task.id)}`)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') navigate(`/task/${encodeURIComponent(task.id)}`) }}>
+      <button className="qb" type="button" title="Send reminder" aria-label={`Send reminder for ${task.title}`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); support.task?.remind(task.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.')) }}>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0" /></svg>
+      </button>
+      <div className="tt">{task.title || 'Untitled task'}</div>
+      <div className="mod">Modified: {dateLabel(modified)}</div>
+      <div className="mt"><span className={`pr ${priorityClass}`}>{priority}</span><span className={`age${age > 30 ? ' old' : ''}`} title={`Created ${dateLabel(taskLocalDate(task.createdAt))}`}>{age} d old</span></div>
+      <div className="ft"><span className={`due${overdue ? ' over' : ''}`}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>{dateLabel(due)}</span><span className="sp" />{comments ? <span className="icc" title="Comments"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>{comments}</span> : null}{reminders ? <span className="icc bl" title="Reminders sent"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/></svg>{reminders}</span> : null}{initials ? <span className="avs" title={employee.fullName}><span className="avt" style={{ background: avatarColor, width: '22px', height: '22px', fontSize: '8px' }}>{initials}</span></span> : null}</div>
+    </div>
   }
   const dashNumber = (value) => Number(value || 0).toLocaleString('en-IN')
   const dashMoney = (value) => {
@@ -2169,6 +2533,26 @@ export function useScreenUI(screen, metadata, support = {}) {
     min.setUTCMonth(min.getUTCMonth() - 12)
     return { min: min.toISOString().slice(0, 10), max }
   }
+  const fieldActivityDateLimits = () => {
+    const max = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const min = new Date(`${max}T00:00:00Z`)
+    min.setUTCDate(min.getUTCDate() - 366)
+    return { min: min.toISOString().slice(0, 10), max }
+  }
+  const fieldActivityMapPin = (index) => {
+    const projected = projectFieldMapLocations(fieldActivity?.locations, 5)[index]
+    const location = projected?.point
+    if (!location) return null
+    const summary = (fieldActivity?.summaries || []).find((row) => row.employeeId === location.employeeId)
+    const employeeName = summary?.name || (location.employeeId === user?.employeeId ? user?.fullName : null) || 'Employee'
+    const activeVisit = (summary?.visitRecords || fieldActivity?.visits || []).find((visit) => visit.employeeId === location.employeeId && !visit.checkOutAt)
+    const lead = fieldActivity?.leads?.find((row) => row.id === activeVisit?.leadId)
+    const ageMinutes = Math.max(0, (Date.now() - Date.parse(location.timestamp)) / 60000)
+    const stateClass = activeVisit ? 'pin st-visit on' : ageMinutes > 30 ? 'pin st-off' : 'pin st-idle'
+    const coordinates = `${Number(location.latitude).toFixed(5)}, ${Number(location.longitude).toFixed(5)}`
+    return { id: location.employeeId, initials: employeeName.split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase(), className: stateClass, style: projected.style, ariaLabel: `${employeeName}, ${activeVisit ? `On a visit${lead?.companyName ? ` at ${lead.companyName}` : ''}` : ageMinutes > 30 ? 'No recent signal' : 'Latest GPS location'}, ${coordinates}${location.accuracyMetres == null ? '' : `, accuracy ${Math.round(Number(location.accuracyMetres))} m`}`, coordinates }
+  }
+  const fieldActivityVisitForSlot = (slot) => (fieldActivity?.visits || []).slice().sort((a, b) => String(a.checkInAt || '').localeCompare(String(b.checkInAt || '')))[slot]
   const dashSixMonths = () => {
     const all = dashboard?.leadSeries || []
     return [...all.slice(-6), ...Array.from({ length: Math.max(0, 6 - all.length) }, () => null)]
@@ -2230,6 +2614,9 @@ export function useScreenUI(screen, metadata, support = {}) {
     dashboardLoading,
     dashboardError,
     dashboardDateLimits: dashDateLimits,
+    fieldActivityDateLimits,
+    fieldActivityManagerValue: (index) => fieldActivity?.managers?.[index]?.id || '',
+    fieldActivityMapPin,
     dashboardLinePoints: dashLinePoints,
     dashboardSparkline: dashSparkline,
     dashboardPipelineRows: dashPipelineRows,
@@ -2242,6 +2629,8 @@ export function useScreenUI(screen, metadata, support = {}) {
       ? (support.lead?.detail ? 'Edit lead' : 'New lead')
       : screen === 'lead-detail'
         ? support.lead?.detail?.companyName || (support.lead?.loading ? 'Loading lead…' : 'Lead unavailable')
+        : screen === 'tasks-detail'
+          ? taskDetail?.title || (support.task?.loading ? 'Loading task…' : 'Task unavailable')
         : selected?.companyName || selected?.name || selected?.n || selected?.t || text,
     hidden: (key, original) => {
       if (screen === 'lead-form' && key === 'lead-form-441') return value('lead-form-type', router.query.type || 'ind') !== 'retail'
@@ -2327,6 +2716,63 @@ export function useScreenUI(screen, metadata, support = {}) {
     contactSaving,
     submitContactLog,
     contactOwnerStatus,
+    taskAssignees: () => selectedTaskAssignees,
+    taskRecord: () => taskDetail,
+    submitTaskComment,
+    taskTitleShort: () => taskDetail?.title ? `${taskDetail.title.slice(0, 56)}${taskDetail.title.length > 56 ? '…' : ''}` : support.task?.loading ? 'Loading task…' : 'Task unavailable',
+    taskCommentRows: () => taskDetailComments,
+    taskTopLevelCommentRows: () => taskDetailComments.filter((comment) => !comment.parentCommentId || !taskDetailComments.some((parent) => parent.id === comment.parentCommentId)),
+    taskCommentReplies: (comment) => taskDetailComments.filter((reply) => reply.parentCommentId === comment.id),
+    taskCommentPinned: (comment) => Boolean(comment.pinned),
+    taskCommentReactionCount: (comment) => (comment.reactions || []).filter((reaction) => reaction.code === 'like').length,
+    taskCommentReactedByMe: (comment) => (comment.reactions || []).some((reaction) => reaction.code === 'like' && (reaction.createdBy === user?.id || reaction.userId === user?.id)),
+    replyToTaskComment,
+    toggleTaskCommentPin,
+    toggleTaskCommentReaction,
+    taskReminderRows: () => taskDetailReminders,
+    taskCommentAuthor,
+    taskCommentInitials: (comment) => taskCommentAuthor(comment).split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase(),
+    taskCommentDate: formatTaskDateTime,
+    taskLoading: () => Boolean(support.task?.loading && !taskDetail),
+    taskCreatorName: () => taskDetail?.createdByName || taskCreator?.fullName || taskDetail?.createdBy || (support.task?.loading ? 'Loading…' : '—'),
+    taskEmployeeName: (id) => (support.task?.employees || []).find((employee) => employee.id === id)?.fullName || '',
+    openTaskLead: () => { if (taskDetailLead?.id) navigate(`/lead/${encodeURIComponent(taskDetailLead.id)}`) },
+    taskReminderRecipients: (reminder) => {
+      const ids = reminder.recipientIds || reminder.recipients || []
+      return ids.map((entry) => typeof entry === 'string' ? (support.task?.employees || []).find((employee) => employee.id === entry)?.fullName || '' : entry.fullName || entry.name || '').filter(Boolean).join(', ') || 'assigned members'
+    },
+    taskReminderChannels: (reminder) => Array.isArray(reminder.channels) ? reminder.channels : reminder.channel ? [reminder.channel] : ['App'],
+    taskReadReceiptsLabel: () => {
+      const readers = [...new Set((Array.isArray(taskDetail?.readReceipts) ? taskDetail.readReceipts : []).map((receipt) => receipt.readerName || (support.task?.employees || []).find((employee) => employee.id === receipt.employeeId)?.fullName).filter(Boolean))]
+      return readers.length ? `Seen by ${readers.join(', ')}` : support.task?.loading && !taskDetail ? 'Loading read receipts…' : 'No read receipts yet.'
+    },
+    taskStatusLabel: () => taskDisplayStatus,
+    taskStatusValue: () => taskStatusSelectId,
+    taskStatusOptions: () => (support.task?.statuses || []).filter((status) => status.active !== false && status.id && status.name),
+    taskStatusOptionValue: (status) => status.systemStateCode || status.code || status.name,
+    taskEditStatusValue: () => String(values['tasks-edit-status'] ?? taskStatusRow?.systemStateCode ?? taskStatusRow?.code ?? taskDetail?.status ?? ''),
+    taskLeadName: () => taskDetailLead?.companyName || (taskDetail?.leadId ? 'Lead unavailable' : '—'),
+    taskLeadId: () => taskDetailLead?.id || taskDetail?.leadId || '',
+    taskDueLabel: () => taskDetail?.dueDate ? `Due ${formatTaskDate(taskDetail.dueDate)}${taskOverdueDays ? ` · ${taskOverdueDays} day${taskOverdueDays === 1 ? '' : 's'} late` : taskDueDate === taskToday ? ' · due today' : ''}` : 'No due date',
+    taskIsOverdue: () => taskOverdueDays > 0,
+    taskAgeLabel: () => taskDetail?.createdAt ? `${taskAgeDays(taskDetail, taskToday)} day${taskAgeDays(taskDetail, taskToday) === 1 ? '' : 's'} old` : 'Age unavailable',
+    taskAgeDaysValue: () => taskDetail?.createdAt ? taskAgeDays(taskDetail, taskToday) : 0,
+    taskPriorityLabel: () => taskPriority(taskDetail, support.task?.priorities || []) || '—',
+    taskDescription: () => taskDetail?.description || '—',
+    taskDateLabel: formatTaskDate,
+    taskCommentCount: () => (support.task?.comments || []).filter((comment) => comment.entityId === taskDetail?.id && !comment.deletedAt).length + (support.task?.reminders || []).filter((reminder) => reminder.entityId === taskDetail?.id && !reminder.deletedAt && reminder.status !== 'cancelled').length,
+    taskActivityFilter: () => taskActivityFilter,
+    taskLastModified: () => taskDetail?.updatedAt ? `${formatTaskDateTime(taskDetail.updatedAt)} · comments, reminders and status changes are also recorded in System Activity.` : 'No modification date available.',
+    taskAssigneeOptions: () => (support.task?.employees || []).filter((employee) => employee.active !== false && !taskAssigneeIds.includes(employee.id)),
+    taskIsEditing: () => screen === 'tasks-edit',
+    editTask: () => {
+      const id = support.task?.detail?.id || router.query.taskId
+      if (!canUseAction(user, 'tasks', 'write')) { Toast('Your role does not allow task changes.'); return }
+      if (id) navigate(`/task/${encodeURIComponent(id)}/edit`)
+    },
+    taskLeadOptions: () => (support.task?.leads || []).filter((lead) => lead.active !== false && !lead.deletedAt && lead.companyName).slice().sort((a, b) => String(a.companyName).localeCompare(String(b.companyName))),
+    removeTaskAssignee: (employeeId) => field(screen, 'task-assignee-ids', taskAssigneeIds.filter((id) => id !== employeeId)),
+    taskDateMinimum: () => screen === 'tasks-new' ? taskToday : undefined,
     leadContactLink,
     scoreBreakdownRows,
     priorityPillClass,
@@ -2385,6 +2831,10 @@ export function useScreenUI(screen, metadata, support = {}) {
     className: (key, name) => {
       const entry = entries[key]
       const data = entry?.data || {}
+      if (module === 'tasks' && data.pri) {
+        name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
+        if (taskPriorityFilter === data.pri) name = `${name} on`.trim()
+      }
       if (screen === 'dashboard') {
         const trendKeys = { 'dashboard-215': 'leadsCreated', 'dashboard-229': 'proposalsSent', 'dashboard-243': 'won', 'dashboard-257': 'annualSaving' }
         const metricName = trendKeys[key]
@@ -2414,6 +2864,38 @@ export function useScreenUI(screen, metadata, support = {}) {
       )
     },
     text: (key, text) => {
+      if (screen === 'task-filters' && support.task) {
+        const countKeys = { '289': 'todo', '867': 'week', '1449': 'progress', '1535': 'done' }
+        const column = countKeys[key.slice(key.lastIndexOf('-') + 1)]
+        if (column) return String(taskRows.filter((task) => taskBoardColumn(task, support.task.statuses) === column).length)
+        if (key === 'task-filters-281') return String(taskRows.length)
+        if (key === 'task-filters-282') return ` of ${support.task.tasks.length} tasks`
+      }
+      if (module === 'tasks' && key.endsWith('-257')) {
+        const employee = support.task?.employees?.find((row) => row.id === taskMemberId)
+        return employee?.fullName || 'All members'
+      }
+      if (screen === 'field-activity') {
+        const suffix = key.slice(key.lastIndexOf('-') + 1)
+        const pinSlot = { '592': 0, '595': 1, '598': 2, '601': 3, '604': 4 }[suffix]
+        if (pinSlot !== undefined) return fieldActivityMapPin(pinSlot)?.initials || ''
+        const visitSlots = { '709': [0, 'time'], '717': [0, 'lead'], '719': [0, 'detail'], '722': [1, 'time'], '730': [1, 'lead'], '732': [1, 'duration'], '734': [1, 'detail'], '737': [2, 'time'], '746': [2, 'lead'], '748': [2, 'duration'], '750': [2, 'detail'], '753': [3, 'time'], '761': [3, 'lead'], '763': [3, 'duration'], '765': [3, 'detail'], '768': [4, 'time'], '776': [4, 'lead'], '778': [4, 'duration'], '780': [4, 'detail'], '784': [5, 'time'], '792': [5, 'lead'], '794': [5, 'duration'], '796': [5, 'detail'], '799': [6, 'time'], '807': [6, 'lead'], '809': [6, 'duration'], '811': [6, 'detail'], '815': [7, 'time'], '823': [7, 'lead'], '825': [7, 'duration'], '827': [7, 'detail'] }[suffix]
+        if (visitSlots) {
+          const [slot, kind] = visitSlots
+          const visit = fieldActivityVisitForSlot(slot)
+          if (!visit) return fieldActivityLoading ? 'Loading visit history…' : slot === 0 ? 'No recorded visits' : ''
+          const lead = fieldActivity?.leads?.find((row) => row.id === visit.leadId)
+          if (kind === 'time') return visit.checkInAt ? new Date(visit.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'
+          if (kind === 'lead') return lead?.companyName || visit.leadId || 'Customer visit'
+          if (kind === 'duration') return visitDurationLabel(visit)
+          return [visit.checkOutAt ? 'Checked out' : 'In progress', visit.outcomeName || visit.outcome || visit.objective || visit.notes].filter(Boolean).join(' · ')
+        }
+      }
+      if (screen.startsWith('field-activity') && ['1777', '1779', '1781'].includes(key.slice(key.lastIndexOf('-') + 1))) {
+        const index = { '1777': 0, '1779': 1, '1781': 2 }[key.slice(key.lastIndexOf('-') + 1)]
+        const managers = fieldActivity?.managers || []
+        return managers[index]?.name || (fieldActivityLoading ? 'Loading…' : '—')
+      }
       if (screen === 'dashboard') {
         const sales = dashboard?.sales || {}
         const operations = dashboard?.operations || {}
@@ -2457,11 +2939,47 @@ export function useScreenUI(screen, metadata, support = {}) {
         }
         if (Object.prototype.hasOwnProperty.call(dashboardValues, key)) return dashboardValues[key]
       }
+      if (screen.startsWith('field-activity')) {
+        const summaries = fieldActivity?.summaries || []
+        const visits = fieldActivity?.visits || []
+        const checkedIn = summaries.filter((row) => row.attendance?.checkInAt).length
+        const late = summaries.filter((row) => row.attendance?.status === 'late').length
+        const activeVisits = visits.filter((visit) => !visit.checkOutAt && visit.status === 'active').length
+        const totalDistance = summaries.reduce((sum, row) => sum + Number(row.recordedDistanceKm || 0), 0)
+        const completedVisits = visits.filter((visit) => visit.status === 'completed' || !!visit.checkOutAt).length
+        const unplannedStops = summaries.reduce((sum, row) => sum + (row.unplannedStops?.length || 0), 0)
+        const missingSignals = summaries.filter((row) => row.missingSignal).length
+        const leaveCount = summaries.filter((row) => row.attendance?.status === 'leave').length
+        const empty = fieldActivityLoading ? '…' : '—'
+        const metrics = {
+          '227': fieldActivity ? `${checkedIn} / ${summaries.filter((row) => row.active !== false).length}` : empty,
+          '237': fieldActivity ? String(activeVisits) : empty,
+          '246': empty,
+          '255': fieldActivity ? String(unplannedStops) : empty,
+          '264': fieldActivity ? String(missingSignals) : empty,
+          '273': fieldActivity ? `${totalDistance.toFixed(1)} km` : empty,
+          '1803': fieldActivity ? `${checkedIn} of ${summaries.length}` : empty,
+          '1812': fieldActivity ? String(late) : empty,
+          '1819': fieldActivity ? String(Math.max(0, summaries.length - checkedIn - leaveCount)) : empty,
+          '1826': fieldActivity ? String(leaveCount) : empty,
+          '1833': fieldActivity ? `${completedVisits} of ${visits.length}` : empty,
+          '1842': fieldActivity ? `${totalDistance.toFixed(1)} km` : empty,
+          '1849': empty,
+          '1856': fieldActivity ? String(missingSignals) : empty,
+        }
+        const metric = metrics[key.slice(key.lastIndexOf('-') + 1)]
+        if (metric !== undefined) return metric
+      }
       const textKeyMatch = key.match(/^(.*)-(\d+)$/)
       const parentEntry = textKeyMatch
         ? entries[`${textKeyMatch[1]}-${Number(textKeyMatch[2]) - 1}`]
         : null
       const navCountType = entries[key]?.data?.v6cnt || parentEntry?.data?.v6cnt
+      if (navCountType === 'task-filters' || navCountType === 'tasks') {
+        const count = support.navCounts?.tasks
+        if (count != null && Number.isFinite(Number(count))) return Number(count).toLocaleString('en-IN')
+        return support.navCounts?.loading ? '…' : '—'
+      }
       if (navCountType === 'leads') {
         const liveCount = support.lead?.summary?.open ?? support.navCounts?.leads
         if (liveCount != null && Number.isFinite(Number(liveCount))) return Number(liveCount).toLocaleString('en-IN')

@@ -260,6 +260,10 @@ export const screens = {
     Component: lazy(() => import('./screens/TasksDetailScreen')),
     metadata: () => import('./metadata/tasks-detail.json').then((m) => m.default),
   },
+  'tasks-edit': {
+    Component: lazy(() => import('./screens/TasksNewScreen')),
+    metadata: () => import('./metadata/tasks-new.json').then((m) => m.default),
+  },
   'tasks-list': {
     Component: lazy(() => import('./screens/TasksListScreen')),
     metadata: () => import('./metadata/tasks-list.json').then((m) => m.default),

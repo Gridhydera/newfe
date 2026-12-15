@@ -1,8 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiRequest } from '../../lib/api'
+import fieldActivityData from '../lib/fieldActivityData.cjs'
 
 const unwrap = (response) => response?.data ?? response
-const asList = (value) => Array.isArray(value) ? value : Array.isArray(value?.items) ? value.items : []
+const { listFromResponse } = fieldActivityData
+const asList = listFromResponse
+
+async function loadAllContactLogs(leadId) {
+  const rows = []
+  let page = 1
+  let total = 0
+  do {
+    const response = await apiRequest(`/leads/${encodeURIComponent(leadId)}/contact-logs?page=${page}&pageSize=200`)
+    const pageRows = asList(response)
+    rows.push(...pageRows)
+    total = Number(response?.meta?.total ?? response?.data?.meta?.total ?? rows.length)
+    page += 1
+    if (!pageRows.length) break
+  } while (rows.length < total)
+  return rows
+}
 
 export function useLeadManagement(screen, leadId) {
   const [leads, setLeads] = useState([])
@@ -87,7 +104,7 @@ export function useLeadManagement(screen, leadId) {
         apiRequest(`/leads/${encodeURIComponent(id)}/timeline?page=1&pageSize=200`).catch(() => null),
         apiRequest(`/leads/${encodeURIComponent(id)}/tasks?page=1&pageSize=200`).catch(() => null),
         apiRequest(`/leads/${encodeURIComponent(id)}/follow-ups?page=1&pageSize=200`).catch(() => null),
-        apiRequest(`/leads/${encodeURIComponent(id)}/contact-logs?page=1&pageSize=200`).catch((cause) => { setContactError(cause?.payload?.error?.message || cause?.message || 'Could not load contact history.'); return null }),
+        loadAllContactLogs(id).catch((cause) => { setContactError(cause?.payload?.error?.message || cause?.message || 'Could not load contact history.'); return null }),
         apiRequest(`/visits?page=1&pageSize=200&leadId=${encodeURIComponent(id)}`).catch((cause) => { setVisitError(cause?.payload?.error?.message || cause?.message || 'Could not load site visits.'); return null }),
         apiRequest(`/notes?${new URLSearchParams({ entityType: 'leads', entityId: id, page: '1', pageSize: '200' })}`).catch(() => null),
         apiRequest(`/comments?${new URLSearchParams({ entityType: 'leads', entityId: id, page: '1', pageSize: '200' })}`).catch(() => null),
@@ -105,7 +122,7 @@ export function useLeadManagement(screen, leadId) {
       setRelated({
         estimate: unwrap(estimateResponse), score: unwrap(scoreResponse),
         timeline: asList(unwrap(timelineResponse)), tasks: asList(unwrap(tasksResponse)),
-        followUps: asList(unwrap(followUpsResponse)), contacts: asList(unwrap(contactsResponse)), visits: visitsWithAttachments, notes: asList(unwrap(notesResponse)), comments: asList(unwrap(commentsResponse)),
+        followUps: asList(unwrap(followUpsResponse)), contacts: asList(contactsResponse), visits: visitsWithAttachments, notes: asList(unwrap(notesResponse)), comments: asList(unwrap(commentsResponse)),
       })
       return lead
     } catch (cause) {

@@ -716,16 +716,16 @@ export default function TasksNewScreen({ ui }) {
               >
                 <path d={"M19 12H5M11 18l-6-6 6-6"} data-native-key="tasks-new-173"></path>
               </svg>
-              {ui.text("tasks-new-174", " ← Back to Tasks")}
+              {ui.text("tasks-new-174", ui.taskIsEditing() ? " ← Back to task" : " ← Back to Tasks")}
             </button>
             <div className={ui.className("tasks-new-175", "hd")} data-native-key="tasks-new-175">
               <div data-native-key="tasks-new-176">
                 <h1 data-native-key="tasks-new-177">
-                  {ui.heading("tasks-new-178", "New ")}
+                  {ui.heading("tasks-new-178", ui.taskIsEditing() ? "Edit " : "New ")}
                   <em data-native-key="tasks-new-179">{ui.text("tasks-new-180", "task.")}</em>
                 </h1>
                 <div className={ui.className("tasks-new-181", "sub")} data-native-key="tasks-new-181">
-                  {ui.text("tasks-new-182", "Everyone assigned is told on the app. It appears in To-Do.")}
+                  {ui.text("tasks-new-182", ui.taskIsEditing() ? "Update the task details and save your changes." : "Everyone assigned is told on the app. It appears in To-Do.")}
                 </div>
               </div>
             </div>
@@ -773,26 +773,24 @@ export default function TasksNewScreen({ ui }) {
                     </small>
                   </label>
                   <div className={ui.className("tasks-new-197", "v7as")} data-native-key="tasks-new-197">
-                    <span className={ui.className("tasks-new-198", "v7chip")} data-native-key="tasks-new-198">
+                    {ui.taskAssignees().map((person) => <span className={ui.className("tasks-new-198", "v7chip")} key={person.id}>
                       <span
                         className={ui.className("tasks-new-199", "avt")}
-                        title={"Sneha Verma"}
+                        title={person.fullName}
                         style={{ background: "#3B82F6", width: "18px", height: "18px", fontSize: "8px" }}
-                        data-native-key="tasks-new-199"
                       >
-                        {ui.text("tasks-new-200", "SV")}
+                        {person.fullName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}
                       </span>
-                      {ui.text("tasks-new-201", "Sneha Verma")}
+                      {person.fullName}
                       <button
                         type={"button"}
-                        data-asx={"Sneha Verma"}
-                        aria-label={"Remove Sneha Verma"}
-                        data-native-key="tasks-new-202"
-                        onClick={(event) => ui.activate("tasks-new-202", event)}
+                        data-asx={person.id}
+                        aria-label={`Remove ${person.fullName}`}
+                        onClick={(event) => { event.preventDefault(); event.stopPropagation(); ui.removeTaskAssignee(person.id) }}
                       >
-                        {ui.text("tasks-new-203", "×")}
+                        ×
                       </button>
-                    </span>
+                    </span>)}
                     <select
                       className={ui.className("tasks-new-204", "sel")}
                       data-asadd={""}
@@ -800,32 +798,8 @@ export default function TasksNewScreen({ ui }) {
                       value={ui.value("tasks-new-204", "")}
                       onChange={(event) => ui.change("tasks-new-204", event.target.value, event)}
                     >
-                      <option data-native-key="tasks-new-205">
-                        {ui.text("tasks-new-206", "+ Add a person…")}
-                      </option>
-                      <option data-native-key="tasks-new-207">
-                        {ui.text("tasks-new-208", "Rajender Reddy")}
-                      </option>
-                      <option data-native-key="tasks-new-209">
-                        {ui.text("tasks-new-210", "Naveen Kumar S")}
-                      </option>
-                      <option data-native-key="tasks-new-211">{ui.text("tasks-new-212", "Dhiraj")}</option>
-                      <option data-native-key="tasks-new-213">{ui.text("tasks-new-214", "Priya")}</option>
-                      <option data-native-key="tasks-new-215">{ui.text("tasks-new-216", "Akshay")}</option>
-                      <option data-native-key="tasks-new-217">
-                        {ui.text("tasks-new-218", "Ravi Kumar")}
-                      </option>
-                      <option data-native-key="tasks-new-219">{ui.text("tasks-new-220", "Anil")}</option>
-                      <option data-native-key="tasks-new-221">
-                        {ui.text("tasks-new-222", "Swapnil Rawal")}
-                      </option>
-                      <option data-native-key="tasks-new-223">{ui.text("tasks-new-224", "Ravi Teja")}</option>
-                      <option data-native-key="tasks-new-225">
-                        {ui.text("tasks-new-226", "Bijay Nayak")}
-                      </option>
-                      <option data-native-key="tasks-new-227">
-                        {ui.text("tasks-new-228", "Amit Patil")}
-                      </option>
+                      <option value="">+ Add a person…</option>
+                      {ui.taskAssigneeOptions().map((person) => <option key={person.id} value={person.id}>{person.fullName}</option>)}
                     </select>
                   </div>
                 </div>
@@ -850,7 +824,7 @@ export default function TasksNewScreen({ ui }) {
                     type={"date"}
                     className={ui.className("tasks-new-244", "inp")}
                     data-nt={"due"}
-                    min={"2026-12-03"}
+                    min={ui.taskDateMinimum()}
                     data-native-key="tasks-new-244"
                     value={ui.value("tasks-new-244", "2026-12-05")}
                     onChange={(event) => ui.change("tasks-new-244", event.target.value, event)}
@@ -865,168 +839,16 @@ export default function TasksNewScreen({ ui }) {
                     value={ui.value("tasks-new-248", "")}
                     onChange={(event) => ui.change("tasks-new-248", event.target.value, event)}
                   >
-                    <option data-native-key="tasks-new-249">{ui.text("tasks-new-250", "None")}</option>
-                    <option data-native-key="tasks-new-251">
-                      {ui.text("tasks-new-252", "K2 Infragen Ltd")}
-                    </option>
-                    <option data-native-key="tasks-new-253">
-                      {ui.text("tasks-new-254", "KNR Constructions Ltd")}
-                    </option>
-                    <option data-native-key="tasks-new-255">
-                      {ui.text("tasks-new-256", "Vizag Hot Mix Infra Pvt Ltd")}
-                    </option>
-                    <option data-native-key="tasks-new-257">
-                      {ui.text("tasks-new-258", "SLMI Infra Projects Pvt Ltd")}
-                    </option>
-                    <option data-native-key="tasks-new-259">
-                      {ui.text("tasks-new-260", "Jharsuguda Alu Products Pvt Ltd")}
-                    </option>
-                    <option data-native-key="tasks-new-261">
-                      {ui.text("tasks-new-262", "Cuttack Agro Oils Ltd")}
-                    </option>
-                    <option data-native-key="tasks-new-263">
-                      {ui.text("tasks-new-264", "Rourkela Steel Re-Rolling Mills Ltd")}
-                    </option>
-                    <option data-native-key="tasks-new-265">
-                      {ui.text("tasks-new-266", "Peenya Forge Works")}
-                    </option>
-                    <option data-native-key="tasks-new-267">
-                      {ui.text("tasks-new-268", "Hubli Textile Processors")}
-                    </option>
-                    <option data-native-key="tasks-new-269">
-                      {ui.text("tasks-new-270", "Paradip Agro Chemicals Pvt Ltd")}
-                    </option>
-                    <option data-native-key="tasks-new-271">
-                      {ui.text("tasks-new-272", "Nashik Bio Pharma Ltd")}
-                    </option>
-                    <option data-native-key="tasks-new-273">
-                      {ui.text("tasks-new-274", "Guntur Spices & Foods")}
-                    </option>
-                    <option data-native-key="tasks-new-275">
-                      {ui.text("tasks-new-276", "Nellore Aqua Feeds Ltd")}
-                    </option>
-                    <option data-native-key="tasks-new-277">
-                      {ui.text("tasks-new-278", "Vintage Coffee and Beverages Ltd")}
-                    </option>
-                    <option data-native-key="tasks-new-279">
-                      {ui.text("tasks-new-280", "Telangana Foods")}
-                    </option>
-                    <option data-native-key="tasks-new-281">
-                      {ui.text("tasks-new-282", "Unibic Biscuits")}
-                    </option>
-                    <option data-native-key="tasks-new-283">
-                      {ui.text("tasks-new-284", "Utkal Dairy Cooperative")}
-                    </option>
-                    <option data-native-key="tasks-new-285">
-                      {ui.text("tasks-new-286", "Raghava Constructions (India) Pvt Ltd")}
-                    </option>
-                    <option data-native-key="tasks-new-287">
-                      {ui.text("tasks-new-288", "Ciro Pharma Pvt Ltd")}
-                    </option>
-                    <option data-native-key="tasks-new-289">
-                      {ui.text("tasks-new-290", "Deccan Alloys Pvt Ltd")}
-                    </option>
-                    <option data-native-key="tasks-new-291">
-                      {ui.text("tasks-new-292", "MRK Castings")}
-                    </option>
-                    <option data-native-key="tasks-new-293">
-                      {ui.text("tasks-new-294", "Sri Venkateswara Industries")}
-                    </option>
-                    <option data-native-key="tasks-new-295">
-                      {ui.text("tasks-new-296", "Bharat Polymers")}
-                    </option>
-                    <option data-native-key="tasks-new-297">
-                      {ui.text("tasks-new-298", "Kakatiya Foods")}
-                    </option>
-                    <option data-native-key="tasks-new-299">
-                      {ui.text("tasks-new-300", "Hyderabad Forgings")}
-                    </option>
-                    <option data-native-key="tasks-new-301">
-                      {ui.text("tasks-new-302", "Venus Polymers")}
-                    </option>
-                    <option data-native-key="tasks-new-303">
-                      {ui.text("tasks-new-304", "Annapurna Rice Mills")}
-                    </option>
-                    <option data-native-key="tasks-new-305">
-                      {ui.text("tasks-new-306", "Sheela Foam Limited")}
-                    </option>
-                    <option data-native-key="tasks-new-307">
-                      {ui.text("tasks-new-308", "SAPL Industries")}
-                    </option>
-                    <option data-native-key="tasks-new-309">
-                      {ui.text("tasks-new-310", "Hotel Minerva Grand")}
-                    </option>
-                    <option data-native-key="tasks-new-311">
-                      {ui.text("tasks-new-312", "Dwarka Tiffins")}
-                    </option>
-                    <option data-native-key="tasks-new-313">
-                      {ui.text("tasks-new-314", "Sangam Dhaba")}
-                    </option>
-                    <option data-native-key="tasks-new-315">
-                      {ui.text("tasks-new-316", "Khadyam Tiffins")}
-                    </option>
-                    <option data-native-key="tasks-new-317">
-                      {ui.text("tasks-new-318", "Maryadha Ramana")}
-                    </option>
-                    <option data-native-key="tasks-new-319">
-                      {ui.text("tasks-new-320", "City Care Clinic")}
-                    </option>
-                    <option data-native-key="tasks-new-321">
-                      {ui.text("tasks-new-322", "Deccan Pharma canteen")}
-                    </option>
-                    <option data-native-key="tasks-new-323">
-                      {ui.text("tasks-new-324", "Sri Balaji Family Dhaba")}
-                    </option>
-                    <option data-native-key="tasks-new-325">
-                      {ui.text("tasks-new-326", "Krupa Tiffin Centre")}
-                    </option>
-                    <option data-native-key="tasks-new-327">
-                      {ui.text("tasks-new-328", "Karachi Bakery")}
-                    </option>
-                    <option data-native-key="tasks-new-329">
-                      {ui.text("tasks-new-330", "Nilachal Bakery")}
-                    </option>
-                    <option data-native-key="tasks-new-331">
-                      {ui.text("tasks-new-332", "Sagar Biryani House")}
-                    </option>
-                    <option data-native-key="tasks-new-333">
-                      {ui.text("tasks-new-334", "Hotel Krishna Residency")}
-                    </option>
-                    <option data-native-key="tasks-new-335">
-                      {ui.text("tasks-new-336", "Vasavi Ladies Hostel")}
-                    </option>
-                    <option data-native-key="tasks-new-337">
-                      {ui.text("tasks-new-338", "Sri Sai Sweets & Bakery")}
-                    </option>
-                    <option data-native-key="tasks-new-339">
-                      {ui.text("tasks-new-340", "Annapurna Caterers")}
-                    </option>
-                    <option data-native-key="tasks-new-341">
-                      {ui.text("tasks-new-342", "Sunrise Hospitals – central kitchen")}
-                    </option>
-                    <option data-native-key="tasks-new-343">
-                      {ui.text("tasks-new-344", "Hyderabad Food Court Co.")}
-                    </option>
-                    <option data-native-key="tasks-new-345">
-                      {ui.text("tasks-new-346", "Sri Lakshmi Dairy Products Pvt Ltd")}
-                    </option>
-                    <option data-native-key="tasks-new-347">
-                      {ui.text("tasks-new-348", "Mahaveer Textile Processors")}
-                    </option>
-                    <option data-native-key="tasks-new-349">
-                      {ui.text("tasks-new-350", "Medchal Pharma Labs Pvt Ltd")}
-                    </option>
-                    <option data-native-key="tasks-new-351">
-                      {ui.text("tasks-new-352", "Godavari Rice Industries")}
-                    </option>
-                    <option data-native-key="tasks-new-353">
-                      {ui.text("tasks-new-354", "Krishna Galvanisers")}
-                    </option>
-                    <option data-native-key="tasks-new-355">
-                      {ui.text("tasks-new-356", "Nizam Biscuits Pvt Ltd")}
-                    </option>
+                    <option value="">None</option>
+                    {ui.taskLeadOptions().map((lead) => <option key={lead.id} value={lead.id}>{lead.companyName}</option>)}
                   </select>
                 </div>
+                {ui.taskIsEditing() ? <div className={ui.className("tasks-new-245", "fl")}>
+                  <label>Status</label>
+                  <select className={ui.className("tasks-new-232", "sel")} value={ui.taskEditStatusValue()} onChange={(event) => ui.change("tasks-edit-status", event.target.value, event)}>
+                    {ui.taskStatusOptions().map((status) => <option key={status.id} value={ui.taskStatusOptionValue(status)}>{status.name}</option>)}
+                  </select>
+                </div> : null}
                 <div
                   className={ui.className("tasks-new-357", "fl")}
                   style={{ gridColumn: "1/-1" }}
@@ -1075,7 +897,7 @@ export default function TasksNewScreen({ ui }) {
                 >
                   <path d={"m5 13 4 4L19 7"} data-native-key="tasks-new-367"></path>
                 </svg>
-                {ui.text("tasks-new-368", "Create task")}
+                {ui.text("tasks-new-368", ui.taskIsEditing() ? "Save changes" : "Create task")}
               </button>
             </div>
           </div>

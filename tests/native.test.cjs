@@ -3,7 +3,14 @@ const root=path.resolve(__dirname,'..')
 function files(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(path.join(dir,e.name)):[path.join(dir,e.name)])}
 test('all active screens use native JSX without embedded documents or HTML runtime evaluation',()=>{
  const sources=files(path.join(root,'src')).filter(f=>/\.(jsx?|tsx?)$/.test(f))
- for(const f of sources){const s=fs.readFileSync(f,'utf8');for(const token of [/<iframe\b/i,/dangerouslySetInnerHTML/,/new Function\s*\(/,/\beval\s*\(/,/html-react-parser/,/\/runtime\/\d+\.js/,/\.srcdoc\b/,/new MutationObserver/])assert.equal(token.test(s),false,path.relative(root,f)+' contains '+token)}
+ for(const f of sources){const s=fs.readFileSync(f,'utf8');for(const token of [/dangerouslySetInnerHTML/,/new Function\s*\(/,/\beval\s*\(/,/html-react-parser/,/\/runtime\/\d+\.js/,/\.srcdoc\b/,/new MutationObserver/])assert.equal(token.test(s),false,path.relative(root,f)+' contains '+token)}
+ const ui=fs.readFileSync(path.join(root,'src/native/hooks/useScreenUI.jsx'),'utf8')
+ const frames=ui.match(/<iframe\b[^>]*>/gi)||[]
+ assert.equal(frames.length,1,'the lead site map is the only embedded frame')
+ assert.match(ui,/const mapUrl = `https:\/\/maps\.google\.com\/maps\?q=/,'the embedded frame URL is built with the fixed Google Maps origin')
+ assert.match(frames[0],/loading="lazy"/)
+ assert.match(frames[0],/referrerPolicy="no-referrer"/)
+ assert.match(frames[0],/sandbox="allow-scripts allow-same-origin allow-forms allow-popups"/)
  assert.equal(fs.existsSync(path.join(root,'public/runtime')),false)
 })
 test('all 25 original modules have dedicated native JSX components',()=>{

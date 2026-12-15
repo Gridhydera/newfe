@@ -6,6 +6,8 @@ export function screenFor(target, path = '', view = null) {
   if (base === 'task-filters')
     return /\/task\/new/.test(path)
       ? 'tasks-new'
+      : /\/task\/[^/]+\/edit(?:\?|$)/.test(path)
+        ? 'tasks-edit'
       : /trash/.test(path) || sub === 'trash'
         ? 'tasks-trash'
         : /\/task\/[^/]+/.test(path) || sub?.startsWith('task=')

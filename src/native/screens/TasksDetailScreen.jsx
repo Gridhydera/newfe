@@ -641,7 +641,7 @@ export default function TasksDetailScreen({ ui }) {
             </a>
             {ui.text("tasks-detail-146", " › ")}
             <b data-native-key="tasks-detail-147">
-              {ui.text("tasks-detail-148", "Dwarka Tiffins, Lakdi-ka-pul – 19 kg cyl…")}
+              {ui.taskTitleShort()}
             </b>
           </div>
           {ui.text("tasks-detail-149", "\n    ")}
@@ -754,22 +754,22 @@ export default function TasksDetailScreen({ ui }) {
               </h1>
               <div className={ui.className("tasks-detail-180", "meta")} data-native-key="tasks-detail-180">
                 <span className={ui.className("tasks-detail-181", "rec")} data-native-key="tasks-detail-181">
-                  {ui.text("tasks-detail-182", "TSK-1902")}
+                  {ui.taskRecord()?.code || ui.taskRecord()?.id || (ui.taskLoading() ? "Loading task…" : "—")}
                 </span>
                 <span
-                  className={ui.className("tasks-detail-183", "pr High")}
+                  className={ui.className("tasks-detail-183", `pr ${ui.taskPriorityLabel().toLowerCase()}`)}
                   data-native-key="tasks-detail-183"
                 >
-                  {ui.text("tasks-detail-184", "High")}
+                  {ui.taskPriorityLabel()}
                 </span>
                 <span
-                  className={ui.className("tasks-detail-185", "age old")}
+                  className={ui.className("tasks-detail-185", `age${ui.taskAgeDaysValue() > 30 ? " old" : ""}`)}
                   data-native-key="tasks-detail-185"
                 >
-                  {ui.text("tasks-detail-186", "48 days old")}
+                  {ui.taskAgeLabel()}
                 </span>
                 <span
-                  className={ui.className("tasks-detail-187", "due over")}
+                  className={ui.className("tasks-detail-187", `due${ui.taskIsOverdue() ? " over" : ""}`)}
                   data-native-key="tasks-detail-187"
                 >
                   <svg
@@ -793,7 +793,7 @@ export default function TasksDetailScreen({ ui }) {
                     ></rect>
                     <path d={"M4 10h16M9 3v4M15 3v4"} data-native-key="tasks-detail-190"></path>
                   </svg>
-                  {ui.text("tasks-detail-191", "Due 28 Nov 2026 · 5 days late")}
+                  {ui.taskDueLabel()}
                 </span>
               </div>
             </div>
@@ -802,22 +802,17 @@ export default function TasksDetailScreen({ ui }) {
                 className={ui.className("tasks-detail-193", "sel")}
                 id={"tst"}
                 data-native-key="tasks-detail-193"
-                value={ui.value("tasks-detail-193", "todo")}
+                value={ui.taskStatusValue()}
                 onChange={(event) => ui.change("tasks-detail-193", event.target.value, event)}
               >
-                <option data-native-key="tasks-detail-194">{ui.text("tasks-detail-195", "To-Do")}</option>
-                <option data-native-key="tasks-detail-196">{ui.text("tasks-detail-197", "This Week")}</option>
-                <option data-native-key="tasks-detail-198">
-                  {ui.text("tasks-detail-199", "In Progress")}
-                </option>
-                <option data-native-key="tasks-detail-200">{ui.text("tasks-detail-201", "Done")}</option>
+                {ui.taskStatusOptions().map((status) => <option key={status.id} value={status.id}>{status.name}</option>)}
               </select>
               <button
                 className={ui.className("tasks-detail-202", "btn")}
                 id={"tedit"}
                 type={"button"}
                 data-native-key="tasks-detail-202"
-                onClick={(event) => ui.activate("tasks-detail-202", event)}
+                onClick={(event) => { event.preventDefault(); event.stopPropagation(); ui.editTask() }}
               >
                 <svg
                   width={"14"}
@@ -905,41 +900,22 @@ export default function TasksDetailScreen({ ui }) {
                       style={{ display: "inline-flex", gap: "7px", alignItems: "center", flexWrap: "wrap" }}
                       data-native-key="tasks-detail-224"
                     >
-                      <span
-                        className={ui.className("tasks-detail-225", "avs")}
-                        title={"Sneha Verma"}
-                        data-native-key="tasks-detail-225"
-                      >
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            marginLeft: "0px",
-                            borderRadius: "50%",
-                            boxShadow: "0 0 0 2px #fff",
-                          }}
-                          data-native-key="tasks-detail-226"
-                        >
-                          <span
-                            className={ui.className("tasks-detail-227", "avt")}
-                            title={"Sneha Verma"}
-                            style={{ background: "#3B82F6", width: "22px", height: "22px", fontSize: "8px" }}
-                            data-native-key="tasks-detail-227"
-                          >
-                            {ui.text("tasks-detail-228", "SV")}
+                      {ui.taskAssignees().length ? ui.taskAssignees().map((employee) => <span key={employee.id} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                        <span className={ui.className("tasks-detail-225", "avs")} title={employee.fullName}>
+                          <span className={ui.className("tasks-detail-227", "avt")} title={employee.fullName} style={{ background: "#3B82F6", width: "22px", height: "22px", fontSize: "8px" }}>
+                            {employee.fullName.split(/\s+/).filter(Boolean).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}
                           </span>
                         </span>
-                      </span>
-                      <span style={{ marginLeft: "7px" }} data-native-key="tasks-detail-229">
-                        {ui.text("tasks-detail-230", "Sneha Verma")}
-                      </span>
+                        <span>{employee.fullName}</span>
+                      </span>) : ui.taskLoading() ? "Loading…" : "Unassigned"}
                     </span>
                   </dd>
                   <dt data-native-key="tasks-detail-231">{ui.text("tasks-detail-232", "Created by")}</dt>
                   <dd data-native-key="tasks-detail-233">
-                    {ui.text("tasks-detail-234", "Dhiraj · 16 Oct 2026")}
+                    {ui.taskCreatorName()} · {ui.taskDateLabel(ui.taskRecord()?.createdAt)}
                   </dd>
                   <dt data-native-key="tasks-detail-235">{ui.text("tasks-detail-236", "Status")}</dt>
-                  <dd data-native-key="tasks-detail-237">{ui.text("tasks-detail-238", "To-Do")}</dd>
+                  <dd data-native-key="tasks-detail-237">{ui.taskStatusLabel()}</dd>
                   <dt data-native-key="tasks-detail-239">{ui.text("tasks-detail-240", "Customer / lead")}</dt>
                   <dd data-native-key="tasks-detail-241">
                     <a
@@ -947,17 +923,14 @@ export default function TasksDetailScreen({ ui }) {
                       id={"tlead"}
                       style={{ color: "var(--primary)", fontWeight: "600" }}
                       data-native-key="tasks-detail-242"
-                      onClick={(event) => ui.activate("tasks-detail-242", event)}
+                      onClick={(event) => { event.preventDefault(); ui.openTaskLead() }}
                     >
-                      {ui.text("tasks-detail-243", "Dwarka Tiffins")}
+                      {ui.taskLeadName()}
                     </a>
                   </dd>
                   <dt data-native-key="tasks-detail-244">{ui.text("tasks-detail-245", "Description")}</dt>
                   <dd style={{ fontWeight: "400", lineHeight: "1.55" }} data-native-key="tasks-detail-246">
-                    {ui.text(
-                      "tasks-detail-247",
-                      "Run a two-week trial with two 19 kg cylinders and log daily consumption.",
-                    )}
+                    {ui.taskDescription()}
                   </dd>
                 </dl>
               </div>
@@ -977,7 +950,7 @@ export default function TasksDetailScreen({ ui }) {
                       className={ui.className("tasks-detail-252", "cn")}
                       data-native-key="tasks-detail-252"
                     >
-                      {ui.text("tasks-detail-253", "1")}
+                      {ui.taskCommentCount()}
                     </span>
                   </h3>
                   <div
@@ -989,7 +962,7 @@ export default function TasksDetailScreen({ ui }) {
                     <button
                       data-act={"filt"}
                       data-f={"all"}
-                      className={ui.className("tasks-detail-255", "on")}
+                      className={ui.className("tasks-detail-255", ui.taskActivityFilter() === "all" ? "on" : "")}
                       type={"button"}
                       data-native-key="tasks-detail-255"
                       onClick={(event) => ui.activate("tasks-detail-255", event)}
@@ -999,6 +972,7 @@ export default function TasksDetailScreen({ ui }) {
                     <button
                       data-act={"filt"}
                       data-f={"c"}
+                      className={ui.className("tasks-detail-257", ui.taskActivityFilter() === "comments" ? "on" : "")}
                       type={"button"}
                       data-native-key="tasks-detail-257"
                       onClick={(event) => ui.activate("tasks-detail-257", event)}
@@ -1008,6 +982,7 @@ export default function TasksDetailScreen({ ui }) {
                     <button
                       data-act={"filt"}
                       data-f={"s"}
+                      className={ui.className("tasks-detail-259", ui.taskActivityFilter() === "updates" ? "on" : "")}
                       type={"button"}
                       data-native-key="tasks-detail-259"
                       onClick={(event) => ui.activate("tasks-detail-259", event)}
@@ -1017,178 +992,51 @@ export default function TasksDetailScreen({ ui }) {
                   </div>
                 </div>
                 <div
-                  className={ui.className("tasks-detail-261", "cmt")}
-                  data-c={"S93"}
+                  className={ui.className("tasks-detail-261", "task-comments")}
                   data-native-key="tasks-detail-261"
-                  onClick={(event) => ui.activate("tasks-detail-261", event)}
                 >
-                  <span
-                    className={ui.className("tasks-detail-262", "avt")}
-                    title={"Sneha Verma"}
-                    style={{ background: "#3B82F6", width: "32px", height: "32px", fontSize: "12px" }}
-                    data-native-key="tasks-detail-262"
-                  >
-                    {ui.text("tasks-detail-263", "SV")}
-                  </span>
-                  <div data-native-key="tasks-detail-264">
-                    <div
-                      className={ui.className("tasks-detail-265", "who")}
-                      data-native-key="tasks-detail-265"
-                    >
-                      <b data-native-key="tasks-detail-266">{ui.text("tasks-detail-267", "Sneha Verma")}</b>
-                      <span
-                        className={ui.className("tasks-detail-268", "role Member")}
-                        data-native-key="tasks-detail-268"
-                      >
-                        {ui.text("tasks-detail-269", "Member")}
+                  {ui.taskCommentRows().length ? ui.taskTopLevelCommentRows().map((comment) => <div className={ui.taskCommentPinned(comment) ? ui.className("tasks-detail-comment-pinned", "pinned") : undefined} key={comment.id}>
+                    {ui.taskCommentPinned(comment) ? <div className={ui.className("tasks-detail-comment-pin-label", "pl")}>Pinned</div> : null}
+                    <div className={ui.className("tasks-detail-261", "cmt")}>
+                      <span className={ui.className("tasks-detail-262", "avt")} title={ui.taskCommentAuthor(comment)} style={{ background: "#3B82F6", width: "32px", height: "32px", fontSize: "12px" }}>
+                        {ui.taskCommentInitials(comment)}
                       </span>
-                      <span
-                        className={ui.className("tasks-detail-270", "when")}
-                        data-native-key="tasks-detail-270"
-                      >
-                        {ui.text("tasks-detail-271", "24 Nov, 12:15 pm")}
-                      </span>
+                      <div>
+                        <div className={ui.className("tasks-detail-265", "who")}>
+                          <b>{ui.taskCommentAuthor(comment)}</b>
+                          <span className={ui.className("tasks-detail-268", "role Member")}>{comment.internal ? "Internal note" : "Comment"}</span>
+                          <span className={ui.className("tasks-detail-270", "when")}>{ui.taskCommentDate(comment.createdAt)}</span>
+                        </div>
+                        <div className={ui.className("tasks-detail-272", "body")}>{comment.text || "Attachment"}</div>
+                        <div className={ui.className("tasks-detail-comment-reactions", "reacts")}>
+                          <button type="button" className={ui.className("tasks-detail-comment-reaction", `rc${ui.taskCommentReactedByMe(comment) ? " mine" : ""}`)} title="React" onClick={(event) => { event.preventDefault(); event.stopPropagation(); ui.toggleTaskCommentReaction(comment) }}>☺{ui.taskCommentReactionCount(comment) ? ` ${ui.taskCommentReactionCount(comment)}` : ""}</button>
+                        </div>
+                        <div className={ui.className("tasks-detail-comment-actions", "cact")}>
+                          <a href="#" onClick={(event) => { event.preventDefault(); event.stopPropagation(); ui.replyToTaskComment(comment.id) }}>Reply</a>
+                          <a href="#" onClick={(event) => { event.preventDefault(); event.stopPropagation(); ui.toggleTaskCommentPin(comment) }}>{ui.taskCommentPinned(comment) ? "Unpin" : "Pin"}</a>
+                        </div>
+                        {ui.taskCommentReplies(comment).length ? <div className={ui.className("tasks-detail-comment-replies", "rep")}>
+                          {ui.taskCommentReplies(comment).map((reply) => <div className={ui.className("tasks-detail-261", "cmt")} key={reply.id}>
+                            <span className={ui.className("tasks-detail-262", "avt")} title={ui.taskCommentAuthor(reply)} style={{ background: "#3B82F6", width: "32px", height: "32px", fontSize: "12px" }}>{ui.taskCommentInitials(reply)}</span>
+                            <div>
+                              <div className={ui.className("tasks-detail-265", "who")}><b>{ui.taskCommentAuthor(reply)}</b><span className={ui.className("tasks-detail-268", "role Member")}>{reply.internal ? "Internal note" : "Comment"}</span><span className={ui.className("tasks-detail-270", "when")}>{ui.taskCommentDate(reply.createdAt)}</span></div>
+                              <div className={ui.className("tasks-detail-272", "body")}>{reply.text || "Attachment"}</div>
+                            </div>
+                          </div>)}
+                        </div> : null}
+                      </div>
                     </div>
-                    <div
-                      className={ui.className("tasks-detail-272", "body")}
-                      data-native-key="tasks-detail-272"
-                    >
-                      {ui.text(
-                        "tasks-detail-273",
-                        "Owner wants to start after the wedding season rush. Will restart the trial on 1 Dec.",
-                      )}
-                    </div>
-                    <div
-                      className={ui.className("tasks-detail-274", "reacts")}
-                      data-native-key="tasks-detail-274"
-                    >
-                      <button
-                        className={ui.className("tasks-detail-275", "rc add")}
-                        data-act={"pal"}
-                        title={"Add reaction"}
-                        type={"button"}
-                        data-native-key="tasks-detail-275"
-                        onClick={(event) => ui.activate("tasks-detail-275", event)}
-                      >
-                        <svg
-                          width={"13"}
-                          height={"13"}
-                          viewBox={"0 0 24 24"}
-                          fill={"none"}
-                          stroke={"currentColor"}
-                          strokeWidth={"1.8"}
-                          strokeLinecap={"round"}
-                          strokeLinejoin={"round"}
-                          data-native-key="tasks-detail-276"
-                        >
-                          <circle cx={"12"} cy={"12"} r={"9"} data-native-key="tasks-detail-277"></circle>
-                          <path
-                            d={"M8.5 14a4 4 0 0 0 7 0M9 9.5h.01M15 9.5h.01"}
-                            data-native-key="tasks-detail-278"
-                          ></path>
-                        </svg>
-                      </button>
-                    </div>
-                    <div
-                      className={ui.className("tasks-detail-279", "cact")}
-                      data-native-key="tasks-detail-279"
-                    >
-                      <a
-                        data-act={"reply"}
-                        data-native-key="tasks-detail-280"
-                        onClick={(event) => ui.activate("tasks-detail-280", event)}
-                      >
-                        <svg
-                          width={"12"}
-                          height={"12"}
-                          viewBox={"0 0 24 24"}
-                          fill={"none"}
-                          stroke={"currentColor"}
-                          strokeWidth={"1.8"}
-                          strokeLinecap={"round"}
-                          strokeLinejoin={"round"}
-                          data-native-key="tasks-detail-281"
-                        >
-                          <path d={"M9 14 4 9l5-5"} data-native-key="tasks-detail-282"></path>
-                          <path d={"M4 9h10a6 6 0 0 1 6 6v4"} data-native-key="tasks-detail-283"></path>
-                        </svg>
-                        {ui.text("tasks-detail-284", "Reply")}
-                      </a>
-                      <a
-                        data-act={"pin"}
-                        data-native-key="tasks-detail-285"
-                        onClick={(event) => ui.activate("tasks-detail-285", event)}
-                      >
-                        <svg
-                          width={"12"}
-                          height={"12"}
-                          viewBox={"0 0 24 24"}
-                          fill={"none"}
-                          stroke={"currentColor"}
-                          strokeWidth={"1.8"}
-                          strokeLinecap={"round"}
-                          strokeLinejoin={"round"}
-                          data-native-key="tasks-detail-286"
-                        >
-                          <path d={"M12 17v5M5 17h14l-2-4V5H7v8z"} data-native-key="tasks-detail-287"></path>
-                        </svg>
-                        {ui.text("tasks-detail-288", "Pin")}
-                      </a>
-                    </div>
-                  </div>
-                </div>
-                <div className={ui.className("tasks-detail-289", "sysc")} data-native-key="tasks-detail-289">
-                  <span className={ui.className("tasks-detail-290", "si")} data-native-key="tasks-detail-290">
-                    <svg
-                      width={"12"}
-                      height={"12"}
-                      viewBox={"0 0 24 24"}
-                      fill={"none"}
-                      stroke={"currentColor"}
-                      strokeWidth={"1.8"}
-                      strokeLinecap={"round"}
-                      strokeLinejoin={"round"}
-                      data-native-key="tasks-detail-291"
-                    >
-                      <path
-                        d={"M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"}
-                        data-native-key="tasks-detail-292"
-                      ></path>
-                    </svg>
-                  </span>
-                  <span data-native-key="tasks-detail-293">
-                    <b data-native-key="tasks-detail-294">{ui.text("tasks-detail-295", "Dhiraj")}</b>
-                    {ui.text(
-                      "tasks-detail-296",
-                      " sent a reminder to Sneha Verma · App, Email · 30 Nov, 10:00 am",
-                    )}
-                  </span>
-                </div>
-                <div className={ui.className("tasks-detail-297", "seen")} data-native-key="tasks-detail-297">
-                  <svg
-                    width={"12"}
-                    height={"12"}
-                    viewBox={"0 0 24 24"}
-                    fill={"none"}
-                    stroke={"currentColor"}
-                    strokeWidth={"1.8"}
-                    strokeLinecap={"round"}
-                    strokeLinejoin={"round"}
-                    data-native-key="tasks-detail-298"
-                  >
-                    <path
-                      d={"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"}
-                      data-native-key="tasks-detail-299"
-                    ></path>
-                    <circle cx={"12"} cy={"12"} r={"3"} data-native-key="tasks-detail-300"></circle>
-                  </svg>
-                  {ui.text("tasks-detail-301", "Seen by Rajender Reddy, Naveen Kumar S, Dhiraj")}
+                  </div>) : ui.taskActivityFilter() === "updates" ? null : <div className={ui.className("tasks-detail-261", "note")}>{ui.taskLoading() ? "Loading comments…" : "No comments yet."}</div>}
+                  {ui.taskReminderRows().length ? ui.taskReminderRows().map((reminder) => <div className={ui.className("tasks-detail-289", "sysc")} key={reminder.id}>
+                    <span className={ui.className("tasks-detail-290", "si")}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0" /></svg></span>
+                    <span><b>{reminder.createdByName || ui.taskEmployeeName(reminder.createdBy) || "Team member"}</b> sent a reminder to {ui.taskReminderRecipients(reminder)} · {ui.taskReminderChannels(reminder).join(", ")} · {ui.taskCommentDate(reminder.sentAt || reminder.createdAt || reminder.scheduledAt)}</span>
+                  </div>) : null}
+                  <div className={ui.className("tasks-detail-297", "seen")}>{ui.taskReadReceiptsLabel()}</div>
                 </div>
                 <div
                   className={ui.className("tasks-detail-302", "comp")}
-                  data-k={"TSK-1902|"}
+                  data-k={`${ui.taskRecord()?.code || ui.taskRecord()?.id || ""}|`}
                   data-native-key="tasks-detail-302"
-                  onClick={(event) => ui.activate("tasks-detail-302", event)}
                 >
                   <div
                     className={ui.className("tasks-detail-303", "mdrop")}
@@ -1423,7 +1271,7 @@ export default function TasksDetailScreen({ ui }) {
                       data-act={"send"}
                       type={"button"}
                       data-native-key="tasks-detail-340"
-                      onClick={(event) => ui.activate("tasks-detail-340", event)}
+                      onClick={(event) => { event.preventDefault(); event.stopPropagation(); ui.submitTaskComment() }}
                     >
                       {ui.text("tasks-detail-341", "Send ")}
                       <svg
@@ -1461,67 +1309,21 @@ export default function TasksDetailScreen({ ui }) {
                   {ui.text("tasks-detail-348", "Reminders sent")}
                 </h3>
                 <div id={"trh"} data-native-key="tasks-detail-349">
-                  <div
-                    className={ui.className("tasks-detail-350", "hist")}
-                    data-native-key="tasks-detail-350"
-                  >
-                    <div
-                      className={ui.className("tasks-detail-351", "hi")}
-                      data-native-key="tasks-detail-351"
-                    >
-                      <span
-                        className={ui.className("tasks-detail-352", "bi")}
-                        data-native-key="tasks-detail-352"
-                      >
-                        <svg
-                          width={"12"}
-                          height={"12"}
-                          viewBox={"0 0 24 24"}
-                          fill={"none"}
-                          stroke={"currentColor"}
-                          strokeWidth={"1.8"}
-                          strokeLinecap={"round"}
-                          strokeLinejoin={"round"}
-                          data-native-key="tasks-detail-353"
-                        >
-                          <path
-                            d={"M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"}
-                            data-native-key="tasks-detail-354"
-                          ></path>
+                  {ui.taskReminderRows().length ? <div className={ui.className("tasks-detail-350", "hist")}>
+                    {ui.taskReminderRows().map((reminder) => <div className={ui.className("tasks-detail-351", "hi")} key={reminder.id}>
+                      <span className={ui.className("tasks-detail-352", "bi")}>
+                        <svg width={"12"} height={"12"} viewBox={"0 0 24 24"} fill={"none"} stroke={"currentColor"} strokeWidth={"1.8"} strokeLinecap={"round"} strokeLinejoin={"round"}>
+                          <path d={"M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"}></path>
                         </svg>
                       </span>
-                      <div data-native-key="tasks-detail-355">
-                        <b data-native-key="tasks-detail-356">{ui.text("tasks-detail-357", "Dhiraj")}</b>
-                        {ui.text("tasks-detail-358", " → Sneha Verma")}
-                        <small data-native-key="tasks-detail-359">
-                          {ui.text("tasks-detail-360", "30 Nov, 10:00 am · ")}
-                          <span
-                            className={ui.className("tasks-detail-361", "chn App")}
-                            data-native-key="tasks-detail-361"
-                          >
-                            {ui.text("tasks-detail-362", "App")}
-                          </span>
-                          {ui.text("tasks-detail-363", " ")}
-                          <span
-                            className={ui.className("tasks-detail-364", "chn Email")}
-                            data-native-key="tasks-detail-364"
-                          >
-                            {ui.text("tasks-detail-365", "Email")}
-                          </span>
-                          {ui.text("tasks-detail-366", " · Sent")}
-                        </small>
-                        <small
-                          style={{ color: "#444", fontStyle: "italic" }}
-                          data-native-key="tasks-detail-367"
-                        >
-                          {ui.text(
-                            "tasks-detail-368",
-                            "“Hi Sneha, the Dwarka Tiffins trial is overdue since 28 Nov. Please update the plan.”",
-                          )}
-                        </small>
+                      <div>
+                        <b>{reminder.createdByName || ui.taskEmployeeName(reminder.createdBy) || "Team member"}</b>
+                        {` → ${ui.taskReminderRecipients(reminder)}`}
+                        <small>{ui.taskCommentDate(reminder.sentAt || reminder.createdAt || reminder.scheduledAt)} · {ui.taskReminderChannels(reminder).join(", ")} · {reminder.status || "Sent"}</small>
+                        {reminder.message ? <small style={{ color: "#444", fontStyle: "italic" }}>{reminder.message}</small> : null}
                       </div>
-                    </div>
-                  </div>
+                    </div>)}
+                  </div> : <div className={ui.className("tasks-detail-350", "note")}>{ui.taskLoading() ? "Loading reminders…" : "No reminders sent."}</div>}
                 </div>
               </div>
               <div className={ui.className("tasks-detail-369", "panel")} data-native-key="tasks-detail-369">
@@ -1532,10 +1334,7 @@ export default function TasksDetailScreen({ ui }) {
                   {ui.text("tasks-detail-371", "Last modified")}
                 </h3>
                 <div className={ui.className("tasks-detail-372", "note")} data-native-key="tasks-detail-372">
-                  {ui.text(
-                    "tasks-detail-373",
-                    "24 Nov 2026 · comments, reminders and status changes are also recorded in System Activity.",
-                  )}
+                  {ui.taskLastModified()}
                 </div>
               </div>
             </aside>

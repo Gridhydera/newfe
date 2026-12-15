@@ -835,8 +835,8 @@ export default function FieldActivityPerfScreen({ ui }) {
                   <input
                     type={"date"}
                     id={"v7live"}
-                    min={"2026-11-27"}
-                    max={"2026-12-03"}
+                    min={ui.fieldActivityDateLimits().min}
+                    max={ui.fieldActivityDateLimits().max}
                     data-native-key="field-activity-perf-204"
                     value={ui.value("field-activity-perf-204", "2026-12-03")}
                     onChange={(event) => ui.change("field-activity-perf-204", event.target.value, event)}
@@ -3228,8 +3228,8 @@ export default function FieldActivityPerfScreen({ ui }) {
                   <input
                     type={"date"}
                     id={"v7cidate"}
-                    min={"2026-11-27"}
-                    max={"2026-12-03"}
+                    min={ui.fieldActivityDateLimits().min}
+                    max={ui.fieldActivityDateLimits().max}
                     data-native-key="field-activity-perf-879"
                     value={ui.value("field-activity-perf-879", "2026-12-03")}
                     onChange={(event) => ui.change("field-activity-perf-879", event.target.value, event)}
@@ -4385,8 +4385,8 @@ export default function FieldActivityPerfScreen({ ui }) {
                   <input
                     type={"date"}
                     id={"repDate"}
-                    min={"2026-11-27"}
-                    max={"2026-12-03"}
+                    min={ui.fieldActivityDateLimits().min}
+                    max={ui.fieldActivityDateLimits().max}
                     style={{
                       minHeight: "36px",
                       border: "1px solid var(--border)",
@@ -5914,8 +5914,8 @@ export default function FieldActivityPerfScreen({ ui }) {
                   <input
                     type={"date"}
                     id={"pfDate"}
-                    min={"2026-11-27"}
-                    max={"2026-12-03"}
+                    min={ui.fieldActivityDateLimits().min}
+                    max={ui.fieldActivityDateLimits().max}
                     data-native-key="field-activity-perf-1732"
                     value={ui.value("field-activity-perf-1732", "")}
                     onChange={(event) => ui.change("field-activity-perf-1732", event.target.value, event)}
@@ -5933,8 +5933,8 @@ export default function FieldActivityPerfScreen({ ui }) {
                     <input
                       type={"date"}
                       id={"pfFrom"}
-                      min={"2026-11-27"}
-                      max={"2026-12-03"}
+                      min={ui.fieldActivityDateLimits().min}
+                      max={ui.fieldActivityDateLimits().max}
                       data-native-key="field-activity-perf-1737"
                       value={ui.value("field-activity-perf-1737", "")}
                       onChange={(event) => ui.change("field-activity-perf-1737", event.target.value, event)}
@@ -5945,8 +5945,8 @@ export default function FieldActivityPerfScreen({ ui }) {
                     <input
                       type={"date"}
                       id={"pfTo"}
-                      min={"2026-11-27"}
-                      max={"2026-12-03"}
+                      min={ui.fieldActivityDateLimits().min}
+                      max={ui.fieldActivityDateLimits().max}
                       data-native-key="field-activity-perf-1740"
                       value={ui.value("field-activity-perf-1740", "")}
                       onChange={(event) => ui.change("field-activity-perf-1740", event.target.value, event)}
@@ -6038,16 +6038,16 @@ export default function FieldActivityPerfScreen({ ui }) {
                     value={ui.value("field-activity-perf-1773", "")}
                     onChange={(event) => ui.change("field-activity-perf-1773", event.target.value, event)}
                   >
-                    <option data-native-key="field-activity-perf-1774">
+                    <option data-native-key="field-activity-perf-1774" value="">
                       {ui.text("field-activity-perf-1775", "All managers")}
                     </option>
-                    <option data-native-key="field-activity-perf-1776">
+                    <option data-native-key="field-activity-perf-1776" value={ui.fieldActivityManagerValue(0)}>
                       {ui.text("field-activity-perf-1777", "Dhiraj")}
                     </option>
-                    <option data-native-key="field-activity-perf-1778">
+                    <option data-native-key="field-activity-perf-1778" value={ui.fieldActivityManagerValue(1)}>
                       {ui.text("field-activity-perf-1779", "Priya")}
                     </option>
-                    <option data-native-key="field-activity-perf-1780">
+                    <option data-native-key="field-activity-perf-1780" value={ui.fieldActivityManagerValue(2)}>
                       {ui.text("field-activity-perf-1781", "Rajender Reddy")}
                     </option>
                   </select>

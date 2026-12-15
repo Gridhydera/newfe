@@ -739,8 +739,8 @@ export default function FieldActivityScreen({ ui }) {
                   <input
                     type={"date"}
                     id={"v7live"}
-                    min={"2026-11-27"}
-                    max={"2026-12-03"}
+                    min={ui.fieldActivityDateLimits().min}
+                    max={ui.fieldActivityDateLimits().max}
                     data-native-key="field-activity-204"
                     value={ui.value("field-activity-204", "2026-12-03")}
                     onChange={(event) => ui.change("field-activity-204", event.target.value, event)}
@@ -2089,10 +2089,10 @@ export default function FieldActivityScreen({ ui }) {
                           {ui.text("field-activity-589", "3")}
                         </div>
                         <button
-                          className={ui.className("field-activity-590", "pin st-visit on ")}
-                          data-id={"ravi"}
-                          style={{ left: "33%", top: "45.313%" }}
-                          aria-label={"Ravi Kumar, On a visit, Vasavi Ladies Hostel · Kothapet"}
+                          className={ui.className("field-activity-590", ui.fieldActivityMapPin(0)?.className || "pin st-off")}
+                          data-id={ui.fieldActivityMapPin(0)?.id || ""}
+                          style={ui.fieldActivityMapPin(0)?.style || { display: "none" }}
+                          aria-label={ui.fieldActivityMapPin(0)?.ariaLabel || "No permitted live location"}
                           type={"button"}
                           data-native-key="field-activity-590"
                           onClick={(event) => ui.activate("field-activity-590", event)}
@@ -2102,10 +2102,10 @@ export default function FieldActivityScreen({ ui }) {
                           </span>
                         </button>
                         <button
-                          className={ui.className("field-activity-593", "pin st-travel  ")}
-                          data-id={"anil"}
-                          style={{ left: "82%", top: "61.719%" }}
-                          aria-label={"Akshay, Travelling, On NH 65 towards Hayathnagar"}
+                          className={ui.className("field-activity-593", ui.fieldActivityMapPin(1)?.className || "pin st-off")}
+                          data-id={ui.fieldActivityMapPin(1)?.id || ""}
+                          style={ui.fieldActivityMapPin(1)?.style || { display: "none" }}
+                          aria-label={ui.fieldActivityMapPin(1)?.ariaLabel || "No permitted live location"}
                           type={"button"}
                           data-native-key="field-activity-593"
                           onClick={(event) => ui.activate("field-activity-593", event)}
@@ -2115,10 +2115,10 @@ export default function FieldActivityScreen({ ui }) {
                           </span>
                         </button>
                         <button
-                          className={ui.className("field-activity-596", "pin st-visit  ")}
-                          data-id={"priya"}
-                          style={{ left: "65%", top: "10.938%" }}
-                          aria-label={"Sneha Verma, On a visit, Khadyam Tiffins · Uppal"}
+                          className={ui.className("field-activity-596", ui.fieldActivityMapPin(2)?.className || "pin st-off")}
+                          data-id={ui.fieldActivityMapPin(2)?.id || ""}
+                          style={ui.fieldActivityMapPin(2)?.style || { display: "none" }}
+                          aria-label={ui.fieldActivityMapPin(2)?.ariaLabel || "No permitted live location"}
                           type={"button"}
                           data-native-key="field-activity-596"
                           onClick={(event) => ui.activate("field-activity-596", event)}
@@ -2128,10 +2128,10 @@ export default function FieldActivityScreen({ ui }) {
                           </span>
                         </button>
                         <button
-                          className={ui.className("field-activity-599", "pin st-idle  ")}
-                          data-id={"kiran"}
-                          style={{ left: "62%", top: "87.500%" }}
-                          aria-label={"Anil, Unplanned stop, B.N. Reddy Nagar · no customer nearby"}
+                          className={ui.className("field-activity-599", ui.fieldActivityMapPin(3)?.className || "pin st-off")}
+                          data-id={ui.fieldActivityMapPin(3)?.id || ""}
+                          style={ui.fieldActivityMapPin(3)?.style || { display: "none" }}
+                          aria-label={ui.fieldActivityMapPin(3)?.ariaLabel || "No permitted live location"}
                           type={"button"}
                           data-native-key="field-activity-599"
                           onClick={(event) => ui.activate("field-activity-599", event)}
@@ -2141,10 +2141,10 @@ export default function FieldActivityScreen({ ui }) {
                           </span>
                         </button>
                         <button
-                          className={ui.className("field-activity-602", "pin st-off  ")}
-                          data-id={"suresh"}
-                          style={{ left: "16%", top: "78.125%" }}
-                          aria-label={"Priya, No signal, Last seen near Saroornagar"}
+                          className={ui.className("field-activity-602", ui.fieldActivityMapPin(4)?.className || "pin st-off")}
+                          data-id={ui.fieldActivityMapPin(4)?.id || ""}
+                          style={ui.fieldActivityMapPin(4)?.style || { display: "none" }}
+                          aria-label={ui.fieldActivityMapPin(4)?.ariaLabel || "No permitted live location"}
                           type={"button"}
                           data-native-key="field-activity-602"
                           onClick={(event) => ui.activate("field-activity-602", event)}
@@ -3116,8 +3116,8 @@ export default function FieldActivityScreen({ ui }) {
                   <input
                     type={"date"}
                     id={"v7cidate"}
-                    min={"2026-11-27"}
-                    max={"2026-12-03"}
+                    min={ui.fieldActivityDateLimits().min}
+                    max={ui.fieldActivityDateLimits().max}
                     data-native-key="field-activity-879"
                     value={ui.value("field-activity-879", "2026-12-03")}
                     onChange={(event) => ui.change("field-activity-879", event.target.value, event)}
@@ -4258,8 +4258,8 @@ export default function FieldActivityScreen({ ui }) {
                   <input
                     type={"date"}
                     id={"repDate"}
-                    min={"2026-11-27"}
-                    max={"2026-12-03"}
+                    min={ui.fieldActivityDateLimits().min}
+                    max={ui.fieldActivityDateLimits().max}
                     style={{
                       minHeight: "36px",
                       border: "1px solid var(--border)",
@@ -5775,8 +5775,8 @@ export default function FieldActivityScreen({ ui }) {
                   <input
                     type={"date"}
                     id={"pfDate"}
-                    min={"2026-11-27"}
-                    max={"2026-12-03"}
+                    min={ui.fieldActivityDateLimits().min}
+                    max={ui.fieldActivityDateLimits().max}
                     data-native-key="field-activity-1732"
                     value={ui.value("field-activity-1732", "")}
                     onChange={(event) => ui.change("field-activity-1732", event.target.value, event)}
@@ -5794,8 +5794,8 @@ export default function FieldActivityScreen({ ui }) {
                     <input
                       type={"date"}
                       id={"pfFrom"}
-                      min={"2026-11-27"}
-                      max={"2026-12-03"}
+                      min={ui.fieldActivityDateLimits().min}
+                      max={ui.fieldActivityDateLimits().max}
                       data-native-key="field-activity-1737"
                       value={ui.value("field-activity-1737", "")}
                       onChange={(event) => ui.change("field-activity-1737", event.target.value, event)}
@@ -5806,8 +5806,8 @@ export default function FieldActivityScreen({ ui }) {
                     <input
                       type={"date"}
                       id={"pfTo"}
-                      min={"2026-11-27"}
-                      max={"2026-12-03"}
+                      min={ui.fieldActivityDateLimits().min}
+                      max={ui.fieldActivityDateLimits().max}
                       data-native-key="field-activity-1740"
                       value={ui.value("field-activity-1740", "")}
                       onChange={(event) => ui.change("field-activity-1740", event.target.value, event)}
@@ -5899,16 +5899,16 @@ export default function FieldActivityScreen({ ui }) {
                     value={ui.value("field-activity-1773", "")}
                     onChange={(event) => ui.change("field-activity-1773", event.target.value, event)}
                   >
-                    <option data-native-key="field-activity-1774">
+                    <option data-native-key="field-activity-1774" value="">
                       {ui.text("field-activity-1775", "All managers")}
                     </option>
-                    <option data-native-key="field-activity-1776">
+                    <option data-native-key="field-activity-1776" value={ui.fieldActivityManagerValue(0)}>
                       {ui.text("field-activity-1777", "Dhiraj")}
                     </option>
-                    <option data-native-key="field-activity-1778">
+                    <option data-native-key="field-activity-1778" value={ui.fieldActivityManagerValue(1)}>
                       {ui.text("field-activity-1779", "Priya")}
                     </option>
-                    <option data-native-key="field-activity-1780">
+                    <option data-native-key="field-activity-1780" value={ui.fieldActivityManagerValue(2)}>
                       {ui.text("field-activity-1781", "Rajender Reddy")}
                     </option>
                   </select>

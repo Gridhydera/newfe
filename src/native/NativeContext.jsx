@@ -51,20 +51,18 @@ export function routeFor(target) {
 export function NativeProvider({ user, logout, children }) {
   const router = useRouter(),
     workspace = useWorkspaceState(user)
-  const [navCounts, NavCounts] = useState({ leads: null, loading: true })
+  const [navCounts, NavCounts] = useState({ leads: null, tasks: null, loading: true })
   useEffect(() => {
     let current = true
-    NavCounts({ leads: null, loading: true })
-    apiRequest('/leads/summary')
-      .then((response) => {
-        if (!current) return
-        const summary = response?.data ?? response
-        const leads = Number(summary?.open)
-        NavCounts({ leads: Number.isFinite(leads) ? leads : null, loading: false })
-      })
-      .catch(() => {
-        if (current) NavCounts({ leads: null, loading: false })
-      })
+    NavCounts({ leads: null, tasks: null, loading: true })
+    Promise.allSettled([apiRequest('/leads/summary'), apiRequest('/tasks/summary')]).then(([leadResult, taskResult]) => {
+      if (!current) return
+      const leadSummary = leadResult.status === 'fulfilled' ? leadResult.value?.data ?? leadResult.value : null
+      const taskSummary = taskResult.status === 'fulfilled' ? taskResult.value?.data ?? taskResult.value : null
+      const leads = Number(leadSummary?.open)
+      const tasks = Number(taskSummary?.open)
+      NavCounts({ leads: Number.isFinite(leads) ? leads : null, tasks: Number.isFinite(tasks) ? tasks : null, loading: false })
+    })
     return () => { current = false }
   }, [user?.id, router.asPath])
   useEffect(() => {
