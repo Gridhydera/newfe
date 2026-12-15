@@ -64,8 +64,23 @@ export function getCachePolicy(path) {
   ) {
     return { ttlMs: 3 * 60_000, swr: true }
   }
-  if (clean === '/items' || clean === '/item-requests') {
+  if (clean === '/items') {
     return { ttlMs: 60_000, swr: true }
+  }
+  if (
+    clean === '/vendors' ||
+    clean.startsWith('/vendors/') ||
+    clean === '/quotes' ||
+    clean.startsWith('/quotes/') ||
+    clean === '/proposals' ||
+    clean.startsWith('/leave/') ||
+    clean === '/announcements' ||
+    clean === '/notifications'
+  ) {
+    return { ttlMs: 30_000, swr: true }
+  }
+  if (clean === '/holidays' || clean === '/reporting-timings') {
+    return { ttlMs: 3 * 60_000, swr: true }
   }
   return null
 }
@@ -130,7 +145,19 @@ export function invalidationPrefixesForMutation(path) {
     return ['/users', '/roles', '/offices', '/employees', '/permissions', '/settings', '/today', '/dashboard']
   }
   if (clean.startsWith('/leave') || clean.startsWith('/announcements') || clean.startsWith('/inventory')) {
-    return ['/today', '/dashboard']
+    return ['/today', '/dashboard', '/leave', '/announcements', '/inventory']
+  }
+  if (clean.startsWith('/vendors') || clean.startsWith('/quotes')) {
+    return ['/vendors', '/quotes', '/today', '/dashboard']
+  }
+  if (clean.startsWith('/proposals')) {
+    return ['/proposals', '/leads', '/dashboard']
+  }
+  if (clean.startsWith('/reporting-timings') || clean.startsWith('/holidays')) {
+    return ['/reporting-timings', '/holidays', '/today', '/dashboard']
+  }
+  if (clean.startsWith('/notifications')) {
+    return ['/notifications', '/today']
   }
   return []
 }
@@ -173,8 +200,9 @@ export async function cachedGet(path, fetcher, { force = false } = {}) {
     return promise
   }
 
-  if (existing && policy.swr) {
-    // Serve valid stale data immediately and revalidate in background
+  const maxStaleMs = Math.max(policy.ttlMs * 4, 60_000)
+  if (existing && policy.swr && now - existing.ts < maxStaleMs) {
+    // Serve bounded stale data immediately and revalidate in background
     void runFetch().catch(() => {})
     return existing.data
   }

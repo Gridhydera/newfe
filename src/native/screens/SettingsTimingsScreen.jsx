@@ -34,7 +34,7 @@ const ADMIN_ITEMS = [
   ['Reporting timings', 'reporting-timings:timings', '◷', 'new'], ['Settings', 'reporting-timings:general', '⚙'], ['Trash', 'task-filters:trash', '♜', 'new'],
 ]
 
-export default function SettingsTimingsScreen() {
+export default function SettingsTimingsScreen({ shell = false }) {
   const { user, navigate, Toast } = useNative()
   const [timings, setTimings] = useState([])
   const [employees, setEmployees] = useState([])
@@ -206,20 +206,8 @@ export default function SettingsTimingsScreen() {
     finally { setChecking(false) }
   }
 
-  return (
-    <div className="native-document native-shared" data-native-screen="settings-timings">
-      <aside className="side">
-        <div className="brand"><img className="v11lock" src="/assets/89cf749235ef1a9bbc.png" alt="Clear Energy · Grid" /></div>
-        <nav className="nav" aria-label="Grid menu">
-          {NAV_ITEMS.map(([label, module, icon, badge]) => <a key={module} href="#" data-v4={module} title={`Opens the ${label} tab`} onClick={(event) => { event.preventDefault(); navigate?.(module) }}><NavIcon>{icon}</NavIcon>{label}{badge === 'new' ? <span className="nw">NEW</span> : badge ? <span className="cnt">{badge}</span> : null}</a>)}
-          <h6>Admin</h6>
-          {ADMIN_ITEMS.map(([label, module, icon, badge]) => <a key={module} href="#" data-v4={module} className={module === 'reporting-timings:timings' ? 'on' : ''} title={`Opens ${label}`} onClick={(event) => { event.preventDefault(); navigate?.(module) }}><NavIcon>{icon}</NavIcon>{label}{badge && <span className="nw">NEW</span>}</a>)}
-        </nav>
-        <div className="side-foot"><div className="av">{(user?.fullName || 'A').slice(0, 1).toUpperCase()}</div><div><strong>{user?.fullName || 'Administrator'}</strong><small>{user?.roleCode || 'Admin'} · Clear Energy</small></div></div>
-      </aside>
-      <main className="main">
-        <header className="top"><div className="crumb">Workspace › <b>Settings</b></div><div className="gsearch"><span>⌕</span>Search tasks, leads, people...</div><div className="me"><span aria-hidden="true" style={{ color: 'var(--terracotta)', fontSize: 17 }}>♧</span><span className="av">{(user?.fullName || 'A').slice(0, 1).toUpperCase()}</span><div><b>{user?.fullName || 'Administrator'}</b><small>{user?.roleCode || 'Admin'}</small></div></div></header>
-        <div className="wrap">
+  const content = (
+    <div className="wrap">
           <div className="hd"><div><h1>Set<em>tings.</em></h1><div className="sub">Company-wide settings for Grid. Changes are recorded in System Activity.</div></div></div>
           <div className="tabs"><a href="#" data-v4tab="general" onClick={(e) => { e.preventDefault(); navigate?.('/admin/settings') }}><span>⚙</span>General</a><a href="#" data-v4tab="roles" onClick={(e) => { e.preventDefault(); navigate?.('/admin/users-permissions') }}><span>♢</span>Roles &amp; permissions</a><a href="#" data-v4tab="reporting-timings" className="active"><span>◷</span>Reporting timings</a><a href="#" data-v4tab="leave" onClick={(e) => e.preventDefault()}><span>▦</span>Leave policy</a><a href="#" data-v4tab="notifications" onClick={(e) => e.preventDefault()}><span>♧</span>Notifications</a><a href="#" data-v4tab="email-whatsapp" onClick={(e) => e.preventDefault()}><span>◉</span>Email &amp; WhatsApp</a><a href="#" data-v4tab="offices" onClick={(e) => { e.preventDefault(); navigate?.('/admin/offices') }}><span>▤</span>Offices</a></div>
 
@@ -288,10 +276,10 @@ export default function SettingsTimingsScreen() {
 
           <section className="panel history"><h3>Change history</h3>{historyLoading ? <p className="muted">Loading audit history…</p> : !history.length ? <p className="muted">No timing changes have been recorded.</p> : history.map((entry) => <div className="hi" key={entry.id}><span className="bi">◷</span><div><b>{entry.changes?.actorName || 'Administrator'}</b> changed <b>{entry.changes?.employeeName || 'an employee'}</b> · {describeChanges(entry.changes)}<small>{new Date(entry.createdAt).toLocaleString()} · applies from {entry.changes?.effectiveFrom || '—'}</small></div></div>)}</section>
           <div className="v4bar"><span>All changes saved</span><div className="spacer" /><button className="btn sm" type="button" disabled>Discard</button><button className="btn pri sm" type="button" disabled>Save changes</button></div>
-        </div>
-      </main>
+    </div>
+  )
 
-      {editOpen && <div className="timing-modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) setEditOpen(false) }}><section className="timing-modal" role="dialog" aria-modal="true" aria-labelledby="timing-edit-title"><header><div><h2 id="timing-edit-title">Update {editIds.length} people</h2><p>Changes apply from the selected effective date.</p></div><button className="btn" aria-label="Close" disabled={saving} onClick={() => setEditOpen(false)}>×</button></header>
+  const modal = editOpen && <div className="timing-modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) setEditOpen(false) }}><section className="timing-modal" role="dialog" aria-modal="true" aria-labelledby="timing-edit-title"><header><div><h2 id="timing-edit-title">Update {editIds.length} people</h2><p>Changes apply from the selected effective date.</p></div><button className="btn" aria-label="Close" disabled={saving} onClick={() => setEditOpen(false)}>×</button></header>
         <form onSubmit={saveChanges}><div className="modal-content"><label className="modal-date">Effective from<input required type="date" value={effectiveFrom} onChange={(e) => { setEffectiveFrom(e.target.value); setCheckResult(null) }} /></label>
           {['startTime', 'endTime', 'graceMinutes', 'workingDays'].map((name) => <fieldset className="timing-field" key={name}><label className="field-select"><input type="checkbox" checked={checkedFields.includes(name)} onChange={() => toggleField(name)} disabled={editIds.length === 1} /><b>{({ startTime: 'Reporting time', endTime: 'End time', graceMinutes: 'Grace period', workingDays: 'Working days' })[name]}</b></label>
             {name === 'startTime' && <input type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} />}
@@ -302,7 +290,26 @@ export default function SettingsTimingsScreen() {
           {editIds.length > 1 && <p className="bulk-note">For a bulk update, only checked fields will change. All other schedule values stay individual to each person.</p>}
           <p className="bulk-note">An end time earlier than the reporting time is treated as an overnight shift ending the next day.</p>
           {saveError && <div className="load-error" role="alert">{saveError}</div>}
-        </div><footer><button type="button" className="btn" disabled={saving} onClick={() => setEditOpen(false)}>Cancel</button><button type="submit" className="btn primary" disabled={saving || loading || loadedForDate !== effectiveFrom || !checkedFields.length}>{saving ? 'Saving…' : 'Save changes'}</button></footer></form></section></div>}
+        </div><footer><button type="button" className="btn" disabled={saving} onClick={() => setEditOpen(false)}>Cancel</button><button type="submit" className="btn primary" disabled={saving || loading || loadedForDate !== effectiveFrom || !checkedFields.length}>{saving ? 'Saving…' : 'Save changes'}</button></footer></form></section></div>
+
+  if (shell) return <>{content}{modal}</>
+
+  return (
+    <div className="native-document native-shared" data-native-screen="settings-timings">
+      <aside className="side">
+        <div className="brand"><img className="v11lock" src="/assets/89cf749235ef1a9bbc.png" alt="Clear Energy · Grid" /></div>
+        <nav className="nav" aria-label="Grid menu">
+          {NAV_ITEMS.map(([label, module, icon, badge]) => <a key={module} href="#" data-v4={module} title={`Opens the ${label} tab`} onClick={(event) => { event.preventDefault(); navigate?.(module) }}><NavIcon>{icon}</NavIcon>{label}{badge === 'new' ? <span className="nw">NEW</span> : badge ? <span className="cnt">{badge}</span> : null}</a>)}
+          <h6>Admin</h6>
+          {ADMIN_ITEMS.map(([label, module, icon, badge]) => <a key={module} href="#" data-v4={module} className={module === 'reporting-timings:timings' ? 'on' : ''} title={`Opens ${label}`} onClick={(event) => { event.preventDefault(); navigate?.(module) }}><NavIcon>{icon}</NavIcon>{label}{badge && <span className="nw">NEW</span>}</a>)}
+        </nav>
+        <div className="side-foot"><div className="av">{(user?.fullName || 'A').slice(0, 1).toUpperCase()}</div><div><strong>{user?.fullName || 'Administrator'}</strong><small>{user?.roleCode || 'Admin'} · Clear Energy</small></div></div>
+      </aside>
+      <main className="main">
+        <header className="top"><div className="crumb">Workspace › <b>Settings</b></div><div className="gsearch"><span>⌕</span>Search tasks, leads, people...</div><div className="me"><span aria-hidden="true" style={{ color: 'var(--terracotta)', fontSize: 17 }}>♧</span><span className="av">{(user?.fullName || 'A').slice(0, 1).toUpperCase()}</span><div><b>{user?.fullName || 'Administrator'}</b><small>{user?.roleCode || 'Admin'}</small></div></div></header>
+        {content}
+      </main>
+      {modal}
     </div>
   )
 }

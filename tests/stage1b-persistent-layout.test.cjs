@@ -35,16 +35,49 @@ test('Priority 1 native-shared screens support shell content-only mode', () => {
   }
 })
 
-test('main Leads listing uses SharedShell content-only rendering', () => {
+test('main Leads listing keeps native-outer layout and preserves LeadsContent', () => {
   const shell = fs.readFileSync(path.join(root, 'src/native/SharedShell.jsx'), 'utf8')
-  assert.match(shell, /leads:\s*'Leads'/)
-  assert.match(shell, /if \(v4 === 'leads'\) return name === 'leads'/)
-  const nativeScreen = fs.readFileSync(path.join(root, 'src/native/NativeScreen.jsx'), 'utf8')
-  assert.match(nativeScreen, /shell=\{name === 'leads' && hasSharedShell\}/)
+  assert.doesNotMatch(shell, /leads:\s*'Leads'/)
+  assert.doesNotMatch(shell, /OUTER_SHELL_SCREENS/)
   const leads = fs.readFileSync(path.join(root, 'src/native/screens/LeadsScreen.jsx'), 'utf8')
-  assert.match(leads, /if \(shell\) return <LeadsContent ui=\{ui\} \/>/)
+  assert.match(leads, /native-document native-outer/)
   assert.match(leads, /function LeadsContent\(\{ ui \}\)/)
   assert.match(leads, /data-native-key="leads-147"/)
+})
+
+test('all expanded native-shared screens accept shell prop', () => {
+  const sample = [
+    'PeopleScreen.jsx',
+    'LeaveAppealsScreen.jsx',
+    'AnnouncementsScreen.jsx',
+    'LeadFollowupsScreen.jsx',
+    'ReportingTimingsScreen.jsx',
+    'SettingsRolesScreen.jsx',
+    'SettingsOfficesScreen.jsx',
+    'SettingsTimingsScreen.jsx',
+    'SettingsGeneralScreen.jsx',
+  ]
+  for (const file of sample) {
+    const src = fs.readFileSync(path.join(root, 'src/native/screens', file), 'utf8')
+    assert.match(src, /shell\s*=\s*false/, `${file} should accept shell prop`)
+    assert.match(src, /if\s*\(shell\)\s*return\s*/, `${file} should return content-only when shell=true`)
+  }
+})
+
+test('native.css standardizes sidebar geometry across all five layout families', () => {
+  const css = fs.readFileSync(path.join(root, 'src/native/native.css'), 'utf8')
+  for (const selector of [
+    '.native-shared .side',
+    '.native-outer .app-side',
+    '.native-field .side',
+    '.native-activity .side',
+    '.native-proposal .app-side',
+  ]) {
+    assert.ok(css.includes(selector), `native.css should standardize ${selector}`)
+  }
+  assert.match(css, /width:216px/)
+  assert.match(css, /min-height:34px/)
+  assert.match(css, /padding:2px 6px/)
 })
 
 test('SharedShell avoids workspace-wide context updates and prefetches allowed routes on intent', () => {

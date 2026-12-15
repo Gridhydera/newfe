@@ -129,6 +129,13 @@ export function useScreenUI(screen, metadata, support = {}) {
   const visitPhotoInputRef = useRef(null)
   const visitRecorderRef = useRef(null)
   const visitFilePreviews = useMemo(() => visitFiles.map((file) => ({ file, url: typeof URL !== 'undefined' && URL.createObjectURL ? URL.createObjectURL(file) : '' })), [visitFiles])
+  useEffect(() => {
+    return () => {
+      visitFilePreviews.forEach((item) => {
+        if (item.url && typeof URL !== 'undefined' && URL.revokeObjectURL) URL.revokeObjectURL(item.url)
+      })
+    }
+  }, [visitFilePreviews])
   const selected = support.lead?.detail || (support.lead ? null :
     (state.records[module] || []).find((r) => r.id === recordId) ||
     (module === 'leads' ? seed.leads : module === 'tasks' ? seed.tasks : [])?.find((r) => r.id === recordId))
@@ -1963,6 +1970,16 @@ export function useScreenUI(screen, metadata, support = {}) {
       addOtherLeadEquipment(event)
       return
     }
+    const inSidebar = Boolean(event?.currentTarget?.closest?.('aside.side, nav.nav'))
+    const navRoute = d.v4 || d.v4tab || d.v101go || d.pfopen || d.go || ((module === 'field-activity' || inSidebar) ? d.tab : '')
+    if (navRoute) {
+      if (!canAccessModule(user, moduleForRoute(navRoute), 'read')) {
+        Toast('Your role does not allow access to that page.')
+        return
+      }
+      navigate(navRoute)
+      return
+    }
     const requiredAction = /export|download/i.test(`${text} ${id}`)
       ? 'export'
       : /delete|remove|purge/i.test(`${text} ${id}`)
@@ -2329,7 +2346,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       support.newRole?.()
       return
     }
-    if (/new|add|attach|invite|remind|check.in|check.out|approve|assign|schedule/i.test(text)) {
+    if (!inSidebar && /new|add|attach|invite|remind|check.in|check.out|approve|assign|schedule/i.test(text)) {
       openGeneric(text.replace(/^[+＋]\s*/, ''))
       return
     }
@@ -2814,16 +2831,26 @@ export function useScreenUI(screen, metadata, support = {}) {
     return [...all.slice(-6), ...Array.from({ length: Math.max(0, 6 - all.length) }, () => null)]
   }, [dashboard?.leadSeries])
   const dashSixMonths = () => dashSixMonthsList
-  const dashLinePoints = (fieldName) => {
-    const values = dashSixMonths().map((month) => Number(month?.[fieldName] || 0))
-    const max = Math.max(1, ...dashSixMonths().flatMap((month) => [Number(month?.created || 0), Number(month?.won || 0)]))
-    return values.map((value, index) => `${24 + index * 104.8},${154 - value / max * 132}`).join(' ')
-  }
-  const dashSparkline = (fieldName) => {
-    const values = dashSixMonths().map((month) => Number(month?.[fieldName] || 0))
-    const max = Math.max(1, ...values)
-    return values.map((value, index) => `${index * 17.6},${22 - value / max * 20}`).join(' ')
-  }
+  const dashCharts = useMemo(() => {
+    const lineMax = Math.max(1, ...dashSixMonthsList.flatMap((month) => [Number(month?.created || 0), Number(month?.won || 0)]))
+    const lineFor = (fieldName) => dashSixMonthsList.map((month, index) => `${24 + index * 104.8},${154 - Number(month?.[fieldName] || 0) / lineMax * 132}`).join(' ')
+    const sparkFor = (fieldName) => {
+      const values = dashSixMonthsList.map((month) => Number(month?.[fieldName] || 0))
+      const max = Math.max(1, ...values)
+      return values.map((value, index) => `${index * 17.6},${22 - value / max * 20}`).join(' ')
+    }
+    return {
+      line: { created: lineFor('created'), won: lineFor('won') },
+      spark: {
+        leadsCreated: sparkFor('leadsCreated'),
+        proposalsSent: sparkFor('proposalsSent'),
+        won: sparkFor('won'),
+        annualSaving: sparkFor('annualSaving'),
+      },
+    }
+  }, [dashSixMonthsList])
+  const dashLinePoints = (fieldName) => dashCharts.line[fieldName] || ''
+  const dashSparkline = (fieldName) => dashCharts.spark[fieldName] || ''
   const dashPipelineRows = () => {
     if (!dashboard) return <div className="v4fr"><span>{dashboardLoading ? 'Loading…' : '—'}</span></div>
     const rows = dashboard.pipelineByStage || []

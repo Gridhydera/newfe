@@ -83,3 +83,26 @@ test('officesApi avoids N+1 office and employee queries', () => {
   assert.match(src, /async list\(\)\s*\{\s*return listAll\('\/offices'\)\s*\}/)
   assert.doesNotMatch(src, /\/employees\?officeId=/)
 })
+
+test('SharedShell destructures router for prefetch and LeadsScreen does not duplicate LeadsContent', () => {
+  const shell = fs.readFileSync(path.join(root, 'src/native/SharedShell.jsx'), 'utf8')
+  assert.match(shell, /const\s*\{[^}]*\brouter\b[^}]*\}\s*=\s*useNativeShell\(\)/)
+  const leads = fs.readFileSync(path.join(root, 'src/native/screens/LeadsScreen.jsx'), 'utf8')
+  const matches = leads.match(/data-native-key="leads-147"/g) || []
+  assert.equal(matches.length, 1, 'LeadsScreen should render leads-147 only inside LeadsContent')
+})
+
+test('apiCache excludes inventory and item-requests and bounds stale SWR age', async () => {
+  const mod = await import(path.join(root, 'src/lib/apiCache.js'))
+  assert.equal(mod.getCachePolicy('/inventory/stock'), null)
+  assert.equal(mod.getCachePolicy('/inventory/summary'), null)
+  assert.equal(mod.getCachePolicy('/item-requests'), null)
+  const src = fs.readFileSync(path.join(root, 'src/lib/apiCache.js'), 'utf8')
+  assert.match(src, /maxStaleMs/)
+})
+
+test('FieldActivity sidebar data-tab links route via navRoute and never trigger generic creation modal', () => {
+  const src = fs.readFileSync(path.join(root, 'src/native/hooks/useScreenUI.jsx'), 'utf8')
+  assert.match(src, /const navRoute = d\.v4 \|\| d\.v4tab \|\| d\.v101go \|\| d\.pfopen \|\| d\.go \|\| \(\(module === 'field-activity' \|\| inSidebar\) \? d\.tab : ''\)/)
+  assert.match(src, /if \(!inSidebar && \/new\|add\|attach\|invite\|remind\|check\.in\|check\.out\|approve\|assign\|schedule\/i\.test\(text\)\)/)
+})
