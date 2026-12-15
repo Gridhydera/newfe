@@ -1,5 +1,6 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function TodayScreen({ ui }) {
+export default function TodayScreen({ ui, shell = false }) {
+  if (shell) return <TodayContent ui={ui} />;
   return (
     <div className="native-document native-shared" data-native-screen="today">
       <aside className={ui.className("today-1", "side")} data-native-key="today-1">
@@ -681,6 +682,17 @@ export default function TodayScreen({ ui }) {
           {ui.text("today-164", "\n  ")}
         </header>
         {ui.text("today-165", "\n  ")}
+        <TodayContent ui={ui} />
+        {ui.text("today-786", "\n")}
+      </div>
+      {ui.text("today-787", "\n")}
+      <div className={ui.className("today-788", "toast")} id={"toast"} data-native-key="today-788"></div>
+      {ui.text("today-789", "\n\n\n\n")}
+    </div>
+  );
+}
+function TodayContent({ ui }) {
+  return (
         <div className={ui.className("today-166", "wrap")} id={"view"} data-native-key="today-166">
           <div className={ui.className("today-167", "v4pg")} data-native-key="today-167">
             <div className={ui.className("today-168", "v4hero")} data-native-key="today-168">
@@ -2627,11 +2639,5 @@ export default function TodayScreen({ ui }) {
             </div>
           </div>
         </div>
-        {ui.text("today-786", "\n")}
-      </div>
-      {ui.text("today-787", "\n")}
-      <div className={ui.className("today-788", "toast")} id={"toast"} data-native-key="today-788"></div>
-      {ui.text("today-789", "\n\n\n\n")}
-    </div>
   );
 }

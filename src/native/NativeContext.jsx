@@ -1,10 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/router'
 import { useWorkspaceState } from './hooks/useWorkspaceState'
 import { apiRequest } from '../lib/api'
+import { setCacheScope } from '../lib/apiCache'
 const NativeContext = createContext(null)
 const targets = {
-  today: '/',
+  today: '/today',
   dashboard: '/dashboard',
   leads: '/lead',
   'lead-form': '/lead/new',
@@ -51,7 +52,27 @@ export function routeFor(target) {
 export function NativeProvider({ user, logout, children }) {
   const router = useRouter(),
     workspace = useWorkspaceState(user)
+  setCacheScope(user)
   const [navCounts, NavCounts] = useState({ leads: null, tasks: null, loading: true })
+  const refreshNavCounts = useMemo(() => (targets = ['leads', 'tasks']) => {
+    const wantLeads = targets.includes('leads')
+    const wantTasks = targets.includes('tasks')
+    if (!wantLeads && !wantTasks) return Promise.resolve()
+    return Promise.allSettled([
+      wantLeads ? apiRequest('/leads/summary') : Promise.resolve(null),
+      wantTasks ? apiRequest('/tasks/summary') : Promise.resolve(null),
+    ]).then(([leadResult, taskResult]) => {
+      const leadSummary = wantLeads && leadResult.status === 'fulfilled' ? leadResult.value?.data ?? leadResult.value : null
+      const taskSummary = wantTasks && taskResult.status === 'fulfilled' ? taskResult.value?.data ?? taskResult.value : null
+      const nextLeads = leadSummary ? Number(leadSummary.open) : null
+      const nextTasks = taskSummary ? Number(taskSummary.open) : null
+      NavCounts((current) => ({
+        leads: wantLeads ? (Number.isFinite(nextLeads) ? nextLeads : current.leads) : current.leads,
+        tasks: wantTasks ? (Number.isFinite(nextTasks) ? nextTasks : current.tasks) : current.tasks,
+        loading: false,
+      }))
+    })
+  }, [])
   useEffect(() => {
     let current = true
     NavCounts({ leads: null, tasks: null, loading: true })
@@ -64,7 +85,7 @@ export function NativeProvider({ user, logout, children }) {
       NavCounts({ leads: Number.isFinite(leads) ? leads : null, tasks: Number.isFinite(tasks) ? tasks : null, loading: false })
     })
     return () => { current = false }
-  }, [user?.id, router.asPath])
+  }, [user?.id, user?.organizationId])
   useEffect(() => {
     if (router.asPath?.split('?')[0] === '/lead/new' && !router.query.leadId)
       workspace.dispatch({ type: 'reset', screen: 'lead-form' })
@@ -73,31 +94,33 @@ export function NativeProvider({ user, logout, children }) {
     [dialog, Dialog] = useState(null),
     [view, View] = useState(null),
     [account, Account] = useState(false)
-  const navigate = (target) => {
-    View(null)
+  const navigate = useCallback((target) => {
+    const destination = routeFor(target)
+    const currentPath = router.asPath?.split('?')[0] || '/'
+    if (destination === currentPath) View(null)
     Dialog(null)
     Account(false)
-    router.push(routeFor(target))
-  }
+    router.push(destination)
+  }, [router])
+  const contextValue = useMemo(() => ({
+    ...workspace,
+    navCounts,
+    refreshNavCounts,
+    user,
+    logout,
+    router,
+    navigate,
+    view,
+    View,
+    dialog,
+    Dialog,
+    account,
+    Account,
+    toast,
+    Toast,
+  }), [workspace, navCounts, refreshNavCounts, user, logout, router, navigate, view, dialog, account, toast])
   return (
-    <NativeContext.Provider
-      value={{
-        ...workspace,
-        navCounts,
-        user,
-        logout,
-        router,
-        navigate,
-        view,
-        View,
-        dialog,
-        Dialog,
-        account,
-        Account,
-        toast,
-        Toast,
-      }}
-    >
+    <NativeContext.Provider value={contextValue}>
       {children}
     </NativeContext.Provider>
   )

@@ -1185,7 +1185,6 @@ export default function LeadsRetailScreen({ ui }) {
                 data-native-key="leads-retail-552"
               >
                 <table data-native-key="leads-retail-553">
-                  {ui.text("leads-retail-554", "\n    ")}
                   <thead data-native-key="leads-retail-555">
                     <tr
                       data-native-key="leads-retail-556"
@@ -1450,7 +1449,6 @@ export default function LeadsRetailScreen({ ui }) {
                       ></th>
                     </tr>
                   </thead>
-                  {ui.text("leads-retail-620", "\n    ")}
                   <tbody id={"ldBody"} data-native-key="leads-retail-621">
                     {ui.rows(
                       "leads-retail-621",
@@ -10313,7 +10311,6 @@ export default function LeadsRetailScreen({ ui }) {
                       </>,
                     )}
                   </tbody>
-                  {ui.text("leads-retail-2760", "\n  ")}
                 </table>
                 <div
                   id={"ldEmpty"}

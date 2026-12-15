@@ -1,5 +1,6 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function TasksCalScreen({ ui }) {
+export default function TasksCalScreen({ ui, shell = false }) {
+  if (shell) return <TasksCalContent ui={ui} />;
   return (
     <div className="native-document native-shared" data-native-screen="tasks-cal">
       <aside className={ui.className("tasks-cal-1", "side")} data-native-key="tasks-cal-1">
@@ -685,6 +686,21 @@ export default function TasksCalScreen({ ui }) {
           {ui.text("tasks-cal-164", "\n  ")}
         </header>
         {ui.text("tasks-cal-165", "\n  ")}
+        <TasksCalContent ui={ui} />
+        {ui.text("tasks-cal-476", "\n")}
+      </div>
+      {ui.text("tasks-cal-477", "\n")}
+      <div
+        className={ui.className("tasks-cal-478", "toast")}
+        id={"toast"}
+        data-native-key="tasks-cal-478"
+      ></div>
+      {ui.text("tasks-cal-479", "\n\n\n\n")}
+    </div>
+  );
+}
+function TasksCalContent({ ui }) {
+  return (
         <div className={ui.className("tasks-cal-166", "wrap")} id={"view"} data-native-key="tasks-cal-166">
           <button
             className={ui.className("tasks-cal-167", "back")}
@@ -1565,15 +1581,5 @@ export default function TasksCalScreen({ ui }) {
             </div>
           </div>
         </div>
-        {ui.text("tasks-cal-476", "\n")}
-      </div>
-      {ui.text("tasks-cal-477", "\n")}
-      <div
-        className={ui.className("tasks-cal-478", "toast")}
-        id={"toast"}
-        data-native-key="tasks-cal-478"
-      ></div>
-      {ui.text("tasks-cal-479", "\n\n\n\n")}
-    </div>
   );
 }

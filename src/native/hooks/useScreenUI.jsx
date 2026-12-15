@@ -73,7 +73,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     module = baseModule(screen),
     values = state.forms[screen] || EMPTY_VALUES
   const sharedTaskFilters = state.forms['task-filters-shared'] || EMPTY_VALUES
-  const taskToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+  const taskToday = useMemo(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()), [])
   const todayValues = useMemo(() => makeTodayValues(support.today?.data, user, support.today?.loading, support.today?.error), [support.today?.data, support.today?.loading, support.today?.error, user?.fullName])
   const taskFilterValue = (suffix, fallback) => sharedTaskFilters[suffix] ?? values[`${screen}-${suffix}`] ?? fallback
   const taskMemberId = sharedTaskFilters.memberId || ''
@@ -113,7 +113,7 @@ export function useScreenUI(screen, metadata, support = {}) {
   const visitRecords = support.lead?.related?.visits || []
 
   const fieldDateKey = screen === 'field-activity' ? 'field-activity-204' : screen === 'field-activity-checkins' || screen === 'field-activity-report' ? 'field-activity-879' : 'field-activity-1732'
-  const fieldToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+  const fieldToday = taskToday
   const fieldDate = values[fieldDateKey] || fieldToday
   const fieldFromDate = screen === 'field-activity-perf' ? values['field-activity-1737'] || fieldDate : fieldDate
   const fieldToDate = screen === 'field-activity-perf' ? values['field-activity-1740'] || fieldDate : fieldDate
@@ -186,7 +186,9 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (fieldOfficeId) locationQuery.set('officeId', fieldOfficeId)
         const [summaryResponse, managerSummaryResponse, visitsResponse, liveResponse, leadResponse] = await Promise.all([
           apiRequest(`/field/${screen === 'field-activity-perf' ? 'performance' : 'day-report'}?${summaryParams.toString()}`),
-          apiRequest(`/field/${screen === 'field-activity-perf' ? 'performance' : 'day-report'}?${managerParams.toString()}`),
+          fieldManagerId
+            ? apiRequest(`/field/${screen === 'field-activity-perf' ? 'performance' : 'day-report'}?${managerParams.toString()}`)
+            : Promise.resolve(null),
           apiRequest(`/visits?page=1&pageSize=200&fromDate=${encodeURIComponent(fieldFromDate)}&toDate=${encodeURIComponent(fieldToDate)}${fieldEmployeeId ? `&employeeId=${encodeURIComponent(fieldEmployeeId)}` : ''}`),
           apiRequest(`/field/live?${locationQuery.toString()}`),
           apiRequest('/leads?page=1&pageSize=200').catch(() => null),
@@ -195,7 +197,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         const visits = listFromResponse(visitsResponse)
         const locations = listFromResponse(liveResponse)
         const leads = listFromResponse(leadResponse)
-        const managerSummary = listFromResponse(managerSummaryResponse)
+        const managerSummary = managerSummaryResponse ? listFromResponse(managerSummaryResponse) : summary
         const managers = [...new Map(managerSummary.filter((row) => row.managerId && row.managerName).map((row) => [row.managerId, { id: row.managerId, name: row.managerName }])).values()].sort((a, b) => a.name.localeCompare(b.name))
         const permittedEmployeeIds = new Set(summary.map((row) => row.employeeId))
         const visibleVisits = fieldManagerId ? visits.filter((visit) => permittedEmployeeIds.has(visit.employeeId)) : visits
@@ -230,27 +232,57 @@ export function useScreenUI(screen, metadata, support = {}) {
     LeadScopes((current) => current.includes(scope) ? current.filter((item) => item !== scope) : [...current, scope])
   }
   function leadScopeActive(scope) { return leadScopes.includes(scope) }
+  const lastLeadListKeyRef = useRef('')
   useEffect(() => {
-    if (!support.lead || !['leads', 'leads-retail', 'leads-teaas'].includes(screen)) return
-    const timer = setTimeout(() => {
+    if (!support.lead || !['leads', 'leads-retail', 'leads-teaas'].includes(screen)) {
+      lastLeadListKeyRef.current = ''
+      return undefined
+    }
+    const hasFacetFilter = Boolean(
+      filters.facets.leadStageId || filters.facets.leadOwnerId || filters.facets.leadStateId ||
+      filters.facets.leadFuelId || filters.facets.leadPlantTypeId || filters.facets.leadPriorityBand
+    )
+    const buildParams = () => {
       const params = {}
       if (filters.search) params.search = filters.search
       const source = leadOptions || {}
-      const findId = (kind, value) => (source[kind] || []).find((row) => row.name === value || row.code === value)?.id
-      if (filters.facets.leadStageId) params.stageId = findId('lead-stages', filters.facets.leadStageId)
-      if (filters.facets.leadOwnerId) params.ownerId = leadEmployees.find((row) => row.id === filters.facets.leadOwnerId || row.fullName === filters.facets.leadOwnerId)?.id
-      if (filters.facets.leadStateId) params.stateId = leadStates.find((row) => row.id === filters.facets.leadStateId || row.name === filters.facets.leadStateId || row.code === filters.facets.leadStateId)?.id
-      if (filters.facets.leadFuelId) params.fuelId = findId('fuels', filters.facets.leadFuelId)
-      if (filters.facets.leadPlantTypeId) params.plantTypeId = findId('plant-types', filters.facets.leadPlantTypeId)
+      const findId = (kind, value) => (source[kind] || []).find((row) => row.id === value || row.name === value || row.code === value)?.id
+      const stageId = filters.facets.leadStageId ? findId('lead-stages', filters.facets.leadStageId) : undefined
+      if (stageId) params.stageId = stageId
+      const ownerId = filters.facets.leadOwnerId ? leadEmployees.find((row) => row.id === filters.facets.leadOwnerId || row.fullName === filters.facets.leadOwnerId)?.id : undefined
+      if (ownerId) params.ownerId = ownerId
+      const stateId = filters.facets.leadStateId ? leadStates.find((row) => row.id === filters.facets.leadStateId || row.name === filters.facets.leadStateId || row.code === filters.facets.leadStateId)?.id : undefined
+      if (stateId) params.stateId = stateId
+      const fuelId = filters.facets.leadFuelId ? findId('fuels', filters.facets.leadFuelId) : undefined
+      if (fuelId) params.fuelId = fuelId
+      const plantTypeId = filters.facets.leadPlantTypeId ? findId('plant-types', filters.facets.leadPlantTypeId) : undefined
+      if (plantTypeId) params.plantTypeId = plantTypeId
       if (filters.facets.leadPriorityBand) params.priorityBand = filters.facets.leadPriorityBand
       const wanted = screen === 'leads' ? 'industrial' : screen === 'leads-retail' ? 'retail' : 'teaas'
       const leadType = (source['lead-types'] || []).find((row) => {
         const value = String(row.code || row.name || '').toLowerCase()
         return wanted === 'industrial' ? value === 'ind' || value.includes('industrial') : wanted === 'teaas' ? value.includes('teaas') || value.includes('saas') : value.includes(wanted)
       })
-      if (leadType) params.leadTypeId = leadType.id
+      if (leadType?.id) params.leadTypeId = leadType.id
+      return params
+    }
+    const params = buildParams()
+    const key = `${screen}|${JSON.stringify(params)}`
+    // Avoid firing a duplicate unfiltered -> leadTypeId-only refetch when leadOptions resolves and no facet filter is active;
+    // leadListRecords() already filters by segment on the client.
+    if (lastLeadListKeyRef.current && !hasFacetFilter && !filters.search && lastLeadListKeyRef.current.startsWith(`${screen}|{}`)) {
+      return undefined
+    }
+    if (lastLeadListKeyRef.current === key) return undefined
+    const run = () => {
+      lastLeadListKeyRef.current = key
       leadLoadList(params).catch(() => {})
-    }, 250)
+    }
+    if (!filters.search) {
+      run()
+      return undefined
+    }
+    const timer = setTimeout(run, 250)
     return () => clearTimeout(timer)
   }, [screen, filters.search, filters.facets, leadLoadList, leadOptions, leadEmployees, leadStates])
   function value(key, fallback) {
@@ -1749,6 +1781,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (direct) delete body.origin
         if (request) {
           await approval.approve(request, body)
+          if (screen === 'today') await support.today?.refresh?.().catch(() => {})
           Toast(`${request.code || 'Item request'} approved and added to the item master.`)
         } else if (direct) {
           await approval.createDirect(body)
@@ -2775,10 +2808,11 @@ export function useScreenUI(screen, metadata, support = {}) {
     return { id: location.employeeId, initials: employeeName.split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase(), className: stateClass, style: projected.style, ariaLabel: `${employeeName}, ${activeVisit ? `On a visit${lead?.companyName ? ` at ${lead.companyName}` : ''}` : ageMinutes > 30 ? 'No recent signal' : 'Latest GPS location'}, ${coordinates}${location.accuracyMetres == null ? '' : `, accuracy ${Math.round(Number(location.accuracyMetres))} m`}`, coordinates }
   }
   const fieldActivityVisitForSlot = (slot) => (fieldActivity?.visits || []).slice().sort((a, b) => String(a.checkInAt || '').localeCompare(String(b.checkInAt || '')))[slot]
-  const dashSixMonths = () => {
+  const dashSixMonthsList = useMemo(() => {
     const all = dashboard?.leadSeries || []
     return [...all.slice(-6), ...Array.from({ length: Math.max(0, 6 - all.length) }, () => null)]
-  }
+  }, [dashboard?.leadSeries])
+  const dashSixMonths = () => dashSixMonthsList
   const dashLinePoints = (fieldName) => {
     const values = dashSixMonths().map((month) => Number(month?.[fieldName] || 0))
     const max = Math.max(1, ...dashSixMonths().flatMap((month) => [Number(month?.created || 0), Number(month?.won || 0)]))

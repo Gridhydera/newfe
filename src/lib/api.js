@@ -1,3 +1,5 @@
+import { cachedGet, clearApiCache, invalidationPrefixesForMutation, invalidateApiCache, setCacheScope } from './apiCache'
+
 const CSRF_KEY = 'grid.csrfToken'
 let csrfToken = null
 let unauthorizedHandler = null
@@ -35,7 +37,7 @@ export class ApiError extends Error {
 
 export async function apiRequest(
   path,
-  { method = 'GET', body, headers: initialHeaders, csrf = true, onUnauthorized = true, ...options } = {},
+  { method = 'GET', body, headers: initialHeaders, csrf = true, onUnauthorized = true, forceCache = false, ...options } = {},
 ) {
   const verb = method.toUpperCase(),
     headers = new Headers(initialHeaders || {})
@@ -45,23 +47,37 @@ export async function apiRequest(
     const token = getCsrfToken()
     if (token) headers.set('X-CSRF-Token', token)
   }
-  const response = await fetch(`/api/v1${path}`, {
-    ...options,
-    method: verb,
-    headers,
-    credentials: 'include',
-    body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
-  })
-  let payload = null
-  const contentType = response.headers.get('content-type') || ''
-  if (contentType.includes('application/json')) payload = await response.json()
-  else if (response.status !== 204) payload = { error: { message: await response.text() } }
-  if (!response.ok) {
-    const message = payload?.error?.message || payload?.message || `Request failed (${response.status})`
-    if (response.status === 401 && onUnauthorized) unauthorizedHandler?.()
-    throw new ApiError(message, response.status, payload)
+  const execute = async () => {
+    const response = await fetch(`/api/v1${path}`, {
+      ...options,
+      method: verb,
+      headers,
+      credentials: 'include',
+      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
+    })
+    let payload = null
+    const contentType = response.headers.get('content-type') || ''
+    if (contentType.includes('application/json')) payload = await response.json()
+    else if (response.status !== 204) payload = { error: { message: await response.text() } }
+    if (!response.ok) {
+      const message = payload?.error?.message || payload?.message || `Request failed (${response.status})`
+      if (response.status === 401 && onUnauthorized) {
+        clearApiCache()
+        unauthorizedHandler?.()
+      }
+      throw new ApiError(message, response.status, payload)
+    }
+    return payload
   }
-  return payload
+  if (verb === 'GET' && !options.signal) {
+    return cachedGet(path, execute, { force: forceCache })
+  }
+  const result = await execute()
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(verb)) {
+    const prefixes = invalidationPrefixesForMutation(path)
+    if (prefixes.length) invalidateApiCache(prefixes)
+  }
+  return result
 }
 
 export const authApi = {
@@ -76,10 +92,12 @@ export const authApi = {
     if (!data?.csrfToken || !data?.user)
       throw new ApiError('The server returned an incomplete login response', 502, result)
     saveCsrfToken(data.csrfToken)
+    setCacheScope(data.user)
     return data.user
   },
   async me() {
     const result = await apiRequest('/auth/me')
+    if (result?.data) setCacheScope(result.data)
     return result?.data
   },
   async logout() {
@@ -87,6 +105,8 @@ export const authApi = {
       await apiRequest('/auth/logout', { method: 'POST' })
     } finally {
       saveCsrfToken(null)
+      clearApiCache()
+      setCacheScope(null)
     }
   },
 }

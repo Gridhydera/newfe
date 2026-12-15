@@ -12,19 +12,11 @@ async function listAll(path) {
 
 export const officesApi = {
   async list() {
-    const offices = await listAll('/offices')
-    return Promise.all(
-      offices.map(async (office) => {
-        const response = await apiRequest(`/offices/${encodeURIComponent(office.id)}`)
-        return response?.data || response
-      }),
-    )
+    return listAll('/offices')
   },
   async peopleCount(officeId) {
-    const response = await apiRequest(
-      `/employees?officeId=${encodeURIComponent(officeId)}&page=1&pageSize=1`,
-    )
-    return response?.meta?.total ?? response?.data?.length ?? 0
+    const employees = await listAll('/employees')
+    return employees.filter((row) => row.officeId === officeId).length
   },
   async create(office) {
     return (await apiRequest('/offices', { method: 'POST', body: office }))?.data

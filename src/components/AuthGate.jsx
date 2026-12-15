@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
 import { ApiError, authApi, getCsrfToken, saveCsrfToken, setUnauthorizedHandler } from '../lib/api'
+import { setCacheScope } from '../lib/apiCache'
 import { setAuthIdentity } from '../lib/authIdentity'
 import LoginPage from '../pages/login'
 
@@ -22,6 +23,7 @@ export default function AuthGate({ children }) {
   const expire = useCallback(() => {
     setAuthIdentity(null)
     saveCsrfToken(null)
+    setCacheScope(null)
     setUser(null)
     setState('signed-out')
   }, [])
@@ -44,6 +46,12 @@ export default function AuthGate({ children }) {
   useEffect(() => {
     if (!router.isReady || initialCheck.current) return
     initialCheck.current = true
+    if (isLogin && !getCsrfToken()) {
+      setAuthIdentity(null)
+      setUser(null)
+      setState('signed-out')
+      return undefined
+    }
     let active = true
     authApi
       .me()

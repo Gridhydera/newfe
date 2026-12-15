@@ -1,8 +1,10 @@
-import { Suspense, useEffect, useLayoutEffect, useState } from 'react'
+import { Suspense, createContext, startTransition, useContext, useEffect, useLayoutEffect, useState } from 'react'
 import Head from 'next/head'
 import { screens } from './registry'
 import { screenFor } from './screenRouting'
+import routes from './routes.json'
 import { useNative } from './NativeContext'
+import SharedShell, { SHARED_SHELL_SCREENS } from './SharedShell'
 import { useScreenUI } from './hooks/useScreenUI'
 import { useNativeRoles } from './RoleManagement'
 import { useLeadManagement } from './hooks/useLeadManagement'
@@ -14,31 +16,30 @@ import { useTodayManagement } from './hooks/useTodayManagement'
 import NativeDialog from './NativeDialog'
 import { canAccessModule, moduleForRoute, moduleForScreen } from '../lib/roleAccess'
 const cache = new Map()
-function Page({ name, support = {} }) {
+const ModuleSupportContext = createContext({ taskSupport: null, leadSupport: null, hasSharedShell: false })
+function Page({ name, support = {}, shell = false }) {
   const { router, user, navCounts } = useNative(),
     [metadata, Metadata] = useState(cache.get(name) || null)
-  const taskSupport = useTaskManagement(name, router.query.taskId, user?.id)
-  const itemApprovals = useItemApprovalManagement(name, user)
   const today = useTodayManagement(name, router.asPath)
+  const itemApprovals = useItemApprovalManagement(name, user, today.data)
   const entry = screens[name],
-    ui = useScreenUI(name, metadata, { ...support, navCounts, task: taskSupport, itemApprovals, today })
+    ui = useScreenUI(name, metadata, { ...support, navCounts, itemApprovals, today })
   useEffect(() => {
     let current = true
     if (cache.has(name)) {
       Metadata(cache.get(name))
       return
     }
-    Metadata(null)
     entry?.metadata().then((data) => {
       cache.set(name, data)
-      if (current) Metadata(data)
+      if (current) startTransition(() => Metadata(data))
     })
     return () => {
       current = false
     }
   }, [name])
   useLayoutEffect(() => {
-    if (!metadata) return
+    if (shell || !metadata) return
     const nav = document.querySelector('.native-shared[data-native-screen] .side .nav')
     if (!nav) return
     nav.querySelectorAll('a').forEach((link) => {
@@ -80,7 +81,7 @@ function Page({ name, support = {} }) {
       )}
       {metadata ? (
         <Suspense fallback={<div className="native-loading">Opening your workspace…</div>}>
-          <Component ui={ui} />
+          <Component ui={ui} shell={shell} />
         </Suspense>
       ) : (
         <div className="native-loading">Opening your workspace…</div>
@@ -94,11 +95,11 @@ function RolesPage() {
 }
 function LeadPage({ name }) {
   const { router, dispatch } = useNative()
-  const support = useLeadManagement(name, router.query.leadId)
+  const { leadSupport } = useContext(ModuleSupportContext)
   useLayoutEffect(() => {
     if (name === 'lead-form') dispatch({ type: 'reset', screen: 'lead-form' })
   }, [name, router.query.leadId, dispatch])
-  return <Page name={name} support={{ lead: support }} />
+  return <Page key={name + String(router.query.leadId || '')} name={name} support={{ lead: leadSupport }} />
 }
 function ProposalPage() {
   const support = useProposalManagement('proposal')
@@ -108,8 +109,45 @@ function PriorityPage() {
   const priority = usePriorityManagement()
   return <Page name="priority" support={{ priority, error: priority.error }} />
 }
+const LEAD_SCREENS = new Set(['leads', 'leads-retail', 'leads-teaas', 'lead-form', 'lead-detail', 'lead-followups'])
+
+export function AppShell({ children }) {
+  const ctx = useNative()
+  const routeKey = String(ctx.router.pathname || '/').replace(/^\//, '')
+  const target = routes[routeKey] || (routeKey === '' ? 'dashboard' : routeKey)
+  const name = screenFor(target, ctx.router.asPath, ctx.view)
+  const actorKey = `${ctx.user?.id || ''}:${ctx.user?.organizationId || ''}`
+  const taskSupport = useTaskManagement(name, ctx.router.query.taskId, ctx.user?.id, ctx.refreshNavCounts, actorKey)
+  const leadScreen = LEAD_SCREENS.has(name) ? name : ''
+  const leadSupport = useLeadManagement(leadScreen, leadScreen ? ctx.router.query.leadId : null, ctx.refreshNavCounts, actorKey)
+  const permitted = canAccessModule(ctx.user, moduleForScreen(name), 'read')
+  const useSharedShell = permitted && SHARED_SHELL_SCREENS.has(name)
+  useEffect(() => {
+    if (!ctx.user?.id || typeof window === 'undefined') return undefined
+    const warm = ['today', 'dashboard', 'task-filters', 'tasks-list', 'tasks-cal', 'tasks-tl', 'leads']
+    const run = () => {
+      for (const s of warm) {
+        if (s !== name && !cache.has(s) && screens[s]?.metadata) {
+          screens[s].metadata().then((data) => cache.set(s, data)).catch(() => {})
+        }
+      }
+    }
+    const id = typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(run) : setTimeout(run, 1200)
+    return () => {
+      if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(id)
+      else clearTimeout(id)
+    }
+  }, [ctx.user?.id, name])
+  return (
+    <ModuleSupportContext.Provider value={{ taskSupport, leadSupport, hasSharedShell: useSharedShell }}>
+      {useSharedShell ? <SharedShell name={name}>{children}</SharedShell> : children}
+    </ModuleSupportContext.Provider>
+  )
+}
+
 export default function NativeScreen({ target }) {
   const ctx = useNative(),
+    { taskSupport, hasSharedShell } = useContext(ModuleSupportContext),
     name = screenFor(target, ctx.router.asPath, ctx.view)
   useEffect(() => {
     ctx.View(null)
@@ -120,15 +158,25 @@ export default function NativeScreen({ target }) {
     return () => clearTimeout(timer)
   }, [ctx.toast])
   const permitted = canAccessModule(ctx.user, moduleForScreen(name), 'read')
+  const useSharedShell = permitted && SHARED_SHELL_SCREENS.has(name)
+  const content = !permitted ? (
+    <main className="native-loading" role="alert">
+      Your role does not allow access to this page. <a href="/">Go to Today</a>
+    </main>
+  ) : name === 'settings-roles' ? (
+    <RolesPage />
+  ) : name === 'proposal' ? (
+    <ProposalPage key={name} />
+  ) : name === 'priority' ? (
+    <PriorityPage key={name} />
+  ) : LEAD_SCREENS.has(name) ? (
+    <LeadPage name={name} />
+  ) : (
+    <Page key={name} name={name} support={{ task: taskSupport }} shell={useSharedShell} />
+  )
   return (
     <>
-      {permitted ? (
-        name === 'settings-roles' ? <RolesPage /> : name === 'proposal' ? <ProposalPage key={name} /> : name === 'priority' ? <PriorityPage key={name} /> : name === 'leads' || name === 'leads-retail' || name === 'leads-teaas' || name === 'lead-form' || name === 'lead-detail' || name === 'lead-followups' ? <LeadPage key={name + String(ctx.router.query.leadId || '')} name={name} /> : <Page key={name} name={name} />
-      ) : (
-        <main className="native-loading" role="alert">
-          Your role does not allow access to this page. <a href="/">Go to Today</a>
-        </main>
-      )}
+      {useSharedShell && !hasSharedShell ? <SharedShell name={name}>{content}</SharedShell> : content}
       <NativeDialog />
       {ctx.account && (
         <div className="native-account" role="menu">

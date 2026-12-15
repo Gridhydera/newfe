@@ -1094,7 +1094,6 @@ export default function LeadsScreen({ ui }) {
               </div>
               <div className={ui.className("leads-552", "tablewrap")} data-native-key="leads-552">
                 <table data-native-key="leads-553">
-                  {ui.text("leads-554", "\n    ")}
                   <thead data-native-key="leads-555">
                     <tr data-native-key="leads-556" onClick={(event) => ui.activate("leads-556", event)}>
                       <th
@@ -1344,7 +1343,6 @@ export default function LeadsScreen({ ui }) {
                       ></th>
                     </tr>
                   </thead>
-                  {ui.text("leads-620", "\n    ")}
                   <tbody id={"ldBody"} data-native-key="leads-621">
                     {ui.rows(
                       "leads-621",
@@ -9360,7 +9358,6 @@ export default function LeadsScreen({ ui }) {
                       </>,
                     )}
                   </tbody>
-                  {ui.text("leads-2760", "\n  ")}
                 </table>
                 <div
                   id={"ldEmpty"}

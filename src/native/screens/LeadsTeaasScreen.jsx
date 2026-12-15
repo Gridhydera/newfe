@@ -1174,7 +1174,6 @@ export default function LeadsTeaasScreen({ ui }) {
                 data-native-key="leads-teaas-552"
               >
                 <table data-native-key="leads-teaas-553">
-                  {ui.text("leads-teaas-554", "\n    ")}
                   <thead data-native-key="leads-teaas-555">
                     <tr
                       data-native-key="leads-teaas-556"
@@ -1439,7 +1438,6 @@ export default function LeadsTeaasScreen({ ui }) {
                       ></th>
                     </tr>
                   </thead>
-                  {ui.text("leads-teaas-620", "\n    ")}
                   <tbody id={"ldBody"} data-native-key="leads-teaas-621">
                     {ui.rows(
                       "leads-teaas-621",
@@ -10300,7 +10298,6 @@ export default function LeadsTeaasScreen({ ui }) {
                       </>,
                     )}
                   </tbody>
-                  {ui.text("leads-teaas-2760", "\n  ")}
                 </table>
                 <div
                   id={"ldEmpty"}
