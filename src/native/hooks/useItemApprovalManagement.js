@@ -20,7 +20,7 @@ async function loadAll(path) {
 }
 
 export function useItemApprovalManagement(screen, user) {
-  const enabled = ['items', 'masters', 'vendors'].includes(screen)
+  const enabled = ['items', 'masters', 'vendors', 'today'].includes(screen)
   const [requests, Requests] = useState([])
   const [items, Items] = useState([])
   const [categories, Categories] = useState([])

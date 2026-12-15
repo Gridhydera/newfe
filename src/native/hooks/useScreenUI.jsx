@@ -10,6 +10,8 @@ import taskManagementData from '../lib/taskManagementData.cjs'
 const { localDate: taskLocalDate, taskAgeDays, taskPriority, taskStatus, filterTasks, taskBoardColumn } = taskManagementData
 import itemApprovalData from '../lib/itemApprovals.cjs'
 const { itemRequestBody, quoteItems, requestStatus } = itemApprovalData
+import todayModuleData from '../lib/todayModuleData.cjs'
+const { makeTodayValues } = todayModuleData
 const baseModule = (screen) =>
   screen.startsWith('leads-')
     ? 'leads'
@@ -72,6 +74,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     values = state.forms[screen] || EMPTY_VALUES
   const sharedTaskFilters = state.forms['task-filters-shared'] || EMPTY_VALUES
   const taskToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+  const todayValues = useMemo(() => makeTodayValues(support.today?.data, user, support.today?.loading, support.today?.error), [support.today?.data, support.today?.loading, support.today?.error, user?.fullName])
   const taskFilterValue = (suffix, fallback) => sharedTaskFilters[suffix] ?? values[`${screen}-${suffix}`] ?? fallback
   const taskMemberId = sharedTaskFilters.memberId || ''
   const taskPriorityFilter = sharedTaskFilters.priority ?? filters.priority
@@ -1774,6 +1777,96 @@ export function useScreenUI(screen, metadata, support = {}) {
       event.preventDefault()
       event.stopPropagation()
     }
+    if (screen === 'today') {
+      if (d.tdqa === 'tdnewtask') { View('tasks-new'); return }
+      if (d.tdqa === 'tdnewann') { View('announcements-new'); return }
+      if (d.tdqa === 'tdnewemp') { navigate('people'); return }
+      if (d.tdqa === 'tdopen:dashboard' || d.tdopen === 'dashboard') { navigate('dashboard'); return }
+      if (d.tdjump) {
+        document.querySelector(d.tdjump)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        return
+      }
+      if (d.tdopen === 'task-filters') { navigate('task-filters'); return }
+      if (d.tdopen === 'lead-followups') { navigate('lead-followups'); return }
+      if (d.tdopen === 'announcements') { navigate('announcements'); return }
+      if (d.tdpeople === 'att') { navigate('people:att'); return }
+      if (d.tdpeople === 'cal') { navigate('people:cal'); return }
+      if (d.tdann) { navigate('announcements'); return }
+      if (d.tdlv) { navigate('leave'); return }
+      if (d.tdcal) { navigate('people:cal'); return }
+      if (key === 'today-293' || key === 'today-310') { navigate('people:att'); return }
+      if (key === 'today-330') {
+        const employee = support.today?.data?.absences?.[0]?.employee
+        if (!employee?.id) { Toast('No employee currently needs a check-in reminder.'); return }
+        apiRequest('/reminders', { method: 'POST', body: { entityType: 'employees', entityId: employee.id, recipientIds: [employee.id], channels: ['App'], message: 'Please check in for today or contact your manager.', scheduleType: 'now' } })
+          .then(() => Toast(`Reminder queued for ${employee.fullName || 'the employee'}.`))
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send the reminder.'))
+        return
+      }
+      if (key === 'today-384' || key === 'today-400') { navigate('inventory'); return }
+      const attendanceRows = support.today?.data?.attendance || []
+      const fieldIds = new Set((support.today?.data?.activeVisits || []).map((visit) => visit.employeeId))
+      const attendanceGroups = {
+        late: attendanceRows.filter((row) => row.result?.status === 'late'),
+        absent: attendanceRows.filter((row) => row.result?.status === 'absent'),
+        leave: attendanceRows.filter((row) => row.result?.status === 'leave'),
+        field: attendanceRows.filter((row) => fieldIds.has(row.employee?.id)),
+        office: attendanceRows.filter((row) => row.result?.checkInAt && !fieldIds.has(row.employee?.id)),
+      }
+      const personSlots = {
+        'today-615': ['late', 0], 'today-622': ['late', 1], 'today-636': ['absent', 0], 'today-648': ['leave', 0],
+        'today-660': ['field', 0], 'today-667': ['field', 1], 'today-674': ['field', 2], 'today-681': ['field', 3], 'today-688': ['field', 4],
+        'today-702': ['office', 0], 'today-709': ['office', 1], 'today-716': ['office', 2],
+      }
+      if (Object.prototype.hasOwnProperty.call(personSlots, key)) {
+        const [group, slot] = personSlots[key]
+        const employee = attendanceGroups[group][slot]?.employee
+        if (employee?.id) navigate(`/people/${encodeURIComponent(employee.id)}`)
+        return
+      }
+      const taskSlotByKey = { 'today-423': 0, 'today-434': 1, 'today-445': 2, 'today-456': 3, 'today-467': 4, 'today-427': 0, 'today-438': 1, 'today-449': 2, 'today-460': 3, 'today-471': 4 }
+      if (Object.prototype.hasOwnProperty.call(taskSlotByKey, key)) {
+        const tasks = (support.today?.data?.dueTasks || []).filter((task) => task.dueDate < (support.today?.data?.date || taskToday)).slice().sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))
+        const task = tasks[taskSlotByKey[key]]
+        if (!task) { Toast('This task is no longer due. Refresh Today and try again.'); return }
+        if (key === 'today-427' || key === 'today-438' || key === 'today-449' || key === 'today-460' || key === 'today-471') {
+          support.task.remind(task.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.'))
+        } else navigate(`/task/${encodeURIComponent(task.id)}`)
+        return
+      }
+      const followupSlotByKey = { 'today-484': 0, 'today-496': 1, 'today-505': 2, 'today-517': 3, 'today-526': 4, 'today-538': 5, 'today-550': 6, 'today-559': 7, 'today-571': 8, 'today-583': 9, 'today-595': 10, 'today-491': 0, 'today-500': 1, 'today-512': 2, 'today-521': 3, 'today-533': 4, 'today-545': 5, 'today-554': 6, 'today-566': 7, 'today-578': 8, 'today-590': 9, 'today-599': 10 }
+      if (Object.prototype.hasOwnProperty.call(followupSlotByKey, key)) {
+        const leads = (support.today?.data?.dueFollowups || []).slice().sort((a, b) => String(a.followUpDate || '').localeCompare(String(b.followUpDate || '')))
+        const lead = leads[followupSlotByKey[key]]
+        if (!lead) { Toast('This follow-up is no longer due. Refresh Today and try again.'); return }
+        if (key === 'today-491' || key === 'today-500' || key === 'today-512' || key === 'today-521' || key === 'today-533' || key === 'today-545' || key === 'today-554' || key === 'today-566' || key === 'today-578' || key === 'today-590' || key === 'today-599') {
+          Dialog({ kind: 'form', title: `Log follow-up · ${lead.companyName || 'Lead'}`, fields: [
+            { name: 'Notes', key: 'notes', type: 'textarea', required: true },
+            { name: 'Next follow-up date', key: 'followUpDate', type: 'date' },
+          ], onSave: async (input) => {
+            await apiRequest(`/leads/${encodeURIComponent(lead.id)}/follow-ups`, { method: 'POST', body: { notes: input.notes, ...(input.followUpDate ? { followUpDate: input.followUpDate } : {}) } })
+            await support.today.refresh()
+            Toast('Follow-up logged.')
+          } })
+        } else navigate(`/lead/${encodeURIComponent(lead.id)}`)
+        return
+      }
+      const itemSlotByKey = { 'today-350': 0, 'today-366': 1 }
+      if (Object.prototype.hasOwnProperty.call(itemSlotByKey, key)) {
+        const request = (support.today?.data?.pendingItemRequests || [])[itemSlotByKey[key]]
+        if (!request) { Toast('This item request is no longer waiting. Refresh Today and try again.'); return }
+        reviewItemRequest(request)
+        return
+      }
+      if (key === 'today-256' && support.today?.data?.pendingLeaves?.[0]) {
+        const request = support.today.data.pendingLeaves[0]
+        apiRequest(`/leave/requests/${encodeURIComponent(request.id)}/approve`, { method: 'POST', body: { version: request.version } })
+          .then(() => Promise.all([support.today.refresh(), Toast('Leave request approved.')]))
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not approve this leave request.'))
+        return
+      }
+      if ([260, 276].includes(Number(key.slice(key.lastIndexOf('-') + 1)))) { navigate('leave'); return }
+    }
     if (screen === 'items' && key === 'items-222') { openItemForm('items'); return }
     if (screen === 'masters' && key === 'masters-183') { openItemForm('items', null, true); return }
     if (screen === 'tasks-detail' && d.act === 'filt') {
@@ -2754,7 +2847,9 @@ export function useScreenUI(screen, metadata, support = {}) {
     boardColumn,
     followUpOwners: () => (support.lead?.employees || []).filter((employee) => employee.active !== false).map((employee) => employee.fullName).filter(Boolean),
     followUpStages: () => (support.lead?.options?.['lead-stages'] || []).filter((stage) => stage.active !== false).map((stage) => stage.name).filter(Boolean),
-    heading: (key, text) => screen === 'lead-form'
+    heading: (key, text) => screen === 'today' && key === 'today-173'
+      ? `${Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date())) < 12 ? 'Good morning' : Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date())) < 17 ? 'Good afternoon' : 'Good evening'}, `
+      : screen === 'lead-form'
       ? (support.lead?.detail ? 'Edit lead' : 'New lead')
       : screen === 'lead-detail'
         ? support.lead?.detail?.companyName || (support.lead?.loading ? 'Loading lead…' : 'Lead unavailable')
@@ -2983,6 +3078,39 @@ export function useScreenUI(screen, metadata, support = {}) {
         const withoutSelectedClass = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
         name = isSelected ? `${withoutSelectedClass} on`.trim() : withoutSelectedClass
       }
+      if (screen === 'today') {
+        const todayData = support.today?.data
+        const dueTasks = (todayData?.dueTasks || []).filter((task) => task.dueDate < (todayData?.date || taskToday))
+        const followups = (todayData?.dueFollowups || []).slice().sort((a, b) => String(a.followUpDate || '').localeCompare(String(b.followUpDate || '')))
+        const slotGroups = {
+          'today-243': (todayData?.pendingLeaves || []), 'today-264': (todayData?.appeals || []), 'today-280': (todayData?.lateAttendance || []),
+          'today-297': (todayData?.lateAttendance || []).slice(1), 'today-314': (todayData?.absences || []),
+          'today-338': (todayData?.pendingItemRequests || []), 'today-354': (todayData?.pendingItemRequests || []).slice(1),
+          'today-370': (todayData?.inventoryApprovals || []), 'today-388': (todayData?.inventoryApprovals || []).slice(1),
+          'today-420': dueTasks, 'today-431': dueTasks.slice(1), 'today-442': dueTasks.slice(2), 'today-453': dueTasks.slice(3), 'today-464': dueTasks.slice(4),
+          'today-481': followups, 'today-493': followups.slice(1), 'today-502': followups.slice(2), 'today-514': followups.slice(3), 'today-523': followups.slice(4),
+          'today-535': followups.slice(5), 'today-547': followups.slice(6), 'today-556': followups.slice(7), 'today-568': followups.slice(8), 'today-580': followups.slice(9), 'today-592': followups.slice(10),
+          'today-729': [...(todayData?.upcomingLeaves || []), ...(todayData?.upcomingAnnouncements || []), ...(todayData?.upcomingHolidays || [])],
+          'today-739': [...(todayData?.upcomingLeaves || []), ...(todayData?.upcomingAnnouncements || []), ...(todayData?.upcomingHolidays || [])].slice(1),
+          'today-748': [...(todayData?.upcomingLeaves || []), ...(todayData?.upcomingAnnouncements || []), ...(todayData?.upcomingHolidays || [])].slice(2),
+          'today-758': [...(todayData?.upcomingLeaves || []), ...(todayData?.upcomingAnnouncements || []), ...(todayData?.upcomingHolidays || [])].slice(3),
+          'today-768': [...(todayData?.upcomingLeaves || []), ...(todayData?.upcomingAnnouncements || []), ...(todayData?.upcomingHolidays || [])].slice(4),
+        }
+        if (Object.prototype.hasOwnProperty.call(slotGroups, key) && !slotGroups[key]?.length) name = `${name} native-access-hidden`
+        const slotCounts = {
+          'today-615': (todayData?.lateAttendance || []), 'today-622': (todayData?.lateAttendance || []).slice(1),
+          'today-636': (todayData?.absences || []), 'today-648': (todayData?.attendance || []).filter((row) => row.result?.status === 'leave'),
+          'today-660': (todayData?.attendance || []).filter((row) => new Set((todayData?.activeVisits || []).map((visit) => visit.employeeId)).has(row.employee?.id)),
+          'today-667': (todayData?.attendance || []).filter((row) => new Set((todayData?.activeVisits || []).map((visit) => visit.employeeId)).has(row.employee?.id)).slice(1),
+          'today-674': (todayData?.attendance || []).filter((row) => new Set((todayData?.activeVisits || []).map((visit) => visit.employeeId)).has(row.employee?.id)).slice(2),
+          'today-681': (todayData?.attendance || []).filter((row) => new Set((todayData?.activeVisits || []).map((visit) => visit.employeeId)).has(row.employee?.id)).slice(3),
+          'today-688': (todayData?.attendance || []).filter((row) => new Set((todayData?.activeVisits || []).map((visit) => visit.employeeId)).has(row.employee?.id)).slice(4),
+          'today-702': (todayData?.attendance || []).filter((row) => row.result?.checkInAt && !(todayData?.activeVisits || []).some((visit) => visit.employeeId === row.employee?.id)),
+          'today-709': (todayData?.attendance || []).filter((row) => row.result?.checkInAt && !(todayData?.activeVisits || []).some((visit) => visit.employeeId === row.employee?.id)).slice(1),
+          'today-716': (todayData?.attendance || []).filter((row) => row.result?.checkInAt && !(todayData?.activeVisits || []).some((visit) => visit.employeeId === row.employee?.id)).slice(2),
+        }
+        if (Object.prototype.hasOwnProperty.call(slotCounts, key) && !slotCounts[key]?.length) name = `${name} native-access-hidden`
+      }
       const route = data.v4 || data.v4tab || data.v101go || data.pfopen || data.go
       const hidden = entry?.tag === 'a' && route && !canAccessModule(user, moduleForRoute(route), 'read')
       return (
@@ -2993,6 +3121,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       )
     },
     text: (key, text) => {
+      if (screen === 'today' && Object.prototype.hasOwnProperty.call(todayValues, key)) return todayValues[key]
       if (screen === 'items' && key === 'items-220') {
         const actorIds = new Set([user?.id, user?.employeeId].filter(Boolean).map(String))
         const mine = (support.itemApprovals?.requests || []).filter((row) => actorIds.has(String(row.ownerId || '')) || actorIds.has(String(row.createdBy || '')))

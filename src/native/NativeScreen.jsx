@@ -10,6 +10,7 @@ import { useProposalManagement } from './hooks/useProposalManagement'
 import { usePriorityManagement } from './hooks/usePriorityManagement'
 import { useTaskManagement } from './hooks/useTaskManagement'
 import { useItemApprovalManagement } from './hooks/useItemApprovalManagement'
+import { useTodayManagement } from './hooks/useTodayManagement'
 import NativeDialog from './NativeDialog'
 import { canAccessModule, moduleForRoute, moduleForScreen } from '../lib/roleAccess'
 const cache = new Map()
@@ -18,8 +19,9 @@ function Page({ name, support = {} }) {
     [metadata, Metadata] = useState(cache.get(name) || null)
   const taskSupport = useTaskManagement(name, router.query.taskId, user?.id)
   const itemApprovals = useItemApprovalManagement(name, user)
+  const today = useTodayManagement(name, router.asPath)
   const entry = screens[name],
-    ui = useScreenUI(name, metadata, { ...support, navCounts, task: taskSupport, itemApprovals })
+    ui = useScreenUI(name, metadata, { ...support, navCounts, task: taskSupport, itemApprovals, today })
   useEffect(() => {
     let current = true
     if (cache.has(name)) {

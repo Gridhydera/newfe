@@ -130,12 +130,13 @@ export function useTaskManagement(screen, taskId, actorId) {
     await refresh(); return unwrap(response)
   }, [detail, refresh, tasks])
   const remind = useCallback(async (id) => {
-    const task = tasks.find((row) => row.id === id) || (detail?.id === id ? detail : null)
+    const task = tasks.find((row) => row.id === id) || (detail?.id === id ? detail : null) || unwrap(await apiRequest(`/tasks/${encodeURIComponent(id)}`))
     const recipients = task?.assigneeIds || []
     if (!recipients.length) throw new Error('Assign a member before sending a reminder.')
     const response = await apiRequest('/reminders', { method: 'POST', body: { entityType: 'tasks', entityId: id, recipientIds: recipients, channels: ['App'], message: `Reminder: ${task.title}`, scheduleType: 'now' } })
-    await refresh(); if (taskId) await loadDetail(taskId).catch(() => {}); return unwrap(response)
-  }, [detail, loadDetail, refresh, taskId, tasks])
+    if (enabled) { await refresh(); if (taskId) await loadDetail(taskId).catch(() => {}) }
+    return unwrap(response)
+  }, [detail, enabled, loadDetail, refresh, taskId, tasks])
 
   return useMemo(() => ({ tasks, employees, priorities, statuses, leads, comments, reminders, detail, loading, error, refresh, loadDetail, markRead, create, update, complete, changeStatus, addComment, pinComment, toggleCommentReaction, assign, remind }), [tasks, employees, priorities, statuses, leads, comments, reminders, detail, loading, error, refresh, loadDetail, markRead, create, update, complete, changeStatus, addComment, pinComment, toggleCommentReaction, assign, remind])
 }
