@@ -5,6 +5,8 @@ import { canAccessModule, moduleForRoute } from '../lib/roleAccess'
 const CRUMB_LABELS = {
   today: 'Today',
   leads: 'Leads',
+  'leads-retail': 'Leads · Retail Business',
+  'leads-teaas': 'Leads · SAAS / TEaaS',
   dashboard: 'Dashboard',
   'task-filters': 'Tasks',
   'tasks-list': 'Tasks · List',
@@ -21,14 +23,14 @@ function isNavActive(v4, name) {
   if (v4 === 'dashboard') return name === 'dashboard'
   if (v4 === 'task-filters') return name === 'task-filters' || (name.startsWith('tasks-') && name !== 'tasks-trash')
   if (v4 === 'task-filters:trash') return name === 'tasks-trash'
-  if (v4 === 'leads') return name === 'leads'
+  if (v4 === 'leads') return ['leads', 'leads-retail', 'leads-teaas'].includes(name)
   return v4 === name
 }
 
 export const SHARED_SHELL_SCREENS = new Set(Object.keys(CRUMB_LABELS))
 
 function SharedShell({ name, children }) {
-  const { user, navCounts, navigate, Account } = useNativeShell()
+  const { user, navCounts, router, navigate, Account } = useNativeShell()
   const fullName = user?.fullName || ''
   const initials = fullName.trim().split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 2).toUpperCase()
   const roleCode = user?.roleCode || ''

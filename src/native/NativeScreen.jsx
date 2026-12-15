@@ -13,10 +13,11 @@ import { usePriorityManagement } from './hooks/usePriorityManagement'
 import { useTaskManagement } from './hooks/useTaskManagement'
 import { useItemApprovalManagement } from './hooks/useItemApprovalManagement'
 import { useTodayManagement } from './hooks/useTodayManagement'
+import { usePeopleManagement } from './hooks/usePeopleManagement'
 import NativeDialog from './NativeDialog'
 import { canAccessModule, moduleForRoute, moduleForScreen } from '../lib/roleAccess'
 const cache = new Map()
-const ModuleSupportContext = createContext({ taskSupport: null, leadSupport: null, hasSharedShell: false })
+const ModuleSupportContext = createContext({ taskSupport: null, leadSupport: null, peopleSupport: null, hasSharedShell: false })
 function Page({ name, support = {}, shell = false }) {
   const { router, user, navCounts } = useNative(),
     [metadata, Metadata] = useState(cache.get(name) || null)
@@ -79,6 +80,11 @@ function Page({ name, support = {}, shell = false }) {
           {support.lead.error} <button type="button" onClick={support.lead.refresh}>Retry</button>
         </div>
       )}
+      {support.people?.error && (
+        <div className="native-roles-error" role="alert">
+          {support.people.error} <button type="button" onClick={() => support.people.refresh().catch(() => {})}>Retry</button>
+        </div>
+      )}
       {metadata ? (
         <Suspense fallback={<div className="native-loading">Opening your workspace…</div>}>
           <Component ui={ui} shell={shell} />
@@ -100,7 +106,7 @@ function LeadPage({ name }) {
     if (name === 'lead-form') dispatch({ type: 'reset', screen: 'lead-form' })
   }, [name, router.query.leadId, dispatch])
   const { hasSharedShell } = useContext(ModuleSupportContext)
-  return <Page key={name + String(router.query.leadId || '')} name={name} support={{ lead: leadSupport }} shell={name === 'leads' && hasSharedShell} />
+  return <Page key={name + String(router.query.leadId || '')} name={name} support={{ lead: leadSupport }} shell={['leads', 'leads-retail', 'leads-teaas'].includes(name) && hasSharedShell} />
 }
 function ProposalPage() {
   const support = useProposalManagement('proposal')
@@ -121,6 +127,7 @@ export function AppShell({ children }) {
   const taskSupport = useTaskManagement(name, ctx.router.query.taskId, ctx.user?.id, ctx.refreshNavCounts, actorKey)
   const leadScreen = LEAD_SCREENS.has(name) ? name : ''
   const leadSupport = useLeadManagement(leadScreen, leadScreen ? ctx.router.query.leadId : null, ctx.refreshNavCounts, actorKey)
+  const peopleSupport = usePeopleManagement(name, name === 'people-detail' ? ctx.router.query.personId : null, actorKey, ctx.refreshNavCounts)
   const permitted = canAccessModule(ctx.user, moduleForScreen(name), 'read')
   const useSharedShell = permitted && SHARED_SHELL_SCREENS.has(name)
   useEffect(() => {
@@ -140,7 +147,7 @@ export function AppShell({ children }) {
     }
   }, [ctx.user?.id, name])
   return (
-    <ModuleSupportContext.Provider value={{ taskSupport, leadSupport, hasSharedShell: useSharedShell }}>
+    <ModuleSupportContext.Provider value={{ taskSupport, leadSupport, peopleSupport, hasSharedShell: useSharedShell }}>
       {useSharedShell ? <SharedShell name={name}>{children}</SharedShell> : children}
     </ModuleSupportContext.Provider>
   )
@@ -148,7 +155,7 @@ export function AppShell({ children }) {
 
 export default function NativeScreen({ target }) {
   const ctx = useNative(),
-    { taskSupport, hasSharedShell } = useContext(ModuleSupportContext),
+    { taskSupport, peopleSupport, hasSharedShell } = useContext(ModuleSupportContext),
     name = screenFor(target, ctx.router.asPath, ctx.view)
   useEffect(() => {
     ctx.View(null)
@@ -173,7 +180,7 @@ export default function NativeScreen({ target }) {
   ) : LEAD_SCREENS.has(name) ? (
     <LeadPage name={name} />
   ) : (
-    <Page key={name} name={name} support={{ task: taskSupport }} shell={useSharedShell} />
+    <Page key={name} name={name} support={{ task: taskSupport, people: peopleSupport }} shell={useSharedShell} />
   )
   return (
     <>

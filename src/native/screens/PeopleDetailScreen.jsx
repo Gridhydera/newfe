@@ -787,7 +787,7 @@ export default function PeopleDetailScreen({ ui }) {
                 >
                   <a
                     className={ui.className("people-detail-195", "btn")}
-                    href={"tel:+919000010005"}
+                    href={ui.peopleContact("phone") ? `tel:${ui.peopleContact("phone")}` : undefined}
                     data-native-key="people-detail-195"
                     onClick={(event) => ui.activate("people-detail-195", event)}
                   >
@@ -813,7 +813,7 @@ export default function PeopleDetailScreen({ ui }) {
                   </a>
                   <a
                     className={ui.className("people-detail-199", "btn")}
-                    href={"https://wa.me/919000010005"}
+                    href={ui.peopleContact("phone") ? `https://wa.me/${ui.peopleContact("phone").replace(/\D/g, "")}` : undefined}
                     target={"_blank"}
                     rel={"noopener"}
                     data-native-key="people-detail-199"
@@ -843,7 +843,7 @@ export default function PeopleDetailScreen({ ui }) {
                   </a>
                   <a
                     className={ui.className("people-detail-204", "btn")}
-                    href={"mailto:sneha.verma@clearenergy.ai"}
+                    href={ui.peopleContact("email") ? `mailto:${ui.peopleContact("email")}` : undefined}
                     data-native-key="people-detail-204"
                     onClick={(event) => ui.activate("people-detail-204", event)}
                   >

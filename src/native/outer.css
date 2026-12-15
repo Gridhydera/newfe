@@ -670,7 +670,7 @@
 .native-outer .v12type button.on{border-color:var(--primary);background:var(--green-soft)}
 .native-outer .v12type button.on b{color:var(--primary)}
 .native-outer .v12type button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
-.native-outer .v12lines{width:100%;border-collapse:collapse;min-width:0;font-size:12.5px}
+.native-outer .v12lines{width:100%;border-collapse:collapse;min-width:760px;font-size:12.5px}
 .native-outer .v12lines th{font-size:10.5px;text-align:left;padding:6px 6px;white-space:normal;vertical-align:bottom}
 .native-outer .v12lines td{padding:5px 4px;vertical-align:top;border-bottom:1px solid var(--border)}
 .native-outer .v12lines .input,.native-outer .v12lines .select{height:32px;padding:4px 7px;font-size:12.5px;width:100%;min-width:0}
@@ -995,3 +995,7 @@
 .native-outer .native-master-modal footer{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
 .native-outer .native-master-modal .native-error{margin-top:10px}
 @media(max-width:600px){.native-outer .native-master-form-grid{grid-template-columns:1fr}.native-outer .native-master-form-grid textarea{grid-column:auto}.native-outer .native-master-search{width:120px}}
+.native-lead-segment-shell .mockup-section{display:block!important;max-width:none!important;width:100%!important;margin:0!important;padding:0!important}
+.native-lead-segment-shell .app-shell{display:block!important;width:100%!important;height:auto!important;min-height:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:visible!important}
+.native-lead-segment-shell .app-side,.native-lead-segment-shell .improve{display:none!important}
+.native-lead-segment-shell .app-main{width:100%!important;height:auto!important;min-width:0!important;overflow:visible!important}

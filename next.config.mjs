@@ -13,7 +13,10 @@ export default {
 
   async rewrites() {
     const apiOrigin = (
-      process.env.GRID_API_ORIGIN || "http://127.0.0.1:4000"
+      process.env.GRID_API_ORIGIN ||
+      (process.env.NODE_ENV === "production"
+        ? "https://gridv2api.clearenergy.ai"
+        : "http://127.0.0.1:4000")
     ).replace(/\/$/, "");
 
     return [

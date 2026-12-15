@@ -786,8 +786,8 @@ export default function LeadFormScreen({ ui }) {
                       <button
                         type={"button"}
                         data-m={"ind"}
-                        className={ui.className("lead-form-191", "on")}
-                        aria-pressed={"true"}
+                        className={ui.className("lead-form-191", "")}
+                        aria-pressed={ui.value("lead-form-type", "ind") === "ind"}
                         data-native-key="lead-form-191"
                         onClick={(event) => ui.activate("lead-form-191", event)}
                       >
@@ -802,7 +802,8 @@ export default function LeadFormScreen({ ui }) {
                       <button
                         type={"button"}
                         data-m={"retail"}
-                        aria-pressed={"false"}
+                        className={ui.className("lead-form-196", "")}
+                        aria-pressed={ui.value("lead-form-type", "ind") === "retail"}
                         data-native-key="lead-form-196"
                         onClick={(event) => ui.activate("lead-form-196", event)}
                       >
@@ -817,7 +818,8 @@ export default function LeadFormScreen({ ui }) {
                       <button
                         type={"button"}
                         data-m={"teaas"}
-                        aria-pressed={"false"}
+                        className={ui.className("lead-form-201", "")}
+                        aria-pressed={ui.value("lead-form-type", "ind") === "teaas"}
                         data-native-key="lead-form-201"
                         onClick={(event) => ui.activate("lead-form-201", event)}
                       >
@@ -1202,7 +1204,8 @@ export default function LeadFormScreen({ ui }) {
                         data-native-key="lead-form-485"
                       >
                         <thead id={"v12lh2"} data-native-key="lead-form-486">
-                          <tr><th>Brand</th><th>Cylinder type</th><th>Quantity / month</th><th>Our price</th><th></th></tr>
+                          <tr className="grp"><th colSpan={5}>What they buy today</th><th colSpan={3}>Our offer</th></tr>
+                          <tr><th>Existing brand</th><th>Cylinder type</th><th>Qty / month</th><th>Their price ₹ incl. GST</th><th>Their discount ₹ / cyl</th><th>Our price ₹ incl. GST</th><th>Discount we offer ₹ / cyl</th><th></th></tr>
                         </thead>
                         <tbody id={"v12lb"} data-native-key="lead-form-487">
                           {ui.rows("lead-form-487", <></>)}
@@ -1472,6 +1475,7 @@ export default function LeadFormScreen({ ui }) {
                   </div>
                   <div
                     className={ui.className("lead-form-642", "card v11box")}
+                    hidden={ui.hidden("lead-form-642", false)}
                     data-native-key="lead-form-642"
                   >
                     <h3
