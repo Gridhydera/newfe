@@ -5,13 +5,14 @@ const path = require('node:path')
 
 const root = path.resolve(__dirname, '..')
 
-test('App wraps authenticated pages with persistent AppShell and SharedShell', () => {
+test('App mounts single PersistentSidebar inside AppShell and preserves SharedShell', () => {
   const app = fs.readFileSync(path.join(root, 'src/pages/_app.jsx'), 'utf8')
   assert.match(app, /<AppShell>\s*<Component\s+\{\.\.\.pageProps\}\s*\/>\s*<\/AppShell>/)
 
   const nativeScreen = fs.readFileSync(path.join(root, 'src/native/NativeScreen.jsx'), 'utf8')
   assert.match(nativeScreen, /export function AppShell/)
   assert.match(nativeScreen, /SHARED_SHELL_SCREENS\.has\(name\)/)
+  assert.match(nativeScreen, /<PersistentSidebar name=\{name\} \/>/)
   assert.match(nativeScreen, /<SharedShell name=\{name\}>\{children\}<\/SharedShell>/)
 })
 
@@ -80,12 +81,14 @@ test('native.css standardizes sidebar geometry across all five layout families',
   assert.match(css, /padding:2px 6px/)
 })
 
-test('SharedShell avoids workspace-wide context updates and prefetches allowed routes on intent', () => {
+test('SharedShell avoids workspace-wide context updates and PersistentSidebar prefetches routes', () => {
   const shell = fs.readFileSync(path.join(root, 'src/native/SharedShell.jsx'), 'utf8')
+  const sidebar = fs.readFileSync(path.join(root, 'src/native/PersistentSidebar.jsx'), 'utf8')
   const context = fs.readFileSync(path.join(root, 'src/native/NativeContext.jsx'), 'utf8')
   assert.match(shell, /export default memo\(SharedShell\)/)
-  assert.match(shell, /useNativeShell\(\)/)
-  assert.match(shell, /router\.prefetch\(routeFor\(v4\)\)/)
+  assert.match(sidebar, /export default memo\(PersistentSidebar\)/)
+  assert.match(sidebar, /useNativeShell\(\)/)
+  assert.match(sidebar, /router\.prefetch\(routeFor\(v4\)\)/)
   assert.match(context, /const NativeShellContext = createContext\(null\)/)
   assert.match(context, /export function useNativeShell\(\)/)
 })

@@ -13,6 +13,8 @@ import itemApprovalData from '../lib/itemApprovals.cjs'
 const { itemRequestBody, quoteItems, requestStatus } = itemApprovalData
 import todayModuleData from '../lib/todayModuleData.cjs'
 const { makeTodayValues } = todayModuleData
+import backNav from '../lib/backNav.cjs'
+const { resolveBackTarget, formatBackLabel } = backNav
 const baseModule = (screen) =>
   screen.startsWith('leads-')
     ? 'leads'
@@ -1020,10 +1022,17 @@ export function useScreenUI(screen, metadata, support = {}) {
     })
   }
   function leadListCountText() {
-    if (support.lead?.loading && !(support.lead?.leads || []).length) return 'Loading leads…'
+    const leadSupport = support.lead
+    const options = leadSupport?.options || {}
+    const expected = screen === 'leads' ? 'industrial' : screen === 'leads-retail' ? 'retail' : 'teaas'
+    const segmentRows = (leadSupport?.leads || []).filter((lead) => {
+      const type = (options['lead-types'] || []).find((row) => row.id === lead.leadTypeId)
+      const typeValue = String(type?.code || type?.name || '').toLowerCase()
+      return expected === 'industrial' ? typeValue === 'ind' || typeValue.includes('industrial') : expected === 'teaas' ? typeValue.includes('teaas') || typeValue.includes('saas') : typeValue.includes(expected)
+    })
+    if (leadSupport?.loading && !segmentRows.length) return 'Loading leads…'
     const visibleCount = leadListRecords().length
-    const totalCount = visibleCount === 0 ? 0 : Number(support.lead?.summary?.total ?? support.lead?.leads?.length ?? visibleCount)
-    return `${visibleCount} of ${totalCount}`
+    return `${visibleCount} of ${segmentRows.length}`
   }
   function leadDueCountText() {
     if (support.lead?.loading && !(support.lead?.leads || []).length) return '…'
@@ -1931,23 +1940,24 @@ export function useScreenUI(screen, metadata, support = {}) {
       event.stopPropagation()
     }
     if (screen === 'today') {
-      if (d.tdqa === 'tdnewtask') { View('tasks-new'); return }
-      if (d.tdqa === 'tdnewann') { View('announcements-new'); return }
-      if (d.tdqa === 'tdnewemp') { navigate('people'); return }
-      if (d.tdqa === 'tdopen:dashboard' || d.tdopen === 'dashboard') { navigate('dashboard'); return }
+      event?.preventDefault?.()
+      if (d.tdqa === 'tdnewtask') { router.push('/task/new?from=today'); return }
+      if (d.tdqa === 'tdnewann') { router.push('/announcements?new=1&from=today'); return }
+      if (d.tdqa === 'tdnewemp') { router.push('/people?new=1&from=today'); return }
+      if (d.tdqa === 'tdopen:dashboard' || d.tdopen === 'dashboard') { router.push('/dashboard?from=today'); return }
       if (d.tdjump) {
         document.querySelector(d.tdjump)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
         return
       }
-      if (d.tdopen === 'task-filters') { navigate('task-filters'); return }
-      if (d.tdopen === 'lead-followups') { navigate('lead-followups'); return }
-      if (d.tdopen === 'announcements') { navigate('announcements'); return }
-      if (d.tdpeople === 'att') { navigate('people:att'); return }
-      if (d.tdpeople === 'cal') { navigate('people:cal'); return }
-      if (d.tdann) { navigate('announcements'); return }
-      if (d.tdlv) { navigate('leave'); return }
-      if (d.tdcal) { navigate('people:cal'); return }
-      if (key === 'today-293' || key === 'today-310') { navigate('people:att'); return }
+      if (d.tdopen === 'task-filters') { router.push('/task?from=today'); return }
+      if (d.tdopen === 'lead-followups') { router.push('/lead/follow-ups?from=today'); return }
+      if (d.tdopen === 'announcements') { router.push('/announcements?from=today'); return }
+      if (d.tdpeople === 'att') { router.push('/people?tab=att&from=today'); return }
+      if (d.tdpeople === 'cal') { router.push('/people?tab=leave&from=today'); return }
+      if (d.tdann) { router.push('/announcements?from=today'); return }
+      if (d.tdlv) { router.push('/leave?from=today'); return }
+      if (d.tdcal) { router.push('/people?tab=leave&from=today'); return }
+      if (key === 'today-293' || key === 'today-310') { router.push('/people?tab=att&from=today'); return }
       if (key === 'today-330') {
         const employee = support.today?.data?.absences?.[0]?.employee
         if (!employee?.id) { Toast('No employee currently needs a check-in reminder.'); return }
@@ -1956,7 +1966,7 @@ export function useScreenUI(screen, metadata, support = {}) {
           .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send the reminder.'))
         return
       }
-      if (key === 'today-384' || key === 'today-400') { navigate('inventory'); return }
+      if (key === 'today-384' || key === 'today-400') { router.push('/inventory?from=today'); return }
       const attendanceRows = support.today?.data?.attendance || []
       const fieldIds = new Set((support.today?.data?.activeVisits || []).map((visit) => visit.employeeId))
       const attendanceGroups = {
@@ -1974,7 +1984,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (Object.prototype.hasOwnProperty.call(personSlots, key)) {
         const [group, slot] = personSlots[key]
         const employee = attendanceGroups[group][slot]?.employee
-        if (employee?.id) navigate(`/people/${encodeURIComponent(employee.id)}`)
+        if (employee?.id) router.push(`/people/${encodeURIComponent(employee.id)}?from=today`)
         return
       }
       const taskSlotByKey = { 'today-423': 0, 'today-434': 1, 'today-445': 2, 'today-456': 3, 'today-467': 4, 'today-427': 0, 'today-438': 1, 'today-449': 2, 'today-460': 3, 'today-471': 4 }
@@ -2080,6 +2090,12 @@ export function useScreenUI(screen, metadata, support = {}) {
         Toast('Historical price records load from the API. Edit a record from its details after opening it.'); return
       }
     }
+    if (e.className === 'cmdk' || e.className === 'gsearch') {
+      event?.preventDefault?.()
+      event?.stopPropagation?.()
+      Dialog({ kind: 'search', title: 'Search CRM' })
+      return
+    }
     if (e.className === 'brand-logo') {
       navigate('/')
       return
@@ -2088,9 +2104,39 @@ export function useScreenUI(screen, metadata, support = {}) {
       addOtherLeadEquipment(event)
       return
     }
+    if (screen === 'dashboard' && key === 'dashboard-197') {
+      if (!canUseAction(user, moduleForScreen(screen), 'export')) {
+        Toast('Your role does not allow exporting dashboard data.')
+        return
+      }
+      const rows = (dashboard?.leadSeries || []).map((item) => [item.label || item.key || '', item.created ?? 0, item.won ?? 0, item.proposals ?? 0, item.saving ?? 0])
+      const csv = [['Period', 'Leads Created', 'Won', 'Proposals Sent', 'Annual Saving'], ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+      if (typeof document !== 'undefined') {
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `dashboard-${dashboardRange || '6'}.csv`
+        a.click()
+        URL.revokeObjectURL(url)
+      }
+      Toast('Dashboard summary downloaded')
+      return
+    }
+    if (d.tdjump) {
+      event?.preventDefault?.()
+      if (typeof document !== 'undefined') {
+        document.querySelector(d.tdjump)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+      return
+    }
     const inSidebar = Boolean(event?.currentTarget?.closest?.('aside.side, nav.nav'))
-    const navRoute = d.v4 || d.v4tab || d.v101go || d.pfopen || d.go || ((module === 'field-activity' || inSidebar) ? d.tab : '')
+    const tdPeopleTarget = d.tdpeople === 'att' ? 'people:att' : d.tdpeople === 'cal' ? 'people:leave' : d.tdpeople ? 'people' : ''
+    const tdQaTarget = d.tdqa?.startsWith('tdopen:') ? d.tdqa.slice('tdopen:'.length) : ''
+    const dbOrTdTarget = d.dbopen || d.tdopen || tdQaTarget || tdPeopleTarget || (d.dblv || d.tdlv ? 'leave-appeals' : '') || (d.tdann ? 'announcements' : '') || (d.tdcal ? 'people:leave' : '') || (d.dbp || d.tdp ? `people:person=${d.dbp || d.tdp}` : '') || (d.tdlead ? 'leads' : '')
+    const navRoute = d.v4 || d.v4tab || d.v101go || d.pfopen || d.go || dbOrTdTarget || ((module === 'field-activity' || inSidebar) ? d.tab : '')
     if (navRoute) {
+      event?.preventDefault?.()
       if (!canAccessModule(user, moduleForRoute(navRoute), 'read')) {
         Toast('Your role does not allow access to that page.')
         return
@@ -2237,12 +2283,10 @@ export function useScreenUI(screen, metadata, support = {}) {
       View(null)
       Dialog(null)
       if (screen === 'settings-roles' && support.discard) support.discard()
-      else if (screen === 'tasks-edit') navigate(`/task/${encodeURIComponent(router.query.taskId || support.task?.detail?.id || '')}`)
-      else if (/-new$|-detail$/.test(screen))
-        navigate(
-          { tasks: '/task', people: '/people', announcements: '/announcements', leave: '/leave' }[module] ||
-            '/',
-        )
+      else {
+        const back = resolveBackTarget(screen, module, router.query, support.task?.detail?.id || support.lead?.detail?.id)
+        if (back?.route) router.push(back.route)
+      }
       return
     }
     if (id === 'v4save' && support.save) {
@@ -2258,6 +2302,9 @@ export function useScreenUI(screen, metadata, support = {}) {
       return
     }
     if (d.v && ['board', 'list', 'cal', 'tl'].includes(d.v)) {
+      if (router.query?.tab === 'trash') {
+        router.push('/task' + (router.query?.from === 'today' ? '?from=today' : ''))
+      }
       View(d.v === 'board' ? 'task-filters' : 'tasks-' + d.v)
       return
     }
@@ -2390,6 +2437,16 @@ export function useScreenUI(screen, metadata, support = {}) {
       const employee = people?.detail
       if (!employee?.id) { Toast('Wait for the employee profile to load.'); return }
       if (!canUseAction(user, 'people', 'write')) { Toast('Your role does not allow employee changes.'); return }
+      const createsCycle = (candidateId) => {
+        let cursor = (people.employees || []).find((row) => row.id === candidateId)
+        const visited = new Set([employee.id])
+        while (cursor?.reportingManagerId) {
+          if (visited.has(cursor.reportingManagerId)) return true
+          visited.add(cursor.reportingManagerId)
+          cursor = (people.employees || []).find((row) => row.id === cursor.reportingManagerId)
+        }
+        return false
+      }
       Dialog({
         kind: 'form',
         title: 'Edit member details',
@@ -2397,7 +2454,9 @@ export function useScreenUI(screen, metadata, support = {}) {
           fullName: employee.fullName || '',
           workEmail: employee.workEmail || '',
           phone: employee.phone || '',
-          designation: employee.designation || '',
+          departmentId: employee.departmentId || '',
+          designationId: employee.designationId || '',
+          employmentTypeId: employee.employmentTypeId || '',
           baseLocation: employee.baseLocation || '',
           roleId: employee.roleId || '',
           officeId: employee.officeId || '',
@@ -2405,16 +2464,30 @@ export function useScreenUI(screen, metadata, support = {}) {
         },
         fields: [
           { name: 'Full name', key: 'fullName', required: true },
-          { name: 'Work email', key: 'workEmail', type: 'email', required: true },
+          { name: 'Work email', key: 'workEmail', type: 'email', required: true, autoComplete: 'off' },
           { name: 'Phone', key: 'phone', type: 'tel' },
-          { name: 'Title', key: 'designation' },
+          { name: 'Department', key: 'departmentId', type: 'select', resets: ['designationId'], options: [{ value: '', label: (people.departments || []).filter((r) => r.active !== false).length ? 'No department' : 'No department (configure in Masters)' }, ...(people.departments || []).filter((row) => row.active !== false || row.id === employee.departmentId).map((row) => ({ value: row.id, label: row.name }))] },
+          { name: 'Designation', key: 'designationId', type: 'select', options: (values) => [{ value: '', label: (people.designations || []).filter((r) => r.active !== false).length ? 'No designation' : 'No designation (configure in Masters)' }, ...(people.designations || []).filter((row) => (row.active !== false || row.id === employee.designationId) && (!values.departmentId || !row.departmentId || row.departmentId === values.departmentId)).map((row) => ({ value: row.id, label: row.name }))] },
+          { name: 'Employment type', key: 'employmentTypeId', type: 'select', options: [{ value: '', label: (people.employmentTypes || []).filter((r) => r.active !== false).length ? 'Not specified' : 'Not specified (configure in Masters)' }, ...(people.employmentTypes || []).filter((row) => row.active !== false || row.id === employee.employmentTypeId).map((row) => ({ value: row.id, label: row.name }))] },
           { name: 'Base location', key: 'baseLocation' },
           { name: 'Role', key: 'roleId', type: 'select', required: true, options: (people.roles || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.name || row.code })) },
           { name: 'Office', key: 'officeId', type: 'select', required: true, options: (people.offices || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.name })) },
-          { name: 'Reports to', key: 'reportingManagerId', type: 'select', options: [{ value: '', label: 'No manager' }, ...(people.employees || []).filter((row) => row.active !== false && row.id !== employee.id).map((row) => ({ value: row.id, label: row.fullName }))] },
+          { name: 'Reports to', key: 'reportingManagerId', type: 'select', options: [{ value: '', label: 'No manager' }, ...(people.employees || []).filter((row) => {
+            if (row.active === false || row.id === employee.id || createsCycle(row.id)) return false
+            const role = (people.roles || []).find((r) => r.id === row.roleId || (r.code || r.name) === row.roleCode)
+            if (!role) return true
+            if (role.code === 'Admin' || role.name === 'Admin') return true
+            return !Array.isArray(role.permissions) || role.permissions.some((p) => p.scope === 'team' || p.scope === 'all')
+          }).map((row) => ({ value: row.id, label: row.fullName }))] },
         ],
         onSave: async (input) => {
-          await people.update(employee.id, { ...input, reportingManagerId: input.reportingManagerId || undefined })
+          await people.update(employee.id, {
+            ...input,
+            reportingManagerId: input.reportingManagerId || undefined,
+            departmentId: input.departmentId || undefined,
+            designationId: input.designationId || undefined,
+            employmentTypeId: input.employmentTypeId || undefined,
+          })
           Toast('Employee details updated.')
         },
       })
@@ -2429,7 +2502,8 @@ export function useScreenUI(screen, metadata, support = {}) {
       return
     }
     if (id === 'ttrash' || (/trash/.test(text.toLowerCase()) && module === 'tasks')) {
-      View('tasks-trash')
+      View(null)
+      router.push('/task?tab=trash' + (router.query?.from === 'today' ? '&from=today' : ''))
       return
     }
     if (id === 'genZip' || (/\.zip|word|pdf|excel/i.test(text) && !/csv/i.test(text))) {
@@ -2565,6 +2639,9 @@ export function useScreenUI(screen, metadata, support = {}) {
   }
   function visible(key) {
     if (state.deleted[key]) return false
+    if (screen === 'priority' && support.priority?.matchesRow) {
+      return support.priority.matchesRow(key)
+    }
     const e = entries[key]
     if (!e || !e.text) return true
     if (filters.search && !e.text.toLowerCase().includes(filters.search.toLowerCase())) return false
@@ -2693,14 +2770,17 @@ export function useScreenUI(screen, metadata, support = {}) {
         const employee = (support.task.employees || []).find((row) => (task.assigneeIds || []).includes(row.id))
         const age = taskAgeDays(task, taskToday)
         const due = taskLocalDate(task.dueDate)
-        const status = (support.task.statuses || []).find((row) => row.systemStateCode === task.status || row.code === task.status || row.name === task.status)?.name || task.status || '—'
+        const statusLabels = { todo: 'To-Do', week: 'This Week', prog: 'In Progress', progress: 'In Progress', done: 'Done' }
+        const rawStatus = (support.task.statuses || []).find((row) => row.systemStateCode === task.status || row.code === task.status || row.name === task.status)?.name || task.status || '—'
+        const status = statusLabels[String(rawStatus).toLowerCase()] || rawStatus
         const lead = (support.task.leads || []).find((row) => row.id === task.leadId)
+        const displayCode = task.code || lead?.code || (task.followUpOf ? 'Follow-up' : 'Task')
         const comments = (support.task.comments || []).filter((row) => row.entityId === task.id).length
         const reminders = (support.task.reminders || []).filter((row) => row.entityId === task.id && row.status !== 'cancelled').length
         const overdue = due && due < taskToday && taskBoardColumn(task, support.task.statuses) !== 'done'
         return <tr key={task.id} className="rw" data-t={task.id} onClick={() => navigate(`/task/${encodeURIComponent(task.id)}`)}>
           <td><input type="checkbox" className="rs" checked={!!values[`task-select-${task.id}`]} onClick={(event) => event.stopPropagation()} onChange={(event) => field(screen, `task-select-${task.id}`, event.target.checked)} /></td>
-          <td><b>{task.title || 'Untitled task'}</b><small>{[task.code || task.id, lead?.companyName].filter(Boolean).join(' · ')}</small></td>
+          <td><b>{task.title || 'Untitled task'}</b><small>{[displayCode, lead?.companyName].filter(Boolean).join(' · ')}</small></td>
           <td><span className={`pr ${priorityClass}`}>{priority}</span></td>
           <td>{employee ? <span className="avs" title={employee.fullName}><span className="avt">{employee.fullName.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span></span> : null}{employee?.fullName || 'Unassigned'}</td>
           <td><span className={`age${age > 30 ? ' old' : ''}`}>{age} d</span></td>
@@ -2778,6 +2858,13 @@ export function useScreenUI(screen, metadata, support = {}) {
           </tr>
         }) : [<tr key="dashboard-team-empty"><td colSpan="7" className="muted">No sales activity in this period.</td></tr>]),
       ]
+    }
+    if (screen === 'priority' && key === 'priority-333' && support.priority?.matchesRow) {
+      const q = String(support.priority?.values?.['priority-search'] || '').trim()
+      if (q) {
+        const anyFuel = Array.from({ length: 27 }, (_, i) => `priority-${335 + i * 17}`).some((k) => support.priority.matchesRow(k))
+        if (!anyFuel) return <tr><td colSpan={6} className="muted">No priority parameters match &ldquo;{q}&rdquo;.</td></tr>
+      }
     }
     if (screen === 'priority' && key === 'priority-1048' && support.priority) {
       const history = support.priority.history || []
@@ -2981,8 +3068,15 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (screen === 'task-filters' && support.task) {
       const column = title.startsWith('This Week') ? 'week' : title.startsWith('In Progress') ? 'progress' : title.startsWith('Done') ? 'done' : 'todo'
       const children = Children.toArray(fragment?.props?.children)
+      const headerKey = children[0]?.props?.['data-native-key']
+      if (headerKey && state.folded[headerKey]) {
+        return <>{children[0]}</>
+      }
       const columnTasks = taskRows.filter((task) => taskBoardColumn(task, support.task.statuses) === column)
-      return <>{children[0]}{support.task.loading && !support.task.tasks.length ? <div className="muted">Loading tasks…</div> : support.task.error && !support.task.tasks.length ? <div className="muted" role="alert">{support.task.error}</div> : columnTasks.length ? columnTasks.map((task) => taskCard(task)) : <div className="muted">No tasks match these filters.</div>}</>
+      if (support.task.loading && !support.task.tasks.length) {
+        return <>{children[0]}{column === 'todo' ? <div className="muted">Loading tasks…</div> : null}</>
+      }
+      return <>{children[0]}{support.task.error && !support.task.tasks.length ? <div className="muted" role="alert">{support.task.error}</div> : columnTasks.length ? columnTasks.map((task) => taskCard(task)) : <div className="muted">No tasks match these filters.</div>}</>
     }
     const added = state.records.tasks || []
     if (!title.startsWith('To-Do')) return fragment
@@ -3083,7 +3177,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       const max = Math.max(1, ...values)
       return values.map((value, index) => `${index * 17.6},${22 - value / max * 20}`).join(' ')
     }
-    return {
+  return {
       line: { created: lineFor('created'), won: lineFor('won') },
       spark: {
         leadsCreated: sparkFor('leadsCreated'),
@@ -3137,7 +3231,74 @@ export function useScreenUI(screen, metadata, support = {}) {
       </a>
     }) : <div className="muted" style={{ padding: '12px 0' }}>{dashboardLoading ? 'Loading leave schedule…' : 'No approved leave in the next two weeks.'}</div>
   }
+  const taskTrashOpen = module === 'tasks' && router.query?.tab === 'trash'
+  const taskTrashRows = useMemo(() => {
+    const rows = support.task?.deletedTasks || []
+    const q = String(taskFilterValue('208', filters.search) || '').trim().toLowerCase()
+    const memberId = taskMemberId
+    return rows.filter((row) => {
+      if (memberId && !(row.assigneeIds || []).includes(memberId) && row.ownerId !== memberId) return false
+      if (q) {
+        const lead = (support.task?.leads || []).find((l) => l.id === row.leadId)
+        const text = `${row.title || ''} ${row.code || ''} ${lead?.companyName || ''}`.toLowerCase()
+        if (!text.includes(q)) return false
+      }
+      return true
+    })
+  }, [support.task?.deletedTasks, support.task?.leads, taskFilterValue, filters.search, taskMemberId])
+  function renderTaskTrash() {
+    const rows = taskTrashRows
+    const employees = support.task?.employees || []
+    const leads = support.task?.leads || []
+    const formatDate = (value) => value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
+    return (
+      <div className="tbl" style={{ background: '#fff', border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr>
+              <th>Task</th>
+              <th>Assignee</th>
+              <th>Deleted</th>
+              <th style={{ textAlign: 'right' }}>Restore</th>
+            </tr>
+          </thead>
+          <tbody>
+            {support.task?.loading && !(support.task?.deletedTasks || []).length ? (
+              <tr><td colSpan={4} className="muted">Loading deleted tasks…</td></tr>
+            ) : !rows.length ? (
+              <tr><td colSpan={4} className="muted">No deleted tasks in Trash.</td></tr>
+            ) : rows.map((row) => {
+              const emp = employees.find((e) => (row.assigneeIds || []).includes(e.id) || e.id === row.ownerId)
+              const lead = leads.find((l) => l.id === row.leadId)
+              const code = row.code || lead?.code || (row.followUpOf ? 'Follow-up' : 'Task')
+              return (
+                <tr key={row.id}>
+                  <td><b>{row.title || 'Untitled task'}</b><small style={{ display: 'block', color: 'var(--muted)' }}>{[code, lead?.companyName].filter(Boolean).join(' · ')}</small></td>
+                  <td>{emp?.fullName || 'Unassigned'}</td>
+                  <td>{formatDate(row.deletedAt || row.updatedAt)}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      onClick={() => support.task.restoreTask(row.id, row.version).then(() => Toast('Task restored')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not restore task.'))}
+                    >
+                      Restore
+                    </button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        <div className="note" style={{ padding: '10px 14px', borderTop: '1px solid var(--border)', color: 'var(--muted)', fontSize: 12 }}>
+          Deleted tasks stay in Trash for 30 days before permanent removal.
+        </div>
+      </div>
+    )
+  }
   return {
+    taskTrashOpen,
+    renderTaskTrash,
     dashboard,
     dashboardLoading,
     dashboardError,
@@ -3443,6 +3604,16 @@ export function useScreenUI(screen, metadata, support = {}) {
         }
         if (Object.prototype.hasOwnProperty.call(slotCounts, key) && !slotCounts[key]?.length) name = `${name} native-access-hidden`
       }
+      if (['task-filters-169', 'tasks-list-169', 'tasks-cal-169', 'tasks-tl-169'].includes(key) && router.query?.from !== 'today') {
+        name = `${name} native-access-hidden`
+      }
+      if (module === 'tasks' && ['task-filters-192', 'tasks-list-192', 'tasks-cal-192', 'tasks-tl-192'].includes(key)) {
+        const clean = name.split(/\s+/).filter((p) => p !== 'on').join(' ')
+        name = taskTrashOpen ? `${clean} on`.trim() : clean
+      }
+      if (module === 'tasks' && key === 'task-filters-176' && taskTrashOpen) {
+        name = name.split(/\s+/).filter((p) => p !== 'on').join(' ')
+      }
       const route = data.v4 || data.v4tab || data.v101go || data.pfopen || data.go
       const hidden = entry?.tag === 'a' && route && !canAccessModule(user, moduleForRoute(route), 'read')
       return (
@@ -3454,6 +3625,27 @@ export function useScreenUI(screen, metadata, support = {}) {
     },
     text: (key, text) => {
       if (screen === 'today' && Object.prototype.hasOwnProperty.call(todayValues, key)) return todayValues[key]
+      const svgBackKeys = new Set(['tasks-new-174', 'people-new-174', 'people-detail-174', 'leave-new-174', 'task-filters-170', 'tasks-list-170', 'tasks-cal-170', 'tasks-tl-170'])
+      const textOnlyBackKeys = new Set(['announcements-new-171', 'tasks-detail-171', 'reminders-comments-171'])
+      if (svgBackKeys.has(key) || textOnlyBackKeys.has(key)) {
+        const target = resolveBackTarget(screen, module, router.query, support.task?.detail?.id || support.lead?.detail?.id)
+        return formatBackLabel(target.label, svgBackKeys.has(key))
+      }
+      if (module === 'people' && support.people) {
+        const { employees = [], offices = [], loading } = support.people
+        const formattedToday = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date())
+        if (/^people(?:-(?:cards|att|leave|org))?-175$/.test(key)) {
+          if (loading && !employees.length) return 'Loading team…'
+          const stateCount = new Set([
+            ...employees.map((e) => e.stateId || e.state || e.stateName).filter(Boolean),
+            ...offices.map((o) => o.stateId || o.state || o.stateName).filter(Boolean),
+          ]).size
+          return `${employees.length} ${employees.length === 1 ? 'person' : 'people'} · ${offices.length} ${offices.length === 1 ? 'office' : 'offices'}${stateCount ? ` in ${stateCount} ${stateCount === 1 ? 'state' : 'states'}` : ''} · ${formattedToday}`
+        }
+        if (key === 'people-att-252') {
+          return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date())
+        }
+      }
       if (screen === 'people' && support.people) {
         const { employees = [], attendance = [], leaveRequests = [], loading } = support.people
         const statusRows = attendance.map((row) => String(row.status || '').toLowerCase())
@@ -3507,12 +3699,23 @@ export function useScreenUI(screen, metadata, support = {}) {
         const decided = (support.itemApprovals?.requests || []).filter((row) => requestStatus(row) !== 'pending').length
         return support.itemApprovals?.loading && !support.itemApprovals.requests.length ? 'Decided · loading…' : `Decided · ${decided}`
       }
-      if (screen === 'task-filters' && support.task) {
-        const countKeys = { '289': 'todo', '867': 'week', '1449': 'progress', '1535': 'done' }
-        const column = countKeys[key.slice(key.lastIndexOf('-') + 1)]
-        if (column) return String(taskRows.filter((task) => taskBoardColumn(task, support.task.statuses) === column).length)
-        if (key === 'task-filters-281') return String(taskRows.length)
-        if (key === 'task-filters-282') return ` of ${support.task.tasks.length} tasks`
+      if (['task-filters-195', 'tasks-list-195', 'tasks-cal-195', 'tasks-tl-195'].includes(key) && support.task) {
+        return `Trash · ${(support.task.deletedTasks || []).length}`
+      }
+      if ((screen === 'task-filters' || screen === 'tasks-list') && support.task) {
+        if (screen === 'task-filters') {
+          const countKeys = { '289': 'todo', '867': 'week', '1449': 'progress', '1535': 'done' }
+          const column = countKeys[key.slice(key.lastIndexOf('-') + 1)]
+          if (column) return String(taskRows.filter((task) => taskBoardColumn(task, support.task.statuses) === column).length)
+        }
+        if (key === 'task-filters-281' || key === 'tasks-list-281') {
+          if (taskTrashOpen) return String(taskTrashRows.length)
+          return support.task.loading && !support.task.tasks.length ? 'Loading tasks…' : String(taskRows.length)
+        }
+        if (key === 'task-filters-282' || key === 'tasks-list-282') {
+          if (taskTrashOpen) return ` of ${(support.task.deletedTasks || []).length} deleted tasks`
+          return support.task.loading && !support.task.tasks.length ? '' : ` of ${support.task.tasks.length} tasks`
+        }
       }
       if (module === 'tasks' && key.endsWith('-257')) {
         const employee = support.task?.employees?.find((row) => row.id === taskMemberId)
@@ -3639,9 +3842,15 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (['leads', 'leads-retail', 'leads-teaas'].includes(screen)) {
         const leadCardKey = key.match(/^leads(?:-retail|-teaas)?-(190|195|201|205|209|213|219|223|227|231|235|239)$/)?.[1]
         if (leadCardKey) return leadListKpiText(`leads-${leadCardKey}`, text)
-        const leadToolbarKey = key.match(/^leads(?:-retail|-teaas)?-(512|525)$/)?.[1]
+        const retailKpiMap = { '2777': 'leads-190', '2781': 'leads-195', '2784': 'leads-201', '2788': 'leads-205', '2791': 'leads-209', '2795': 'leads-213', '2798': 'leads-219', '2802': 'leads-223', '2805': 'leads-227', '2809': 'leads-231', '2812': 'leads-235', '2816': 'leads-239' }
+        const teaasKpiMap = { '3704': 'leads-190', '3708': 'leads-195', '3711': 'leads-201', '3715': 'leads-205', '3718': 'leads-209', '3722': 'leads-213', '3725': 'leads-219', '3729': 'leads-223', '3732': 'leads-227', '3736': 'leads-231', '3739': 'leads-235', '3743': 'leads-239' }
+        const retailKey = key.startsWith('leads-retail-') ? retailKpiMap[key.slice('leads-retail-'.length)] : ''
+        if (retailKey) return leadListKpiText(retailKey, text)
+        const teaasKey = key.startsWith('leads-teaas-') ? teaasKpiMap[key.slice('leads-teaas-'.length)] : ''
+        if (teaasKey) return leadListKpiText(teaasKey, text)
+        const leadToolbarKey = key.match(/^leads(?:-retail|-teaas)?-(512|525|2877|3799)$/)?.[1]
         if (leadToolbarKey === '512') return leadDueCountText()
-        if (leadToolbarKey === '525') return leadListCountText()
+        if (leadToolbarKey === '525' || leadToolbarKey === '2877' || leadToolbarKey === '3799') return leadListCountText()
       }
       if (screen === 'priority' && support.priority) {
         if (key === 'priority-849') return support.priority.saving ? 'Saving parameters…' : support.priority.message || (support.priority.loading ? 'Loading saved parameters…' : support.priority.basis ? `Price basis: ${support.priority.basis.priceMonth || support.priority.basis.effectiveFrom} · version ${support.priority.basis.version}` : 'No saved price basis')
@@ -3814,5 +4023,6 @@ export function useScreenUI(screen, metadata, support = {}) {
       })
     },
     openItemRequestForm: (origin = 'items') => openItemForm(origin),
+    openSearch: () => Dialog({ kind: 'search', title: 'Search CRM' }),
   }
 }

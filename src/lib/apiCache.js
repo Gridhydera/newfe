@@ -79,6 +79,9 @@ export function getCachePolicy(path) {
   ) {
     return { ttlMs: 30_000, swr: true }
   }
+  if (clean === '/attendance' || clean.startsWith('/attendance/')) {
+    return { ttlMs: 20_000, swr: true }
+  }
   if (clean === '/holidays' || clean === '/reporting-timings') {
     return { ttlMs: 3 * 60_000, swr: true }
   }
@@ -127,10 +130,10 @@ export function invalidationPrefixesForMutation(path) {
     return []
   }
   if (clean.startsWith('/tasks') || clean.startsWith('/comments') || clean.startsWith('/reminders')) {
-    return ['/tasks', '/today', '/dashboard', '/comments', '/reminders']
+    return ['/tasks', '/leads', '/follow-ups', '/today', '/dashboard', '/comments', '/reminders']
   }
   if (clean.startsWith('/leads') || clean.startsWith('/follow-ups') || clean.startsWith('/visits')) {
-    return ['/leads', '/follow-ups', '/visits', '/today', '/dashboard']
+    return ['/leads', '/follow-ups', '/tasks', '/visits', '/today', '/dashboard']
   }
   if (clean.startsWith('/masters') || clean.startsWith('/items') || clean.startsWith('/item-requests')) {
     return ['/masters', '/leads/form-options', '/items', '/item-requests', '/today']
@@ -144,14 +147,17 @@ export function invalidationPrefixesForMutation(path) {
   ) {
     return ['/users', '/roles', '/offices', '/employees', '/permissions', '/settings', '/today', '/dashboard']
   }
-  if (clean.startsWith('/leave') || clean.startsWith('/announcements') || clean.startsWith('/inventory')) {
-    return ['/today', '/dashboard', '/leave', '/announcements', '/inventory']
+  if (clean.startsWith('/leave') || clean.startsWith('/announcements') || clean.startsWith('/inventory') || clean.startsWith('/attendance')) {
+    return ['/today', '/dashboard', '/leave', '/announcements', '/inventory', '/attendance']
   }
   if (clean.startsWith('/vendors') || clean.startsWith('/quotes')) {
     return ['/vendors', '/quotes', '/today', '/dashboard']
   }
   if (clean.startsWith('/proposals')) {
     return ['/proposals', '/leads', '/dashboard']
+  }
+  if (clean.startsWith('/price-bases') || clean.startsWith('/priority-rules') || clean.startsWith('/follow-up-rules')) {
+    return ['/price-bases', '/priority-rules', '/follow-up-rules', '/leads', '/leads/form-options', '/today', '/dashboard']
   }
   if (clean.startsWith('/reporting-timings') || clean.startsWith('/holidays')) {
     return ['/reporting-timings', '/holidays', '/today', '/dashboard']

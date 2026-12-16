@@ -17,6 +17,7 @@ export default function AuthGate({ children }) {
   const [state, setState] = useState('checking')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [authConfig, setAuthConfig] = useState(null)
   const initialCheck = useRef(false)
   const isLogin = router.pathname === '/login'
 
@@ -44,17 +45,25 @@ export default function AuthGate({ children }) {
   }, [expire])
 
   useEffect(() => {
+    if (!router.isReady || !isLogin) return undefined
+    let active = true
+    authApi.config().then((cfg) => { if (active) setAuthConfig(cfg) }).catch(() => {})
+    return () => { active = false }
+  }, [isLogin, router.isReady])
+
+  useEffect(() => {
     if (!router.isReady || initialCheck.current) return
     initialCheck.current = true
-    if (isLogin && !getCsrfToken()) {
+    if (isLogin && !getCsrfToken() && !router.query.error) {
       setAuthIdentity(null)
       setUser(null)
       setState('signed-out')
       return undefined
     }
     let active = true
+    const needsCsrf = !getCsrfToken()
     authApi
-      .me()
+      .me({ bootstrapCsrf: needsCsrf })
       .then((current) => {
         if (!active) return
         if (!getCsrfToken()) {
@@ -119,8 +128,9 @@ export default function AuthGate({ children }) {
     await router.replace('/login')
   }
 
+  const zohoQuery = isLogin ? { error: router.query.error, email: router.query.email, domain: router.query.domain, next: safeNext(router.query.next) } : null
   if (isLogin && state === 'checking')
-    return <LoginPage error={error} submitting={submitting} checking onSubmit={login} />
+    return <LoginPage error={error} submitting={submitting} checking authConfig={authConfig} zohoQuery={zohoQuery} onSubmit={login} />
   if (state === 'checking')
     return (
       <div className="grid-auth-loading" aria-live="polite">
@@ -134,7 +144,7 @@ export default function AuthGate({ children }) {
           Opening Grid…
         </div>
       )
-    return <LoginPage error={error} submitting={submitting} onSubmit={login} />
+    return <LoginPage error={error} submitting={submitting} authConfig={authConfig} zohoQuery={zohoQuery} onSubmit={login} />
   }
   if (state !== 'signed-in')
     return (

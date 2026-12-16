@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { userRoleApi } from '../lib/userRoleApi'
+import { authApi } from '../lib/api'
 import { useUserRoleManagement } from '../hooks/useUserRoleManagement'
 import { useNative } from './NativeContext'
 const names = {
@@ -129,7 +130,14 @@ export function useNativeRoles() {
     [newName, NewName] = useState(''),
     [baseId, BaseId] = useState(''),
     [newError, NewError] = useState(''),
-    [creating, Creating] = useState(false)
+    [creating, Creating] = useState(false),
+    [userQuery, UserQuery] = useState(''),
+    [authConfig, AuthConfig] = useState({ authMode: 'hybrid', allowedDomains: ['clearenergy.ai'] })
+  useEffect(() => {
+    let active = true
+    authApi.config().then((cfg) => { if (active && cfg) AuthConfig(cfg) }).catch(() => {})
+    return () => { active = false }
+  }, [])
   const roles = useMemo(
     () =>
       [...data.roles].sort((a, b) => {
@@ -267,9 +275,39 @@ export function useNativeRoles() {
       onChange={updateRole}
     />
   )
+  const filteredUsers = useMemo(() => {
+    const q = userQuery.trim().toLowerCase()
+    if (!q) return data.users
+    return data.users.filter((row) => {
+      const roleName = roles.find((r) => r.id === row.roleId)?.name || row.roleCode || ''
+      const officeName = data.offices.find((o) => o.id === row.officeId)?.name || ''
+      const managerName = data.users.find((m) => m.employeeId && m.employeeId === row.reportingManagerId)?.fullName || ''
+      return [row.fullName, row.email, row.employeeCode, roleName, officeName, managerName]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
+    })
+  }, [data.users, data.offices, roles, userQuery])
   const usersTable = (
     <>
-    <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, maxWidth: 340 }}>
+        <input
+          type="search"
+          className="inp"
+          aria-label="Search users"
+          placeholder="Search users by name, email, role or office…"
+          value={userQuery}
+          onChange={(e) => UserQuery(e.target.value)}
+          style={{ width: '100%' }}
+        />
+        {userQuery && (
+          <button type="button" className="btn sm" onClick={() => UserQuery('')}>
+            Clear
+          </button>
+        )}
+      </div>
       <button
         type="button"
         className="btn pri"
@@ -280,31 +318,43 @@ export function useNativeRoles() {
             fields: [
               { name: 'Employee code', key: 'employeeCode', maxLength: 64 },
               { name: 'Full name', key: 'fullName', required: true, maxLength: 160 },
-              { name: 'Work email', key: 'workEmail', type: 'email', required: true, maxLength: 254 },
+              { name: authConfig?.authMode === 'zoho_only' ? 'Zoho email · used to sign in' : 'Work email', key: 'workEmail', type: 'email', required: true, maxLength: 254, autoComplete: 'off' },
               { name: 'Role', key: 'roleId', type: 'select', required: true, options: roles.map((role) => ({ value: role.id, label: role.name })) },
               { name: 'Office', key: 'officeId', type: 'select', required: true, options: data.offices.map((office) => ({ value: office.id, label: office.name })) },
-              { name: 'Reports to', key: 'reportingManagerId', type: 'select', options: [{ value: '', label: 'No manager' }, ...data.users.filter((person) => person.employeeId).map((person) => ({ value: person.employeeId, label: person.fullName }))] },
-              { name: 'Department', key: 'departmentId', type: 'select', options: [{ value: '', label: 'No department' }, ...data.employeeLookups.departments.map((item) => ({ value: item.id, label: item.name }))] },
-              { name: 'Designation', key: 'designationId', type: 'select', options: [{ value: '', label: 'No designation' }, ...data.employeeLookups.designations.map((item) => ({ value: item.id, label: item.name }))] },
-              { name: 'Employment type', key: 'employmentTypeId', type: 'select', options: [{ value: '', label: 'Not specified' }, ...data.employeeLookups.employmentTypes.map((item) => ({ value: item.id, label: item.name }))] },
+              { name: 'Reports to', key: 'reportingManagerId', type: 'select', options: [{ value: '', label: 'No manager' }, ...data.users.filter((person) => {
+                if (!person.employeeId || person.employeeActive === false) return false
+                const role = roles.find((r) => r.id === person.roleId || (r.code || r.name) === person.roleCode)
+                if (!role) return true
+                if (role.code === 'Admin' || role.name === 'Admin') return true
+                const perms = data.permissions[role.id] || role.permissions
+                return !Array.isArray(perms) || perms.some((p) => p.scope === 'team' || p.scope === 'all')
+              }).map((person) => ({ value: person.employeeId, label: person.fullName }))] },
+              { name: 'Department', key: 'departmentId', type: 'select', resets: ['designationId'], options: [{ value: '', label: data.employeeLookups.departments.filter((item) => item.active !== false).length ? 'No department' : 'No department (configure in Masters)' }, ...data.employeeLookups.departments.filter((item) => item.active !== false).map((item) => ({ value: item.id, label: item.name }))] },
+              { name: 'Designation', key: 'designationId', type: 'select', options: (values) => [{ value: '', label: data.employeeLookups.designations.filter((item) => item.active !== false).length ? 'No designation' : 'No designation (configure in Masters)' }, ...data.employeeLookups.designations.filter((item) => item.active !== false && (!values.departmentId || !item.departmentId || item.departmentId === values.departmentId)).map((item) => ({ value: item.id, label: item.name }))] },
+              { name: 'Employment type', key: 'employmentTypeId', type: 'select', options: [{ value: '', label: data.employeeLookups.employmentTypes.filter((item) => item.active !== false).length ? 'Not specified' : 'Not specified (configure in Masters)' }, ...data.employeeLookups.employmentTypes.filter((item) => item.active !== false).map((item) => ({ value: item.id, label: item.name }))] },
               { name: 'Mobile', key: 'phone', type: 'tel' },
               { name: 'Joining date', key: 'joiningDate', type: 'date' },
               { name: 'Base location', key: 'baseLocation' },
               { name: 'Can sign in now', key: 'canSignIn', type: 'checkbox' },
-              { name: 'Initial password', key: 'password', type: 'password', minLength: 8, maxLength: 128, required: (values) => !!values.canSignIn },
+              ...(authConfig?.authMode === 'zoho_only' ? [] : [{ name: 'Initial password', key: 'password', type: 'password', minLength: 8, maxLength: 128, autoComplete: 'new-password', required: (values) => !!values.canSignIn }]),
             ],
             onSave: (values) => {
+              const email = values.workEmail.trim().toLowerCase()
+              const allowed = authConfig?.allowedDomains || []
+              if (values.canSignIn && allowed.length && !allowed.includes(email.split('@')[1])) {
+                throw new Error(`Use their @${allowed[0]} email — allowed domains: ${allowed.join(', ')}`)
+              }
               const employee = {
                 employeeCode: values.employeeCode?.trim() || undefined,
                 fullName: values.fullName.trim(),
-                workEmail: values.workEmail.trim(),
+                workEmail: email,
                 roleId: values.roleId,
                 officeId: values.officeId,
                 canSignIn: !!values.canSignIn,
               }
               for (const key of ['reportingManagerId', 'departmentId', 'designationId', 'employmentTypeId', 'phone', 'joiningDate', 'baseLocation'])
                 if (values[key]?.trim()) employee[key] = values[key].trim()
-              if (values.canSignIn) employee.password = values.password
+              if (values.canSignIn && values.password) employee.password = values.password
               return data.createEmployee(employee)
             },
           })
@@ -326,7 +376,13 @@ export function useNativeRoles() {
           <th>Office</th>
           <th>Can sign in</th>
         </tr>
-        {data.users.map((row) => {
+        {!filteredUsers.length ? (
+          <tr>
+            <td colSpan={5} className="muted">
+              {userQuery.trim() ? `No users match “${userQuery.trim()}”.` : 'No users found.'}
+            </td>
+          </tr>
+        ) : filteredUsers.map((row) => {
           const roleId =
               row.roleId || roles.find((role) => (role.code || role.name) === row.roleCode)?.id || '',
             self = row.userId === user.id,

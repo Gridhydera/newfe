@@ -157,6 +157,27 @@ export default function ProposalScreen({ ui }) {
             </div>
             {ui.text("proposal-56", "\n      ")}
             <div className={ui.className("proposal-57", "t-right")} data-native-key="proposal-57">
+              <div
+                className="cmdk"
+                role="button"
+                tabIndex={0}
+                title="Search · ⌘K"
+                data-native-key="proposal-cmdk"
+                onClick={() => ui.openSearch?.()}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    ui.openSearch?.()
+                  }
+                }}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+                Search CRM…
+                <kbd>⌘K</kbd>
+              </div>
               {ui.text("proposal-58", "\n        ")}
               <div
                 className={ui.className("proposal-59", "seg")}

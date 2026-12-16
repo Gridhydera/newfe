@@ -1113,6 +1113,7 @@ function TaskFiltersContent({ ui }) {
                 {ui.text("task-filters-282", " of 55 tasks")}
               </span>
             </div>
+            {ui.taskTrashOpen ? ui.renderTaskTrash() : (
             <div className={ui.className("task-filters-283", "board")} data-native-key="task-filters-283">
               <div className={ui.className("task-filters-284", "colm")} data-native-key="task-filters-284">
                 {ui.boardColumn(
@@ -8308,6 +8309,7 @@ function TaskFiltersContent({ ui }) {
                 )}
               </div>
             </div>
+            )}
           </div>
         </div>
   );

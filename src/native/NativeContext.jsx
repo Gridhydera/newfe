@@ -55,10 +55,12 @@ export function NativeProvider({ user, logout, children }) {
     workspace = useWorkspaceState(user)
   setCacheScope(user)
   const [navCounts, NavCounts] = useState({ leads: null, tasks: null, loading: true })
+  const [leadsEpoch, LeadsEpoch] = useState(0)
   const refreshNavCounts = useMemo(() => (targets = ['leads', 'tasks']) => {
     const wantLeads = targets.includes('leads')
     const wantTasks = targets.includes('tasks')
     if (!wantLeads && !wantTasks) return Promise.resolve()
+    if (wantLeads) LeadsEpoch((n) => n + 1)
     return Promise.allSettled([
       wantLeads ? apiRequest('/leads/summary') : Promise.resolve(null),
       wantTasks ? apiRequest('/tasks/summary') : Promise.resolve(null),
@@ -95,6 +97,17 @@ export function NativeProvider({ user, logout, children }) {
     [dialog, Dialog] = useState(null),
     [view, View] = useState(null),
     [account, Account] = useState(false)
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined
+    const onKeyDown = (event) => {
+      if ((event.metaKey || event.ctrlKey) && String(event.key).toLowerCase() === 'k') {
+        event.preventDefault()
+        Dialog({ kind: 'search', title: 'Search CRM' })
+      }
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => document.removeEventListener('keydown', onKeyDown, true)
+  }, [])
   const navigate = useCallback((target) => {
     const destination = routeFor(target)
     const currentPath = router.asPath?.split('?')[0] || '/'
@@ -106,6 +119,7 @@ export function NativeProvider({ user, logout, children }) {
   const contextValue = useMemo(() => ({
     ...workspace,
     navCounts,
+    leadsEpoch,
     refreshNavCounts,
     user,
     logout,
@@ -119,7 +133,7 @@ export function NativeProvider({ user, logout, children }) {
     Account,
     toast,
     Toast,
-  }), [workspace, navCounts, refreshNavCounts, user, logout, router, navigate, view, dialog, account, toast])
+  }), [workspace, navCounts, leadsEpoch, refreshNavCounts, user, logout, router, navigate, view, dialog, account, toast])
   const shellValue = useMemo(() => ({
     user,
     navCounts,
@@ -127,7 +141,8 @@ export function NativeProvider({ user, logout, children }) {
     router,
     navigate,
     Account,
-  }), [user, navCounts, logout, router, navigate, Account])
+    Dialog,
+  }), [user, navCounts, logout, router, navigate, Account, Dialog])
   return (
     <NativeContext.Provider value={contextValue}>
       <NativeShellContext.Provider value={shellValue}>
