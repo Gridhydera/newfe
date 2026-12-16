@@ -5,6 +5,7 @@ import { screenFor } from './screenRouting'
 import routes from './routes.json'
 import { useNative } from './NativeContext'
 import SharedShell, { SHARED_SHELL_SCREENS } from './SharedShell'
+import PersistentSidebar from './PersistentSidebar'
 import { useScreenUI } from './hooks/useScreenUI'
 import { useNativeRoles } from './RoleManagement'
 import { useLeadManagement } from './hooks/useLeadManagement'
@@ -105,6 +106,8 @@ function RolesPage({ shell = false }) {
   const support = useNativeRoles()
   return <Page name="settings-roles" support={support} shell={shell} />
 }
+const LEAD_LIST_SCREENS = new Set(['leads', 'leads-retail', 'leads-teaas'])
+const TASK_VIEW_SCREENS = new Set(['task-filters', 'tasks-list', 'tasks-cal', 'tasks-tl'])
 function LeadPage({ name }) {
   const { router, dispatch } = useNative()
   const { leadSupport } = useContext(ModuleSupportContext)
@@ -112,14 +115,16 @@ function LeadPage({ name }) {
     if (name === 'lead-form') dispatch({ type: 'reset', screen: 'lead-form' })
   }, [name, router.query.leadId, dispatch])
   const { hasSharedShell } = useContext(ModuleSupportContext)
-  return <Page key={name + String(router.query.leadId || '')} name={name} support={{ lead: leadSupport }} shell={['leads', 'leads-retail', 'leads-teaas'].includes(name) && hasSharedShell} />
+  const pageKey = LEAD_LIST_SCREENS.has(name) ? 'leads-segment-shell' : name + String(router.query.leadId || '')
+  return <Page key={pageKey} name={name} support={{ lead: leadSupport }} shell={LEAD_LIST_SCREENS.has(name) && hasSharedShell} />
 }
 function ProposalPage() {
   const support = useProposalManagement('proposal')
   return <Page name="proposal" support={{ proposalCalculation: support.calculation, proposalFuel: support.selectedFuel, proposalModel: support.model, error: support.error }} />
 }
 function PriorityPage({ shell = false }) {
-  const priority = usePriorityManagement()
+  const { refreshNavCounts } = useNative()
+  const priority = usePriorityManagement(refreshNavCounts)
   return <Page name="priority" support={{ priority, error: priority.error }} shell={shell} />
 }
 const LEAD_SCREENS = new Set(['leads', 'leads-retail', 'leads-teaas', 'lead-form', 'lead-detail', 'lead-followups'])
@@ -132,13 +137,13 @@ export function AppShell({ children }) {
   const actorKey = `${ctx.user?.id || ''}:${ctx.user?.organizationId || ''}`
   const taskSupport = useTaskManagement(name, ctx.router.query.taskId, ctx.user?.id, ctx.refreshNavCounts, actorKey)
   const leadScreen = LEAD_SCREENS.has(name) ? name : ''
-  const leadSupport = useLeadManagement(leadScreen, leadScreen ? ctx.router.query.leadId : null, ctx.refreshNavCounts, actorKey)
+  const leadSupport = useLeadManagement(leadScreen, leadScreen ? ctx.router.query.leadId : null, ctx.refreshNavCounts, actorKey, ctx.leadsEpoch)
   const peopleSupport = usePeopleManagement(name, name === 'people-detail' ? ctx.router.query.personId : null, actorKey, ctx.refreshNavCounts)
   const permitted = canAccessModule(ctx.user, moduleForScreen(name), 'read')
   const useSharedShell = permitted && SHARED_SHELL_SCREENS.has(name)
   useEffect(() => {
     if (!ctx.user?.id || typeof window === 'undefined') return undefined
-    const warm = ['today', 'dashboard', 'task-filters', 'tasks-list', 'tasks-cal', 'tasks-tl', 'leads']
+    const warm = ['today', 'dashboard', 'task-filters', 'tasks-list', 'tasks-cal', 'tasks-tl', 'leads', 'leads-retail', 'leads-teaas']
     const run = () => {
       for (const s of warm) {
         if (s !== name && !cache.has(s) && screens[s]?.metadata) {
@@ -158,7 +163,12 @@ export function AppShell({ children }) {
   )
   return (
     <ModuleSupportContext.Provider value={supportContextValue}>
-      {useSharedShell ? <SharedShell name={name}>{children}</SharedShell> : children}
+      <div className="native-app-frame">
+        <PersistentSidebar name={name} />
+        <div className="native-app-content">
+          {useSharedShell ? <SharedShell name={name}>{children}</SharedShell> : children}
+        </div>
+      </div>
     </ModuleSupportContext.Provider>
   )
 }
@@ -190,7 +200,7 @@ export default function NativeScreen({ target }) {
   ) : LEAD_SCREENS.has(name) ? (
     <LeadPage name={name} />
   ) : (
-    <Page key={name} name={name} support={{ task: taskSupport, people: peopleSupport }} shell={useSharedShell} />
+    <Page key={TASK_VIEW_SCREENS.has(name) ? 'tasks-view-shell' : name} name={name} support={{ task: taskSupport, people: peopleSupport }} shell={useSharedShell} />
   )
   return (
     <>

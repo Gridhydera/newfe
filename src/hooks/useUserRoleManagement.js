@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { userRoleApi } from '../lib/userRoleApi'
 
 export function useUserRoleManagement() {
@@ -11,12 +11,13 @@ export function useUserRoleManagement() {
   const [history, setHistory] = useState([])
   const [selectedRoleId, setSelectedRoleId] = useState('')
   const [loading, setLoading] = useState(true)
+  const hasLoadedRef = useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
   const load = useCallback(async () => {
-    setLoading(true)
+    if (!hasLoadedRef.current) setLoading(true)
     setError('')
     try {
       const [nextUsers, nextRoles, nextCatalog, nextOffices, departments, designations, employmentTypes, nextHistory] = await Promise.all([
@@ -32,9 +33,10 @@ export function useUserRoleManagement() {
       const matrices = await Promise.all(
         nextRoles.map(async (role) => ({
           roleId: role.id,
-          rows: await userRoleApi.rolePermissions(role.id),
+          rows: Array.isArray(role.permissions) ? role.permissions : await userRoleApi.rolePermissions(role.id),
         })),
       )
+      hasLoadedRef.current = true
       setUsers(nextUsers)
       setRoles(nextRoles)
       setOffices(nextOffices)

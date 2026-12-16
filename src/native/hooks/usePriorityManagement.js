@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest } from '../../lib/api'
 
 const unwrap = (r) => r?.data ?? r
@@ -9,8 +9,10 @@ const adderInput = (i) => `priority-${349 + i * 17}`
 const cylinderPairs = [[881,883],[891,893],[901,903],[911,913],[921,923],[931,933]]
 const baseFields = ['priority-283','priority-290','priority-295','priority-304','priority-309','priority-314','priority-940','priority-944']
 
-export function usePriorityManagement() {
+export function usePriorityManagement(onMutate) {
   const [basis, setBasis] = useState(null)
+  const basisRef = useRef(null)
+  basisRef.current = basis
   const [history, setHistory] = useState([])
   const [fuels, setFuels] = useState([])
   const [cylinders, setCylinders] = useState([])
@@ -25,7 +27,8 @@ export function usePriorityManagement() {
   const [editingHistory, setEditingHistory] = useState(false)
 
   const hydrate = useCallback(async () => {
-    setLoading(true); setError('')
+    if (!basisRef.current) setLoading(true)
+    setError('')
     try {
       const [basisResponse, fuelResponse, cylinderResponse, ruleResponse, followResponse, stageResponse] = await Promise.all([
         apiRequest('/price-bases?page=1&pageSize=200&sortBy=effectiveFrom&sortOrder=desc'),
@@ -96,7 +99,7 @@ export function usePriorityManagement() {
         const failed = results.filter((row)=>row.ok===false).length
         recalculation = failed ? ` Re-scoring completed with ${failed} lead${failed===1?'':'s'} skipped; review their missing calculation inputs.` : ` Re-scored ${results.length} leads.`
       } catch { recalculation = ' Price saved, but lead re-scoring could not finish; retry from the price basis.' }
-      setBasis(saved); setMessage(`Saved. Price basis and history updated.${recalculation}`); await hydrate()
+      setBasis(saved); setMessage(`Saved. Price basis and history updated.${recalculation}`); onMutate?.(['leads']); await hydrate()
     } catch (cause) { setError(cause?.payload?.error?.message || cause?.message || 'Could not save Priority parameters.') }
     finally { setSaving(false) }
   }, [basis,cylinders,fuels,hydrate,values])
@@ -112,6 +115,18 @@ export function usePriorityManagement() {
       setBasis(record);setEditingHistory(true);setValues((old)=>({...old,...next}));setError('');setMessage(`Editing ${record.priceMonth||record.effectiveFrom}; save will amend this versioned record.`)
     } catch (cause) { setError(cause?.payload?.error?.message||cause?.message||'Could not load that price record.') }
   },[cylinders,fuels])
+  const matchesRow = useCallback((key) => {
+    const q = String(values['priority-search'] || '').trim().toLowerCase()
+    if (!q) return true
+    const num = Number(String(key || '').replace('priority-', ''))
+    if (num >= 335 && num <= 335 + (fuelNames.length - 1) * 17 && (num - 335) % 17 === 0) {
+      const idx = (num - 335) / 17
+      return String(fuelNames[idx] || '').toLowerCase().includes(q)
+    }
+    const cylMap = { 876: '17 kg', 886: '19 kg', 896: '21 kg', 906: '33 kg', 916: '35 kg', 926: '47.5 kg' }
+    if (cylMap[num]) return cylMap[num].toLowerCase().includes(q) || 'cylinder'.includes(q)
+    return true
+  }, [values])
   const historyValue = useMemo(()=>({history,fuels,rules,followUps}),[history,fuels,rules,followUps])
-  return {basis,history,fuels,cylinders,rules,followUps,stages,loading,saving,error,message,values,value,change,save,reset,editRecord,refresh:hydrate, ...historyValue}
+  return {basis,history,fuels,cylinders,rules,followUps,stages,loading,saving,error,message,values,value,change,save,reset,editRecord,matchesRow,refresh:hydrate, ...historyValue}
 }

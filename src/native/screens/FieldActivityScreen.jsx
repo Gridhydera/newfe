@@ -4416,7 +4416,6 @@ export default function FieldActivityScreen({ ui }) {
                         </th>
                       </tr>
                     </thead>
-                    {ui.text("field-activity-1282", "\n      ")}
                     <tbody data-native-key="field-activity-1283">
                       {ui.rows(
                         "field-activity-1283",

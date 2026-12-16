@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNative } from './NativeContext'
+import GlobalSearchPanel from './GlobalSearchPanel'
 export default function NativeDialog() {
-  const { dialog, Dialog, Toast, dispatch } = useNative(),
+  const { dialog, Dialog, Toast, dispatch, navigate } = useNative(),
     [values, Values] = useState({}),
     [error, Error] = useState(''),
     [busy, Busy] = useState(false)
@@ -70,7 +71,9 @@ export default function NativeDialog() {
             ×
           </button>
         </header>
-        {dialog.kind === 'unported' ? (
+        {dialog.kind === 'search' ? (
+          <GlobalSearchPanel onNavigate={navigate} onClose={() => Dialog(null)} />
+        ) : dialog.kind === 'unported' ? (
           <div className="native-modal-body">
             <p>{dialog.message}</p>
             <button onClick={() => Dialog(null)}>Close</button>
@@ -134,7 +137,7 @@ export default function NativeDialog() {
             ))}
           </div>
         ) : (
-          <form onSubmit={submit}>
+          <form onSubmit={submit} autoComplete={dialog.autoComplete || 'off'}>
             {error && (
               <p className="native-error" role="alert">
                 {error}
@@ -193,6 +196,7 @@ export default function NativeDialog() {
                         id={'native-dialog-' + i}
                         required={required}
                         type={field.type || (name === 'Quantity' ? 'number' : 'text')}
+                        autoComplete={field.autoComplete || (field.type === 'password' ? 'new-password' : field.type === 'email' ? 'off' : undefined)}
                         minLength={field.minLength}
                         maxLength={field.maxLength}
                         min={field.min ?? (name === 'Quantity' ? 1 : undefined)}
