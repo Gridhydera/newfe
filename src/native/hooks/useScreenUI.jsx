@@ -129,6 +129,55 @@ export function useScreenUI(screen, metadata, support = {}) {
     const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first)
     return { monthLabel, cells, filteredCount: calendarRows.length, totalCount: (support.task?.tasks || []).length, loading: Boolean(support.task?.loading), today: taskToday }
   }, [support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.statuses, support.task?.leads, support.task?.loading, taskCalendarMonth, taskFilterValue, filters.search, taskDateMode, taskDateRange, taskAgeRange, taskMemberId, taskPriorityFilter, taskToday, sharedTaskFilters.customFrom, sharedTaskFilters.customTo])
+  const taskTimelineModel = useMemo(() => {
+    const rows = taskRows.map((task) => {
+      const created = taskLocalDate(task.createdAt)
+      const due = taskLocalDate(task.dueDate)
+      const startDate = created || due
+      const endDate = due || created
+      const lead = (support.task?.leads || []).find((row) => row.id === task.leadId)
+      const assigneeNames = (task.assigneeIds || []).map((id) => support.task?.employees?.find((employee) => employee.id === id)?.fullName).filter(Boolean).join(', ')
+      const status = taskStatus(task, support.task?.statuses || [])
+      return { ...task, startDate, endDate, displayTitle: [task.title || task.code || 'Task', lead?.companyName].filter(Boolean).join(' · '), assigneeNames, priority: taskPriority(task, support.task?.priorities || []), done: ['done', 'complete', 'completed', 'closed'].includes(status) }
+    }).filter((task) => task.startDate && task.endDate)
+    const dateValue = (date) => Date.parse(`${date}T00:00:00Z`)
+    const validDates = rows.flatMap((task) => [task.startDate, task.endDate]).filter(Boolean)
+    const today = taskToday
+    if (!validDates.length) validDates.push(today)
+    const minDate = new Date(Math.min(...validDates.map(dateValue)))
+    const maxDate = new Date(Math.max(...validDates.map(dateValue)))
+    const start = Date.UTC(minDate.getUTCFullYear(), minDate.getUTCMonth(), 1)
+    const end = Date.UTC(maxDate.getUTCFullYear(), maxDate.getUTCMonth() + 1, 0)
+    const span = Math.max(1, end - start)
+    const position = (date) => Math.max(0, Math.min(100, ((dateValue(date) - start) / span) * 100))
+    const ticks = []
+    for (let year = minDate.getUTCFullYear(), month = minDate.getUTCMonth(); Date.UTC(year, month, 1) <= end; month += 1) {
+      const cursor = new Date(Date.UTC(year, month, 1))
+      for (const day of [1, 15]) {
+        cursor.setUTCDate(day)
+        if (cursor.getTime() > end) continue
+        const date = cursor.toISOString().slice(0, 10)
+        ticks.push({ date, label: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(cursor), left: position(date) })
+      }
+      const next = new Date(Date.UTC(year, month + 1, 1))
+      year = next.getUTCFullYear()
+      month = next.getUTCMonth() - 1
+    }
+    const monthLabel = (date) => new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+    return {
+      rows: rows.map((task) => {
+        const left = position(task.startDate)
+        const right = position(task.endDate)
+        return { ...task, left, width: Math.max(0.6, right - left), overdue: !task.done && task.endDate < today }
+      }),
+      ticks,
+      todayLeft: today >= new Date(start).toISOString().slice(0, 10) && today <= new Date(end).toISOString().slice(0, 10) ? position(today) : null,
+      rangeLabel: `${monthLabel(new Date(start).toISOString().slice(0, 10))} – ${monthLabel(new Date(end).toISOString().slice(0, 10))}`,
+      filteredCount: taskRows.length,
+      totalCount: (support.task?.tasks || []).length,
+      loading: Boolean(support.task?.loading),
+    }
+  }, [taskRows, support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.statuses, support.task?.leads, support.task?.loading, taskToday])
   const taskAssigneeIds = values['task-assignee-ids'] ?? (screen === 'tasks-edit'
     ? support.task?.detail?.assigneeIds || []
     : user?.employeeId ? [user.employeeId] : [])
@@ -3102,6 +3151,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     dashboardTaskBars: dashTaskBars,
     dashboardUpcomingLeaves: dashUpcomingLeaves,
     taskCalendar: taskCalendarModel,
+    taskTimeline: taskTimelineModel,
     openTask: (id) => navigate(`/task/${encodeURIComponent(id)}`),
     boardColumn,
     followUpOwners: () => (support.lead?.employees || []).filter((employee) => employee.active !== false).map((employee) => employee.fullName).filter(Boolean),

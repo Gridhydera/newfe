@@ -692,6 +692,8 @@
 .native-shared .v4on small{display:block;color:var(--muted);font-size:11px;margin-bottom:3px}
 .native-shared .v4cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:14px}
 .native-shared .tasks-calendar-static{display:none}
+.native-shared .tasks-timeline-static{display:none}
+.native-shared .tasks-timeline-empty{padding:16px;color:var(--muted);font-size:12px}
 .native-shared .v4cw{font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);padding:4px 6px}
 .native-shared .v4cd{min-height:92px;border:1px solid var(--border);border-radius:10px;padding:6px;background:#fff;text-align:left;display:flex;flex-direction:column;gap:3px;font:inherit;color:inherit;cursor:pointer;overflow:hidden}
 .native-shared button.v4cd:hover,.native-shared div.v4cd:hover{border-color:var(--border-strong)}
