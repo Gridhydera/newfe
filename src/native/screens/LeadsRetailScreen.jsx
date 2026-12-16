@@ -1,7 +1,7 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function LeadsRetailScreen({ ui }) {
+export default function LeadsRetailScreen({ ui, shell = false }) {
   return (
-    <div className="native-document native-outer" data-native-screen="leads-retail">
+    <div className={`native-document native-outer${shell ? ' native-lead-segment-shell' : ''}`} data-native-screen="leads-retail">
       <section
         className={ui.className("leads-retail-1", "mockup-section active")}
         id={"leads"}

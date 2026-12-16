@@ -679,6 +679,7 @@ export default function LeadsScreen({ ui, shell = false }) {
 }
 function LeadsContent({ ui }) {
   return (
+<div className="native-outer native-leads-content">
 <div className={ui.className("leads-147", "app-main")} data-native-key="leads-147">
             <div className={ui.className("leads-148", "topbar")} data-native-key="leads-148">
               <div data-native-key="leads-149">
@@ -9630,5 +9631,6 @@ function LeadsContent({ ui }) {
               </div>
             </div>
           </div>
+  </div>
   )
 }

@@ -461,7 +461,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       selectLeadEquipment(next)
       return
     }
-    const lineMatch = /^lead-cylinder-(\d+)-(brandId|cylinderTypeId|quantityPerMonth|ourPrice|ourDiscount)$/.exec(key)
+    const lineMatch = /^lead-cylinder-(\d+)-(brandId|cylinderTypeId|quantityPerMonth|customerPrice|customerDiscount|ourPrice|ourDiscount)$/.exec(key)
     if (lineMatch && screen === 'lead-form') {
       const index = Number(lineMatch[1]), property = lineMatch[2]
       const lines = values['lead-cylinder-lines'] || support.lead?.detail?.cylinderLines || []
@@ -748,7 +748,7 @@ export function useScreenUI(screen, metadata, support = {}) {
   function leadListKpiText(key, fallback) {
     const leadSupport = support.lead
     if (!leadSupport) return '—'
-    const rows = leadSupport.leads || []
+    const rows = leadListRecords()
     if (leadSupport.loading && !rows.length) return '…'
     const stages = leadSupport.options?.['lead-stages'] || []
     const stageFor = (lead) => stages.find((stage) => stage.id === lead.stageId)
@@ -769,7 +769,6 @@ export function useScreenUI(screen, metadata, support = {}) {
     const number = (value, fractionDigits = 0) => Number(value).toLocaleString('en-IN', { maximumFractionDigits: fractionDigits })
     const tons = (kg) => `${number(kg / 1000, kg < 100000 ? 1 : 0)} t`
     const rupees = (amount) => amount >= 10000000 ? `₹${number(amount / 10000000, 2)} Cr` : amount >= 100000 ? `₹${number(amount / 100000, 2)} L` : `₹${number(amount)}`
-    const summary = leadSupport.summary || {}
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
     const dueRows = openRows.filter((lead) => lead.followUpDate).map((lead) => String(lead.followUpDate).slice(0, 10))
     const overdue = dueRows.filter((date) => date < today).length
@@ -782,19 +781,46 @@ export function useScreenUI(screen, metadata, support = {}) {
     }, { medium: 0, low: 0 })
     const pipelineKg = sum(openRows, getKg)
     const wonKg = sum(wonRows, getKg)
+    const money = (value) => {
+      const amount = Number(value) || 0
+      return amount >= 10000000 ? `₹${number(amount / 10000000, 2)} Cr` : amount >= 100000 ? `₹${number(amount / 100000, 2)} L` : `₹${number(amount)}`
+    }
+    const countHigh = rows.filter((lead) => String(lead.priorityBand || '').toLowerCase() === 'high').length
+    const countWon = wonRows.length
+    const retailCylinders = (lead) => (lead.cylinderLines || []).reduce((total, line) => total + (Number(line.quantityPerMonth ?? line.quantity ?? 0) || 0), 0)
+    const teaasHeat = (lead) => Number(lead.calculation?.heatKcalPerHour ?? lead.heatKcalPerHour ?? 0) || 0
+    const teaasBilling = (lead) => Number(lead.calculation?.monthlyBilling ?? lead.calculation?.monthlyRevenue ?? lead.monthlyBilling ?? 0) || 0
+    const teaasSavings = (lead) => Number(lead.calculation?.monthlySavings ?? lead.monthlySavings ?? 0) || 0
     switch (key) {
-      case 'leads-190': return number(summary.open ?? openRows.length)
-      case 'leads-195': return `${number(summary.total ?? rows.length)} total · ${number(wonRows.length)} won`
-      case 'leads-201': return number(summary.highPriority ?? rows.filter((lead) => String(lead.priorityBand).toLowerCase() === 'high').length)
+      case 'leads-190': return number(openRows.length)
+      case 'leads-195': return `${number(rows.length)} total · ${number(countWon)} won`
+      case 'leads-201': return number(countHigh)
       case 'leads-205': return `${number(bands.medium)} medium · ${number(bands.low)} low`
-      case 'leads-209': return number(summary.followUpsDue ?? overdue + dueToday)
+      case 'leads-209': return number(overdue + dueToday)
       case 'leads-213': return `${number(overdue)} overdue · ${number(dueToday)} today`
-      case 'leads-219': return tons(pipelineKg)
-      case 'leads-223': return `≈ ${number(pipelineKg / 1000 / 30 / 0.425)} × 425 kg cylinders a day`
-      case 'leads-227': return rupees(sum(openRows, getSavings))
-      case 'leads-231': return 'Current estimates across open leads'
-      case 'leads-235': return tons(wonKg)
-      case 'leads-239': return `${number(wonRows.filter((lead) => getKg(lead) > 0).length)} plants supplied`
+      case 'leads-219':
+        if (screen === 'leads-retail') return number(sum(openRows, retailCylinders))
+        if (screen === 'leads-teaas') return `${number(sum(openRows, teaasHeat))} kcal/hr`
+        return tons(pipelineKg)
+      case 'leads-223':
+        if (screen === 'leads-retail') return money(sum(openRows, (lead) => Number(lead.calculation?.annualRevenue ?? lead.annualRevenue ?? 0) / 12))
+        if (screen === 'leads-teaas') return `${number(sum(openRows, (lead) => Number(lead.calculation?.steamKgPerHour ?? lead.steamKgPerHour ?? 0)) / 1000, 1)} TPH steam`
+        return `≈ ${number(pipelineKg / 1000 / 30 / 0.425)} × 425 kg cylinders a day`
+      case 'leads-227':
+        if (screen === 'leads-retail') return number(sum(wonRows, retailCylinders))
+        if (screen === 'leads-teaas') return money(sum(openRows, teaasBilling))
+        return rupees(sum(openRows, getSavings))
+      case 'leads-231':
+        if (screen === 'leads-retail') return 'Calculated from matching retail leads'
+        if (screen === 'leads-teaas') return 'Calculated from matching TEaaS leads'
+        return 'Current estimates across open leads'
+      case 'leads-235':
+        if (screen === 'leads-teaas') return money(sum(openRows, teaasSavings))
+        return tons(wonKg)
+      case 'leads-239':
+        if (screen === 'leads-teaas') return `${number(openRows.filter((lead) => teaasSavings(lead) > 0).length)} open leads with a saving`
+        if (screen === 'leads-retail') return `${number(wonRows.length)} supplying`
+        return `${number(wonRows.filter((lead) => getKg(lead) > 0).length)} plants supplied`
       default: return fallback
     }
   }
@@ -910,7 +936,7 @@ export function useScreenUI(screen, metadata, support = {}) {
   function leadListCountText() {
     if (support.lead?.loading && !(support.lead?.leads || []).length) return 'Loading leads…'
     const visibleCount = leadListRecords().length
-    const totalCount = Number(support.lead?.summary?.total ?? support.lead?.leads?.length ?? 0)
+    const totalCount = visibleCount === 0 ? 0 : Number(support.lead?.summary?.total ?? support.lead?.leads?.length ?? visibleCount)
     return `${visibleCount} of ${totalCount}`
   }
   function leadDueCountText() {
@@ -1636,7 +1662,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         heatTariff: read('v12tkc', /tariff.*kcal/i) || undefined,
         equipment: segmentSelection === 'ind' ? selectedLeadEquipment().map((line) => ({ ...line, capacity: line.capacity || undefined, capacityUnitId: line.capacityUnitId || undefined })) : undefined,
         thermalEquipment: segmentSelection === 'teaas' ? (values['lead-thermal-equipment'] || support.lead.detail?.thermalEquipment || (() => { const id = optionId('equipment-types', read('v12eqsel', /add equipment/i)); return id ? [{ equipmentTypeId: id }] : [] })()).map((line) => ({ ...line, steamKgPerHour: line.steamKgPerHour === '' ? undefined : Number(line.steamKgPerHour || 0), heatKcalPerHour: line.heatKcalPerHour === '' ? undefined : Number(line.heatKcalPerHour || 0), hoursPerDay: Number(line.hoursPerDay || 0), workingDaysPerMonth: Number(line.workingDaysPerMonth || 0) })) : undefined,
-        cylinderLines: segmentSelection === 'retail' ? (values['lead-cylinder-lines'] || support.lead.detail?.cylinderLines || []).filter((line) => line.cylinderTypeId && line.quantityPerMonth !== '').map((line) => ({ ...line, quantityPerMonth: Number(line.quantityPerMonth), ourPrice: line.ourPrice === '' ? undefined : Number(line.ourPrice), ourDiscount: line.ourDiscount === '' ? undefined : Number(line.ourDiscount) })) : undefined,
+        cylinderLines: segmentSelection === 'retail' ? (values['lead-cylinder-lines'] || support.lead.detail?.cylinderLines || []).filter((line) => line.cylinderTypeId && line.quantityPerMonth !== '').map((line) => ({ ...line, quantityPerMonth: Number(line.quantityPerMonth), customerPrice: line.customerPrice === '' || line.customerPrice == null ? undefined : Number(line.customerPrice), customerDiscount: line.customerDiscount === '' || line.customerDiscount == null ? undefined : Number(line.customerDiscount), ourPrice: line.ourPrice === '' || line.ourPrice == null ? undefined : Number(line.ourPrice), ourDiscount: line.ourDiscount === '' || line.ourDiscount == null ? undefined : Number(line.ourDiscount) })) : undefined,
         currentFuelQuantity: read('v12cqty', /^monthly quantity$/i) || undefined,
         currentFuelUnitId: optionId('units', read('v12cunit', /^monthly quantity$/i)) || undefined,
         currentFuelPrice: read('v12cpr', /their price/i) || undefined,
@@ -2001,7 +2027,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         field(screen, 'lead-cylinder-lines', [...lines, {
           brandId: support.lead.options?.brands?.find((row) => row.active !== false)?.id || '',
           cylinderTypeId: support.lead.options?.['cylinder-types']?.find((row) => row.active !== false)?.id || '',
-          quantityPerMonth: '', ourPrice: '', ourDiscount: '',
+          quantityPerMonth: '', customerPrice: '', customerDiscount: '', ourPrice: '', ourDiscount: '',
         }])
         return
       }
@@ -2232,8 +2258,74 @@ export function useScreenUI(screen, metadata, support = {}) {
       View('tasks-new')
       return
     }
-    if (id === 'ppadd' || /add member/i.test(text)) {
+    if (screen !== 'people-new' && (id === 'ppadd' || /add member/i.test(text))) {
       View('people-new')
+      return
+    }
+    if (screen === 'people-new' && (id === 'nesave' || /add member/i.test(text))) {
+      const people = support.people
+      if (!people) { Toast('People service is unavailable.'); return }
+      const fullName = String(value('people-new-193', '')).trim()
+      const workEmail = String(value('people-new-201', '')).trim()
+      const roleId = value('people-new-218', people.roles.find((row) => String(row.code || row.name).toLowerCase() === 'member')?.id || people.roles[0]?.id || '')
+      const officeId = value('people-new-228', people.offices[0]?.id || '')
+      if (!fullName || !workEmail || !roleId || !officeId) {
+        Toast('Enter a name and work email, and select a role and office.')
+        return
+      }
+      const reportingManagerId = value('people-new-242', '')
+      const body = {
+        fullName,
+        workEmail,
+        phone: String(value('people-new-197', '')).trim() || undefined,
+        designation: String(value('people-new-214', '')).trim() || undefined,
+        joiningDate: value('people-new-205', '') || undefined,
+        roleId,
+        officeId,
+        baseLocation: String(value('people-new-238', '')).trim() || undefined,
+        reportingManagerId: reportingManagerId || undefined,
+      }
+      people.create(body).then(() => {
+        Toast('Employee added.')
+        dispatch({ type: 'reset', screen: 'people-new' })
+        View(null)
+        navigate('/people')
+      }).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not add this employee.'))
+      return
+    }
+    if (screen === 'people-detail' && key === 'people-detail-209') {
+      const people = support.people
+      const employee = people?.detail
+      if (!employee?.id) { Toast('Wait for the employee profile to load.'); return }
+      if (!canUseAction(user, 'people', 'write')) { Toast('Your role does not allow employee changes.'); return }
+      Dialog({
+        kind: 'form',
+        title: 'Edit member details',
+        initialValues: {
+          fullName: employee.fullName || '',
+          workEmail: employee.workEmail || '',
+          phone: employee.phone || '',
+          designation: employee.designation || '',
+          baseLocation: employee.baseLocation || '',
+          roleId: employee.roleId || '',
+          officeId: employee.officeId || '',
+          reportingManagerId: employee.reportingManagerId || '',
+        },
+        fields: [
+          { name: 'Full name', key: 'fullName', required: true },
+          { name: 'Work email', key: 'workEmail', type: 'email', required: true },
+          { name: 'Phone', key: 'phone', type: 'tel' },
+          { name: 'Title', key: 'designation' },
+          { name: 'Base location', key: 'baseLocation' },
+          { name: 'Role', key: 'roleId', type: 'select', required: true, options: (people.roles || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.name || row.code })) },
+          { name: 'Office', key: 'officeId', type: 'select', required: true, options: (people.offices || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.name })) },
+          { name: 'Reports to', key: 'reportingManagerId', type: 'select', options: [{ value: '', label: 'No manager' }, ...(people.employees || []).filter((row) => row.active !== false && row.id !== employee.id).map((row) => ({ value: row.id, label: row.fullName }))] },
+        ],
+        onSave: async (input) => {
+          await people.update(employee.id, { ...input, reportingManagerId: input.reportingManagerId || undefined })
+          Toast('Employee details updated.')
+        },
+      })
       return
     }
     if (id === 'annnew' || /new announcement/i.test(text)) {
@@ -2395,6 +2487,63 @@ export function useScreenUI(screen, metadata, support = {}) {
     return true
   }
   function rows(key, fragment) {
+    if (screen === 'people-att' && key === 'people-att-263' && support.people) {
+      const people = support.people
+      const children = Children.toArray(fragment?.props?.children)
+      if (people.loading && !people.attendance.length) return <>{children[0]}<tr><td colSpan="7" className="muted">Loading attendance…</td></tr></>
+      const formatTime = (time) => time ? new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'
+      const employees = people.employees.filter((employee) => employee.active !== false)
+      if (!employees.length) return <>{children[0]}<tr><td colSpan="7" className="muted">No employees are available.</td></tr></>
+      return <>{children[0]}{employees.map((employee) => {
+        const day = people.attendance.find((row) => row.employeeId === employee.id) || {}
+        const timing = people.timings.find((row) => row.employeeId === employee.id)
+        const office = people.offices.find((row) => row.id === employee.officeId)
+        const status = String(day.status || 'No attendance').replace(/^./, (letter) => letter.toUpperCase())
+        const tone = ['Late', 'Absent'].includes(status) ? 'a' : status === 'On leave' || status === 'Leave' ? 'b' : 'g'
+        return <tr className="v4row" key={employee.id} onClick={() => navigate(`/people/${encodeURIComponent(employee.id)}`)}>
+          <td><b>{employee.fullName}</b></td>
+          <td><span className={`v4att ${tone}`}>{status}</span>{day.leaveTypeName && <small>{day.leaveTypeName}</small>}</td>
+          <td>{formatTime(day.checkInAt)}</td>
+          <td>{formatTime(day.checkOutAt)}</td>
+          <td>{timing ? `${timing.startTime || '—'} · ${timing.graceMinutes ?? '—'} min` : '—'}</td>
+          <td>{office?.name || employee.officeName || '—'}</td>
+          <td></td>
+        </tr>
+      })}</>
+    }
+    if (screen === 'people' && key === 'people-282' && support.people) {
+      const children = Children.toArray(fragment?.props?.children)
+      const people = support.people
+      if (people.loading && !people.employees.length) return <>{children[0]}<tr><td colSpan="6" className="muted">Loading people…</td></tr></>
+      const search = String(value('people-250', '')).trim().toLowerCase()
+      const selectedOffice = value('people-259', 'All')
+      const filtered = people.employees.filter((employee) => {
+        const role = people.roles.find((row) => row.id === employee.roleId)
+        const office = people.offices.find((row) => row.id === employee.officeId)
+        const report = people.employees.find((row) => row.id === employee.reportingManagerId)
+        const searchable = [employee.fullName, employee.designation, employee.workEmail, employee.phone, role?.name, role?.code, office?.name, employee.baseLocation, report?.fullName].join(' ').toLowerCase()
+        return (!search || searchable.includes(search)) &&
+          (filters.role === 'All' || String(role?.name || role?.code || employee.roleCode || '').toLowerCase().includes(filters.role.toLowerCase())) &&
+          (selectedOffice === 'All' || employee.officeId === selectedOffice)
+      })
+      if (!filtered.length) return <>{children[0]}<tr><td colSpan="6" className="muted">{people.employees.length ? 'No people match these filters.' : 'No people have been added yet.'}</td></tr></>
+      return <>{children[0]}{filtered.map((employee) => {
+        const role = people.roles.find((row) => row.id === employee.roleId)
+        const office = people.offices.find((row) => row.id === employee.officeId)
+        const manager = people.employees.find((row) => row.id === employee.reportingManagerId)
+        const day = people.attendance.find((row) => row.employeeId === employee.id)
+        const initials = String(employee.fullName || '?').split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
+        const roleName = role?.name || role?.code || employee.roleCode || 'Unassigned'
+        return <tr className="v4row" key={employee.id} onClick={() => navigate(`/people/${encodeURIComponent(employee.id)}`)}>
+          <td><span style={{ display: 'inline-flex', gap: 9, alignItems: 'center' }}><span className="avt" style={{ width: 30, height: 30, fontSize: 11 }}>{initials}</span><span><b>{employee.fullName || 'Unnamed member'}</b><small>{employee.designation || employee.departmentName || ''}</small></span></span></td>
+          <td><span className={`role ${roleName.toLowerCase()}`}>{roleName}</span></td>
+          <td>{office?.name || employee.officeName || '—'}<small>{employee.baseLocation || employee.city || ''}</small></td>
+          <td>{manager?.fullName || '—'}</td>
+          <td><span className={`v4att ${['late', 'absent'].includes(String(day?.status || '').toLowerCase()) || employee.active === false ? 'a' : 'g'}`}>{employee.active === false ? 'Inactive' : day?.status ? day.status[0].toUpperCase() + day.status.slice(1) : '—'}</span><small>{day?.checkInAt ? new Date(day.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</small></td>
+          <td className="v4ct">{employee.phone && <a href={`tel:${employee.phone}`} onClick={(event) => event.stopPropagation()} aria-label={`Call ${employee.fullName}`}>Call</a>}{employee.workEmail && <a href={`mailto:${employee.workEmail}`} onClick={(event) => event.stopPropagation()} aria-label={`Email ${employee.fullName}`}>Email</a>}</td>
+        </tr>
+      })}</>
+    }
     if (screen === 'masters' && key === 'masters-207') {
       const approval = support.itemApprovals
       if (approval?.loading && !approval.requests.length) return <tr><td colSpan="8" className="muted">Loading item approvals…</td></tr>
@@ -2597,12 +2746,15 @@ export function useScreenUI(screen, metadata, support = {}) {
         const lines = values['lead-cylinder-lines'] || support.lead.detail?.cylinderLines || []
         const brands = (leadOptions.brands || []).filter((row) => row.active !== false)
         const cylinderTypes = (leadOptions['cylinder-types'] || []).filter((row) => row.active !== false)
-        if (!lines.length) return <tr><td colSpan="5">Add a cylinder line to record this lead’s monthly volume.</td></tr>
+        if (!lines.length) return <tr><td colSpan="8">Add a cylinder line to record this lead’s monthly volume.</td></tr>
         return lines.map((line, index) => <tr key={line.id || index}>
           <td><select className="select" value={line.brandId || ''} onChange={(event) => change(`lead-cylinder-${index}-brandId`, event.target.value, event)}><option value="">Select brand</option>{brands.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></td>
           <td><select className="select" value={line.cylinderTypeId || ''} onChange={(event) => change(`lead-cylinder-${index}-cylinderTypeId`, event.target.value, event)}><option value="">Select type</option>{cylinderTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></td>
           <td><input className="input" type="number" min="0" value={line.quantityPerMonth ?? ''} onChange={(event) => change(`lead-cylinder-${index}-quantityPerMonth`, event.target.value, event)} /></td>
+          <td><input className="input" type="number" min="0" step="0.01" aria-label="Their price including GST per cylinder" placeholder="₹" value={line.customerPrice ?? ''} onChange={(event) => change(`lead-cylinder-${index}-customerPrice`, event.target.value, event)} /></td>
+          <td><input className="input" type="number" min="0" step="0.01" aria-label="Their discount per cylinder" placeholder="₹" value={line.customerDiscount ?? ''} onChange={(event) => change(`lead-cylinder-${index}-customerDiscount`, event.target.value, event)} /></td>
           <td><input className="input" type="number" min="0" step="0.01" value={line.ourPrice ?? ''} onChange={(event) => change(`lead-cylinder-${index}-ourPrice`, event.target.value, event)} /></td>
+          <td><input className="input" type="number" min="0" step="0.01" aria-label="Discount we offer per cylinder" value={line.ourDiscount ?? ''} onChange={(event) => change(`lead-cylinder-${index}-ourDiscount`, event.target.value, event)} /></td>
           <td><button type="button" className="btn sm" onClick={() => removeCylinderLine(index)}>Remove</button></td>
         </tr>)
       }
@@ -2917,8 +3069,11 @@ export function useScreenUI(screen, metadata, support = {}) {
         ? support.lead?.detail?.companyName || (support.lead?.loading ? 'Loading lead…' : 'Lead unavailable')
         : screen === 'tasks-detail'
           ? taskDetail?.title || (support.task?.loading ? 'Loading task…' : 'Task unavailable')
+        : screen === 'people-detail'
+          ? support.people?.detail?.fullName || (support.people?.loading ? 'Loading profile…' : 'Profile unavailable')
         : selected?.companyName || selected?.name || selected?.n || selected?.t || text,
     hidden: (key, original) => {
+      if (screen === 'lead-form' && key === 'lead-form-642') return value('lead-form-type', router.query.type || 'ind') !== 'ind'
       if (screen === 'lead-form' && key === 'lead-form-441') return value('lead-form-type', router.query.type || 'ind') !== 'retail'
       if (screen === 'lead-form' && key === 'lead-form-493') return value('lead-form-type', router.query.type || 'ind') !== 'teaas'
       if (screen === 'dashboard' && key === 'dashboard-192') return dashboardRange !== 'custom'
@@ -2986,6 +3141,21 @@ export function useScreenUI(screen, metadata, support = {}) {
     followUpDateDirty,
     followUpSaving,
     leadOptions: leadOptionRows,
+    peopleOptions: (kind) => {
+      const rows = support.people?.[kind] || []
+      return rows.filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.name || row.fullName || row.code || '—' }))
+    },
+    peopleDefault: (kind) => {
+      const rows = (support.people?.[kind] || []).filter((row) => row.active !== false)
+      if (kind === 'roles') return rows.find((row) => String(row.code || row.name).toLowerCase() === 'member')?.id || rows[0]?.id || ''
+      return rows[0]?.id || ''
+    },
+    peopleContact: (kind) => {
+      const employee = support.people?.detail
+      if (kind === 'phone') return employee?.phone || ''
+      if (kind === 'email') return employee?.workEmail || ''
+      return ''
+    },
     leadStageSteps,
     changeLeadStage,
     toggleLeadScope,
@@ -3140,6 +3310,11 @@ export function useScreenUI(screen, metadata, support = {}) {
         const withoutSelectedClass = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
         name = isSelected ? `${withoutSelectedClass} on`.trim() : withoutSelectedClass
       }
+      if (screen === 'people' && data.pprole) {
+        const selected = filters.role === data.pprole || (data.pprole === 'All' && filters.role === 'All')
+        name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
+        if (selected) name = `${name} on`.trim()
+      }
       if (screen === 'today') {
         const todayData = support.today?.data
         const dueTasks = (todayData?.dueTasks || []).filter((task) => task.dueDate < (todayData?.date || taskToday))
@@ -3184,6 +3359,45 @@ export function useScreenUI(screen, metadata, support = {}) {
     },
     text: (key, text) => {
       if (screen === 'today' && Object.prototype.hasOwnProperty.call(todayValues, key)) return todayValues[key]
+      if (screen === 'people' && support.people) {
+        const { employees = [], attendance = [], leaveRequests = [], loading } = support.people
+        const statusRows = attendance.map((row) => String(row.status || '').toLowerCase())
+        const pendingLeaves = leaveRequests.filter((row) => ['pending', 'submitted'].includes(String(row.status || '').toLowerCase()))
+        const counts = {
+          'people-189': statusRows.filter((status) => status === 'present').length,
+          'people-194': attendance.filter((row) => row.checkInAt && !row.checkOutAt).length,
+          'people-199': statusRows.filter((status) => status === 'late').length,
+          'people-204': statusRows.filter((status) => status === 'leave').length,
+          'people-209': statusRows.filter((status) => status === 'absent').length,
+          'people-215': pendingLeaves.length,
+        }
+        if (Object.prototype.hasOwnProperty.call(counts, key)) return loading ? '…' : String(counts[key])
+        if (key === 'people-188') return 'Present'
+        if (key === 'people-193') return 'Checked in'
+        if (key === 'people-198') return 'Late today'
+        if (key === 'people-203') return 'On leave'
+        if (key === 'people-208') return 'Not checked in'
+        if (key === 'people-213') return 'Leave requests'
+      }
+      if (screen === 'people-detail' && support.people?.detail) {
+        const employee = support.people.detail
+        const role = support.people.roles.find((row) => row.id === employee.roleId)
+        const office = support.people.offices.find((row) => row.id === employee.officeId)
+        const manager = support.people.employees.find((row) => row.id === employee.reportingManagerId)
+        const initials = String(employee.fullName || '?').split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
+        if (key === 'people-detail-178') return initials
+        if (key === 'people-detail-183') return employee.designation || ''
+        if (key === 'people-detail-185') return role?.name || role?.code || employee.roleCode || 'Unassigned'
+        if (key === 'people-detail-186') return ` · ${office?.name || employee.officeName || '—'} · ${employee.baseLocation || employee.city || '—'}`
+        if (key === 'people-detail-190') return manager?.fullName || '—'
+        if (key === 'people-detail-193') return (support.people.attendance.find((row) => row.employeeId === employee.id)?.status || 'No attendance today').replace(/^./, (letter) => letter.toUpperCase())
+      }
+      if (screen === 'people-att' && support.people) {
+        const statuses = support.people.attendance.map((row) => String(row.status || '').toLowerCase())
+        if (key === 'people-att-252') return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).format(new Date())
+        if (key === 'people-att-254') return 'Current attendance records'
+        if (key === 'people-att-256') return `Present ${statuses.filter((status) => status === 'present').length} · Late ${statuses.filter((status) => status === 'late').length} · On leave ${statuses.filter((status) => status === 'leave').length} · Absent ${statuses.filter((status) => status === 'absent').length}`
+      }
       if (screen === 'items' && key === 'items-220') {
         const actorIds = new Set([user?.id, user?.employeeId].filter(Boolean).map(String))
         const mine = (support.itemApprovals?.requests || []).filter((row) => actorIds.has(String(row.ownerId || '')) || actorIds.has(String(row.createdBy || '')))

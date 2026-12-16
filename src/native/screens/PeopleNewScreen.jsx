@@ -1073,7 +1073,7 @@ export default function PeopleNewScreen({ ui, shell = false }) {
                 <div className={ui.className("people-new-181", "sub")} data-native-key="people-new-181">
                   {ui.text(
                     "people-new-182",
-                    "They get a WhatsApp and email invite to set up the Grid app on the joining date.",
+                    "Add an employee record. App access and invitations are managed separately.",
                   )}
                 </div>
               </div>
@@ -1137,7 +1137,7 @@ export default function PeopleNewScreen({ ui, shell = false }) {
                         type={"date"}
                         data-ne={"join"}
                         data-native-key="people-new-205"
-                        value={ui.value("people-new-205", "2026-12-07")}
+                        value={ui.value("people-new-205", "")}
                         onChange={(event) => ui.change("people-new-205", event.target.value, event)}
                       />
                     </div>
@@ -1160,7 +1160,7 @@ export default function PeopleNewScreen({ ui, shell = false }) {
                         className={ui.className("people-new-214", "inp")}
                         data-ne={"title"}
                         data-native-key="people-new-214"
-                        value={ui.value("people-new-214", "Field Sales Engineer")}
+                        value={ui.value("people-new-214", "")}
                         onChange={(event) => ui.change("people-new-214", event.target.value, event)}
                       />
                     </div>
@@ -1172,16 +1172,11 @@ export default function PeopleNewScreen({ ui, shell = false }) {
                         className={ui.className("people-new-218", "sel")}
                         data-ne={"r"}
                         data-native-key="people-new-218"
-                        value={ui.value("people-new-218", "Member")}
+                        value={ui.value("people-new-218", ui.peopleDefault("roles"))}
                         onChange={(event) => ui.change("people-new-218", event.target.value, event)}
                       >
-                        <option data-native-key="people-new-219">
-                          {ui.text("people-new-220", "Member")}
-                        </option>
-                        <option data-native-key="people-new-221">
-                          {ui.text("people-new-222", "Manager")}
-                        </option>
-                        <option data-native-key="people-new-223">{ui.text("people-new-224", "Admin")}</option>
+                        <option value="">Select role</option>
+                        {ui.peopleOptions("roles").map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </select>
                     </div>
                     <div className={ui.className("people-new-225", "fl")} data-native-key="people-new-225">
@@ -1190,18 +1185,11 @@ export default function PeopleNewScreen({ ui, shell = false }) {
                         className={ui.className("people-new-228", "sel")}
                         data-ne={"o"}
                         data-native-key="people-new-228"
-                        value={ui.value("people-new-228", "Head office · LB Nagar")}
+                        value={ui.value("people-new-228", ui.peopleDefault("offices"))}
                         onChange={(event) => ui.change("people-new-228", event.target.value, event)}
                       >
-                        <option data-native-key="people-new-229">
-                          {ui.text("people-new-230", "Head office · LB Nagar")}
-                        </option>
-                        <option data-native-key="people-new-231">
-                          {ui.text("people-new-232", "Jeedimetla branch")}
-                        </option>
-                        <option data-native-key="people-new-233">
-                          {ui.text("people-new-234", "Pashamylaram Site Office")}
-                        </option>
+                        <option value="">Select office</option>
+                        {ui.peopleOptions("offices").map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </select>
                     </div>
                     <div className={ui.className("people-new-235", "fl")} data-native-key="people-new-235">
@@ -1210,7 +1198,7 @@ export default function PeopleNewScreen({ ui, shell = false }) {
                         className={ui.className("people-new-238", "inp")}
                         data-ne={"base"}
                         data-native-key="people-new-238"
-                        value={ui.value("people-new-238", "Hyderabad, Telangana")}
+                        value={ui.value("people-new-238", "")}
                         onChange={(event) => ui.change("people-new-238", event.target.value, event)}
                       />
                     </div>
@@ -1222,19 +1210,11 @@ export default function PeopleNewScreen({ ui, shell = false }) {
                         className={ui.className("people-new-242", "sel")}
                         data-ne={"to"}
                         data-native-key="people-new-242"
-                        value={ui.value("people-new-242", "Dhiraj")}
+                        value={ui.value("people-new-242", "")}
                         onChange={(event) => ui.change("people-new-242", event.target.value, event)}
                       >
-                        <option data-native-key="people-new-243">
-                          {ui.text("people-new-244", "Rajender Reddy")}
-                        </option>
-                        <option data-native-key="people-new-245">
-                          {ui.text("people-new-246", "Naveen Kumar S")}
-                        </option>
-                        <option data-native-key="people-new-247">
-                          {ui.text("people-new-248", "Dhiraj")}
-                        </option>
-                        <option data-native-key="people-new-249">{ui.text("people-new-250", "Priya")}</option>
+                        <option value="">No manager</option>
+                        {ui.peopleOptions("employees").map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                       </select>
                     </div>
                   </div>

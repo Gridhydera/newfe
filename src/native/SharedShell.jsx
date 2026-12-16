@@ -5,6 +5,9 @@ import { canAccessModule, moduleForRoute } from '../lib/roleAccess'
 
 const CRUMB_LABELS = {
   today: 'Today',
+  leads: 'Leads',
+  'leads-retail': 'Leads · Retail Business',
+  'leads-teaas': 'Leads · SAAS / TEaaS',
   dashboard: 'Dashboard',
   'task-filters': 'Tasks',
   'tasks-list': 'Tasks · List',

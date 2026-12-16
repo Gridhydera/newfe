@@ -3294,14 +3294,8 @@ export default function PeopleScreen({ ui, shell = false }) {
                   value={ui.value("people-259", "All")}
                   onChange={(event) => ui.change("people-259", event.target.value, event)}
                 >
-                  <option data-native-key="people-260">{ui.text("people-261", "All offices")}</option>
-                  <option data-native-key="people-262">
-                    {ui.text("people-263", "Head office · LB Nagar")}
-                  </option>
-                  <option data-native-key="people-264">{ui.text("people-265", "Jeedimetla branch")}</option>
-                  <option data-native-key="people-266">
-                    {ui.text("people-267", "Pashamylaram Site Office")}
-                  </option>
+                  <option value="All">All offices</option>
+                  {ui.peopleOptions("offices").map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
                 <span
                   className={ui.className("people-268", "seg")}

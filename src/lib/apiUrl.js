@@ -20,5 +20,10 @@ export function buildApiUrl(path = '', base = GRID_API_BASE_URL) {
 }
 
 export function apiUrl(path = '') {
+  // Keep browser auth cookies first-party on local and temporary hosted origins.
+  // The canonical production site can call the API directly.
+  if (typeof window !== 'undefined' && window.location.hostname !== 'gridv2.clearenergy.ai') {
+    return buildApiUrl(path, '/api/v1')
+  }
   return buildApiUrl(path, GRID_API_BASE_URL)
 }
