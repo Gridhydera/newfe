@@ -1,4 +1,4 @@
-import { Suspense, createContext, startTransition, useContext, useEffect, useLayoutEffect, useState } from 'react'
+import { Suspense, createContext, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import Head from 'next/head'
 import { screens } from './registry'
 import { screenFor } from './screenRouting'
@@ -18,6 +18,12 @@ import NativeDialog from './NativeDialog'
 import { canAccessModule, moduleForRoute, moduleForScreen } from '../lib/roleAccess'
 const cache = new Map()
 const ModuleSupportContext = createContext({ taskSupport: null, leadSupport: null, peopleSupport: null, hasSharedShell: false })
+export function warmScreen(target) {
+  const s = screenFor(target)
+  if (s && !cache.has(s) && screens[s]?.metadata) {
+    screens[s].metadata().then((data) => cache.set(s, data)).catch(() => {})
+  }
+}
 function Page({ name, support = {}, shell = false }) {
   const { router, user, navCounts } = useNative(),
     [metadata, Metadata] = useState(cache.get(name) || null)
@@ -95,9 +101,9 @@ function Page({ name, support = {}, shell = false }) {
     </>
   )
 }
-function RolesPage() {
+function RolesPage({ shell = false }) {
   const support = useNativeRoles()
-  return <Page name="settings-roles" support={support} />
+  return <Page name="settings-roles" support={support} shell={shell} />
 }
 function LeadPage({ name }) {
   const { router, dispatch } = useNative()
@@ -112,9 +118,9 @@ function ProposalPage() {
   const support = useProposalManagement('proposal')
   return <Page name="proposal" support={{ proposalCalculation: support.calculation, proposalFuel: support.selectedFuel, proposalModel: support.model, error: support.error }} />
 }
-function PriorityPage() {
+function PriorityPage({ shell = false }) {
   const priority = usePriorityManagement()
-  return <Page name="priority" support={{ priority, error: priority.error }} />
+  return <Page name="priority" support={{ priority, error: priority.error }} shell={shell} />
 }
 const LEAD_SCREENS = new Set(['leads', 'leads-retail', 'leads-teaas', 'lead-form', 'lead-detail', 'lead-followups'])
 
@@ -146,8 +152,12 @@ export function AppShell({ children }) {
       else clearTimeout(id)
     }
   }, [ctx.user?.id, name])
+  const supportContextValue = useMemo(
+    () => ({ taskSupport, leadSupport, peopleSupport, hasSharedShell: useSharedShell }),
+    [taskSupport, leadSupport, peopleSupport, useSharedShell],
+  )
   return (
-    <ModuleSupportContext.Provider value={{ taskSupport, leadSupport, peopleSupport, hasSharedShell: useSharedShell }}>
+    <ModuleSupportContext.Provider value={supportContextValue}>
       {useSharedShell ? <SharedShell name={name}>{children}</SharedShell> : children}
     </ModuleSupportContext.Provider>
   )
@@ -172,11 +182,11 @@ export default function NativeScreen({ target }) {
       Your role does not allow access to this page. <a href="/">Go to Today</a>
     </main>
   ) : name === 'settings-roles' ? (
-    <RolesPage />
+    <RolesPage shell={useSharedShell} />
   ) : name === 'proposal' ? (
     <ProposalPage key={name} />
   ) : name === 'priority' ? (
-    <PriorityPage key={name} />
+    <PriorityPage key={name} shell={useSharedShell} />
   ) : LEAD_SCREENS.has(name) ? (
     <LeadPage name={name} />
   ) : (

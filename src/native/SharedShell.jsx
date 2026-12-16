@@ -1,5 +1,6 @@
 import { memo } from 'react'
 import { routeFor, useNativeShell } from './NativeContext'
+import { warmScreen } from './NativeScreen'
 import { canAccessModule, moduleForRoute } from '../lib/roleAccess'
 
 const CRUMB_LABELS = {
@@ -16,6 +17,27 @@ const CRUMB_LABELS = {
   'tasks-detail': 'Task Detail',
   'tasks-edit': 'Edit Task',
   'tasks-trash': 'Trash',
+  'lead-followups': 'Follow-ups',
+  'leave-appeals': 'Leave',
+  'leave-new': 'New Leave Request',
+  announcements: 'Announcements',
+  'announcements-new': 'New Announcement',
+  people: 'People',
+  'people-cards': 'People · Cards',
+  'people-att': 'People · Attendance',
+  'people-leave': 'People · Leave',
+  'people-org': 'People · Org Chart',
+  'people-detail': 'Person Detail',
+  'people-new': 'New Person',
+  'reminders-comments': 'Reminders & Comments',
+  'reporting-timings': 'Reporting Timings',
+  'settings-channels': 'Settings · Channels',
+  'settings-general': 'Settings',
+  'settings-leave': 'Settings · Leave Policy',
+  'settings-notif': 'Settings · Notifications',
+  'settings-offices': 'Offices',
+  'settings-roles': 'Users & Permissions',
+  'settings-timings': 'Reporting Timings',
 }
 
 function isNavActive(v4, name) {
@@ -23,7 +45,17 @@ function isNavActive(v4, name) {
   if (v4 === 'dashboard') return name === 'dashboard'
   if (v4 === 'task-filters') return name === 'task-filters' || (name.startsWith('tasks-') && name !== 'tasks-trash')
   if (v4 === 'task-filters:trash') return name === 'tasks-trash'
-  if (v4 === 'leads') return ['leads', 'leads-retail', 'leads-teaas'].includes(name)
+  if (v4 === 'leads') return name === 'leads' || name.startsWith('leads-') || name === 'lead-form' || name === 'lead-detail'
+  if (v4 === 'vendors') return name === 'vendors' || name.startsWith('vendor-') || name === 'compare'
+  if (v4 === 'inventory') return name === 'inventory' || name.startsWith('inventory-')
+  if (v4 === 'people') return name === 'people' || name.startsWith('people-')
+  if (v4 === 'leave-appeals') return name === 'leave-appeals' || name.startsWith('leave-')
+  if (v4 === 'announcements') return name === 'announcements' || name.startsWith('announcements-')
+  if (v4 === 'reports') return name === 'reports' || name.startsWith('report-')
+  if (v4 === 'reporting-timings') return name === 'reporting-timings' || name === 'settings-timings'
+  if (v4 === 'reporting-timings:roles') return name === 'settings-roles'
+  if (v4 === 'reporting-timings:offices') return name === 'settings-offices'
+  if (v4 === 'reporting-timings:general') return ['settings-general', 'settings-channels', 'settings-leave', 'settings-notif'].includes(name)
   return v4 === name
 }
 
@@ -49,8 +81,8 @@ function SharedShell({ name, children }) {
       className,
       'aria-current': active ? 'page' : undefined,
       'aria-hidden': !allowed ? 'true' : undefined,
-      onMouseEnter: allowed ? () => router.prefetch(routeFor(v4)) : undefined,
-      onFocus: allowed ? () => router.prefetch(routeFor(v4)) : undefined,
+      onMouseEnter: allowed ? () => { router.prefetch(routeFor(v4)); warmScreen(v4) } : undefined,
+      onFocus: allowed ? () => { router.prefetch(routeFor(v4)); warmScreen(v4) } : undefined,
       onClick: (event) => {
         event.preventDefault()
         event.stopPropagation()

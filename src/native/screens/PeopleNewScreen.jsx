@@ -1,5 +1,337 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function PeopleNewScreen({ ui }) {
+export default function PeopleNewScreen({ ui, shell = false }) {
+  if (shell) return (
+<div className={ui.className("people-new-169", "wrap")} id={"view"} data-native-key="people-new-169">
+          <div className={ui.className("people-new-170", "v4pg")} data-native-key="people-new-170">
+            <button
+              className={ui.className("people-new-171", "back")}
+              data-back={"1"}
+              type={"button"}
+              data-native-key="people-new-171"
+              onClick={(event) => ui.activate("people-new-171", event)}
+            >
+              <svg
+                width={"14"}
+                height={"14"}
+                viewBox={"0 0 24 24"}
+                fill={"none"}
+                stroke={"currentColor"}
+                strokeWidth={"1.8"}
+                strokeLinecap={"round"}
+                strokeLinejoin={"round"}
+                data-native-key="people-new-172"
+              >
+                <path d={"M19 12H5M11 18l-6-6 6-6"} data-native-key="people-new-173"></path>
+              </svg>
+              {ui.text("people-new-174", " ← Back to People")}
+            </button>
+            <div className={ui.className("people-new-175", "hd")} data-native-key="people-new-175">
+              <div data-native-key="people-new-176">
+                <h1 data-native-key="people-new-177">
+                  {ui.heading("people-new-178", "Add ")}
+                  <em data-native-key="people-new-179">{ui.text("people-new-180", "member.")}</em>
+                </h1>
+                <div className={ui.className("people-new-181", "sub")} data-native-key="people-new-181">
+                  {ui.text(
+                    "people-new-182",
+                    "They get a WhatsApp and email invite to set up the Grid app on the joining date.",
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className={ui.className("people-new-183", "v4grid2")} data-native-key="people-new-183">
+              <div data-native-key="people-new-184">
+                <section
+                  className={ui.className("people-new-185", "v4card")}
+                  id={"ne1"}
+                  data-native-key="people-new-185"
+                >
+                  <div className={ui.className("people-new-186", "v4ch")} data-native-key="people-new-186">
+                    <h3 data-native-key="people-new-187">
+                      {ui.text("people-new-188", "1 · Personal details")}
+                    </h3>
+                  </div>
+                  <div className={ui.className("people-new-189", "v4fg")} data-native-key="people-new-189">
+                    <div className={ui.className("people-new-190", "fl")} data-native-key="people-new-190">
+                      <label data-native-key="people-new-191">{ui.text("people-new-192", "Full name")}</label>
+                      <input
+                        className={ui.className("people-new-193", "inp")}
+                        data-ne={"n"}
+                        placeholder={"e.g. Kiran Rao"}
+                        data-native-key="people-new-193"
+                        value={ui.value("people-new-193", "")}
+                        onChange={(event) => ui.change("people-new-193", event.target.value, event)}
+                      />
+                    </div>
+                    <div className={ui.className("people-new-194", "fl")} data-native-key="people-new-194">
+                      <label data-native-key="people-new-195">
+                        {ui.text("people-new-196", "Mobile (WhatsApp)")}
+                      </label>
+                      <input
+                        className={ui.className("people-new-197", "inp")}
+                        data-ne={"ph"}
+                        placeholder={"+91 90000 00000"}
+                        data-native-key="people-new-197"
+                        value={ui.value("people-new-197", "")}
+                        onChange={(event) => ui.change("people-new-197", event.target.value, event)}
+                      />
+                    </div>
+                    <div className={ui.className("people-new-198", "fl")} data-native-key="people-new-198">
+                      <label data-native-key="people-new-199">
+                        {ui.text("people-new-200", "Work email")}
+                      </label>
+                      <input
+                        className={ui.className("people-new-201", "inp")}
+                        data-ne={"em"}
+                        placeholder={"name@clearenergy.ai"}
+                        data-native-key="people-new-201"
+                        value={ui.value("people-new-201", "")}
+                        onChange={(event) => ui.change("people-new-201", event.target.value, event)}
+                      />
+                    </div>
+                    <div className={ui.className("people-new-202", "fl")} data-native-key="people-new-202">
+                      <label data-native-key="people-new-203">
+                        {ui.text("people-new-204", "Joining date")}
+                      </label>
+                      <input
+                        className={ui.className("people-new-205", "inp")}
+                        type={"date"}
+                        data-ne={"join"}
+                        data-native-key="people-new-205"
+                        value={ui.value("people-new-205", "2026-12-07")}
+                        onChange={(event) => ui.change("people-new-205", event.target.value, event)}
+                      />
+                    </div>
+                  </div>
+                </section>
+                <section
+                  className={ui.className("people-new-206", "v4card")}
+                  id={"ne2"}
+                  data-native-key="people-new-206"
+                >
+                  <div className={ui.className("people-new-207", "v4ch")} data-native-key="people-new-207">
+                    <h3 data-native-key="people-new-208">
+                      {ui.text("people-new-209", "2 · Role and office")}
+                    </h3>
+                  </div>
+                  <div className={ui.className("people-new-210", "v4fg")} data-native-key="people-new-210">
+                    <div className={ui.className("people-new-211", "fl")} data-native-key="people-new-211">
+                      <label data-native-key="people-new-212">{ui.text("people-new-213", "Title")}</label>
+                      <input
+                        className={ui.className("people-new-214", "inp")}
+                        data-ne={"title"}
+                        data-native-key="people-new-214"
+                        value={ui.value("people-new-214", "Field Sales Engineer")}
+                        onChange={(event) => ui.change("people-new-214", event.target.value, event)}
+                      />
+                    </div>
+                    <div className={ui.className("people-new-215", "fl")} data-native-key="people-new-215">
+                      <label data-native-key="people-new-216">
+                        {ui.text("people-new-217", "Role in Grid")}
+                      </label>
+                      <select
+                        className={ui.className("people-new-218", "sel")}
+                        data-ne={"r"}
+                        data-native-key="people-new-218"
+                        value={ui.value("people-new-218", "Member")}
+                        onChange={(event) => ui.change("people-new-218", event.target.value, event)}
+                      >
+                        <option data-native-key="people-new-219">
+                          {ui.text("people-new-220", "Member")}
+                        </option>
+                        <option data-native-key="people-new-221">
+                          {ui.text("people-new-222", "Manager")}
+                        </option>
+                        <option data-native-key="people-new-223">{ui.text("people-new-224", "Admin")}</option>
+                      </select>
+                    </div>
+                    <div className={ui.className("people-new-225", "fl")} data-native-key="people-new-225">
+                      <label data-native-key="people-new-226">{ui.text("people-new-227", "Office")}</label>
+                      <select
+                        className={ui.className("people-new-228", "sel")}
+                        data-ne={"o"}
+                        data-native-key="people-new-228"
+                        value={ui.value("people-new-228", "Head office · LB Nagar")}
+                        onChange={(event) => ui.change("people-new-228", event.target.value, event)}
+                      >
+                        <option data-native-key="people-new-229">
+                          {ui.text("people-new-230", "Head office · LB Nagar")}
+                        </option>
+                        <option data-native-key="people-new-231">
+                          {ui.text("people-new-232", "Jeedimetla branch")}
+                        </option>
+                        <option data-native-key="people-new-233">
+                          {ui.text("people-new-234", "Pashamylaram Site Office")}
+                        </option>
+                      </select>
+                    </div>
+                    <div className={ui.className("people-new-235", "fl")} data-native-key="people-new-235">
+                      <label data-native-key="people-new-236">{ui.text("people-new-237", "Base city")}</label>
+                      <input
+                        className={ui.className("people-new-238", "inp")}
+                        data-ne={"base"}
+                        data-native-key="people-new-238"
+                        value={ui.value("people-new-238", "Hyderabad, Telangana")}
+                        onChange={(event) => ui.change("people-new-238", event.target.value, event)}
+                      />
+                    </div>
+                    <div className={ui.className("people-new-239", "fl")} data-native-key="people-new-239">
+                      <label data-native-key="people-new-240">
+                        {ui.text("people-new-241", "Reports to")}
+                      </label>
+                      <select
+                        className={ui.className("people-new-242", "sel")}
+                        data-ne={"to"}
+                        data-native-key="people-new-242"
+                        value={ui.value("people-new-242", "Dhiraj")}
+                        onChange={(event) => ui.change("people-new-242", event.target.value, event)}
+                      >
+                        <option data-native-key="people-new-243">
+                          {ui.text("people-new-244", "Rajender Reddy")}
+                        </option>
+                        <option data-native-key="people-new-245">
+                          {ui.text("people-new-246", "Naveen Kumar S")}
+                        </option>
+                        <option data-native-key="people-new-247">
+                          {ui.text("people-new-248", "Dhiraj")}
+                        </option>
+                        <option data-native-key="people-new-249">{ui.text("people-new-250", "Priya")}</option>
+                      </select>
+                    </div>
+                  </div>
+                </section>
+              </div>
+              <div data-native-key="people-new-251">
+                <section
+                  className={ui.className("people-new-252", "v4card")}
+                  id={"ne3"}
+                  data-native-key="people-new-252"
+                >
+                  <div className={ui.className("people-new-253", "v4ch")} data-native-key="people-new-253">
+                    <h3 data-native-key="people-new-254">
+                      {ui.text("people-new-255", "3 · Reporting timing")}
+                    </h3>
+                  </div>
+                  <div className={ui.className("people-new-256", "v4fg")} data-native-key="people-new-256">
+                    <div className={ui.className("people-new-257", "fl")} data-native-key="people-new-257">
+                      <label data-native-key="people-new-258">
+                        {ui.text("people-new-259", "Reporting time")}
+                      </label>
+                      <input
+                        className={ui.className("people-new-260", "inp")}
+                        type={"time"}
+                        data-ne={"s"}
+                        data-native-key="people-new-260"
+                        value={ui.value("people-new-260", "09:30")}
+                        onChange={(event) => ui.change("people-new-260", event.target.value, event)}
+                      />
+                    </div>
+                    <div className={ui.className("people-new-261", "fl")} data-native-key="people-new-261">
+                      <label data-native-key="people-new-262">{ui.text("people-new-263", "End time")}</label>
+                      <input
+                        className={ui.className("people-new-264", "inp")}
+                        type={"time"}
+                        data-ne={"e"}
+                        data-native-key="people-new-264"
+                        value={ui.value("people-new-264", "18:30")}
+                        onChange={(event) => ui.change("people-new-264", event.target.value, event)}
+                      />
+                    </div>
+                    <div className={ui.className("people-new-265", "fl")} data-native-key="people-new-265">
+                      <label data-native-key="people-new-266">
+                        {ui.text("people-new-267", "Grace period (min)")}
+                      </label>
+                      <input
+                        className={ui.className("people-new-268", "inp")}
+                        type={"number"}
+                        min={"0"}
+                        max={"60"}
+                        data-ne={"g"}
+                        data-native-key="people-new-268"
+                        value={ui.value("people-new-268", "15")}
+                        onChange={(event) => ui.change("people-new-268", event.target.value, event)}
+                      />
+                    </div>
+                  </div>
+                  <div className={ui.className("people-new-269", "note")} data-native-key="people-new-269">
+                    {ui.text("people-new-270", "Marked late after 09:45 am.")}
+                  </div>
+                </section>
+                <section
+                  className={ui.className("people-new-271", "v4card")}
+                  id={"ne4"}
+                  data-native-key="people-new-271"
+                >
+                  <div className={ui.className("people-new-272", "v4ch")} data-native-key="people-new-272">
+                    <h3 data-native-key="people-new-273">{ui.text("people-new-274", "4 · Leave policy")}</h3>
+                  </div>
+                  <div className={ui.className("people-new-275", "note")} data-native-key="people-new-275">
+                    {ui.text(
+                      "people-new-276",
+                      "From Settings › Leave policy: Casual Leave 6 · Sick Leave 6 · Earned Leave 12 · Work From Home 1 · Emergency 0 · Comp-off as earned days a year, credited from the joining date.",
+                    )}
+                  </div>
+                </section>
+                <section
+                  className={ui.className("people-new-277", "v4card")}
+                  id={"ne5"}
+                  data-native-key="people-new-277"
+                >
+                  <div className={ui.className("people-new-278", "v4ch")} data-native-key="people-new-278">
+                    <h3 data-native-key="people-new-279">
+                      {ui.text("people-new-280", "5 · What they can do")}
+                    </h3>
+                    {ui.text("people-new-281", " ")}
+                  </div>
+                  <div className={ui.className("people-new-282", "note")} data-native-key="people-new-282">
+                    {ui.text(
+                      "people-new-283",
+                      "Members: Today — View own · Dashboard — View own · Tasks — Edit own · Leads — Edit own · Vendors & quotes — View own · Items & price comparison — View own …",
+                    )}
+                  </div>
+                </section>
+                <div className={ui.className("people-new-284", "v4mf")} data-native-key="people-new-284">
+                  <span
+                    className={ui.className("people-new-285", "err")}
+                    data-native-key="people-new-285"
+                  ></span>
+                  <button
+                    className={ui.className("people-new-286", "btn")}
+                    id={"necancel"}
+                    type={"button"}
+                    data-native-key="people-new-286"
+                    onClick={(event) => ui.activate("people-new-286", event)}
+                  >
+                    {ui.text("people-new-287", "Cancel")}
+                  </button>
+                  <button
+                    className={ui.className("people-new-288", "btn pri")}
+                    id={"nesave"}
+                    type={"button"}
+                    data-native-key="people-new-288"
+                    onClick={(event) => ui.activate("people-new-288", event)}
+                  >
+                    <svg
+                      width={"13"}
+                      height={"13"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-new-289"
+                    >
+                      <path d={"m5 13 4 4L19 7"} data-native-key="people-new-290"></path>
+                    </svg>
+                    {ui.text("people-new-291", "Add member")}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+  );
   return (
     <div className="native-document native-shared" data-native-screen="people-new">
       <aside className={ui.className("people-new-1", "side")} data-native-key="people-new-1">

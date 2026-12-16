@@ -46,6 +46,10 @@ export function useScreenUI(screen, metadata, support = {}) {
     [followUpRange, FollowUpRange] = useState('all'),
     [contactFilter, ContactFilter] = useState('All'),
     [taskActivityFilter, TaskActivityFilter] = useState('all'),
+    [taskCalendarMonth, TaskCalendarMonth] = useState(() => {
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+      return today.slice(0, 7)
+    }),
     [taskReplyToCommentId, TaskReplyToCommentId] = useState(''),
     [contactFiles, ContactFiles] = useState([]),
     [contactUploading, ContactUploading] = useState(false),
@@ -92,6 +96,88 @@ export function useScreenUI(screen, metadata, support = {}) {
     customFrom: sharedTaskFilters.customFrom,
     customTo: sharedTaskFilters.customTo,
   }, { today: taskToday, employees: support.task?.employees, priorities: support.task?.priorities, leads: support.task?.leads }), [support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.leads, filters.search, taskPriorityFilter, taskDateMode, taskDateRange, taskAgeRange, taskMemberId, taskToday, sharedTaskFilters])
+  const taskCalendarModel = useMemo(() => {
+    const calendarRows = filterTasks(support.task?.tasks || [], {
+      search: taskFilterValue('208', filters.search), dateMode: taskDateMode, dateRange: taskDateRange, age: taskAgeRange,
+      memberId: taskMemberId, priority: taskPriorityFilter,
+      customFrom: sharedTaskFilters.customFrom, customTo: sharedTaskFilters.customTo,
+    }, { today: taskToday, employees: support.task?.employees, priorities: support.task?.priorities, leads: support.task?.leads })
+    const [year, month] = taskCalendarMonth.split('-').map(Number)
+    const first = new Date(Date.UTC(year, month - 1, 1))
+    const offset = (first.getUTCDay() + 6) % 7
+    const dayCount = new Date(Date.UTC(year, month, 0)).getUTCDate()
+    const cellCount = Math.ceil((offset + dayCount) / 7) * 7
+    const dateFor = (task) => taskLocalDate(taskDateMode.includes('creat') ? task.createdAt : taskDateMode.includes('mod') ? task.updatedAt : task.dueDate)
+    const rowsByDate = new Map()
+    for (const task of calendarRows) {
+      const date = dateFor(task)
+      if (!date) continue
+      if (!rowsByDate.has(date)) rowsByDate.set(date, [])
+      rowsByDate.get(date).push(task)
+    }
+    const cells = Array.from({ length: cellCount }, (_, index) => {
+      const date = new Date(Date.UTC(year, month - 1, index - offset + 1)).toISOString().slice(0, 10)
+      const tasks = (rowsByDate.get(date) || []).map((task) => {
+        const lead = (support.task?.leads || []).find((row) => row.id === task.leadId)
+        const priority = taskPriority(task, support.task?.priorities || [])
+        const assigneeNames = (task.assigneeIds || []).map((id) => support.task?.employees?.find((employee) => employee.id === id)?.fullName).filter(Boolean).join(', ')
+        const status = taskStatus(task, support.task?.statuses || [])
+        return { ...task, displayTitle: [task.title || task.code || 'Task', lead?.companyName].filter(Boolean).join(' · '), priority, assigneeNames, done: ['done', 'complete', 'completed', 'closed'].includes(status) }
+      })
+      return { date, day: Number(date.slice(-2)), inMonth: date.slice(0, 7) === taskCalendarMonth, tasks }
+    })
+    const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first)
+    return { monthLabel, cells, filteredCount: calendarRows.length, totalCount: (support.task?.tasks || []).length, loading: Boolean(support.task?.loading), today: taskToday }
+  }, [support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.statuses, support.task?.leads, support.task?.loading, taskCalendarMonth, taskFilterValue, filters.search, taskDateMode, taskDateRange, taskAgeRange, taskMemberId, taskPriorityFilter, taskToday, sharedTaskFilters.customFrom, sharedTaskFilters.customTo])
+  const taskTimelineModel = useMemo(() => {
+    const rows = taskRows.map((task) => {
+      const created = taskLocalDate(task.createdAt)
+      const due = taskLocalDate(task.dueDate)
+      const startDate = created || due
+      const endDate = due || created
+      const lead = (support.task?.leads || []).find((row) => row.id === task.leadId)
+      const assigneeNames = (task.assigneeIds || []).map((id) => support.task?.employees?.find((employee) => employee.id === id)?.fullName).filter(Boolean).join(', ')
+      const status = taskStatus(task, support.task?.statuses || [])
+      return { ...task, startDate, endDate, displayTitle: [task.title || task.code || 'Task', lead?.companyName].filter(Boolean).join(' · '), assigneeNames, priority: taskPriority(task, support.task?.priorities || []), done: ['done', 'complete', 'completed', 'closed'].includes(status) }
+    }).filter((task) => task.startDate && task.endDate)
+    const dateValue = (date) => Date.parse(`${date}T00:00:00Z`)
+    const validDates = rows.flatMap((task) => [task.startDate, task.endDate]).filter(Boolean)
+    const today = taskToday
+    if (!validDates.length) validDates.push(today)
+    const minDate = new Date(Math.min(...validDates.map(dateValue)))
+    const maxDate = new Date(Math.max(...validDates.map(dateValue)))
+    const start = Date.UTC(minDate.getUTCFullYear(), minDate.getUTCMonth(), 1)
+    const end = Date.UTC(maxDate.getUTCFullYear(), maxDate.getUTCMonth() + 1, 0)
+    const span = Math.max(1, end - start)
+    const position = (date) => Math.max(0, Math.min(100, ((dateValue(date) - start) / span) * 100))
+    const ticks = []
+    for (let year = minDate.getUTCFullYear(), month = minDate.getUTCMonth(); Date.UTC(year, month, 1) <= end; month += 1) {
+      const cursor = new Date(Date.UTC(year, month, 1))
+      for (const day of [1, 15]) {
+        cursor.setUTCDate(day)
+        if (cursor.getTime() > end) continue
+        const date = cursor.toISOString().slice(0, 10)
+        ticks.push({ date, label: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(cursor), left: position(date) })
+      }
+      const next = new Date(Date.UTC(year, month + 1, 1))
+      year = next.getUTCFullYear()
+      month = next.getUTCMonth() - 1
+    }
+    const monthLabel = (date) => new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+    return {
+      rows: rows.map((task) => {
+        const left = position(task.startDate)
+        const right = position(task.endDate)
+        return { ...task, left, width: Math.max(0.6, right - left), overdue: !task.done && task.endDate < today }
+      }),
+      ticks,
+      todayLeft: today >= new Date(start).toISOString().slice(0, 10) && today <= new Date(end).toISOString().slice(0, 10) ? position(today) : null,
+      rangeLabel: `${monthLabel(new Date(start).toISOString().slice(0, 10))} – ${monthLabel(new Date(end).toISOString().slice(0, 10))}`,
+      filteredCount: taskRows.length,
+      totalCount: (support.task?.tasks || []).length,
+      loading: Boolean(support.task?.loading),
+    }
+  }, [taskRows, support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.statuses, support.task?.leads, support.task?.loading, taskToday])
   const taskAssigneeIds = values['task-assignee-ids'] ?? (screen === 'tasks-edit'
     ? support.task?.detail?.assigneeIds || []
     : user?.employeeId ? [user.employeeId] : [])
@@ -129,6 +215,13 @@ export function useScreenUI(screen, metadata, support = {}) {
   const visitPhotoInputRef = useRef(null)
   const visitRecorderRef = useRef(null)
   const visitFilePreviews = useMemo(() => visitFiles.map((file) => ({ file, url: typeof URL !== 'undefined' && URL.createObjectURL ? URL.createObjectURL(file) : '' })), [visitFiles])
+  useEffect(() => {
+    return () => {
+      visitFilePreviews.forEach((item) => {
+        if (item.url && typeof URL !== 'undefined' && URL.revokeObjectURL) URL.revokeObjectURL(item.url)
+      })
+    }
+  }, [visitFilePreviews])
   const selected = support.lead?.detail || (support.lead ? null :
     (state.records[module] || []).find((r) => r.id === recordId) ||
     (module === 'leads' ? seed.leads : module === 'tasks' ? seed.tasks : [])?.find((r) => r.id === recordId))
@@ -1950,6 +2043,12 @@ export function useScreenUI(screen, metadata, support = {}) {
       FollowUpRange(d.fu)
       return
     }
+    if (screen === 'tasks-cal' && d.tcm) {
+      const [year, month] = taskCalendarMonth.split('-').map(Number)
+      const next = new Date(Date.UTC(year, month - 1 + Number(d.tcm), 1))
+      TaskCalendarMonth(`${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}`)
+      return
+    }
     if (module === 'tasks' && id === 'tmem') {
       const options = [{ value: '', label: 'All members' }, ...(support.task?.employees || []).filter((employee) => employee.active !== false).map((employee) => ({ value: employee.id, label: employee.fullName }))]
       Dialog({ kind: 'form', title: 'Filter tasks by member', fields: [{ name: 'Member', key: 'memberId', type: 'select', options }], onSave: (input) => field('task-filters-shared', 'memberId', input.memberId || '') })
@@ -1987,6 +2086,16 @@ export function useScreenUI(screen, metadata, support = {}) {
     }
     if (screen === 'lead-form' && key === 'lead-form-760') {
       addOtherLeadEquipment(event)
+      return
+    }
+    const inSidebar = Boolean(event?.currentTarget?.closest?.('aside.side, nav.nav'))
+    const navRoute = d.v4 || d.v4tab || d.v101go || d.pfopen || d.go || ((module === 'field-activity' || inSidebar) ? d.tab : '')
+    if (navRoute) {
+      if (!canAccessModule(user, moduleForRoute(navRoute), 'read')) {
+        Toast('Your role does not allow access to that page.')
+        return
+      }
+      navigate(navRoute)
       return
     }
     const requiredAction = /export|download/i.test(`${text} ${id}`)
@@ -2421,7 +2530,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       support.newRole?.()
       return
     }
-    if (/new|add|attach|invite|remind|check.in|check.out|approve|assign|schedule/i.test(text)) {
+    if (!inSidebar && /new|add|attach|invite|remind|check.in|check.out|approve|assign|schedule/i.test(text)) {
       openGeneric(text.replace(/^[+＋]\s*/, ''))
       return
     }
@@ -2966,16 +3075,26 @@ export function useScreenUI(screen, metadata, support = {}) {
     return [...all.slice(-6), ...Array.from({ length: Math.max(0, 6 - all.length) }, () => null)]
   }, [dashboard?.leadSeries])
   const dashSixMonths = () => dashSixMonthsList
-  const dashLinePoints = (fieldName) => {
-    const values = dashSixMonths().map((month) => Number(month?.[fieldName] || 0))
-    const max = Math.max(1, ...dashSixMonths().flatMap((month) => [Number(month?.created || 0), Number(month?.won || 0)]))
-    return values.map((value, index) => `${24 + index * 104.8},${154 - value / max * 132}`).join(' ')
-  }
-  const dashSparkline = (fieldName) => {
-    const values = dashSixMonths().map((month) => Number(month?.[fieldName] || 0))
-    const max = Math.max(1, ...values)
-    return values.map((value, index) => `${index * 17.6},${22 - value / max * 20}`).join(' ')
-  }
+  const dashCharts = useMemo(() => {
+    const lineMax = Math.max(1, ...dashSixMonthsList.flatMap((month) => [Number(month?.created || 0), Number(month?.won || 0)]))
+    const lineFor = (fieldName) => dashSixMonthsList.map((month, index) => `${24 + index * 104.8},${154 - Number(month?.[fieldName] || 0) / lineMax * 132}`).join(' ')
+    const sparkFor = (fieldName) => {
+      const values = dashSixMonthsList.map((month) => Number(month?.[fieldName] || 0))
+      const max = Math.max(1, ...values)
+      return values.map((value, index) => `${index * 17.6},${22 - value / max * 20}`).join(' ')
+    }
+    return {
+      line: { created: lineFor('created'), won: lineFor('won') },
+      spark: {
+        leadsCreated: sparkFor('leadsCreated'),
+        proposalsSent: sparkFor('proposalsSent'),
+        won: sparkFor('won'),
+        annualSaving: sparkFor('annualSaving'),
+      },
+    }
+  }, [dashSixMonthsList])
+  const dashLinePoints = (fieldName) => dashCharts.line[fieldName] || ''
+  const dashSparkline = (fieldName) => dashCharts.spark[fieldName] || ''
   const dashPipelineRows = () => {
     if (!dashboard) return <div className="v4fr"><span>{dashboardLoading ? 'Loading…' : '—'}</span></div>
     const rows = dashboard.pipelineByStage || []
@@ -3031,6 +3150,9 @@ export function useScreenUI(screen, metadata, support = {}) {
     dashboardPipelineRows: dashPipelineRows,
     dashboardTaskBars: dashTaskBars,
     dashboardUpcomingLeaves: dashUpcomingLeaves,
+    taskCalendar: taskCalendarModel,
+    taskTimeline: taskTimelineModel,
+    openTask: (id) => navigate(`/task/${encodeURIComponent(id)}`),
     boardColumn,
     followUpOwners: () => (support.lead?.employees || []).filter((employee) => employee.active !== false).map((employee) => employee.fullName).filter(Boolean),
     followUpStages: () => (support.lead?.options?.['lead-stages'] || []).filter((stage) => stage.active !== false).map((stage) => stage.name).filter(Boolean),

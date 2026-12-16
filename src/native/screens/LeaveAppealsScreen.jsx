@@ -1,5 +1,1112 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function LeaveAppealsScreen({ ui }) {
+export default function LeaveAppealsScreen({ ui, shell = false }) {
+  if (shell) return (
+<div
+          className={ui.className("leave-appeals-166", "wrap")}
+          id={"view"}
+          data-native-key="leave-appeals-166"
+        >
+          <div className={ui.className("leave-appeals-167", "hd")} data-native-key="leave-appeals-167">
+            <div data-native-key="leave-appeals-168">
+              <h1 data-native-key="leave-appeals-169">
+                {ui.heading("leave-appeals-170", "People ")}
+                <em data-native-key="leave-appeals-171">{ui.text("leave-appeals-172", "leaves.")}</em>
+              </h1>
+              <div className={ui.className("leave-appeals-173", "sub")} data-native-key="leave-appeals-173">
+                {ui.text("leave-appeals-174", "Manage holidays and track upcoming team absences")}
+              </div>
+            </div>
+            <div className={ui.className("leave-appeals-175", "r")} data-native-key="leave-appeals-175">
+              <button
+                className={ui.className("leave-appeals-176", "btn")}
+                id={"lvhol"}
+                type={"button"}
+                data-native-key="leave-appeals-176"
+                onClick={(event) => ui.activate("leave-appeals-176", event)}
+              >
+                <svg
+                  width={"14"}
+                  height={"14"}
+                  viewBox={"0 0 24 24"}
+                  fill={"none"}
+                  stroke={"currentColor"}
+                  strokeWidth={"1.8"}
+                  strokeLinecap={"round"}
+                  strokeLinejoin={"round"}
+                  data-native-key="leave-appeals-177"
+                >
+                  <rect
+                    x={"4"}
+                    y={"5"}
+                    width={"16"}
+                    height={"16"}
+                    rx={"2"}
+                    data-native-key="leave-appeals-178"
+                  ></rect>
+                  <path d={"M4 10h16M9 3v4M15 3v4"} data-native-key="leave-appeals-179"></path>
+                </svg>
+                {ui.text("leave-appeals-180", "Manage holidays")}
+              </button>
+              <button
+                className={ui.className("leave-appeals-181", "btn pri")}
+                id={"lvapply"}
+                type={"button"}
+                data-native-key="leave-appeals-181"
+                onClick={(event) => ui.activate("leave-appeals-181", event)}
+              >
+                <svg
+                  width={"14"}
+                  height={"14"}
+                  viewBox={"0 0 24 24"}
+                  fill={"none"}
+                  stroke={"currentColor"}
+                  strokeWidth={"1.8"}
+                  strokeLinecap={"round"}
+                  strokeLinejoin={"round"}
+                  data-native-key="leave-appeals-182"
+                >
+                  <path d={"M12 5v14M5 12h14"} data-native-key="leave-appeals-183"></path>
+                </svg>
+                {ui.text("leave-appeals-184", "Apply leave")}
+              </button>
+            </div>
+          </div>
+          <div
+            style={{ display: "flex", gap: "10px", alignItems: "center", marginBottom: "14px" }}
+            data-native-key="leave-appeals-185"
+          >
+            <b style={{ fontSize: "13px" }} data-native-key="leave-appeals-186">
+              {ui.text("leave-appeals-187", "Viewing Balance For:")}
+            </b>
+            <select
+              className={ui.className("leave-appeals-188", "sel")}
+              id={"lvwho"}
+              data-native-key="leave-appeals-188"
+              value={ui.value("leave-appeals-188", "Rajender Reddy")}
+              onChange={(event) => ui.change("leave-appeals-188", event.target.value, event)}
+            >
+              <option data-native-key="leave-appeals-189">
+                {ui.text("leave-appeals-190", "Rajender Reddy")}
+              </option>
+              <option data-native-key="leave-appeals-191">
+                {ui.text("leave-appeals-192", "Naveen Kumar S")}
+              </option>
+              <option data-native-key="leave-appeals-193">{ui.text("leave-appeals-194", "Dhiraj")}</option>
+              <option data-native-key="leave-appeals-195">{ui.text("leave-appeals-196", "Priya")}</option>
+              <option data-native-key="leave-appeals-197">
+                {ui.text("leave-appeals-198", "Sneha Verma")}
+              </option>
+              <option data-native-key="leave-appeals-199">{ui.text("leave-appeals-200", "Akshay")}</option>
+              <option data-native-key="leave-appeals-201">
+                {ui.text("leave-appeals-202", "Ravi Kumar")}
+              </option>
+              <option data-native-key="leave-appeals-203">{ui.text("leave-appeals-204", "Anil")}</option>
+              <option data-native-key="leave-appeals-205">
+                {ui.text("leave-appeals-206", "Swapnil Rawal")}
+              </option>
+              <option data-native-key="leave-appeals-207">{ui.text("leave-appeals-208", "Ravi Teja")}</option>
+              <option data-native-key="leave-appeals-209">
+                {ui.text("leave-appeals-210", "Bijay Nayak")}
+              </option>
+              <option data-native-key="leave-appeals-211">
+                {ui.text("leave-appeals-212", "Amit Patil")}
+              </option>
+            </select>
+          </div>
+          <div className={ui.className("leave-appeals-213", "bal")} data-native-key="leave-appeals-213">
+            <div className={ui.className("leave-appeals-214", "balc")} data-native-key="leave-appeals-214">
+              <div
+                className={ui.className("leave-appeals-215", "bi")}
+                style={{ background: "#E4EEE9", color: "#0F4A3A" }}
+                data-native-key="leave-appeals-215"
+              >
+                <svg
+                  width={"17"}
+                  height={"17"}
+                  viewBox={"0 0 24 24"}
+                  fill={"none"}
+                  stroke={"currentColor"}
+                  strokeWidth={"1.8"}
+                  strokeLinecap={"round"}
+                  strokeLinejoin={"round"}
+                  data-native-key="leave-appeals-216"
+                >
+                  <rect
+                    x={"4"}
+                    y={"5"}
+                    width={"16"}
+                    height={"16"}
+                    rx={"2"}
+                    data-native-key="leave-appeals-217"
+                  ></rect>
+                  <path d={"M4 10h16M9 3v4M15 3v4"} data-native-key="leave-appeals-218"></path>
+                </svg>
+              </div>
+              <div className={ui.className("leave-appeals-219", "l")} data-native-key="leave-appeals-219">
+                {ui.text("leave-appeals-220", "Casual Leave")}
+              </div>
+              <div className={ui.className("leave-appeals-221", "v")} data-native-key="leave-appeals-221">
+                {ui.text("leave-appeals-222", "6 ")}
+                <small data-native-key="leave-appeals-223">{ui.text("leave-appeals-224", "days left")}</small>
+              </div>
+              <div className={ui.className("leave-appeals-225", "tr")} data-native-key="leave-appeals-225">
+                <i style={{ width: "0%" }} data-native-key="leave-appeals-226"></i>
+              </div>
+              <div className={ui.className("leave-appeals-227", "u")} data-native-key="leave-appeals-227">
+                {ui.text("leave-appeals-228", "Used 0 of 6")}
+              </div>
+            </div>
+            <div className={ui.className("leave-appeals-229", "balc")} data-native-key="leave-appeals-229">
+              <div
+                className={ui.className("leave-appeals-230", "bi")}
+                style={{ background: "#F8E4DD", color: "#B5472B" }}
+                data-native-key="leave-appeals-230"
+              >
+                <svg
+                  width={"17"}
+                  height={"17"}
+                  viewBox={"0 0 24 24"}
+                  fill={"none"}
+                  stroke={"currentColor"}
+                  strokeWidth={"1.8"}
+                  strokeLinecap={"round"}
+                  strokeLinejoin={"round"}
+                  data-native-key="leave-appeals-231"
+                >
+                  <path
+                    d={"M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"}
+                    data-native-key="leave-appeals-232"
+                  ></path>
+                </svg>
+              </div>
+              <div className={ui.className("leave-appeals-233", "l")} data-native-key="leave-appeals-233">
+                {ui.text("leave-appeals-234", "Sick Leave")}
+              </div>
+              <div className={ui.className("leave-appeals-235", "v")} data-native-key="leave-appeals-235">
+                {ui.text("leave-appeals-236", "6 ")}
+                <small data-native-key="leave-appeals-237">{ui.text("leave-appeals-238", "days left")}</small>
+              </div>
+              <div className={ui.className("leave-appeals-239", "tr")} data-native-key="leave-appeals-239">
+                <i style={{ width: "0%" }} data-native-key="leave-appeals-240"></i>
+              </div>
+              <div className={ui.className("leave-appeals-241", "u")} data-native-key="leave-appeals-241">
+                {ui.text("leave-appeals-242", "Used 0 of 6")}
+              </div>
+            </div>
+            <div className={ui.className("leave-appeals-243", "balc")} data-native-key="leave-appeals-243">
+              <div
+                className={ui.className("leave-appeals-244", "bi")}
+                style={{ background: "#FBF0D6", color: "#9A6B12" }}
+                data-native-key="leave-appeals-244"
+              >
+                <svg
+                  width={"17"}
+                  height={"17"}
+                  viewBox={"0 0 24 24"}
+                  fill={"none"}
+                  stroke={"currentColor"}
+                  strokeWidth={"1.8"}
+                  strokeLinecap={"round"}
+                  strokeLinejoin={"round"}
+                  data-native-key="leave-appeals-245"
+                >
+                  <rect
+                    x={"3"}
+                    y={"7"}
+                    width={"18"}
+                    height={"13"}
+                    rx={"2"}
+                    data-native-key="leave-appeals-246"
+                  ></rect>
+                  <path d={"M9 7V5h6v2"} data-native-key="leave-appeals-247"></path>
+                </svg>
+              </div>
+              <div className={ui.className("leave-appeals-248", "l")} data-native-key="leave-appeals-248">
+                {ui.text("leave-appeals-249", "Earned Leave")}
+              </div>
+              <div className={ui.className("leave-appeals-250", "v")} data-native-key="leave-appeals-250">
+                {ui.text("leave-appeals-251", "12 ")}
+                <small data-native-key="leave-appeals-252">{ui.text("leave-appeals-253", "days left")}</small>
+              </div>
+              <div className={ui.className("leave-appeals-254", "tr")} data-native-key="leave-appeals-254">
+                <i style={{ width: "0%" }} data-native-key="leave-appeals-255"></i>
+              </div>
+              <div className={ui.className("leave-appeals-256", "u")} data-native-key="leave-appeals-256">
+                {ui.text("leave-appeals-257", "Used 0 of 12")}
+              </div>
+            </div>
+            <div className={ui.className("leave-appeals-258", "balc")} data-native-key="leave-appeals-258">
+              <div
+                className={ui.className("leave-appeals-259", "bi")}
+                style={{ background: "#DDF3EE", color: "#0F766E" }}
+                data-native-key="leave-appeals-259"
+              >
+                <svg
+                  width={"17"}
+                  height={"17"}
+                  viewBox={"0 0 24 24"}
+                  fill={"none"}
+                  stroke={"currentColor"}
+                  strokeWidth={"1.8"}
+                  strokeLinecap={"round"}
+                  strokeLinejoin={"round"}
+                  data-native-key="leave-appeals-260"
+                >
+                  <path d={"M4 11 12 4l8 7v9H4z"} data-native-key="leave-appeals-261"></path>
+                  <path d={"M10 20v-5h4v5"} data-native-key="leave-appeals-262"></path>
+                </svg>
+              </div>
+              <div className={ui.className("leave-appeals-263", "l")} data-native-key="leave-appeals-263">
+                {ui.text("leave-appeals-264", "Work From Home")}
+              </div>
+              <div className={ui.className("leave-appeals-265", "v")} data-native-key="leave-appeals-265">
+                {ui.text("leave-appeals-266", "1 ")}
+                <small data-native-key="leave-appeals-267">{ui.text("leave-appeals-268", "days left")}</small>
+              </div>
+              <div className={ui.className("leave-appeals-269", "tr")} data-native-key="leave-appeals-269">
+                <i style={{ width: "0%" }} data-native-key="leave-appeals-270"></i>
+              </div>
+              <div className={ui.className("leave-appeals-271", "u")} data-native-key="leave-appeals-271">
+                {ui.text("leave-appeals-272", "Used 0 of 1")}
+              </div>
+            </div>
+            <div className={ui.className("leave-appeals-273", "balc")} data-native-key="leave-appeals-273">
+              <div
+                className={ui.className("leave-appeals-274", "bi")}
+                style={{ background: "#F8E4DD", color: "#B5472B" }}
+                data-native-key="leave-appeals-274"
+              >
+                <svg
+                  width={"17"}
+                  height={"17"}
+                  viewBox={"0 0 24 24"}
+                  fill={"none"}
+                  stroke={"currentColor"}
+                  strokeWidth={"1.8"}
+                  strokeLinecap={"round"}
+                  strokeLinejoin={"round"}
+                  data-native-key="leave-appeals-275"
+                >
+                  <path d={"M12 3 2 21h20zM12 10v5M12 18v.5"} data-native-key="leave-appeals-276"></path>
+                </svg>
+              </div>
+              <div className={ui.className("leave-appeals-277", "l")} data-native-key="leave-appeals-277">
+                {ui.text("leave-appeals-278", "Emergency")}
+              </div>
+              <div className={ui.className("leave-appeals-279", "v")} data-native-key="leave-appeals-279">
+                {ui.text("leave-appeals-280", "0 ")}
+                <small data-native-key="leave-appeals-281">{ui.text("leave-appeals-282", "days left")}</small>
+              </div>
+              <div className={ui.className("leave-appeals-283", "tr")} data-native-key="leave-appeals-283">
+                <i style={{ width: "0%" }} data-native-key="leave-appeals-284"></i>
+              </div>
+              <div className={ui.className("leave-appeals-285", "u")} data-native-key="leave-appeals-285">
+                {ui.text("leave-appeals-286", "Used 0 of 0")}
+              </div>
+            </div>
+            <div className={ui.className("leave-appeals-287", "balc")} data-native-key="leave-appeals-287">
+              <div
+                className={ui.className("leave-appeals-288", "bi")}
+                style={{ background: "#EEE7F6", color: "#6B4C9A" }}
+                data-native-key="leave-appeals-288"
+              >
+                <svg
+                  width={"17"}
+                  height={"17"}
+                  viewBox={"0 0 24 24"}
+                  fill={"none"}
+                  stroke={"currentColor"}
+                  strokeWidth={"1.8"}
+                  strokeLinecap={"round"}
+                  strokeLinejoin={"round"}
+                  data-native-key="leave-appeals-289"
+                >
+                  <path
+                    d={"M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"}
+                    data-native-key="leave-appeals-290"
+                  ></path>
+                </svg>
+              </div>
+              <div className={ui.className("leave-appeals-291", "l")} data-native-key="leave-appeals-291">
+                {ui.text("leave-appeals-292", "Comp-off")}
+              </div>
+              <div className={ui.className("leave-appeals-293", "v")} data-native-key="leave-appeals-293">
+                {ui.text("leave-appeals-294", "0 ")}
+                <small data-native-key="leave-appeals-295">{ui.text("leave-appeals-296", "days left")}</small>
+              </div>
+              <div className={ui.className("leave-appeals-297", "tr")} data-native-key="leave-appeals-297">
+                <i style={{ width: "0%" }} data-native-key="leave-appeals-298"></i>
+              </div>
+              <div className={ui.className("leave-appeals-299", "u")} data-native-key="leave-appeals-299">
+                {ui.text("leave-appeals-300", "Used 0 of 0")}
+              </div>
+            </div>
+          </div>
+          <div className={ui.className("leave-appeals-301", "vt")} data-native-key="leave-appeals-301">
+            <button
+              data-lvv={"req"}
+              className={ui.className("leave-appeals-302", "on")}
+              type={"button"}
+              data-native-key="leave-appeals-302"
+              onClick={(event) => ui.activate("leave-appeals-302", event)}
+            >
+              {ui.text("leave-appeals-303", "Leave Requests")}
+            </button>
+            <button
+              data-lvv={"bal"}
+              type={"button"}
+              data-native-key="leave-appeals-304"
+              onClick={(event) => ui.activate("leave-appeals-304", event)}
+            >
+              {ui.text("leave-appeals-305", "Leave Balance")}
+            </button>
+            <button
+              data-lvv={"month"}
+              type={"button"}
+              data-native-key="leave-appeals-306"
+              onClick={(event) => ui.activate("leave-appeals-306", event)}
+            >
+              {ui.text("leave-appeals-307", "Monthly Reports")}
+            </button>
+            <button
+              data-lvv={"comp"}
+              type={"button"}
+              data-native-key="leave-appeals-308"
+              onClick={(event) => ui.activate("leave-appeals-308", event)}
+            >
+              {ui.text("leave-appeals-309", "Comp-off · 2")}
+            </button>
+            <div
+              className={ui.className("leave-appeals-310", "r")}
+              style={{ paddingBottom: "6px" }}
+              data-native-key="leave-appeals-310"
+            >
+              <span
+                className={ui.className("leave-appeals-311", "ls Appealed")}
+                style={{ alignSelf: "center" }}
+                data-native-key="leave-appeals-311"
+              >
+                {ui.text("leave-appeals-312", "1 appeal waiting for review")}
+              </span>
+            </div>
+          </div>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "220px 1fr 1fr",
+              gap: "10px",
+              marginBottom: "14px",
+            }}
+            data-native-key="leave-appeals-313"
+          >
+            <label
+              className={ui.className("leave-appeals-314", "pill")}
+              style={{ padding: "6px 12px" }}
+              data-native-key="leave-appeals-314"
+            >
+              <svg
+                width={"13"}
+                height={"13"}
+                viewBox={"0 0 24 24"}
+                fill={"none"}
+                stroke={"currentColor"}
+                strokeWidth={"1.8"}
+                strokeLinecap={"round"}
+                strokeLinejoin={"round"}
+                data-native-key="leave-appeals-315"
+              >
+                <circle cx={"11"} cy={"11"} r={"7"} data-native-key="leave-appeals-316"></circle>
+                <path d={"m20 20-3.5-3.5"} data-native-key="leave-appeals-317"></path>
+              </svg>
+              <input
+                id={"lvq"}
+                placeholder={"Search…"}
+                data-native-key="leave-appeals-318"
+                value={ui.value("leave-appeals-318", "")}
+                onChange={(event) => ui.change("leave-appeals-318", event.target.value, event)}
+              />
+            </label>
+            <select
+              className={ui.className("leave-appeals-319", "sel")}
+              id={"lvst"}
+              data-native-key="leave-appeals-319"
+              value={ui.value("leave-appeals-319", "All")}
+              onChange={(event) => ui.change("leave-appeals-319", event.target.value, event)}
+            >
+              <option data-native-key="leave-appeals-320">
+                {ui.text("leave-appeals-321", "All Status")}
+              </option>
+              <option data-native-key="leave-appeals-322">{ui.text("leave-appeals-323", "Pending")}</option>
+              <option data-native-key="leave-appeals-324">{ui.text("leave-appeals-325", "Approved")}</option>
+              <option data-native-key="leave-appeals-326">{ui.text("leave-appeals-327", "Rejected")}</option>
+              <option data-native-key="leave-appeals-328">{ui.text("leave-appeals-329", "Appealed")}</option>
+              <option data-native-key="leave-appeals-330">
+                {ui.text("leave-appeals-331", "Re-approved")}
+              </option>
+            </select>
+            <select
+              className={ui.className("leave-appeals-332", "sel")}
+              id={"lvty"}
+              data-native-key="leave-appeals-332"
+              value={ui.value("leave-appeals-332", "All")}
+              onChange={(event) => ui.change("leave-appeals-332", event.target.value, event)}
+            >
+              <option data-native-key="leave-appeals-333">{ui.text("leave-appeals-334", "All Types")}</option>
+              <option data-native-key="leave-appeals-335">
+                {ui.text("leave-appeals-336", "Casual Leave")}
+              </option>
+              <option data-native-key="leave-appeals-337">
+                {ui.text("leave-appeals-338", "Sick Leave")}
+              </option>
+              <option data-native-key="leave-appeals-339">
+                {ui.text("leave-appeals-340", "Earned Leave")}
+              </option>
+              <option data-native-key="leave-appeals-341">
+                {ui.text("leave-appeals-342", "Work From Home")}
+              </option>
+              <option data-native-key="leave-appeals-343">{ui.text("leave-appeals-344", "Emergency")}</option>
+              <option data-native-key="leave-appeals-345">{ui.text("leave-appeals-346", "Comp-off")}</option>
+            </select>
+          </div>
+          <div
+            className={ui.className("leave-appeals-347", "lrow Pending")}
+            data-lv={"LV-0397"}
+            data-native-key="leave-appeals-347"
+            onClick={(event) => ui.activate("leave-appeals-347", event)}
+          >
+            <div className={ui.className("leave-appeals-348", "nm")} data-native-key="leave-appeals-348">
+              <span
+                className={ui.className("leave-appeals-349", "avt")}
+                title={"Akshay"}
+                style={{ background: "#A855F7", width: "34px", height: "34px", fontSize: "13px" }}
+                data-native-key="leave-appeals-349"
+              >
+                {ui.text("leave-appeals-350", "A")}
+              </span>
+              <div data-native-key="leave-appeals-351">
+                <b data-native-key="leave-appeals-352">{ui.text("leave-appeals-353", "Akshay")}</b>
+                <small data-native-key="leave-appeals-354">
+                  <svg
+                    width={"11"}
+                    height={"11"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="leave-appeals-355"
+                  >
+                    <path d={"M4 11 12 4l8 7v9H4z"} data-native-key="leave-appeals-356"></path>
+                    <path d={"M10 20v-5h4v5"} data-native-key="leave-appeals-357"></path>
+                  </svg>
+                  {ui.text("leave-appeals-358", " Work From Home")}
+                </small>
+              </div>
+            </div>
+            <div className={ui.className("leave-appeals-359", "dt")} data-native-key="leave-appeals-359">
+              {ui.text("leave-appeals-360", "10 Dec 2026")}
+              <small data-native-key="leave-appeals-361">
+                {ui.text("leave-appeals-362", "1 working day")}
+              </small>
+            </div>
+            <div className={ui.className("leave-appeals-363", "why")} data-native-key="leave-appeals-363">
+              {ui.text("leave-appeals-364", "Waiting at home for the gas connection inspection")}
+            </div>
+            <div className={ui.className("leave-appeals-365", "rt")} data-native-key="leave-appeals-365">
+              <button
+                className={ui.className("leave-appeals-366", "btn sm")}
+                type={"button"}
+                data-native-key="leave-appeals-366"
+                onClick={(event) => ui.activate("leave-appeals-366", event)}
+              >
+                {ui.text("leave-appeals-367", "Review")}
+              </button>
+              <span
+                className={ui.className("leave-appeals-368", "ls Pending")}
+                data-native-key="leave-appeals-368"
+              >
+                {ui.text("leave-appeals-369", "Pending")}
+              </span>
+            </div>
+          </div>
+          <div
+            className={ui.className("leave-appeals-370", "lrow Approved")}
+            data-lv={"LV-0396"}
+            data-native-key="leave-appeals-370"
+            onClick={(event) => ui.activate("leave-appeals-370", event)}
+          >
+            <div className={ui.className("leave-appeals-371", "nm")} data-native-key="leave-appeals-371">
+              <span
+                className={ui.className("leave-appeals-372", "avt")}
+                title={"Naveen Kumar S"}
+                style={{ background: "#6B5BD6", width: "34px", height: "34px", fontSize: "13px" }}
+                data-native-key="leave-appeals-372"
+              >
+                {ui.text("leave-appeals-373", "NK")}
+              </span>
+              <div data-native-key="leave-appeals-374">
+                <b data-native-key="leave-appeals-375">{ui.text("leave-appeals-376", "Naveen Kumar S")}</b>
+                <small data-native-key="leave-appeals-377">
+                  <svg
+                    width={"11"}
+                    height={"11"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="leave-appeals-378"
+                  >
+                    <rect
+                      x={"4"}
+                      y={"5"}
+                      width={"16"}
+                      height={"16"}
+                      rx={"2"}
+                      data-native-key="leave-appeals-379"
+                    ></rect>
+                    <path d={"M4 10h16M9 3v4M15 3v4"} data-native-key="leave-appeals-380"></path>
+                  </svg>
+                  {ui.text("leave-appeals-381", " Casual Leave")}
+                </small>
+              </div>
+            </div>
+            <div className={ui.className("leave-appeals-382", "dt")} data-native-key="leave-appeals-382">
+              {ui.text("leave-appeals-383", "03 Dec 2026 — 04 Dec 2026")}
+              <small data-native-key="leave-appeals-384">
+                {ui.text("leave-appeals-385", "2 working days")}
+              </small>
+            </div>
+            <div className={ui.className("leave-appeals-386", "why")} data-native-key="leave-appeals-386">
+              {ui.text("leave-appeals-387", "Family emergency")}
+            </div>
+            <div className={ui.className("leave-appeals-388", "rt")} data-native-key="leave-appeals-388">
+              <span
+                className={ui.className("leave-appeals-389", "ls Approved")}
+                data-native-key="leave-appeals-389"
+              >
+                {ui.text("leave-appeals-390", "Approved")}
+              </span>
+            </div>
+          </div>
+          <div
+            className={ui.className("leave-appeals-391", "lrow Appealed")}
+            data-lv={"LV-0388"}
+            data-native-key="leave-appeals-391"
+            onClick={(event) => ui.activate("leave-appeals-391", event)}
+          >
+            <div className={ui.className("leave-appeals-392", "nm")} data-native-key="leave-appeals-392">
+              <span
+                className={ui.className("leave-appeals-393", "avt")}
+                title={"Ravi Kumar"}
+                style={{ background: "#0F766E", width: "34px", height: "34px", fontSize: "13px" }}
+                data-native-key="leave-appeals-393"
+              >
+                {ui.text("leave-appeals-394", "RK")}
+              </span>
+              <div data-native-key="leave-appeals-395">
+                <b data-native-key="leave-appeals-396">{ui.text("leave-appeals-397", "Ravi Kumar")}</b>
+                <small data-native-key="leave-appeals-398">
+                  <svg
+                    width={"11"}
+                    height={"11"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="leave-appeals-399"
+                  >
+                    <rect
+                      x={"4"}
+                      y={"5"}
+                      width={"16"}
+                      height={"16"}
+                      rx={"2"}
+                      data-native-key="leave-appeals-400"
+                    ></rect>
+                    <path d={"M4 10h16M9 3v4M15 3v4"} data-native-key="leave-appeals-401"></path>
+                  </svg>
+                  {ui.text("leave-appeals-402", " Casual Leave")}
+                </small>
+              </div>
+            </div>
+            <div className={ui.className("leave-appeals-403", "dt")} data-native-key="leave-appeals-403">
+              {ui.text("leave-appeals-404", "08 Dec 2026 — 09 Dec 2026")}
+              <small data-native-key="leave-appeals-405">
+                {ui.text("leave-appeals-406", "2 working days")}
+              </small>
+            </div>
+            <div className={ui.className("leave-appeals-407", "why")} data-native-key="leave-appeals-407">
+              {ui.text("leave-appeals-408", "Sister's wedding")}
+            </div>
+            <div className={ui.className("leave-appeals-409", "rt")} data-native-key="leave-appeals-409">
+              <span
+                className={ui.className("leave-appeals-410", "icc note")}
+                data-native-key="leave-appeals-410"
+              >
+                <svg
+                  width={"12"}
+                  height={"12"}
+                  viewBox={"0 0 24 24"}
+                  fill={"none"}
+                  stroke={"currentColor"}
+                  strokeWidth={"1.8"}
+                  strokeLinecap={"round"}
+                  strokeLinejoin={"round"}
+                  data-native-key="leave-appeals-411"
+                >
+                  <path
+                    d={"M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"}
+                    data-native-key="leave-appeals-412"
+                  ></path>
+                </svg>
+                {ui.text("leave-appeals-413", "2")}
+              </span>
+              <button
+                className={ui.className("leave-appeals-414", "btn sm")}
+                style={{ borderColor: "#DCCDEE", color: "#6B4C9A" }}
+                type={"button"}
+                data-native-key="leave-appeals-414"
+                onClick={(event) => ui.activate("leave-appeals-414", event)}
+              >
+                {ui.text("leave-appeals-415", "Review appeal")}
+              </button>
+              <span
+                className={ui.className("leave-appeals-416", "ls Appealed")}
+                data-native-key="leave-appeals-416"
+              >
+                {ui.text("leave-appeals-417", "Appealed")}
+              </span>
+            </div>
+          </div>
+          <div
+            className={ui.className("leave-appeals-418", "lrow Rejected")}
+            data-lv={"LV-0386"}
+            data-native-key="leave-appeals-418"
+            onClick={(event) => ui.activate("leave-appeals-418", event)}
+          >
+            <div className={ui.className("leave-appeals-419", "nm")} data-native-key="leave-appeals-419">
+              <span
+                className={ui.className("leave-appeals-420", "avt")}
+                title={"Anil"}
+                style={{ background: "#C2410C", width: "34px", height: "34px", fontSize: "13px" }}
+                data-native-key="leave-appeals-420"
+              >
+                {ui.text("leave-appeals-421", "A")}
+              </span>
+              <div data-native-key="leave-appeals-422">
+                <b data-native-key="leave-appeals-423">{ui.text("leave-appeals-424", "Anil")}</b>
+                <small data-native-key="leave-appeals-425">
+                  <svg
+                    width={"11"}
+                    height={"11"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="leave-appeals-426"
+                  >
+                    <rect
+                      x={"3"}
+                      y={"7"}
+                      width={"18"}
+                      height={"13"}
+                      rx={"2"}
+                      data-native-key="leave-appeals-427"
+                    ></rect>
+                    <path d={"M9 7V5h6v2"} data-native-key="leave-appeals-428"></path>
+                  </svg>
+                  {ui.text("leave-appeals-429", " Earned Leave")}
+                </small>
+              </div>
+            </div>
+            <div className={ui.className("leave-appeals-430", "dt")} data-native-key="leave-appeals-430">
+              {ui.text("leave-appeals-431", "15 Dec 2026 — 19 Dec 2026")}
+              <small data-native-key="leave-appeals-432">
+                {ui.text("leave-appeals-433", "5 working days")}
+              </small>
+            </div>
+            <div className={ui.className("leave-appeals-434", "why")} data-native-key="leave-appeals-434">
+              {ui.text("leave-appeals-435", "Visiting native place")}
+            </div>
+            <div className={ui.className("leave-appeals-436", "rt")} data-native-key="leave-appeals-436">
+              <span
+                className={ui.className("leave-appeals-437", "ls Rejected")}
+                data-native-key="leave-appeals-437"
+              >
+                {ui.text("leave-appeals-438", "Rejected")}
+              </span>
+            </div>
+          </div>
+          <div
+            className={ui.className("leave-appeals-439", "lrow Rejected")}
+            data-lv={"LV-0395"}
+            data-native-key="leave-appeals-439"
+            onClick={(event) => ui.activate("leave-appeals-439", event)}
+          >
+            <div className={ui.className("leave-appeals-440", "nm")} data-native-key="leave-appeals-440">
+              <span
+                className={ui.className("leave-appeals-441", "avt")}
+                title={"Sneha Verma"}
+                style={{ background: "#3B82F6", width: "34px", height: "34px", fontSize: "13px" }}
+                data-native-key="leave-appeals-441"
+              >
+                {ui.text("leave-appeals-442", "SV")}
+              </span>
+              <div data-native-key="leave-appeals-443">
+                <b data-native-key="leave-appeals-444">{ui.text("leave-appeals-445", "Sneha Verma")}</b>
+                <small data-native-key="leave-appeals-446">
+                  <svg
+                    width={"11"}
+                    height={"11"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="leave-appeals-447"
+                  >
+                    <rect
+                      x={"4"}
+                      y={"5"}
+                      width={"16"}
+                      height={"16"}
+                      rx={"2"}
+                      data-native-key="leave-appeals-448"
+                    ></rect>
+                    <path d={"M4 10h16M9 3v4M15 3v4"} data-native-key="leave-appeals-449"></path>
+                  </svg>
+                  {ui.text("leave-appeals-450", " Casual Leave")}
+                </small>
+              </div>
+            </div>
+            <div className={ui.className("leave-appeals-451", "dt")} data-native-key="leave-appeals-451">
+              {ui.text("leave-appeals-452", "12 Dec 2026")}
+              <small data-native-key="leave-appeals-453">
+                {ui.text("leave-appeals-454", "1 working day")}
+              </small>
+            </div>
+            <div className={ui.className("leave-appeals-455", "why")} data-native-key="leave-appeals-455">
+              {ui.text("leave-appeals-456", "Personal work")}
+            </div>
+            <div className={ui.className("leave-appeals-457", "rt")} data-native-key="leave-appeals-457">
+              <span
+                className={ui.className("leave-appeals-458", "ls Rejected")}
+                data-native-key="leave-appeals-458"
+              >
+                {ui.text("leave-appeals-459", "Rejected")}
+              </span>
+            </div>
+          </div>
+          <div
+            className={ui.className("leave-appeals-460", "lrow Approved")}
+            data-lv={"LV-0384"}
+            data-native-key="leave-appeals-460"
+            onClick={(event) => ui.activate("leave-appeals-460", event)}
+          >
+            <div className={ui.className("leave-appeals-461", "nm")} data-native-key="leave-appeals-461">
+              <span
+                className={ui.className("leave-appeals-462", "avt")}
+                title={"Priya"}
+                style={{ background: "#2F5D8A", width: "34px", height: "34px", fontSize: "13px" }}
+                data-native-key="leave-appeals-462"
+              >
+                {ui.text("leave-appeals-463", "P")}
+              </span>
+              <div data-native-key="leave-appeals-464">
+                <b data-native-key="leave-appeals-465">{ui.text("leave-appeals-466", "Priya")}</b>
+                <small data-native-key="leave-appeals-467">
+                  <svg
+                    width={"11"}
+                    height={"11"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="leave-appeals-468"
+                  >
+                    <rect
+                      x={"3"}
+                      y={"7"}
+                      width={"18"}
+                      height={"13"}
+                      rx={"2"}
+                      data-native-key="leave-appeals-469"
+                    ></rect>
+                    <path d={"M9 7V5h6v2"} data-native-key="leave-appeals-470"></path>
+                  </svg>
+                  {ui.text("leave-appeals-471", " Earned Leave")}
+                </small>
+              </div>
+            </div>
+            <div className={ui.className("leave-appeals-472", "dt")} data-native-key="leave-appeals-472">
+              {ui.text("leave-appeals-473", "22 Dec 2026 — 23 Dec 2026")}
+              <small data-native-key="leave-appeals-474">
+                {ui.text("leave-appeals-475", "2 working days")}
+              </small>
+            </div>
+            <div className={ui.className("leave-appeals-476", "why")} data-native-key="leave-appeals-476">
+              {ui.text("leave-appeals-477", "Family function in Vizag")}
+            </div>
+            <div className={ui.className("leave-appeals-478", "rt")} data-native-key="leave-appeals-478">
+              <span
+                className={ui.className("leave-appeals-479", "ls Approved")}
+                data-native-key="leave-appeals-479"
+              >
+                {ui.text("leave-appeals-480", "Approved")}
+              </span>
+            </div>
+          </div>
+          <div
+            className={ui.className("leave-appeals-481", "lrow Approved")}
+            data-lv={"LV-0381"}
+            data-native-key="leave-appeals-481"
+            onClick={(event) => ui.activate("leave-appeals-481", event)}
+          >
+            <div className={ui.className("leave-appeals-482", "nm")} data-native-key="leave-appeals-482">
+              <span
+                className={ui.className("leave-appeals-483", "avt")}
+                title={"Akshay"}
+                style={{ background: "#A855F7", width: "34px", height: "34px", fontSize: "13px" }}
+                data-native-key="leave-appeals-483"
+              >
+                {ui.text("leave-appeals-484", "A")}
+              </span>
+              <div data-native-key="leave-appeals-485">
+                <b data-native-key="leave-appeals-486">{ui.text("leave-appeals-487", "Akshay")}</b>
+                <small data-native-key="leave-appeals-488">
+                  <svg
+                    width={"11"}
+                    height={"11"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="leave-appeals-489"
+                  >
+                    <rect
+                      x={"4"}
+                      y={"5"}
+                      width={"16"}
+                      height={"16"}
+                      rx={"2"}
+                      data-native-key="leave-appeals-490"
+                    ></rect>
+                    <path d={"M4 10h16M9 3v4M15 3v4"} data-native-key="leave-appeals-491"></path>
+                  </svg>
+                  {ui.text("leave-appeals-492", " Casual Leave")}
+                </small>
+              </div>
+            </div>
+            <div className={ui.className("leave-appeals-493", "dt")} data-native-key="leave-appeals-493">
+              {ui.text("leave-appeals-494", "05 Dec 2026")}
+              <small data-native-key="leave-appeals-495">
+                {ui.text("leave-appeals-496", "1 working day")}
+              </small>
+            </div>
+            <div className={ui.className("leave-appeals-497", "why")} data-native-key="leave-appeals-497">
+              {ui.text("leave-appeals-498", "Personal work")}
+            </div>
+            <div className={ui.className("leave-appeals-499", "rt")} data-native-key="leave-appeals-499">
+              <span
+                className={ui.className("leave-appeals-500", "ls Approved")}
+                data-native-key="leave-appeals-500"
+              >
+                {ui.text("leave-appeals-501", "Approved")}
+              </span>
+            </div>
+          </div>
+          <div
+            className={ui.className("leave-appeals-502", "lrow Reapproved")}
+            data-lv={"LV-0379"}
+            data-native-key="leave-appeals-502"
+            onClick={(event) => ui.activate("leave-appeals-502", event)}
+          >
+            <div className={ui.className("leave-appeals-503", "nm")} data-native-key="leave-appeals-503">
+              <span
+                className={ui.className("leave-appeals-504", "avt")}
+                title={"Swapnil Rawal"}
+                style={{ background: "#2563EB", width: "34px", height: "34px", fontSize: "13px" }}
+                data-native-key="leave-appeals-504"
+              >
+                {ui.text("leave-appeals-505", "SR")}
+              </span>
+              <div data-native-key="leave-appeals-506">
+                <b data-native-key="leave-appeals-507">{ui.text("leave-appeals-508", "Swapnil Rawal")}</b>
+                <small data-native-key="leave-appeals-509">
+                  <svg
+                    width={"11"}
+                    height={"11"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="leave-appeals-510"
+                  >
+                    <rect
+                      x={"4"}
+                      y={"5"}
+                      width={"16"}
+                      height={"16"}
+                      rx={"2"}
+                      data-native-key="leave-appeals-511"
+                    ></rect>
+                    <path d={"M4 10h16M9 3v4M15 3v4"} data-native-key="leave-appeals-512"></path>
+                  </svg>
+                  {ui.text("leave-appeals-513", " Casual Leave")}
+                </small>
+              </div>
+            </div>
+            <div className={ui.className("leave-appeals-514", "dt")} data-native-key="leave-appeals-514">
+              {ui.text("leave-appeals-515", "20 Nov 2026")}
+              <small data-native-key="leave-appeals-516">
+                {ui.text("leave-appeals-517", "1 working day")}
+              </small>
+            </div>
+            <div className={ui.className("leave-appeals-518", "why")} data-native-key="leave-appeals-518">
+              {ui.text("leave-appeals-519", "Bank work")}
+            </div>
+            <div className={ui.className("leave-appeals-520", "rt")} data-native-key="leave-appeals-520">
+              <span
+                className={ui.className("leave-appeals-521", "ls Reapproved")}
+                data-native-key="leave-appeals-521"
+              >
+                {ui.text("leave-appeals-522", "Re-approved")}
+              </span>
+            </div>
+          </div>
+          <div
+            className={ui.className("leave-appeals-523", "lrow Approved")}
+            data-lv={"LV-0370"}
+            data-native-key="leave-appeals-523"
+            onClick={(event) => ui.activate("leave-appeals-523", event)}
+          >
+            <div className={ui.className("leave-appeals-524", "nm")} data-native-key="leave-appeals-524">
+              <span
+                className={ui.className("leave-appeals-525", "avt")}
+                title={"Swapnil Rawal"}
+                style={{ background: "#2563EB", width: "34px", height: "34px", fontSize: "13px" }}
+                data-native-key="leave-appeals-525"
+              >
+                {ui.text("leave-appeals-526", "SR")}
+              </span>
+              <div data-native-key="leave-appeals-527">
+                <b data-native-key="leave-appeals-528">{ui.text("leave-appeals-529", "Swapnil Rawal")}</b>
+                <small data-native-key="leave-appeals-530">
+                  <svg
+                    width={"11"}
+                    height={"11"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="leave-appeals-531"
+                  >
+                    <path
+                      d={"M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"}
+                      data-native-key="leave-appeals-532"
+                    ></path>
+                  </svg>
+                  {ui.text("leave-appeals-533", " Sick Leave")}
+                </small>
+              </div>
+            </div>
+            <div className={ui.className("leave-appeals-534", "dt")} data-native-key="leave-appeals-534">
+              {ui.text("leave-appeals-535", "13 Nov 2026")}
+              <small data-native-key="leave-appeals-536">
+                {ui.text("leave-appeals-537", "1 working day")}
+              </small>
+            </div>
+            <div className={ui.className("leave-appeals-538", "why")} data-native-key="leave-appeals-538">
+              {ui.text("leave-appeals-539", "Not feeling well")}
+            </div>
+            <div className={ui.className("leave-appeals-540", "rt")} data-native-key="leave-appeals-540">
+              <span
+                className={ui.className("leave-appeals-541", "ls Approved")}
+                data-native-key="leave-appeals-541"
+              >
+                {ui.text("leave-appeals-542", "Approved")}
+              </span>
+            </div>
+          </div>
+          <div
+            className={ui.className("leave-appeals-543", "lrow Approved")}
+            data-lv={"LV-0360"}
+            data-native-key="leave-appeals-543"
+            onClick={(event) => ui.activate("leave-appeals-543", event)}
+          >
+            <div className={ui.className("leave-appeals-544", "nm")} data-native-key="leave-appeals-544">
+              <span
+                className={ui.className("leave-appeals-545", "avt")}
+                title={"Sneha Verma"}
+                style={{ background: "#3B82F6", width: "34px", height: "34px", fontSize: "13px" }}
+                data-native-key="leave-appeals-545"
+              >
+                {ui.text("leave-appeals-546", "SV")}
+              </span>
+              <div data-native-key="leave-appeals-547">
+                <b data-native-key="leave-appeals-548">{ui.text("leave-appeals-549", "Sneha Verma")}</b>
+                <small data-native-key="leave-appeals-550">
+                  <svg
+                    width={"11"}
+                    height={"11"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="leave-appeals-551"
+                  >
+                    <rect
+                      x={"4"}
+                      y={"5"}
+                      width={"16"}
+                      height={"16"}
+                      rx={"2"}
+                      data-native-key="leave-appeals-552"
+                    ></rect>
+                    <path d={"M4 10h16M9 3v4M15 3v4"} data-native-key="leave-appeals-553"></path>
+                  </svg>
+                  {ui.text("leave-appeals-554", " Casual Leave")}
+                </small>
+              </div>
+            </div>
+            <div className={ui.className("leave-appeals-555", "dt")} data-native-key="leave-appeals-555">
+              {ui.text("leave-appeals-556", "05 Oct 2026")}
+              <small data-native-key="leave-appeals-557">
+                {ui.text("leave-appeals-558", "1 working day")}
+              </small>
+            </div>
+            <div className={ui.className("leave-appeals-559", "why")} data-native-key="leave-appeals-559">
+              {ui.text("leave-appeals-560", "Personal work")}
+            </div>
+            <div className={ui.className("leave-appeals-561", "rt")} data-native-key="leave-appeals-561">
+              <span
+                className={ui.className("leave-appeals-562", "ls Approved")}
+                data-native-key="leave-appeals-562"
+              >
+                {ui.text("leave-appeals-563", "Approved")}
+              </span>
+            </div>
+          </div>
+        </div>
+  );
   return (
     <div className="native-document native-shared" data-native-screen="leave-appeals">
       <aside className={ui.className("leave-appeals-1", "side")} data-native-key="leave-appeals-1">

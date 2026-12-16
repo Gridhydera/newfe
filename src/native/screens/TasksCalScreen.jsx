@@ -1066,9 +1066,9 @@ function TasksCalContent({ ui }) {
               <span data-native-key="tasks-cal-278">
                 {ui.text("tasks-cal-279", "Showing ")}
                 <b style={{ color: "var(--ink)" }} data-native-key="tasks-cal-280">
-                  {ui.text("tasks-cal-281", "55")}
+                  {ui.text("tasks-cal-281", String(ui.taskCalendar?.filteredCount ?? 0))}
                 </b>
-                {ui.text("tasks-cal-282", " of 55 tasks")}
+                {ui.text("tasks-cal-282", ` of ${ui.taskCalendar?.totalCount ?? 0} tasks`)}
               </span>
             </div>
             <div className={ui.className("tasks-cal-283", "fbar v4fb")} data-native-key="tasks-cal-283">
@@ -1083,7 +1083,7 @@ function TasksCalContent({ ui }) {
                 {ui.text("tasks-cal-285", "‹")}
               </button>
               <b style={{ minWidth: "130px", textAlign: "center" }} data-native-key="tasks-cal-286">
-                {ui.text("tasks-cal-287", "December 2026")}
+                {ui.text("tasks-cal-287", ui.taskCalendar?.monthLabel || "Calendar")}
               </b>
               <button
                 className={ui.className("tasks-cal-288", "btn sm")}
@@ -1099,6 +1099,19 @@ function TasksCalContent({ ui }) {
                 {ui.text("tasks-cal-291", "Tasks placed on their due date")}
               </span>
             </div>
+            <div className="v4cal tasks-calendar-live">
+              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => <div className="v4cw" key={day}>{day}</div>)}
+              {(ui.taskCalendar?.cells || []).map((cell) => (
+                <div className={`v4cd${cell.inMonth ? '' : ' x'}${cell.date === ui.taskCalendar?.today ? ' today' : ''}`} key={cell.date}>
+                  <b>{cell.day}</b>
+                  {cell.tasks.slice(0, 3).map((task) => (
+                    <a href="#" className={`v4ce${task.done ? ' done' : ''}`} key={task.id} title={`${task.displayTitle} · ${task.priority || 'No priority'}${task.assigneeNames ? ` · ${task.assigneeNames}` : ''}`} onClick={(event) => { event.preventDefault(); ui.openTask(task.id) }}>{task.displayTitle}</a>
+                  ))}
+                  {cell.tasks.length > 3 && <span className="v4more" title={cell.tasks.slice(3).map((task) => task.displayTitle).join('\n')}>+{cell.tasks.length - 3} more</span>}
+                </div>
+              ))}
+            </div>
+            <div className="tasks-calendar-static" aria-hidden="true">
             <div className={ui.className("tasks-cal-292", "v4cal")} data-native-key="tasks-cal-292">
               <div className={ui.className("tasks-cal-293", "v4cw")} data-native-key="tasks-cal-293">
                 {ui.text("tasks-cal-294", "Mon")}
@@ -1578,6 +1591,7 @@ function TasksCalContent({ ui }) {
               <div className={ui.className("tasks-cal-473", "v4cd x")} data-native-key="tasks-cal-473"></div>
               <div className={ui.className("tasks-cal-474", "v4cd x")} data-native-key="tasks-cal-474"></div>
               <div className={ui.className("tasks-cal-475", "v4cd x")} data-native-key="tasks-cal-475"></div>
+            </div>
             </div>
           </div>
         </div>

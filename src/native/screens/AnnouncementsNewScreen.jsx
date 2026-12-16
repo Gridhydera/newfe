@@ -1,5 +1,796 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function AnnouncementsNewScreen({ ui }) {
+export default function AnnouncementsNewScreen({ ui, shell = false }) {
+  if (shell) return (
+<div
+          className={ui.className("announcements-new-169", "wrap")}
+          id={"view"}
+          data-native-key="announcements-new-169"
+        >
+          <button
+            className={ui.className("announcements-new-170", "back")}
+            data-back={"1"}
+            type={"button"}
+            data-native-key="announcements-new-170"
+            onClick={(event) => ui.activate("announcements-new-170", event)}
+          >
+            {ui.text("announcements-new-171", "← Back to Announcements")}
+          </button>
+          <div
+            className={ui.className("announcements-new-172", "hd")}
+            data-native-key="announcements-new-172"
+          >
+            <div data-native-key="announcements-new-173">
+              <h1 data-native-key="announcements-new-174">
+                {ui.heading("announcements-new-175", "New ")}
+                <em data-native-key="announcements-new-176">
+                  {ui.text("announcements-new-177", "announcement.")}
+                </em>
+              </h1>
+              <div
+                className={ui.className("announcements-new-178", "sub")}
+                data-native-key="announcements-new-178"
+              >
+                {ui.text(
+                  "announcements-new-179",
+                  "Write once, choose who gets it and on which channels. The previews update as you type.",
+                )}
+              </div>
+            </div>
+          </div>
+          <div
+            className={ui.className("announcements-new-180", "cols2")}
+            style={{ gridTemplateColumns: "minmax(0,1fr) 340px" }}
+            data-native-key="announcements-new-180"
+          >
+            <div
+              className={ui.className("announcements-new-181", "panel aform")}
+              style={{ padding: "18px 20px" }}
+              data-native-key="announcements-new-181"
+            >
+              <div
+                className={ui.className("announcements-new-182", "fr")}
+                data-native-key="announcements-new-182"
+              >
+                <label data-native-key="announcements-new-183">
+                  {ui.text("announcements-new-184", "Title")}
+                </label>
+                <input
+                  className={ui.className("announcements-new-185", "inp")}
+                  id={"adt"}
+                  maxLength={"80"}
+                  placeholder={"e.g. Office closed on 25 Dec"}
+                  data-native-key="announcements-new-185"
+                  value={ui.value("announcements-new-185", "")}
+                  onChange={(event) => ui.change("announcements-new-185", event.target.value, event)}
+                />
+              </div>
+              <div
+                className={ui.className("announcements-new-186", "fr")}
+                data-native-key="announcements-new-186"
+              >
+                <label data-native-key="announcements-new-187">
+                  {ui.text("announcements-new-188", "Message")}
+                </label>
+                <div
+                  className={ui.className("announcements-new-189", "rtb")}
+                  data-native-key="announcements-new-189"
+                >
+                  <button
+                    data-fmt={"b"}
+                    title={"Bold"}
+                    type={"button"}
+                    data-native-key="announcements-new-190"
+                    onClick={(event) => ui.activate("announcements-new-190", event)}
+                  >
+                    {ui.text("announcements-new-191", "B")}
+                  </button>
+                  <button
+                    data-fmt={"i"}
+                    title={"Italic"}
+                    style={{ fontStyle: "italic", fontFamily: "Georgia,serif" }}
+                    type={"button"}
+                    data-native-key="announcements-new-192"
+                    onClick={(event) => ui.activate("announcements-new-192", event)}
+                  >
+                    {ui.text("announcements-new-193", "I")}
+                  </button>
+                  <button
+                    data-fmt={"l"}
+                    title={"List"}
+                    type={"button"}
+                    data-native-key="announcements-new-194"
+                    onClick={(event) => ui.activate("announcements-new-194", event)}
+                  >
+                    <svg
+                      width={"14"}
+                      height={"14"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="announcements-new-195"
+                    >
+                      <path
+                        d={"M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"}
+                        data-native-key="announcements-new-196"
+                      ></path>
+                    </svg>
+                  </button>
+                </div>
+                <textarea
+                  className={ui.className("announcements-new-197", "inp")}
+                  id={"adb"}
+                  rows={"6"}
+                  placeholder={"Write the announcement…"}
+                  data-native-key="announcements-new-197"
+                  value={ui.value("announcements-new-197", "")}
+                  onChange={(event) => ui.change("announcements-new-197", event.target.value, event)}
+                ></textarea>
+                <div
+                  style={{ display: "flex", gap: "8px", alignItems: "center", marginTop: "8px" }}
+                  data-native-key="announcements-new-198"
+                >
+                  <button
+                    className={ui.className("announcements-new-199", "btn sm")}
+                    id={"adatt"}
+                    type={"button"}
+                    data-native-key="announcements-new-199"
+                    onClick={(event) => ui.activate("announcements-new-199", event)}
+                  >
+                    <svg
+                      width={"13"}
+                      height={"13"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="announcements-new-200"
+                    >
+                      <path
+                        d={"m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"}
+                        data-native-key="announcements-new-201"
+                      ></path>
+                    </svg>
+                    {ui.text("announcements-new-202", "Attach image or PDF")}
+                  </button>
+                  <span id={"adfile"} data-native-key="announcements-new-203"></span>
+                  <input
+                    type={"file"}
+                    id={"adf"}
+                    hidden={true}
+                    data-native-key="announcements-new-204"
+                    onChange={(event) => ui.file("announcements-new-204", event.target.files)}
+                  />
+                </div>
+              </div>
+              <div
+                className={ui.className("announcements-new-205", "fr")}
+                data-native-key="announcements-new-205"
+              >
+                <label data-native-key="announcements-new-206">
+                  {ui.text("announcements-new-207", "Who gets it")}
+                </label>
+                <div
+                  style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}
+                  data-native-key="announcements-new-208"
+                >
+                  <button
+                    className={ui.className("announcements-new-209", "tgl on")}
+                    data-mode={"all"}
+                    type={"button"}
+                    data-native-key="announcements-new-209"
+                    onClick={(event) => ui.activate("announcements-new-209", event)}
+                  >
+                    {ui.text("announcements-new-210", "Everyone")}
+                  </button>
+                  <button
+                    className={ui.className("announcements-new-211", "tgl")}
+                    data-mode={"roles"}
+                    type={"button"}
+                    data-native-key="announcements-new-211"
+                    onClick={(event) => ui.activate("announcements-new-211", event)}
+                  >
+                    {ui.text("announcements-new-212", "By role")}
+                  </button>
+                  <button
+                    className={ui.className("announcements-new-213", "tgl")}
+                    data-mode={"offices"}
+                    type={"button"}
+                    data-native-key="announcements-new-213"
+                    onClick={(event) => ui.activate("announcements-new-213", event)}
+                  >
+                    {ui.text("announcements-new-214", "By office")}
+                  </button>
+                  <button
+                    className={ui.className("announcements-new-215", "tgl")}
+                    data-mode={"people"}
+                    type={"button"}
+                    data-native-key="announcements-new-215"
+                    onClick={(event) => ui.activate("announcements-new-215", event)}
+                  >
+                    {ui.text("announcements-new-216", "Specific people")}
+                  </button>
+                </div>
+                <div
+                  className={ui.className("announcements-new-217", "note")}
+                  style={{ marginTop: "8px" }}
+                  id={"adcount"}
+                  data-native-key="announcements-new-217"
+                >
+                  <svg
+                    width={"12"}
+                    height={"12"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="announcements-new-218"
+                  >
+                    <circle cx={"9"} cy={"8"} r={"3.5"} data-native-key="announcements-new-219"></circle>
+                    <path
+                      d={"M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"}
+                      data-native-key="announcements-new-220"
+                    ></path>
+                  </svg>
+                  {ui.text("announcements-new-221", " ")}
+                  <b style={{ color: "var(--ink)" }} data-native-key="announcements-new-222">
+                    {ui.text("announcements-new-223", "12")}
+                  </b>
+                  {ui.text("announcements-new-224", " people will receive this")}
+                </div>
+              </div>
+              <div
+                className={ui.className("announcements-new-225", "fr")}
+                data-native-key="announcements-new-225"
+              >
+                <label data-native-key="announcements-new-226">
+                  {ui.text("announcements-new-227", "Send on")}
+                </label>
+                <div
+                  className={ui.className("announcements-new-228", "chcard")}
+                  data-native-key="announcements-new-228"
+                >
+                  <div
+                    className={ui.className("announcements-new-229", "chc on")}
+                    data-ch={"App"}
+                    data-native-key="announcements-new-229"
+                    onClick={(event) => ui.activate("announcements-new-229", event)}
+                  >
+                    <span
+                      className={ui.className("announcements-new-230", "ck")}
+                      data-native-key="announcements-new-230"
+                    >
+                      <svg
+                        width={"12"}
+                        height={"12"}
+                        viewBox={"0 0 24 24"}
+                        fill={"none"}
+                        stroke={"currentColor"}
+                        strokeWidth={"1.8"}
+                        strokeLinecap={"round"}
+                        strokeLinejoin={"round"}
+                        data-native-key="announcements-new-231"
+                      >
+                        <path d={"m5 13 4 4L19 7"} data-native-key="announcements-new-232"></path>
+                      </svg>
+                    </span>
+                    <b data-native-key="announcements-new-233">
+                      <svg
+                        width={"15"}
+                        height={"15"}
+                        viewBox={"0 0 24 24"}
+                        fill={"none"}
+                        stroke={"currentColor"}
+                        strokeWidth={"1.8"}
+                        strokeLinecap={"round"}
+                        strokeLinejoin={"round"}
+                        data-native-key="announcements-new-234"
+                      >
+                        <rect
+                          x={"7"}
+                          y={"2"}
+                          width={"10"}
+                          height={"20"}
+                          rx={"2"}
+                          data-native-key="announcements-new-235"
+                        ></rect>
+                        <path d={"M11 18h2"} data-native-key="announcements-new-236"></path>
+                      </svg>
+                      {ui.text("announcements-new-237", "App notification")}
+                    </b>
+                    <small data-native-key="announcements-new-238">
+                      {ui.text("announcements-new-239", "Push notification and a card in Announcements")}
+                    </small>
+                  </div>
+                  <div
+                    className={ui.className("announcements-new-240", "chc on")}
+                    data-ch={"Email"}
+                    data-native-key="announcements-new-240"
+                    onClick={(event) => ui.activate("announcements-new-240", event)}
+                  >
+                    <span
+                      className={ui.className("announcements-new-241", "ck")}
+                      data-native-key="announcements-new-241"
+                    >
+                      <svg
+                        width={"12"}
+                        height={"12"}
+                        viewBox={"0 0 24 24"}
+                        fill={"none"}
+                        stroke={"currentColor"}
+                        strokeWidth={"1.8"}
+                        strokeLinecap={"round"}
+                        strokeLinejoin={"round"}
+                        data-native-key="announcements-new-242"
+                      >
+                        <path d={"m5 13 4 4L19 7"} data-native-key="announcements-new-243"></path>
+                      </svg>
+                    </span>
+                    <b data-native-key="announcements-new-244">
+                      <svg
+                        width={"15"}
+                        height={"15"}
+                        viewBox={"0 0 24 24"}
+                        fill={"none"}
+                        stroke={"currentColor"}
+                        strokeWidth={"1.8"}
+                        strokeLinecap={"round"}
+                        strokeLinejoin={"round"}
+                        data-native-key="announcements-new-245"
+                      >
+                        <rect
+                          x={"3"}
+                          y={"5"}
+                          width={"18"}
+                          height={"14"}
+                          rx={"2"}
+                          data-native-key="announcements-new-246"
+                        ></rect>
+                        <path d={"m3 7 9 6 9-6"} data-native-key="announcements-new-247"></path>
+                      </svg>
+                      {ui.text("announcements-new-248", "Email")}
+                    </b>
+                    <small data-native-key="announcements-new-249">
+                      {ui.text("announcements-new-250", "To each person’s work email")}
+                    </small>
+                  </div>
+                  <div
+                    className={ui.className("announcements-new-251", "chc on")}
+                    data-ch={"WhatsApp"}
+                    data-native-key="announcements-new-251"
+                    onClick={(event) => ui.activate("announcements-new-251", event)}
+                  >
+                    <span
+                      className={ui.className("announcements-new-252", "ck")}
+                      data-native-key="announcements-new-252"
+                    >
+                      <svg
+                        width={"12"}
+                        height={"12"}
+                        viewBox={"0 0 24 24"}
+                        fill={"none"}
+                        stroke={"currentColor"}
+                        strokeWidth={"1.8"}
+                        strokeLinecap={"round"}
+                        strokeLinejoin={"round"}
+                        data-native-key="announcements-new-253"
+                      >
+                        <path d={"m5 13 4 4L19 7"} data-native-key="announcements-new-254"></path>
+                      </svg>
+                    </span>
+                    <b data-native-key="announcements-new-255">
+                      <svg
+                        width={"15"}
+                        height={"15"}
+                        viewBox={"0 0 24 24"}
+                        fill={"none"}
+                        stroke={"currentColor"}
+                        strokeWidth={"1.8"}
+                        strokeLinecap={"round"}
+                        strokeLinejoin={"round"}
+                        data-native-key="announcements-new-256"
+                      >
+                        <path
+                          d={"M3.5 20.5 5 16a8.5 8.5 0 1 1 3 3z"}
+                          data-native-key="announcements-new-257"
+                        ></path>
+                        <path
+                          d={"M9 9.5c0 3 2.5 5.5 5.5 5.5l1.5-1.5-2-1-1 1a4 4 0 0 1-2.5-2.5l1-1-1-2z"}
+                          data-native-key="announcements-new-258"
+                        ></path>
+                      </svg>
+                      {ui.text("announcements-new-259", "WhatsApp")}
+                    </b>
+                    <small data-native-key="announcements-new-260">
+                      {ui.text("announcements-new-261", "From the Clear Energy WhatsApp Business number")}
+                    </small>
+                  </div>
+                </div>
+              </div>
+              <div
+                className={ui.className("announcements-new-262", "fr")}
+                data-native-key="announcements-new-262"
+              >
+                <label data-native-key="announcements-new-263">
+                  {ui.text("announcements-new-264", "Options")}
+                </label>
+                <div
+                  style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}
+                  data-native-key="announcements-new-265"
+                >
+                  <button
+                    className={ui.className("announcements-new-266", "tgl")}
+                    id={"adpin"}
+                    type={"button"}
+                    data-native-key="announcements-new-266"
+                    onClick={(event) => ui.activate("announcements-new-266", event)}
+                  >
+                    <svg
+                      width={"13"}
+                      height={"13"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="announcements-new-267"
+                    >
+                      <path d={"M12 17v5M5 17h14l-2-4V5H7v8z"} data-native-key="announcements-new-268"></path>
+                    </svg>
+                    {ui.text("announcements-new-269", "Pin at the top of the app for 7 days")}
+                  </button>
+                  <button
+                    className={ui.className("announcements-new-270", "tgl")}
+                    id={"adack"}
+                    type={"button"}
+                    data-native-key="announcements-new-270"
+                    onClick={(event) => ui.activate("announcements-new-270", event)}
+                  >
+                    <svg
+                      width={"13"}
+                      height={"13"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="announcements-new-271"
+                    >
+                      <path d={"m5 13 4 4L19 7"} data-native-key="announcements-new-272"></path>
+                    </svg>
+                    {ui.text("announcements-new-273", "Ask people to acknowledge")}
+                  </button>
+                </div>
+              </div>
+              <div
+                className={ui.className("announcements-new-274", "fr")}
+                data-native-key="announcements-new-274"
+              >
+                <label data-native-key="announcements-new-275">
+                  {ui.text("announcements-new-276", "When")}
+                </label>
+                <div
+                  style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}
+                  data-native-key="announcements-new-277"
+                >
+                  <button
+                    className={ui.className("announcements-new-278", "tgl on")}
+                    data-when={"now"}
+                    type={"button"}
+                    data-native-key="announcements-new-278"
+                    onClick={(event) => ui.activate("announcements-new-278", event)}
+                  >
+                    {ui.text("announcements-new-279", "Send now")}
+                  </button>
+                  <button
+                    className={ui.className("announcements-new-280", "tgl")}
+                    data-when={"later"}
+                    type={"button"}
+                    data-native-key="announcements-new-280"
+                    onClick={(event) => ui.activate("announcements-new-280", event)}
+                  >
+                    <svg
+                      width={"13"}
+                      height={"13"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="announcements-new-281"
+                    >
+                      <rect
+                        x={"4"}
+                        y={"5"}
+                        width={"16"}
+                        height={"16"}
+                        rx={"2"}
+                        data-native-key="announcements-new-282"
+                      ></rect>
+                      <path d={"M4 10h16M9 3v4M15 3v4"} data-native-key="announcements-new-283"></path>
+                    </svg>
+                    {ui.text("announcements-new-284", "Schedule")}
+                  </button>
+                </div>
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  gap: "8px",
+                  borderTop: "1px solid var(--border)",
+                  paddingTop: "14px",
+                }}
+                data-native-key="announcements-new-285"
+              >
+                <button
+                  className={ui.className("announcements-new-286", "btn pri")}
+                  id={"adsend"}
+                  type={"button"}
+                  data-native-key="announcements-new-286"
+                  onClick={(event) => ui.activate("announcements-new-286", event)}
+                >
+                  <svg
+                    width={"13"}
+                    height={"13"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="announcements-new-287"
+                  >
+                    <path
+                      d={"M22 2 11 13M22 2l-7 20-4-9-9-4z"}
+                      data-native-key="announcements-new-288"
+                    ></path>
+                  </svg>
+                  {ui.text("announcements-new-289", "Send now")}
+                </button>
+                <button
+                  className={ui.className("announcements-new-290", "btn")}
+                  id={"addraft"}
+                  type={"button"}
+                  data-native-key="announcements-new-290"
+                  onClick={(event) => ui.activate("announcements-new-290", event)}
+                >
+                  {ui.text("announcements-new-291", "Save draft")}
+                </button>
+                <button
+                  className={ui.className("announcements-new-292", "btn ghost")}
+                  data-back={"1"}
+                  type={"button"}
+                  data-native-key="announcements-new-292"
+                  onClick={(event) => ui.activate("announcements-new-292", event)}
+                >
+                  {ui.text("announcements-new-293", "Cancel")}
+                </button>
+              </div>
+            </div>
+            <aside
+              className={ui.className("announcements-new-294", "prevs")}
+              id={"adprev"}
+              data-native-key="announcements-new-294"
+            >
+              <div
+                className={ui.className("announcements-new-295", "pv")}
+                data-native-key="announcements-new-295"
+              >
+                <h5 data-native-key="announcements-new-296">
+                  <svg
+                    width={"12"}
+                    height={"12"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="announcements-new-297"
+                  >
+                    <rect
+                      x={"7"}
+                      y={"2"}
+                      width={"10"}
+                      height={"20"}
+                      rx={"2"}
+                      data-native-key="announcements-new-298"
+                    ></rect>
+                    <path d={"M11 18h2"} data-native-key="announcements-new-299"></path>
+                  </svg>
+                  {ui.text("announcements-new-300", "App notification")}
+                </h5>
+                <div
+                  className={ui.className("announcements-new-301", "phone")}
+                  data-native-key="announcements-new-301"
+                >
+                  <div
+                    className={ui.className("announcements-new-302", "tm")}
+                    data-native-key="announcements-new-302"
+                  >
+                    {ui.text("announcements-new-303", "9:41")}
+                  </div>
+                  <div
+                    className={ui.className("announcements-new-304", "notif")}
+                    data-native-key="announcements-new-304"
+                  >
+                    <div
+                      className={ui.className("announcements-new-305", "nh")}
+                      data-native-key="announcements-new-305"
+                    >
+                      <img
+                        src={"/assets/89cf749235ef1a9bbc.png"}
+                        alt={""}
+                        data-native-key="announcements-new-306"
+                      />
+                      {ui.text("announcements-new-307", "GRID · now")}
+                    </div>
+                    <b data-native-key="announcements-new-308">
+                      {ui.text("announcements-new-309", "Your announcement title")}
+                    </b>
+                    {ui.text("announcements-new-310", "Your message will appear here.")}
+                  </div>
+                </div>
+              </div>
+              <div
+                className={ui.className("announcements-new-311", "pv")}
+                data-native-key="announcements-new-311"
+              >
+                <h5 data-native-key="announcements-new-312">
+                  <svg
+                    width={"12"}
+                    height={"12"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="announcements-new-313"
+                  >
+                    <rect
+                      x={"3"}
+                      y={"5"}
+                      width={"18"}
+                      height={"14"}
+                      rx={"2"}
+                      data-native-key="announcements-new-314"
+                    ></rect>
+                    <path d={"m3 7 9 6 9-6"} data-native-key="announcements-new-315"></path>
+                  </svg>
+                  {ui.text("announcements-new-316", "Email")}
+                </h5>
+                <div
+                  className={ui.className("announcements-new-317", "mail")}
+                  data-native-key="announcements-new-317"
+                >
+                  <div
+                    className={ui.className("announcements-new-318", "mh2")}
+                    data-native-key="announcements-new-318"
+                  >
+                    <b data-native-key="announcements-new-319">{ui.text("announcements-new-320", "From:")}</b>
+                    {ui.text("announcements-new-321", " Grid · Clear Energy <grid@clearenergy.ai>")}
+                    <br data-native-key="announcements-new-322" />
+                    <b data-native-key="announcements-new-323">
+                      {ui.text("announcements-new-324", "Subject:")}
+                    </b>
+                    {ui.text("announcements-new-325", " Your announcement title")}
+                  </div>
+                  <div
+                    className={ui.className("announcements-new-326", "mb")}
+                    data-native-key="announcements-new-326"
+                  >
+                    <div
+                      className={ui.className("announcements-new-327", "lg")}
+                      data-native-key="announcements-new-327"
+                    >
+                      <img
+                        src={"/assets/89cf749235ef1a9bbc.png"}
+                        alt={""}
+                        data-native-key="announcements-new-328"
+                      />
+                    </div>
+                    {ui.text("announcements-new-329", "Your message will appear here.")}
+                  </div>
+                </div>
+              </div>
+              <div
+                className={ui.className("announcements-new-330", "pv")}
+                data-native-key="announcements-new-330"
+              >
+                <h5 data-native-key="announcements-new-331">
+                  <svg
+                    width={"12"}
+                    height={"12"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="announcements-new-332"
+                  >
+                    <path
+                      d={"M3.5 20.5 5 16a8.5 8.5 0 1 1 3 3z"}
+                      data-native-key="announcements-new-333"
+                    ></path>
+                    <path
+                      d={"M9 9.5c0 3 2.5 5.5 5.5 5.5l1.5-1.5-2-1-1 1a4 4 0 0 1-2.5-2.5l1-1-1-2z"}
+                      data-native-key="announcements-new-334"
+                    ></path>
+                  </svg>
+                  {ui.text("announcements-new-335", "WhatsApp")}
+                </h5>
+                <div
+                  className={ui.className("announcements-new-336", "wa")}
+                  data-native-key="announcements-new-336"
+                >
+                  <div
+                    className={ui.className("announcements-new-337", "wh")}
+                    data-native-key="announcements-new-337"
+                  >
+                    <svg
+                      width={"14"}
+                      height={"14"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"#fff"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="announcements-new-338"
+                    >
+                      <path
+                        d={"M3.5 20.5 5 16a8.5 8.5 0 1 1 3 3z"}
+                        data-native-key="announcements-new-339"
+                      ></path>
+                      <path
+                        d={"M9 9.5c0 3 2.5 5.5 5.5 5.5l1.5-1.5-2-1-1 1a4 4 0 0 1-2.5-2.5l1-1-1-2z"}
+                        data-native-key="announcements-new-340"
+                      ></path>
+                    </svg>
+                    {ui.text("announcements-new-341", "Clear Energy · Business account")}
+                  </div>
+                  <div
+                    className={ui.className("announcements-new-342", "wab")}
+                    data-native-key="announcements-new-342"
+                  >
+                    <b data-native-key="announcements-new-343">
+                      {ui.text("announcements-new-344", "Your announcement title")}
+                    </b>
+                    <br data-native-key="announcements-new-345" />
+                    {ui.text("announcements-new-346", "Your message will appear here.")}
+                    <div
+                      className={ui.className("announcements-new-347", "wt")}
+                      data-native-key="announcements-new-347"
+                    >
+                      {ui.text("announcements-new-348", "9:41 am")}
+                    </div>
+                  </div>
+                  <div
+                    className={ui.className("announcements-new-349", "tpl")}
+                    data-native-key="announcements-new-349"
+                  >
+                    {ui.text(
+                      "announcements-new-350",
+                      "Sent with the approved “announcement” template · 1 person not opted in will get app + email only",
+                    )}
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+  );
   return (
     <div className="native-document native-shared" data-native-screen="announcements-new">
       <aside className={ui.className("announcements-new-1", "side")} data-native-key="announcements-new-1">

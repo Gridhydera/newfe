@@ -1,5 +1,915 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function PeopleDetailScreen({ ui }) {
+export default function PeopleDetailScreen({ ui, shell = false }) {
+  if (shell) return (
+<div
+          className={ui.className("people-detail-169", "wrap")}
+          id={"view"}
+          data-native-key="people-detail-169"
+        >
+          <div className={ui.className("people-detail-170", "v4pg")} data-native-key="people-detail-170">
+            <button
+              className={ui.className("people-detail-171", "back")}
+              data-back={"1"}
+              type={"button"}
+              data-native-key="people-detail-171"
+              onClick={(event) => ui.activate("people-detail-171", event)}
+            >
+              <svg
+                width={"14"}
+                height={"14"}
+                viewBox={"0 0 24 24"}
+                fill={"none"}
+                stroke={"currentColor"}
+                strokeWidth={"1.8"}
+                strokeLinecap={"round"}
+                strokeLinejoin={"round"}
+                data-native-key="people-detail-172"
+              >
+                <path d={"M19 12H5M11 18l-6-6 6-6"} data-native-key="people-detail-173"></path>
+              </svg>
+              {ui.text("people-detail-174", " ← Back to People")}
+            </button>
+            <div className={ui.className("people-detail-175", "v4prof")} data-native-key="people-detail-175">
+              <div className={ui.className("people-detail-176", "v4ph")} data-native-key="people-detail-176">
+                <span
+                  className={ui.className("people-detail-177", "avt")}
+                  title={"Sneha Verma"}
+                  style={{ background: "#3B82F6", width: "64px", height: "64px", fontSize: "24px" }}
+                  data-native-key="people-detail-177"
+                >
+                  {ui.text("people-detail-178", "SV")}
+                </span>
+                <div data-native-key="people-detail-179">
+                  <h1 data-native-key="people-detail-180">
+                    {ui.heading("people-detail-181", "Sneha Verma")}
+                  </h1>
+                  <div
+                    className={ui.className("people-detail-182", "sub")}
+                    data-native-key="people-detail-182"
+                  >
+                    {ui.text("people-detail-183", "Field Sales Engineer · ")}
+                    <span
+                      className={ui.className("people-detail-184", "role Member")}
+                      data-native-key="people-detail-184"
+                    >
+                      {ui.text("people-detail-185", "Member")}
+                    </span>
+                    {ui.text("people-detail-186", " · Head office · LB Nagar · Hyderabad, Telangana")}
+                  </div>
+                  <div
+                    className={ui.className("people-detail-187", "sub")}
+                    data-native-key="people-detail-187"
+                  >
+                    {ui.text("people-detail-188", "Reports to ")}
+                    <b data-native-key="people-detail-189">{ui.text("people-detail-190", "Priya")}</b>
+                    {ui.text("people-detail-191", " · joined 06 Mar 2023 · today ")}
+                    <span
+                      className={ui.className("people-detail-192", "v4att g")}
+                      data-native-key="people-detail-192"
+                    >
+                      {ui.text("people-detail-193", "Present")}
+                    </span>
+                  </div>
+                </div>
+                <div
+                  className={ui.className("people-detail-194", "v4pa")}
+                  data-native-key="people-detail-194"
+                >
+                  <a
+                    className={ui.className("people-detail-195", "btn")}
+                    href={"tel:+919000010005"}
+                    data-native-key="people-detail-195"
+                    onClick={(event) => ui.activate("people-detail-195", event)}
+                  >
+                    <svg
+                      width={"13"}
+                      height={"13"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-196"
+                    >
+                      <path
+                        d={
+                          "M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"
+                        }
+                        data-native-key="people-detail-197"
+                      ></path>
+                    </svg>
+                    {ui.text("people-detail-198", "Call")}
+                  </a>
+                  <a
+                    className={ui.className("people-detail-199", "btn")}
+                    href={"https://wa.me/919000010005"}
+                    target={"_blank"}
+                    rel={"noopener"}
+                    data-native-key="people-detail-199"
+                    onClick={(event) => ui.activate("people-detail-199", event)}
+                  >
+                    <svg
+                      width={"13"}
+                      height={"13"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-200"
+                    >
+                      <path
+                        d={"M3.5 20.5 5 16a8.5 8.5 0 1 1 3 3z"}
+                        data-native-key="people-detail-201"
+                      ></path>
+                      <path
+                        d={"M9 9.5c0 3 2.5 5.5 5.5 5.5l1.5-1.5-2-1-1 1a4 4 0 0 1-2.5-2.5l1-1-1-2z"}
+                        data-native-key="people-detail-202"
+                      ></path>
+                    </svg>
+                    {ui.text("people-detail-203", "WhatsApp")}
+                  </a>
+                  <a
+                    className={ui.className("people-detail-204", "btn")}
+                    href={"mailto:sneha.verma@clearenergy.ai"}
+                    data-native-key="people-detail-204"
+                    onClick={(event) => ui.activate("people-detail-204", event)}
+                  >
+                    <svg
+                      width={"13"}
+                      height={"13"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-205"
+                    >
+                      <rect
+                        x={"3"}
+                        y={"5"}
+                        width={"18"}
+                        height={"14"}
+                        rx={"2"}
+                        data-native-key="people-detail-206"
+                      ></rect>
+                      <path d={"m3 7 9 6 9-6"} data-native-key="people-detail-207"></path>
+                    </svg>
+                    {ui.text("people-detail-208", "Email")}
+                  </a>
+                  <button
+                    className={ui.className("people-detail-209", "btn")}
+                    id={"pfedit"}
+                    type={"button"}
+                    data-native-key="people-detail-209"
+                    onClick={(event) => ui.activate("people-detail-209", event)}
+                  >
+                    <svg
+                      width={"13"}
+                      height={"13"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-210"
+                    >
+                      <path d={"M4 20h4L19 9l-4-4L4 16z"} data-native-key="people-detail-211"></path>
+                    </svg>
+                    {ui.text("people-detail-212", "Edit details")}
+                  </button>
+                  <button
+                    className={ui.className("people-detail-213", "btn")}
+                    data-pfopen={"reporting-timings:roles"}
+                    type={"button"}
+                    data-native-key="people-detail-213"
+                    onClick={(event) => ui.activate("people-detail-213", event)}
+                  >
+                    <svg
+                      width={"13"}
+                      height={"13"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-214"
+                    >
+                      <path
+                        d={"M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"}
+                        data-native-key="people-detail-215"
+                      ></path>
+                    </svg>
+                    {ui.text("people-detail-216", "Role")}
+                  </button>
+                  <button
+                    className={ui.className("people-detail-217", "btn")}
+                    data-pfopen={"reporting-timings:timings"}
+                    type={"button"}
+                    data-native-key="people-detail-217"
+                    onClick={(event) => ui.activate("people-detail-217", event)}
+                  >
+                    <svg
+                      width={"13"}
+                      height={"13"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-218"
+                    >
+                      <circle cx={"12"} cy={"12"} r={"9"} data-native-key="people-detail-219"></circle>
+                      <path d={"M12 7v5l3 2"} data-native-key="people-detail-220"></path>
+                    </svg>
+                    {ui.text("people-detail-221", "Reporting timing")}
+                  </button>
+                </div>
+              </div>
+              <nav className={ui.className("people-detail-222", "snav")} data-native-key="people-detail-222">
+                <a
+                  href={"#"}
+                  data-pft={"over"}
+                  className={ui.className("people-detail-223", "on")}
+                  data-native-key="people-detail-223"
+                  onClick={(event) => ui.activate("people-detail-223", event)}
+                >
+                  {ui.text("people-detail-224", "Overview")}
+                </a>
+                <a
+                  href={"#"}
+                  data-pft={"att"}
+                  data-native-key="people-detail-225"
+                  onClick={(event) => ui.activate("people-detail-225", event)}
+                >
+                  {ui.text("people-detail-226", "Attendance")}
+                </a>
+                <a
+                  href={"#"}
+                  data-pft={"leave"}
+                  data-native-key="people-detail-227"
+                  onClick={(event) => ui.activate("people-detail-227", event)}
+                >
+                  {ui.text("people-detail-228", "Leaves · 2")}
+                </a>
+                <a
+                  href={"#"}
+                  data-pft={"tasks"}
+                  data-native-key="people-detail-229"
+                  onClick={(event) => ui.activate("people-detail-229", event)}
+                >
+                  {ui.text("people-detail-230", "Tasks · 11")}
+                </a>
+              </nav>
+            </div>
+            <div className={ui.className("people-detail-231", "v4pb")} data-native-key="people-detail-231">
+              <div className={ui.className("people-detail-232", "v4kp4")} data-native-key="people-detail-232">
+                <div
+                  className={ui.className("people-detail-233", "v4kp sm static")}
+                  data-native-key="people-detail-233"
+                >
+                  <small data-native-key="people-detail-234">
+                    {ui.text("people-detail-235", "Attendance · Dec")}
+                  </small>
+                  <b data-native-key="people-detail-236">{ui.text("people-detail-237", "100 %")}</b>
+                  <div
+                    className={ui.className("people-detail-238", "note")}
+                    data-native-key="people-detail-238"
+                  >
+                    {ui.text("people-detail-239", "0 late · 0 absent")}
+                  </div>
+                </div>
+                <div
+                  className={ui.className("people-detail-240", "v4kp sm static")}
+                  data-native-key="people-detail-240"
+                >
+                  <small data-native-key="people-detail-241">
+                    {ui.text("people-detail-242", "Attendance · Nov")}
+                  </small>
+                  <b data-native-key="people-detail-243">{ui.text("people-detail-244", "92 %")}</b>
+                  <div
+                    className={ui.className("people-detail-245", "note")}
+                    data-native-key="people-detail-245"
+                  >
+                    {ui.text("people-detail-246", "2 late · 0 leave")}
+                  </div>
+                </div>
+                <div
+                  className={ui.className("people-detail-247", "v4kp sm static")}
+                  data-native-key="people-detail-247"
+                >
+                  <small data-native-key="people-detail-248">
+                    {ui.text("people-detail-249", "Open tasks")}
+                  </small>
+                  <b data-native-key="people-detail-250">{ui.text("people-detail-251", "11")}</b>
+                  <div
+                    className={ui.className("people-detail-252", "note")}
+                    data-native-key="people-detail-252"
+                  >
+                    {ui.text("people-detail-253", "2 overdue")}
+                  </div>
+                </div>
+                <div
+                  className={ui.className("people-detail-254", "v4kp sm static")}
+                  data-native-key="people-detail-254"
+                >
+                  <small data-native-key="people-detail-255">
+                    {ui.text("people-detail-256", "Leave left · casual")}
+                  </small>
+                  <b data-native-key="people-detail-257">{ui.text("people-detail-258", "5 days")}</b>
+                  <div
+                    className={ui.className("people-detail-259", "note")}
+                    data-native-key="people-detail-259"
+                  >
+                    {ui.text("people-detail-260", "of 6")}
+                  </div>
+                </div>
+              </div>
+              <section
+                className={ui.className("people-detail-261", "v4card")}
+                id={"pf-sales"}
+                data-native-key="people-detail-261"
+              >
+                <div
+                  className={ui.className("people-detail-262", "v4ch")}
+                  data-native-key="people-detail-262"
+                >
+                  <h3
+                    data-native-key="people-detail-263"
+                    onClick={(event) => ui.fold("people-detail-263", event)}
+                  >
+                    {ui.text("people-detail-264", "Sales · last 6 months")}
+                  </h3>
+                  <a
+                    href={"#"}
+                    className={ui.className("people-detail-265", "v4l")}
+                    data-pfopen={"reports"}
+                    data-native-key="people-detail-265"
+                    onClick={(event) => ui.activate("people-detail-265", event)}
+                  >
+                    {ui.text("people-detail-266", "Reports →")}
+                  </a>
+                </div>
+                <div
+                  className={ui.className("people-detail-267", "v4kp4")}
+                  data-native-key="people-detail-267"
+                >
+                  <div
+                    className={ui.className("people-detail-268", "v4kp sm static")}
+                    data-native-key="people-detail-268"
+                  >
+                    <small data-native-key="people-detail-269">
+                      {ui.text("people-detail-270", "Leads created")}
+                    </small>
+                    <b data-native-key="people-detail-271">{ui.text("people-detail-272", "84")}</b>
+                  </div>
+                  <div
+                    className={ui.className("people-detail-273", "v4kp sm static")}
+                    data-native-key="people-detail-273"
+                  >
+                    <small data-native-key="people-detail-274">
+                      {ui.text("people-detail-275", "Proposals")}
+                    </small>
+                    <b data-native-key="people-detail-276">{ui.text("people-detail-277", "26")}</b>
+                  </div>
+                  <div
+                    className={ui.className("people-detail-278", "v4kp sm static")}
+                    data-native-key="people-detail-278"
+                  >
+                    <small data-native-key="people-detail-279">{ui.text("people-detail-280", "Won")}</small>
+                    <b data-native-key="people-detail-281">{ui.text("people-detail-282", "9")}</b>
+                  </div>
+                  <div
+                    className={ui.className("people-detail-283", "v4kp sm static")}
+                    data-native-key="people-detail-283"
+                  >
+                    <small data-native-key="people-detail-284">
+                      {ui.text("people-detail-285", "Site visits")}
+                    </small>
+                    <b data-native-key="people-detail-286">{ui.text("people-detail-287", "146")}</b>
+                  </div>
+                </div>
+              </section>
+              <section
+                className={ui.className("people-detail-288", "v4card")}
+                id={"pf-leads"}
+                data-native-key="people-detail-288"
+              >
+                <div
+                  className={ui.className("people-detail-289", "v4ch")}
+                  data-native-key="people-detail-289"
+                >
+                  <h3
+                    data-native-key="people-detail-290"
+                    onClick={(event) => ui.fold("people-detail-290", event)}
+                  >
+                    {ui.text("people-detail-291", "Leads owned · 14")}
+                  </h3>
+                  <a
+                    href={"#"}
+                    className={ui.className("people-detail-292", "v4l")}
+                    data-pfopen={"lead-followups"}
+                    data-native-key="people-detail-292"
+                    onClick={(event) => ui.activate("people-detail-292", event)}
+                  >
+                    {ui.text("people-detail-293", "Follow-ups →")}
+                  </a>
+                </div>
+                <a
+                  href={"#"}
+                  className={ui.className("people-detail-294", "v4wk")}
+                  data-pflead={"L-0412"}
+                  data-native-key="people-detail-294"
+                  onClick={(event) => ui.activate("people-detail-294", event)}
+                >
+                  <span
+                    className={ui.className("people-detail-295", "v4wd")}
+                    data-native-key="people-detail-295"
+                  >
+                    <svg
+                      width={"14"}
+                      height={"14"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-296"
+                    >
+                      <circle cx={"12"} cy={"12"} r={"9"} data-native-key="people-detail-297"></circle>
+                      <circle cx={"12"} cy={"12"} r={"5"} data-native-key="people-detail-298"></circle>
+                      <circle cx={"12"} cy={"12"} r={"1.5"} data-native-key="people-detail-299"></circle>
+                    </svg>
+                  </span>
+                  <span data-native-key="people-detail-300">
+                    <b data-native-key="people-detail-301">
+                      {ui.text("people-detail-302", "K2 Infragen Ltd")}
+                    </b>
+                    {ui.text("people-detail-303", " · Negotiation · follow-up 04 Dec")}
+                  </span>
+                </a>
+                <a
+                  href={"#"}
+                  className={ui.className("people-detail-304", "v4wk")}
+                  data-pflead={"L-0398"}
+                  data-native-key="people-detail-304"
+                  onClick={(event) => ui.activate("people-detail-304", event)}
+                >
+                  <span
+                    className={ui.className("people-detail-305", "v4wd")}
+                    data-native-key="people-detail-305"
+                  >
+                    <svg
+                      width={"14"}
+                      height={"14"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-306"
+                    >
+                      <circle cx={"12"} cy={"12"} r={"9"} data-native-key="people-detail-307"></circle>
+                      <circle cx={"12"} cy={"12"} r={"5"} data-native-key="people-detail-308"></circle>
+                      <circle cx={"12"} cy={"12"} r={"1.5"} data-native-key="people-detail-309"></circle>
+                    </svg>
+                  </span>
+                  <span data-native-key="people-detail-310">
+                    <b data-native-key="people-detail-311">
+                      {ui.text("people-detail-312", "KNR Constructions Ltd")}
+                    </b>
+                    {ui.text("people-detail-313", " · Proposal Sent · follow-up 02 Dec ")}
+                    <span
+                      className={ui.className("people-detail-314", "v4att r")}
+                      data-native-key="people-detail-314"
+                    >
+                      {ui.text("people-detail-315", "overdue")}
+                    </span>
+                  </span>
+                </a>
+                <a
+                  href={"#"}
+                  className={ui.className("people-detail-316", "v4wk")}
+                  data-pflead={"L-0421"}
+                  data-native-key="people-detail-316"
+                  onClick={(event) => ui.activate("people-detail-316", event)}
+                >
+                  <span
+                    className={ui.className("people-detail-317", "v4wd")}
+                    data-native-key="people-detail-317"
+                  >
+                    <svg
+                      width={"14"}
+                      height={"14"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-318"
+                    >
+                      <circle cx={"12"} cy={"12"} r={"9"} data-native-key="people-detail-319"></circle>
+                      <circle cx={"12"} cy={"12"} r={"5"} data-native-key="people-detail-320"></circle>
+                      <circle cx={"12"} cy={"12"} r={"1.5"} data-native-key="people-detail-321"></circle>
+                    </svg>
+                  </span>
+                  <span data-native-key="people-detail-322">
+                    <b data-native-key="people-detail-323">
+                      {ui.text("people-detail-324", "SLMI Infra Projects Pvt Ltd")}
+                    </b>
+                    {ui.text("people-detail-325", " · Proposal Sent · follow-up 03 Dec")}
+                  </span>
+                </a>
+                <a
+                  href={"#"}
+                  className={ui.className("people-detail-326", "v4wk")}
+                  data-pflead={"L-0301"}
+                  data-native-key="people-detail-326"
+                  onClick={(event) => ui.activate("people-detail-326", event)}
+                >
+                  <span
+                    className={ui.className("people-detail-327", "v4wd")}
+                    data-native-key="people-detail-327"
+                  >
+                    <svg
+                      width={"14"}
+                      height={"14"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-328"
+                    >
+                      <circle cx={"12"} cy={"12"} r={"9"} data-native-key="people-detail-329"></circle>
+                      <circle cx={"12"} cy={"12"} r={"5"} data-native-key="people-detail-330"></circle>
+                      <circle cx={"12"} cy={"12"} r={"1.5"} data-native-key="people-detail-331"></circle>
+                    </svg>
+                  </span>
+                  <span data-native-key="people-detail-332">
+                    <b data-native-key="people-detail-333">
+                      {ui.text("people-detail-334", "Telangana Foods")}
+                    </b>
+                    {ui.text("people-detail-335", " · Won · follow-up —")}
+                  </span>
+                </a>
+                <a
+                  href={"#"}
+                  className={ui.className("people-detail-336", "v4wk")}
+                  data-pflead={"L-0288"}
+                  data-native-key="people-detail-336"
+                  onClick={(event) => ui.activate("people-detail-336", event)}
+                >
+                  <span
+                    className={ui.className("people-detail-337", "v4wd")}
+                    data-native-key="people-detail-337"
+                  >
+                    <svg
+                      width={"14"}
+                      height={"14"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-338"
+                    >
+                      <circle cx={"12"} cy={"12"} r={"9"} data-native-key="people-detail-339"></circle>
+                      <circle cx={"12"} cy={"12"} r={"5"} data-native-key="people-detail-340"></circle>
+                      <circle cx={"12"} cy={"12"} r={"1.5"} data-native-key="people-detail-341"></circle>
+                    </svg>
+                  </span>
+                  <span data-native-key="people-detail-342">
+                    <b data-native-key="people-detail-343">
+                      {ui.text("people-detail-344", "Unibic Biscuits")}
+                    </b>
+                    {ui.text("people-detail-345", " · Won · follow-up —")}
+                  </span>
+                </a>
+                <a
+                  href={"#"}
+                  className={ui.className("people-detail-346", "v4wk")}
+                  data-pflead={"L-0447"}
+                  data-native-key="people-detail-346"
+                  onClick={(event) => ui.activate("people-detail-346", event)}
+                >
+                  <span
+                    className={ui.className("people-detail-347", "v4wd")}
+                    data-native-key="people-detail-347"
+                  >
+                    <svg
+                      width={"14"}
+                      height={"14"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-348"
+                    >
+                      <circle cx={"12"} cy={"12"} r={"9"} data-native-key="people-detail-349"></circle>
+                      <circle cx={"12"} cy={"12"} r={"5"} data-native-key="people-detail-350"></circle>
+                      <circle cx={"12"} cy={"12"} r={"1.5"} data-native-key="people-detail-351"></circle>
+                    </svg>
+                  </span>
+                  <span data-native-key="people-detail-352">
+                    <b data-native-key="people-detail-353">
+                      {ui.text("people-detail-354", "Deccan Alloys Pvt Ltd")}
+                    </b>
+                    {ui.text("people-detail-355", " · Negotiation · follow-up 05 Dec")}
+                  </span>
+                </a>
+                <a
+                  href={"#"}
+                  className={ui.className("people-detail-356", "v4wk")}
+                  data-pflead={"L-0161"}
+                  data-native-key="people-detail-356"
+                  onClick={(event) => ui.activate("people-detail-356", event)}
+                >
+                  <span
+                    className={ui.className("people-detail-357", "v4wd")}
+                    data-native-key="people-detail-357"
+                  >
+                    <svg
+                      width={"14"}
+                      height={"14"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-358"
+                    >
+                      <circle cx={"12"} cy={"12"} r={"9"} data-native-key="people-detail-359"></circle>
+                      <circle cx={"12"} cy={"12"} r={"5"} data-native-key="people-detail-360"></circle>
+                      <circle cx={"12"} cy={"12"} r={"1.5"} data-native-key="people-detail-361"></circle>
+                    </svg>
+                  </span>
+                  <span data-native-key="people-detail-362">
+                    <b data-native-key="people-detail-363">{ui.text("people-detail-364", "MRK Castings")}</b>
+                    {ui.text("people-detail-365", " · Negotiation · follow-up 04 Dec")}
+                  </span>
+                </a>
+                <a
+                  href={"#"}
+                  className={ui.className("people-detail-366", "v4wk")}
+                  data-pflead={"L-0458"}
+                  data-native-key="people-detail-366"
+                  onClick={(event) => ui.activate("people-detail-366", event)}
+                >
+                  <span
+                    className={ui.className("people-detail-367", "v4wd")}
+                    data-native-key="people-detail-367"
+                  >
+                    <svg
+                      width={"14"}
+                      height={"14"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-368"
+                    >
+                      <circle cx={"12"} cy={"12"} r={"9"} data-native-key="people-detail-369"></circle>
+                      <circle cx={"12"} cy={"12"} r={"5"} data-native-key="people-detail-370"></circle>
+                      <circle cx={"12"} cy={"12"} r={"1.5"} data-native-key="people-detail-371"></circle>
+                    </svg>
+                  </span>
+                  <span data-native-key="people-detail-372">
+                    <b data-native-key="people-detail-373">
+                      {ui.text("people-detail-374", "Dwarka Tiffins")}
+                    </b>
+                    {ui.text("people-detail-375", " · Negotiation · follow-up 28 Nov ")}
+                    <span
+                      className={ui.className("people-detail-376", "v4att r")}
+                      data-native-key="people-detail-376"
+                    >
+                      {ui.text("people-detail-377", "overdue")}
+                    </span>
+                  </span>
+                </a>
+                <a
+                  href={"#"}
+                  className={ui.className("people-detail-378", "v4wk")}
+                  data-pflead={"L-0461"}
+                  data-native-key="people-detail-378"
+                  onClick={(event) => ui.activate("people-detail-378", event)}
+                >
+                  <span
+                    className={ui.className("people-detail-379", "v4wd")}
+                    data-native-key="people-detail-379"
+                  >
+                    <svg
+                      width={"14"}
+                      height={"14"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-380"
+                    >
+                      <circle cx={"12"} cy={"12"} r={"9"} data-native-key="people-detail-381"></circle>
+                      <circle cx={"12"} cy={"12"} r={"5"} data-native-key="people-detail-382"></circle>
+                      <circle cx={"12"} cy={"12"} r={"1.5"} data-native-key="people-detail-383"></circle>
+                    </svg>
+                  </span>
+                  <span data-native-key="people-detail-384">
+                    <b data-native-key="people-detail-385">{ui.text("people-detail-386", "Sangam Dhaba")}</b>
+                    {ui.text("people-detail-387", " · Contacted · follow-up 05 Dec")}
+                  </span>
+                </a>
+                <a
+                  href={"#"}
+                  className={ui.className("people-detail-388", "v4wk")}
+                  data-pflead={"L-0463"}
+                  data-native-key="people-detail-388"
+                  onClick={(event) => ui.activate("people-detail-388", event)}
+                >
+                  <span
+                    className={ui.className("people-detail-389", "v4wd")}
+                    data-native-key="people-detail-389"
+                  >
+                    <svg
+                      width={"14"}
+                      height={"14"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-390"
+                    >
+                      <circle cx={"12"} cy={"12"} r={"9"} data-native-key="people-detail-391"></circle>
+                      <circle cx={"12"} cy={"12"} r={"5"} data-native-key="people-detail-392"></circle>
+                      <circle cx={"12"} cy={"12"} r={"1.5"} data-native-key="people-detail-393"></circle>
+                    </svg>
+                  </span>
+                  <span data-native-key="people-detail-394">
+                    <b data-native-key="people-detail-395">
+                      {ui.text("people-detail-396", "Khadyam Tiffins")}
+                    </b>
+                    {ui.text("people-detail-397", " · Qualified · follow-up 10 Dec")}
+                  </span>
+                </a>
+                <a
+                  href={"#"}
+                  className={ui.className("people-detail-398", "v4wk")}
+                  data-pflead={"L-0402"}
+                  data-native-key="people-detail-398"
+                  onClick={(event) => ui.activate("people-detail-398", event)}
+                >
+                  <span
+                    className={ui.className("people-detail-399", "v4wd")}
+                    data-native-key="people-detail-399"
+                  >
+                    <svg
+                      width={"14"}
+                      height={"14"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-400"
+                    >
+                      <circle cx={"12"} cy={"12"} r={"9"} data-native-key="people-detail-401"></circle>
+                      <circle cx={"12"} cy={"12"} r={"5"} data-native-key="people-detail-402"></circle>
+                      <circle cx={"12"} cy={"12"} r={"1.5"} data-native-key="people-detail-403"></circle>
+                    </svg>
+                  </span>
+                  <span data-native-key="people-detail-404">
+                    <b data-native-key="people-detail-405">
+                      {ui.text("people-detail-406", "Karachi Bakery")}
+                    </b>
+                    {ui.text("people-detail-407", " · Won · follow-up —")}
+                  </span>
+                </a>
+                <a
+                  href={"#"}
+                  className={ui.className("people-detail-408", "v4wk")}
+                  data-pflead={"L-0542"}
+                  data-native-key="people-detail-408"
+                  onClick={(event) => ui.activate("people-detail-408", event)}
+                >
+                  <span
+                    className={ui.className("people-detail-409", "v4wd")}
+                    data-native-key="people-detail-409"
+                  >
+                    <svg
+                      width={"14"}
+                      height={"14"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-410"
+                    >
+                      <circle cx={"12"} cy={"12"} r={"9"} data-native-key="people-detail-411"></circle>
+                      <circle cx={"12"} cy={"12"} r={"5"} data-native-key="people-detail-412"></circle>
+                      <circle cx={"12"} cy={"12"} r={"1.5"} data-native-key="people-detail-413"></circle>
+                    </svg>
+                  </span>
+                  <span data-native-key="people-detail-414">
+                    <b data-native-key="people-detail-415">
+                      {ui.text("people-detail-416", "Annapurna Caterers")}
+                    </b>
+                    {ui.text("people-detail-417", " · Proposal Sent · follow-up 05 Dec")}
+                  </span>
+                </a>
+                <a
+                  href={"#"}
+                  className={ui.className("people-detail-418", "v4wk")}
+                  data-pflead={"L-0545"}
+                  data-native-key="people-detail-418"
+                  onClick={(event) => ui.activate("people-detail-418", event)}
+                >
+                  <span
+                    className={ui.className("people-detail-419", "v4wd")}
+                    data-native-key="people-detail-419"
+                  >
+                    <svg
+                      width={"14"}
+                      height={"14"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-420"
+                    >
+                      <circle cx={"12"} cy={"12"} r={"9"} data-native-key="people-detail-421"></circle>
+                      <circle cx={"12"} cy={"12"} r={"5"} data-native-key="people-detail-422"></circle>
+                      <circle cx={"12"} cy={"12"} r={"1.5"} data-native-key="people-detail-423"></circle>
+                    </svg>
+                  </span>
+                  <span data-native-key="people-detail-424">
+                    <b data-native-key="people-detail-425">
+                      {ui.text("people-detail-426", "Sri Lakshmi Dairy Products Pvt Ltd")}
+                    </b>
+                    {ui.text("people-detail-427", " · Site Survey · follow-up 06 Dec")}
+                  </span>
+                </a>
+                <a
+                  href={"#"}
+                  className={ui.className("people-detail-428", "v4wk")}
+                  data-pflead={"L-0550"}
+                  data-native-key="people-detail-428"
+                  onClick={(event) => ui.activate("people-detail-428", event)}
+                >
+                  <span
+                    className={ui.className("people-detail-429", "v4wd")}
+                    data-native-key="people-detail-429"
+                  >
+                    <svg
+                      width={"14"}
+                      height={"14"}
+                      viewBox={"0 0 24 24"}
+                      fill={"none"}
+                      stroke={"currentColor"}
+                      strokeWidth={"1.8"}
+                      strokeLinecap={"round"}
+                      strokeLinejoin={"round"}
+                      data-native-key="people-detail-430"
+                    >
+                      <circle cx={"12"} cy={"12"} r={"9"} data-native-key="people-detail-431"></circle>
+                      <circle cx={"12"} cy={"12"} r={"5"} data-native-key="people-detail-432"></circle>
+                      <circle cx={"12"} cy={"12"} r={"1.5"} data-native-key="people-detail-433"></circle>
+                    </svg>
+                  </span>
+                  <span data-native-key="people-detail-434">
+                    <b data-native-key="people-detail-435">
+                      {ui.text("people-detail-436", "Nizam Biscuits Pvt Ltd")}
+                    </b>
+                    {ui.text("people-detail-437", " · Negotiation · follow-up 05 Dec")}
+                  </span>
+                </a>
+              </section>
+            </div>
+          </div>
+        </div>
+  );
   return (
     <div className="native-document native-shared" data-native-screen="people-detail">
       <aside className={ui.className("people-detail-1", "side")} data-native-key="people-detail-1">

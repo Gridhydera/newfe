@@ -1,5 +1,736 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function PeopleOrgScreen({ ui }) {
+export default function PeopleOrgScreen({ ui, shell = false }) {
+  if (shell) return (
+<div className={ui.className("people-org-166", "wrap")} id={"view"} data-native-key="people-org-166">
+          <div className={ui.className("people-org-167", "v4pg")} data-native-key="people-org-167">
+            <div className={ui.className("people-org-168", "hd")} data-native-key="people-org-168">
+              <div data-native-key="people-org-169">
+                <h1 data-native-key="people-org-170">
+                  {ui.heading("people-org-171", "Pe")}
+                  <em data-native-key="people-org-172">{ui.text("people-org-173", "ople.")}</em>
+                </h1>
+                <div className={ui.className("people-org-174", "sub")} data-native-key="people-org-174">
+                  {ui.text(
+                    "people-org-175",
+                    "12 people · 3 offices and the field team in 4 states · 03 Dec 2026",
+                  )}
+                </div>
+              </div>
+              <div className={ui.className("people-org-176", "r")} data-native-key="people-org-176">
+                <button
+                  className={ui.className("people-org-177", "btn")}
+                  id={"ppcsv"}
+                  type={"button"}
+                  data-native-key="people-org-177"
+                  onClick={(event) => ui.activate("people-org-177", event)}
+                >
+                  <svg
+                    width={"14"}
+                    height={"14"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="people-org-178"
+                  >
+                    <path d={"M12 3v12M7 10l5 5 5-5M4 21h16"} data-native-key="people-org-179"></path>
+                  </svg>
+                  {ui.text("people-org-180", "Download")}
+                </button>
+                <button
+                  className={ui.className("people-org-181", "btn pri")}
+                  id={"ppadd"}
+                  type={"button"}
+                  data-native-key="people-org-181"
+                  onClick={(event) => ui.activate("people-org-181", event)}
+                >
+                  <svg
+                    width={"14"}
+                    height={"14"}
+                    viewBox={"0 0 24 24"}
+                    fill={"none"}
+                    stroke={"currentColor"}
+                    strokeWidth={"1.8"}
+                    strokeLinecap={"round"}
+                    strokeLinejoin={"round"}
+                    data-native-key="people-org-182"
+                  >
+                    <path d={"M12 5v14M5 12h14"} data-native-key="people-org-183"></path>
+                  </svg>
+                  {ui.text("people-org-184", "Add member")}
+                </button>
+              </div>
+            </div>
+            <div className={ui.className("people-org-185", "v4kp6")} data-native-key="people-org-185">
+              <a
+                href={"#"}
+                className={ui.className("people-org-186", "v4kp sm")}
+                data-ppgo={"att"}
+                data-native-key="people-org-186"
+                onClick={(event) => ui.activate("people-org-186", event)}
+              >
+                <small data-native-key="people-org-187">{ui.text("people-org-188", "In office")}</small>
+                <b className={ui.className("people-org-189", "")} data-native-key="people-org-189">
+                  {ui.text("people-org-190", "4")}
+                </b>
+              </a>
+              <a
+                href={"#"}
+                className={ui.className("people-org-191", "v4kp sm")}
+                data-ppgo={"att"}
+                data-native-key="people-org-191"
+                onClick={(event) => ui.activate("people-org-191", event)}
+              >
+                <small data-native-key="people-org-192">{ui.text("people-org-193", "In the field")}</small>
+                <b className={ui.className("people-org-194", "")} data-native-key="people-org-194">
+                  {ui.text("people-org-195", "6")}
+                </b>
+              </a>
+              <a
+                href={"#"}
+                className={ui.className("people-org-196", "v4kp sm")}
+                data-ppgo={"att"}
+                data-native-key="people-org-196"
+                onClick={(event) => ui.activate("people-org-196", event)}
+              >
+                <small data-native-key="people-org-197">{ui.text("people-org-198", "Late today")}</small>
+                <b className={ui.className("people-org-199", "a")} data-native-key="people-org-199">
+                  {ui.text("people-org-200", "2")}
+                </b>
+              </a>
+              <a
+                href={"#"}
+                className={ui.className("people-org-201", "v4kp sm")}
+                data-ppgo={"leave"}
+                data-native-key="people-org-201"
+                onClick={(event) => ui.activate("people-org-201", event)}
+              >
+                <small data-native-key="people-org-202">{ui.text("people-org-203", "On leave")}</small>
+                <b className={ui.className("people-org-204", "b")} data-native-key="people-org-204">
+                  {ui.text("people-org-205", "1")}
+                </b>
+              </a>
+              <a
+                href={"#"}
+                className={ui.className("people-org-206", "v4kp sm")}
+                data-ppgo={"att"}
+                data-native-key="people-org-206"
+                onClick={(event) => ui.activate("people-org-206", event)}
+              >
+                <small data-native-key="people-org-207">{ui.text("people-org-208", "Not checked in")}</small>
+                <b className={ui.className("people-org-209", "r")} data-native-key="people-org-209">
+                  {ui.text("people-org-210", "1")}
+                </b>
+              </a>
+              <a
+                href={"#"}
+                className={ui.className("people-org-211", "v4kp sm")}
+                data-ppgo={"leave-appeals"}
+                data-native-key="people-org-211"
+                onClick={(event) => ui.activate("people-org-211", event)}
+              >
+                <small data-native-key="people-org-212">{ui.text("people-org-213", "Leave requests")}</small>
+                <b className={ui.className("people-org-214", "a")} data-native-key="people-org-214">
+                  {ui.text("people-org-215", "2")}
+                </b>
+              </a>
+            </div>
+            <nav className={ui.className("people-org-216", "snav")} data-native-key="people-org-216">
+              <a
+                href={"#"}
+                data-pptab={"dir"}
+                data-native-key="people-org-217"
+                onClick={(event) => ui.activate("people-org-217", event)}
+              >
+                <svg
+                  width={"15"}
+                  height={"15"}
+                  viewBox={"0 0 24 24"}
+                  fill={"none"}
+                  stroke={"currentColor"}
+                  strokeWidth={"1.8"}
+                  strokeLinecap={"round"}
+                  strokeLinejoin={"round"}
+                  data-native-key="people-org-218"
+                >
+                  <circle cx={"9"} cy={"8"} r={"3.5"} data-native-key="people-org-219"></circle>
+                  <path
+                    d={"M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"}
+                    data-native-key="people-org-220"
+                  ></path>
+                </svg>
+                {ui.text("people-org-221", "Directory")}
+              </a>
+              <a
+                href={"#"}
+                data-pptab={"att"}
+                data-native-key="people-org-222"
+                onClick={(event) => ui.activate("people-org-222", event)}
+              >
+                <svg
+                  width={"15"}
+                  height={"15"}
+                  viewBox={"0 0 24 24"}
+                  fill={"none"}
+                  stroke={"currentColor"}
+                  strokeWidth={"1.8"}
+                  strokeLinecap={"round"}
+                  strokeLinejoin={"round"}
+                  data-native-key="people-org-223"
+                >
+                  <circle cx={"12"} cy={"12"} r={"9"} data-native-key="people-org-224"></circle>
+                  <path d={"M12 7v5l3 2"} data-native-key="people-org-225"></path>
+                </svg>
+                {ui.text("people-org-226", "Attendance")}
+              </a>
+              <a
+                href={"#"}
+                data-pptab={"leave"}
+                data-native-key="people-org-227"
+                onClick={(event) => ui.activate("people-org-227", event)}
+              >
+                <svg
+                  width={"15"}
+                  height={"15"}
+                  viewBox={"0 0 24 24"}
+                  fill={"none"}
+                  stroke={"currentColor"}
+                  strokeWidth={"1.8"}
+                  strokeLinecap={"round"}
+                  strokeLinejoin={"round"}
+                  data-native-key="people-org-228"
+                >
+                  <rect
+                    x={"4"}
+                    y={"5"}
+                    width={"16"}
+                    height={"16"}
+                    rx={"2"}
+                    data-native-key="people-org-229"
+                  ></rect>
+                  <path d={"M4 10h16M9 3v4M15 3v4"} data-native-key="people-org-230"></path>
+                </svg>
+                {ui.text("people-org-231", "Leaves")}
+              </a>
+              <a
+                href={"#"}
+                data-pptab={"org"}
+                className={ui.className("people-org-232", "on")}
+                data-native-key="people-org-232"
+                onClick={(event) => ui.activate("people-org-232", event)}
+              >
+                <svg
+                  width={"15"}
+                  height={"15"}
+                  viewBox={"0 0 24 24"}
+                  fill={"none"}
+                  stroke={"currentColor"}
+                  strokeWidth={"1.8"}
+                  strokeLinecap={"round"}
+                  strokeLinejoin={"round"}
+                  data-native-key="people-org-233"
+                >
+                  <rect
+                    x={"9"}
+                    y={"2"}
+                    width={"6"}
+                    height={"5"}
+                    rx={"1"}
+                    data-native-key="people-org-234"
+                  ></rect>
+                  <rect
+                    x={"2"}
+                    y={"16"}
+                    width={"6"}
+                    height={"5"}
+                    rx={"1"}
+                    data-native-key="people-org-235"
+                  ></rect>
+                  <rect
+                    x={"16"}
+                    y={"16"}
+                    width={"6"}
+                    height={"5"}
+                    rx={"1"}
+                    data-native-key="people-org-236"
+                  ></rect>
+                  <path d={"M12 7v4M5 16v-3h14v3"} data-native-key="people-org-237"></path>
+                </svg>
+                {ui.text("people-org-238", "Org chart")}
+              </a>
+              <a
+                href={"#"}
+                data-pptab={"cal"}
+                data-native-key="people-org-239"
+                onClick={(event) => ui.activate("people-org-239", event)}
+              >
+                <svg
+                  width={"15"}
+                  height={"15"}
+                  viewBox={"0 0 24 24"}
+                  fill={"none"}
+                  stroke={"currentColor"}
+                  strokeWidth={"1.8"}
+                  strokeLinecap={"round"}
+                  strokeLinejoin={"round"}
+                  data-native-key="people-org-240"
+                >
+                  <circle cx={"12"} cy={"12"} r={"4"} data-native-key="people-org-241"></circle>
+                  <path
+                    d={
+                      "M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+                    }
+                    data-native-key="people-org-242"
+                  ></path>
+                </svg>
+                {ui.text("people-org-243", "Office calendar")}
+              </a>
+            </nav>
+            <div id={"ppbody"} data-native-key="people-org-244">
+              <div
+                className={ui.className("people-org-245", "note")}
+                style={{ marginBottom: "10px" }}
+                data-native-key="people-org-245"
+              >
+                {ui.text("people-org-246", "Built from “Reports to” in Settings › Roles & permissions. ")}
+                <a
+                  href={"#"}
+                  className={ui.className("people-org-247", "v4l")}
+                  data-ppopen={"reporting-timings:roles"}
+                  data-native-key="people-org-247"
+                  onClick={(event) => ui.activate("people-org-247", event)}
+                >
+                  {ui.text("people-org-248", "Change who reports to whom →")}
+                </a>
+              </div>
+              <div className={ui.className("people-org-249", "v4org")} data-native-key="people-org-249">
+                <ul data-native-key="people-org-250">
+                  <li data-native-key="people-org-251">
+                    <a
+                      href={"#"}
+                      className={ui.className("people-org-252", "v4on")}
+                      data-ppp={"Rajender Reddy"}
+                      data-native-key="people-org-252"
+                      onClick={(event) => ui.activate("people-org-252", event)}
+                    >
+                      <span
+                        className={ui.className("people-org-253", "avt")}
+                        title={"Rajender Reddy"}
+                        style={{ background: "#F29D1B", width: "30px", height: "30px", fontSize: "11px" }}
+                        data-native-key="people-org-253"
+                      >
+                        {ui.text("people-org-254", "RR")}
+                      </span>
+                      <span data-native-key="people-org-255">
+                        <b data-native-key="people-org-256">{ui.text("people-org-257", "Rajender Reddy")}</b>
+                        <small data-native-key="people-org-258">
+                          {ui.text("people-org-259", "Founder & Managing Director")}
+                        </small>
+                        <span
+                          className={ui.className("people-org-260", "v4att g")}
+                          data-native-key="people-org-260"
+                        >
+                          {ui.text("people-org-261", "Present")}
+                        </span>
+                      </span>
+                    </a>
+                    <ul data-native-key="people-org-262">
+                      <li data-native-key="people-org-263">
+                        <a
+                          href={"#"}
+                          className={ui.className("people-org-264", "v4on")}
+                          data-ppp={"Dhiraj"}
+                          data-native-key="people-org-264"
+                          onClick={(event) => ui.activate("people-org-264", event)}
+                        >
+                          <span
+                            className={ui.className("people-org-265", "avt")}
+                            title={"Dhiraj"}
+                            style={{ background: "#E0574F", width: "30px", height: "30px", fontSize: "11px" }}
+                            data-native-key="people-org-265"
+                          >
+                            {ui.text("people-org-266", "D")}
+                          </span>
+                          <span data-native-key="people-org-267">
+                            <b data-native-key="people-org-268">{ui.text("people-org-269", "Dhiraj")}</b>
+                            <small data-native-key="people-org-270">
+                              {ui.text("people-org-271", "Sales Manager · Industrial")}
+                            </small>
+                            <span
+                              className={ui.className("people-org-272", "v4att a")}
+                              data-native-key="people-org-272"
+                            >
+                              {ui.text("people-org-273", "Late · 22 min")}
+                            </span>
+                          </span>
+                        </a>
+                        <ul data-native-key="people-org-274">
+                          <li data-native-key="people-org-275">
+                            <a
+                              href={"#"}
+                              className={ui.className("people-org-276", "v4on")}
+                              data-ppp={"Akshay"}
+                              data-native-key="people-org-276"
+                              onClick={(event) => ui.activate("people-org-276", event)}
+                            >
+                              <span
+                                className={ui.className("people-org-277", "avt")}
+                                title={"Akshay"}
+                                style={{
+                                  background: "#A855F7",
+                                  width: "30px",
+                                  height: "30px",
+                                  fontSize: "11px",
+                                }}
+                                data-native-key="people-org-277"
+                              >
+                                {ui.text("people-org-278", "A")}
+                              </span>
+                              <span data-native-key="people-org-279">
+                                <b data-native-key="people-org-280">{ui.text("people-org-281", "Akshay")}</b>
+                                <small data-native-key="people-org-282">
+                                  {ui.text("people-org-283", "Field Sales Engineer")}
+                                </small>
+                                <span
+                                  className={ui.className("people-org-284", "v4att g")}
+                                  data-native-key="people-org-284"
+                                >
+                                  {ui.text("people-org-285", "Present")}
+                                </span>
+                              </span>
+                            </a>
+                          </li>
+                          <li data-native-key="people-org-286">
+                            <a
+                              href={"#"}
+                              className={ui.className("people-org-287", "v4on")}
+                              data-ppp={"Ravi Kumar"}
+                              data-native-key="people-org-287"
+                              onClick={(event) => ui.activate("people-org-287", event)}
+                            >
+                              <span
+                                className={ui.className("people-org-288", "avt")}
+                                title={"Ravi Kumar"}
+                                style={{
+                                  background: "#0F766E",
+                                  width: "30px",
+                                  height: "30px",
+                                  fontSize: "11px",
+                                }}
+                                data-native-key="people-org-288"
+                              >
+                                {ui.text("people-org-289", "RK")}
+                              </span>
+                              <span data-native-key="people-org-290">
+                                <b data-native-key="people-org-291">
+                                  {ui.text("people-org-292", "Ravi Kumar")}
+                                </b>
+                                <small data-native-key="people-org-293">
+                                  {ui.text("people-org-294", "Field Sales Engineer")}
+                                </small>
+                                <span
+                                  className={ui.className("people-org-295", "v4att a")}
+                                  data-native-key="people-org-295"
+                                >
+                                  {ui.text("people-org-296", "Late · 17 min")}
+                                </span>
+                              </span>
+                            </a>
+                          </li>
+                          <li data-native-key="people-org-297">
+                            <a
+                              href={"#"}
+                              className={ui.className("people-org-298", "v4on")}
+                              data-ppp={"Bijay Nayak"}
+                              data-native-key="people-org-298"
+                              onClick={(event) => ui.activate("people-org-298", event)}
+                            >
+                              <span
+                                className={ui.className("people-org-299", "avt")}
+                                title={"Bijay Nayak"}
+                                style={{
+                                  background: "#0E7490",
+                                  width: "30px",
+                                  height: "30px",
+                                  fontSize: "11px",
+                                }}
+                                data-native-key="people-org-299"
+                              >
+                                {ui.text("people-org-300", "BN")}
+                              </span>
+                              <span data-native-key="people-org-301">
+                                <b data-native-key="people-org-302">
+                                  {ui.text("people-org-303", "Bijay Nayak")}
+                                </b>
+                                <small data-native-key="people-org-304">
+                                  {ui.text("people-org-305", "Field Sales Engineer")}
+                                </small>
+                                <span
+                                  className={ui.className("people-org-306", "v4att g")}
+                                  data-native-key="people-org-306"
+                                >
+                                  {ui.text("people-org-307", "Present")}
+                                </span>
+                              </span>
+                            </a>
+                          </li>
+                          <li data-native-key="people-org-308">
+                            <a
+                              href={"#"}
+                              className={ui.className("people-org-309", "v4on")}
+                              data-ppp={"Amit Patil"}
+                              data-native-key="people-org-309"
+                              onClick={(event) => ui.activate("people-org-309", event)}
+                            >
+                              <span
+                                className={ui.className("people-org-310", "avt")}
+                                title={"Amit Patil"}
+                                style={{
+                                  background: "#9D174D",
+                                  width: "30px",
+                                  height: "30px",
+                                  fontSize: "11px",
+                                }}
+                                data-native-key="people-org-310"
+                              >
+                                {ui.text("people-org-311", "AP")}
+                              </span>
+                              <span data-native-key="people-org-312">
+                                <b data-native-key="people-org-313">
+                                  {ui.text("people-org-314", "Amit Patil")}
+                                </b>
+                                <small data-native-key="people-org-315">
+                                  {ui.text("people-org-316", "Field Sales Engineer")}
+                                </small>
+                                <span
+                                  className={ui.className("people-org-317", "v4att r")}
+                                  data-native-key="people-org-317"
+                                >
+                                  {ui.text("people-org-318", "Absent")}
+                                </span>
+                              </span>
+                            </a>
+                          </li>
+                        </ul>
+                      </li>
+                      <li data-native-key="people-org-319">
+                        <a
+                          href={"#"}
+                          className={ui.className("people-org-320", "v4on")}
+                          data-ppp={"Priya"}
+                          data-native-key="people-org-320"
+                          onClick={(event) => ui.activate("people-org-320", event)}
+                        >
+                          <span
+                            className={ui.className("people-org-321", "avt")}
+                            title={"Priya"}
+                            style={{ background: "#2F5D8A", width: "30px", height: "30px", fontSize: "11px" }}
+                            data-native-key="people-org-321"
+                          >
+                            {ui.text("people-org-322", "P")}
+                          </span>
+                          <span data-native-key="people-org-323">
+                            <b data-native-key="people-org-324">{ui.text("people-org-325", "Priya")}</b>
+                            <small data-native-key="people-org-326">
+                              {ui.text("people-org-327", "Sales Manager · Commercial")}
+                            </small>
+                            <span
+                              className={ui.className("people-org-328", "v4att g")}
+                              data-native-key="people-org-328"
+                            >
+                              {ui.text("people-org-329", "Present")}
+                            </span>
+                          </span>
+                        </a>
+                        <ul data-native-key="people-org-330">
+                          <li data-native-key="people-org-331">
+                            <a
+                              href={"#"}
+                              className={ui.className("people-org-332", "v4on")}
+                              data-ppp={"Sneha Verma"}
+                              data-native-key="people-org-332"
+                              onClick={(event) => ui.activate("people-org-332", event)}
+                            >
+                              <span
+                                className={ui.className("people-org-333", "avt")}
+                                title={"Sneha Verma"}
+                                style={{
+                                  background: "#3B82F6",
+                                  width: "30px",
+                                  height: "30px",
+                                  fontSize: "11px",
+                                }}
+                                data-native-key="people-org-333"
+                              >
+                                {ui.text("people-org-334", "SV")}
+                              </span>
+                              <span data-native-key="people-org-335">
+                                <b data-native-key="people-org-336">
+                                  {ui.text("people-org-337", "Sneha Verma")}
+                                </b>
+                                <small data-native-key="people-org-338">
+                                  {ui.text("people-org-339", "Field Sales Engineer")}
+                                </small>
+                                <span
+                                  className={ui.className("people-org-340", "v4att g")}
+                                  data-native-key="people-org-340"
+                                >
+                                  {ui.text("people-org-341", "Present")}
+                                </span>
+                              </span>
+                            </a>
+                          </li>
+                          <li data-native-key="people-org-342">
+                            <a
+                              href={"#"}
+                              className={ui.className("people-org-343", "v4on")}
+                              data-ppp={"Anil"}
+                              data-native-key="people-org-343"
+                              onClick={(event) => ui.activate("people-org-343", event)}
+                            >
+                              <span
+                                className={ui.className("people-org-344", "avt")}
+                                title={"Anil"}
+                                style={{
+                                  background: "#C2410C",
+                                  width: "30px",
+                                  height: "30px",
+                                  fontSize: "11px",
+                                }}
+                                data-native-key="people-org-344"
+                              >
+                                {ui.text("people-org-345", "A")}
+                              </span>
+                              <span data-native-key="people-org-346">
+                                <b data-native-key="people-org-347">{ui.text("people-org-348", "Anil")}</b>
+                                <small data-native-key="people-org-349">
+                                  {ui.text("people-org-350", "Site Engineer")}
+                                </small>
+                                <span
+                                  className={ui.className("people-org-351", "v4att g")}
+                                  data-native-key="people-org-351"
+                                >
+                                  {ui.text("people-org-352", "Present")}
+                                </span>
+                              </span>
+                            </a>
+                          </li>
+                          <li data-native-key="people-org-353">
+                            <a
+                              href={"#"}
+                              className={ui.className("people-org-354", "v4on")}
+                              data-ppp={"Swapnil Rawal"}
+                              data-native-key="people-org-354"
+                              onClick={(event) => ui.activate("people-org-354", event)}
+                            >
+                              <span
+                                className={ui.className("people-org-355", "avt")}
+                                title={"Swapnil Rawal"}
+                                style={{
+                                  background: "#2563EB",
+                                  width: "30px",
+                                  height: "30px",
+                                  fontSize: "11px",
+                                }}
+                                data-native-key="people-org-355"
+                              >
+                                {ui.text("people-org-356", "SR")}
+                              </span>
+                              <span data-native-key="people-org-357">
+                                <b data-native-key="people-org-358">
+                                  {ui.text("people-org-359", "Swapnil Rawal")}
+                                </b>
+                                <small data-native-key="people-org-360">
+                                  {ui.text("people-org-361", "Accounts Executive")}
+                                </small>
+                                <span
+                                  className={ui.className("people-org-362", "v4att g")}
+                                  data-native-key="people-org-362"
+                                >
+                                  {ui.text("people-org-363", "Present")}
+                                </span>
+                              </span>
+                            </a>
+                          </li>
+                          <li data-native-key="people-org-364">
+                            <a
+                              href={"#"}
+                              className={ui.className("people-org-365", "v4on")}
+                              data-ppp={"Ravi Teja"}
+                              data-native-key="people-org-365"
+                              onClick={(event) => ui.activate("people-org-365", event)}
+                            >
+                              <span
+                                className={ui.className("people-org-366", "avt")}
+                                title={"Ravi Teja"}
+                                style={{
+                                  background: "#B45309",
+                                  width: "30px",
+                                  height: "30px",
+                                  fontSize: "11px",
+                                }}
+                                data-native-key="people-org-366"
+                              >
+                                {ui.text("people-org-367", "RT")}
+                              </span>
+                              <span data-native-key="people-org-368">
+                                <b data-native-key="people-org-369">
+                                  {ui.text("people-org-370", "Ravi Teja")}
+                                </b>
+                                <small data-native-key="people-org-371">
+                                  {ui.text("people-org-372", "Field Sales Engineer")}
+                                </small>
+                                <span
+                                  className={ui.className("people-org-373", "v4att g")}
+                                  data-native-key="people-org-373"
+                                >
+                                  {ui.text("people-org-374", "Present")}
+                                </span>
+                              </span>
+                            </a>
+                          </li>
+                        </ul>
+                      </li>
+                    </ul>
+                  </li>
+                  <li data-native-key="people-org-375">
+                    <a
+                      href={"#"}
+                      className={ui.className("people-org-376", "v4on")}
+                      data-ppp={"Naveen Kumar S"}
+                      data-native-key="people-org-376"
+                      onClick={(event) => ui.activate("people-org-376", event)}
+                    >
+                      <span
+                        className={ui.className("people-org-377", "avt")}
+                        title={"Naveen Kumar S"}
+                        style={{ background: "#6B5BD6", width: "30px", height: "30px", fontSize: "11px" }}
+                        data-native-key="people-org-377"
+                      >
+                        {ui.text("people-org-378", "NK")}
+                      </span>
+                      <span data-native-key="people-org-379">
+                        <b data-native-key="people-org-380">{ui.text("people-org-381", "Naveen Kumar S")}</b>
+                        <small data-native-key="people-org-382">
+                          {ui.text("people-org-383", "Head of Operations")}
+                        </small>
+                        <span
+                          className={ui.className("people-org-384", "v4att b")}
+                          data-native-key="people-org-384"
+                        >
+                          {ui.text("people-org-385", "On leave")}
+                        </span>
+                      </span>
+                    </a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+  );
   return (
     <div className="native-document native-shared" data-native-screen="people-org">
       <aside className={ui.className("people-org-1", "side")} data-native-key="people-org-1">
