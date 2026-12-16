@@ -46,6 +46,10 @@ export function useScreenUI(screen, metadata, support = {}) {
     [followUpRange, FollowUpRange] = useState('all'),
     [contactFilter, ContactFilter] = useState('All'),
     [taskActivityFilter, TaskActivityFilter] = useState('all'),
+    [taskCalendarMonth, TaskCalendarMonth] = useState(() => {
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+      return today.slice(0, 7)
+    }),
     [taskReplyToCommentId, TaskReplyToCommentId] = useState(''),
     [contactFiles, ContactFiles] = useState([]),
     [contactUploading, ContactUploading] = useState(false),
@@ -92,6 +96,39 @@ export function useScreenUI(screen, metadata, support = {}) {
     customFrom: sharedTaskFilters.customFrom,
     customTo: sharedTaskFilters.customTo,
   }, { today: taskToday, employees: support.task?.employees, priorities: support.task?.priorities, leads: support.task?.leads }), [support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.leads, filters.search, taskPriorityFilter, taskDateMode, taskDateRange, taskAgeRange, taskMemberId, taskToday, sharedTaskFilters])
+  const taskCalendarModel = useMemo(() => {
+    const calendarRows = filterTasks(support.task?.tasks || [], {
+      search: taskFilterValue('208', filters.search), dateMode: taskDateMode, dateRange: taskDateRange, age: taskAgeRange,
+      memberId: taskMemberId, priority: taskPriorityFilter,
+      customFrom: sharedTaskFilters.customFrom, customTo: sharedTaskFilters.customTo,
+    }, { today: taskToday, employees: support.task?.employees, priorities: support.task?.priorities, leads: support.task?.leads })
+    const [year, month] = taskCalendarMonth.split('-').map(Number)
+    const first = new Date(Date.UTC(year, month - 1, 1))
+    const offset = (first.getUTCDay() + 6) % 7
+    const dayCount = new Date(Date.UTC(year, month, 0)).getUTCDate()
+    const cellCount = Math.ceil((offset + dayCount) / 7) * 7
+    const dateFor = (task) => taskLocalDate(taskDateMode.includes('creat') ? task.createdAt : taskDateMode.includes('mod') ? task.updatedAt : task.dueDate)
+    const rowsByDate = new Map()
+    for (const task of calendarRows) {
+      const date = dateFor(task)
+      if (!date) continue
+      if (!rowsByDate.has(date)) rowsByDate.set(date, [])
+      rowsByDate.get(date).push(task)
+    }
+    const cells = Array.from({ length: cellCount }, (_, index) => {
+      const date = new Date(Date.UTC(year, month - 1, index - offset + 1)).toISOString().slice(0, 10)
+      const tasks = (rowsByDate.get(date) || []).map((task) => {
+        const lead = (support.task?.leads || []).find((row) => row.id === task.leadId)
+        const priority = taskPriority(task, support.task?.priorities || [])
+        const assigneeNames = (task.assigneeIds || []).map((id) => support.task?.employees?.find((employee) => employee.id === id)?.fullName).filter(Boolean).join(', ')
+        const status = taskStatus(task, support.task?.statuses || [])
+        return { ...task, displayTitle: [task.title || task.code || 'Task', lead?.companyName].filter(Boolean).join(' · '), priority, assigneeNames, done: ['done', 'complete', 'completed', 'closed'].includes(status) }
+      })
+      return { date, day: Number(date.slice(-2)), inMonth: date.slice(0, 7) === taskCalendarMonth, tasks }
+    })
+    const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first)
+    return { monthLabel, cells, filteredCount: calendarRows.length, totalCount: (support.task?.tasks || []).length, loading: Boolean(support.task?.loading), today: taskToday }
+  }, [support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.statuses, support.task?.leads, support.task?.loading, taskCalendarMonth, taskFilterValue, filters.search, taskDateMode, taskDateRange, taskAgeRange, taskMemberId, taskPriorityFilter, taskToday, sharedTaskFilters.customFrom, sharedTaskFilters.customTo])
   const taskAssigneeIds = values['task-assignee-ids'] ?? (screen === 'tasks-edit'
     ? support.task?.detail?.assigneeIds || []
     : user?.employeeId ? [user.employeeId] : [])
@@ -1957,6 +1994,12 @@ export function useScreenUI(screen, metadata, support = {}) {
       FollowUpRange(d.fu)
       return
     }
+    if (screen === 'tasks-cal' && d.tcm) {
+      const [year, month] = taskCalendarMonth.split('-').map(Number)
+      const next = new Date(Date.UTC(year, month - 1 + Number(d.tcm), 1))
+      TaskCalendarMonth(`${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}`)
+      return
+    }
     if (module === 'tasks' && id === 'tmem') {
       const options = [{ value: '', label: 'All members' }, ...(support.task?.employees || []).filter((employee) => employee.active !== false).map((employee) => ({ value: employee.id, label: employee.fullName }))]
       Dialog({ kind: 'form', title: 'Filter tasks by member', fields: [{ name: 'Member', key: 'memberId', type: 'select', options }], onSave: (input) => field('task-filters-shared', 'memberId', input.memberId || '') })
@@ -3058,6 +3101,8 @@ export function useScreenUI(screen, metadata, support = {}) {
     dashboardPipelineRows: dashPipelineRows,
     dashboardTaskBars: dashTaskBars,
     dashboardUpcomingLeaves: dashUpcomingLeaves,
+    taskCalendar: taskCalendarModel,
+    openTask: (id) => navigate(`/task/${encodeURIComponent(id)}`),
     boardColumn,
     followUpOwners: () => (support.lead?.employees || []).filter((employee) => employee.active !== false).map((employee) => employee.fullName).filter(Boolean),
     followUpStages: () => (support.lead?.options?.['lead-stages'] || []).filter((stage) => stage.active !== false).map((stage) => stage.name).filter(Boolean),
