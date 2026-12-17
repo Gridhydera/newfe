@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "node preview/dev.mjs",
-    "build": "next build --webpack",
+    "build": "next build",
     "start": "next start",
     "test": "node --test tests/*.test.cjs"
   },
