@@ -1,6 +1,8 @@
 import { Suspense, createContext, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import Head from 'next/head'
 import { screens } from './registry'
+import PeopleWorkspace, { peopleWorkspaceMetadata, PEOPLE_WORKSPACE_SCREENS } from './screens/PeopleWorkspace'
+import { getCacheScope } from '../lib/apiCache'
 import { screenFor } from './screenRouting'
 import routes from './routes.json'
 import { useNative } from './NativeContext'
@@ -31,7 +33,7 @@ function Page({ name, support = {}, shell = false }) {
   const today = useTodayManagement(name, router.asPath)
   const itemApprovals = useItemApprovalManagement(name, user, today.data)
   const entry = screens[name],
-    ui = useScreenUI(name, metadata, { ...support, navCounts, itemApprovals, today })
+    ui = useScreenUI(name, PEOPLE_WORKSPACE_SCREENS.has(name) ? peopleWorkspaceMetadata : metadata, { ...support, navCounts, itemApprovals, today })
   useEffect(() => {
     let current = true
     if (cache.has(name)) {
@@ -92,7 +94,7 @@ function Page({ name, support = {}, shell = false }) {
           {support.people.error} <button type="button" onClick={() => support.people.refresh().catch(() => {})}>Retry</button>
         </div>
       )}
-      {metadata ? (
+      {PEOPLE_WORKSPACE_SCREENS.has(name) ? <PeopleWorkspace ui={ui} name={name} people={support.people} /> : metadata ? (
         <Suspense fallback={<div className="native-loading">Opening your workspace…</div>}>
           <Component ui={ui} shell={shell} />
         </Suspense>
@@ -108,6 +110,7 @@ function RolesPage({ shell = false }) {
 }
 const LEAD_LIST_SCREENS = new Set(['leads', 'leads-retail', 'leads-teaas'])
 const TASK_VIEW_SCREENS = new Set(['task-filters', 'tasks-list', 'tasks-cal', 'tasks-tl'])
+const PEOPLE_VIEW_SCREENS = new Set(['people', 'people-cards', 'people-cal', 'people-att', 'people-leave', 'people-org'])
 function LeadPage({ name }) {
   const { router, dispatch } = useNative()
   const { leadSupport } = useContext(ModuleSupportContext)
@@ -134,7 +137,7 @@ export function AppShell({ children }) {
   const routeKey = String(ctx.router.pathname || '/').replace(/^\//, '')
   const target = routes[routeKey] || (routeKey === '' ? 'dashboard' : routeKey)
   const name = screenFor(target, ctx.router.asPath, ctx.view)
-  const actorKey = `${ctx.user?.id || ''}:${ctx.user?.organizationId || ''}`
+  const actorKey = getCacheScope()
   const taskSupport = useTaskManagement(name, ctx.router.query.taskId, ctx.user?.id, ctx.refreshNavCounts, actorKey)
   const leadScreen = LEAD_SCREENS.has(name) ? name : ''
   const leadSupport = useLeadManagement(leadScreen, leadScreen ? ctx.router.query.leadId : null, ctx.refreshNavCounts, actorKey, ctx.leadsEpoch)
@@ -143,7 +146,9 @@ export function AppShell({ children }) {
   const useSharedShell = permitted && SHARED_SHELL_SCREENS.has(name)
   useEffect(() => {
     if (!ctx.user?.id || typeof window === 'undefined') return undefined
-    const warm = ['today', 'dashboard', 'task-filters', 'tasks-list', 'tasks-cal', 'tasks-tl', 'leads', 'leads-retail', 'leads-teaas']
+    const warm = name.startsWith('people')
+      ? ['people', 'people-cards', 'people-cal', 'people-att', 'people-leave', 'people-org', 'people-new', 'people-detail']
+      : ['today', 'dashboard', 'task-filters', 'tasks-list', 'tasks-cal', 'tasks-tl', 'leads', 'leads-retail', 'leads-teaas', 'people', 'people-cards']
     const run = () => {
       for (const s of warm) {
         if (s !== name && !cache.has(s) && screens[s]?.metadata) {
@@ -200,7 +205,7 @@ export default function NativeScreen({ target }) {
   ) : LEAD_SCREENS.has(name) ? (
     <LeadPage name={name} />
   ) : (
-    <Page key={TASK_VIEW_SCREENS.has(name) ? 'tasks-view-shell' : name} name={name} support={{ task: taskSupport, people: peopleSupport }} shell={useSharedShell} />
+    <Page key={TASK_VIEW_SCREENS.has(name) ? 'tasks-view-shell' : PEOPLE_VIEW_SCREENS.has(name) ? 'people-view-shell' : name} name={name} support={{ task: taskSupport, people: peopleSupport }} shell={useSharedShell} />
   )
   return (
     <>

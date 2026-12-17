@@ -1,11 +1,11 @@
 {
   "aItem1": [
-    [0,186,"att","In office","","4"],
-    [0,191,"att","In the field","","6"],
-    [0,196,"att","Late today","a","2"],
-    [0,201,"leave","On leave","b","1"],
-    [0,206,"att","Not checked in","r","1"],
-    [0,211,"leave-appeals","Leave requests","a","2"]
+    [0,186,"att","In office","","—"],
+    [0,191,"att","In the field","","—"],
+    [0,196,"att","Late today","a","—"],
+    [0,201,"leave","On leave","b","—"],
+    [0,206,"att","Not checked in","r","—"],
+    [0,211,"leave-appeals","Leave requests","a","—"]
   ],
   "buttonItem2": [
     [0,251,"chip on","All","Everyone"],
@@ -16,19 +16,7 @@
     [2,268]
   ],
   "tableRow3": [
-    [0,283],
-    [1,296],
-    [2,332],
-    [3,366,"Dhiraj","Dhiraj","#E0574F","D","Dhiraj","Sales Manager · Industrial","role Manager","Manager","Head office · LB Nagar","Hyderabad, Telangana","Rajender Reddy","v4att a","Late · 22 min","in 09:52 am","tel:+919000010003","Call Dhiraj","https://wa.me/919000010003","WhatsApp Dhiraj","mailto:dhiraj@clearenergy.ai","Email Dhiraj"],
-    [3,402,"Priya","Priya","#2F5D8A","P","Priya","Sales Manager · Commercial","role Manager","Manager","Head office · LB Nagar","Hyderabad, Telangana","Rajender Reddy","v4att g","Present","in 09:30 am","tel:+919000010004","Call Priya","https://wa.me/919000010004","WhatsApp Priya","mailto:priya@clearenergy.ai","Email Priya"],
-    [3,438,"Sneha Verma","Sneha Verma","#3B82F6","SV","Sneha Verma","Field Sales Engineer","role Member","Member","Head office · LB Nagar","Hyderabad, Telangana","Priya","v4att g","Present","in 09:05 am","tel:+919000010005","Call Sneha Verma","https://wa.me/919000010005","WhatsApp Sneha Verma","mailto:sneha.verma@clearenergy.ai","Email Sneha Verma"],
-    [3,474,"Akshay","Akshay","#A855F7","A","Akshay","Field Sales Engineer","role Member","Member","Jeedimetla branch","Hyderabad, Telangana","Dhiraj","v4att g","Present","in 08:56 am","tel:+919000010006","Call Akshay","https://wa.me/919000010006","WhatsApp Akshay","mailto:akshay@clearenergy.ai","Email Akshay"],
-    [3,510,"Ravi Kumar","Ravi Kumar","#0F766E","RK","Ravi Kumar","Field Sales Engineer","role Member","Member","Jeedimetla branch","Hyderabad, Telangana","Dhiraj","v4att a","Late · 17 min","in 08:47 am","tel:+919000010007","Call Ravi Kumar","https://wa.me/919000010007","WhatsApp Ravi Kumar","mailto:ravi.kumar@clearenergy.ai","Email Ravi Kumar"],
-    [3,546,"Anil","Anil","#C2410C","A","Anil","Site Engineer","role Member","Member","Pashamylaram Site Office","Sangareddy, Telangana","Priya","v4att g","Present","in 07:55 am","tel:+919000010008","Call Anil","https://wa.me/919000010008","WhatsApp Anil","mailto:anil@clearenergy.ai","Email Anil"],
-    [3,582,"Swapnil Rawal","Swapnil Rawal","#2563EB","SR","Swapnil Rawal","Accounts Executive","role Member","Member","Head office · LB Nagar","Hyderabad, Telangana","Priya","v4att g","Present","in 08:52 am","tel:+919000010009","Call Swapnil Rawal","https://wa.me/919000010009","WhatsApp Swapnil Rawal","mailto:swapnil@clearenergy.ai","Email Swapnil Rawal"],
-    [3,618,"Ravi Teja","Ravi Teja","#B45309","RT","Ravi Teja","Field Sales Engineer","role Member","Member","Head office · LB Nagar","Bengaluru, Karnataka","Priya","v4att g","Present","in 09:22 am","tel:+919000010010","Call Ravi Teja","https://wa.me/919000010010","WhatsApp Ravi Teja","mailto:ravi.teja@clearenergy.ai","Email Ravi Teja"],
-    [3,654,"Bijay Nayak","Bijay Nayak","#0E7490","BN","Bijay Nayak","Field Sales Engineer","role Member","Member","Head office · LB Nagar","Bhubaneswar, Odisha","Dhiraj","v4att g","Present","in 08:58 am","tel:+919000010011","Call Bijay Nayak","https://wa.me/919000010011","WhatsApp Bijay Nayak","mailto:bijay@clearenergy.ai","Email Bijay Nayak"],
-    [4,690]
+    [0,283]
   ],
   "rectItem4": [
     [0,16,"3","3"],
@@ -43,12 +31,12 @@
     [1,81,"17","6","12"]
   ],
   "aItem6": [
-    [0,186,"att","In office","","4"],
-    [0,191,"att","In the field","","6"],
-    [0,196,"att","Late today","a","2"],
-    [0,201,"leave","On leave","b","1"],
-    [0,206,"att","Not checked in","r","1"],
-    [0,211,"leave-appeals","Leave requests","a","2"]
+    [0,186,"att","In office","","—"],
+    [0,191,"att","In the field","","—"],
+    [0,196,"att","Late today","a","—"],
+    [0,201,"leave","On leave","b","—"],
+    [0,206,"att","Not checked in","r","—"],
+    [0,211,"leave-appeals","Leave requests","a","—"]
   ],
   "buttonItem7": [
     [0,251,"chip on","All","Everyone"],
@@ -59,18 +47,6 @@
     [2,268]
   ],
   "tableRow8": [
-    [0,283],
-    [1,296],
-    [2,332],
-    [3,366,"Dhiraj","Dhiraj","#E0574F","D","Dhiraj","Sales Manager · Industrial","role Manager","Manager","Head office · LB Nagar","Hyderabad, Telangana","Rajender Reddy","v4att a","Late · 22 min","in 09:52 am","tel:+919000010003","Call Dhiraj","https://wa.me/919000010003","WhatsApp Dhiraj","mailto:dhiraj@clearenergy.ai","Email Dhiraj"],
-    [3,402,"Priya","Priya","#2F5D8A","P","Priya","Sales Manager · Commercial","role Manager","Manager","Head office · LB Nagar","Hyderabad, Telangana","Rajender Reddy","v4att g","Present","in 09:30 am","tel:+919000010004","Call Priya","https://wa.me/919000010004","WhatsApp Priya","mailto:priya@clearenergy.ai","Email Priya"],
-    [3,438,"Sneha Verma","Sneha Verma","#3B82F6","SV","Sneha Verma","Field Sales Engineer","role Member","Member","Head office · LB Nagar","Hyderabad, Telangana","Priya","v4att g","Present","in 09:05 am","tel:+919000010005","Call Sneha Verma","https://wa.me/919000010005","WhatsApp Sneha Verma","mailto:sneha.verma@clearenergy.ai","Email Sneha Verma"],
-    [3,474,"Akshay","Akshay","#A855F7","A","Akshay","Field Sales Engineer","role Member","Member","Jeedimetla branch","Hyderabad, Telangana","Dhiraj","v4att g","Present","in 08:56 am","tel:+919000010006","Call Akshay","https://wa.me/919000010006","WhatsApp Akshay","mailto:akshay@clearenergy.ai","Email Akshay"],
-    [3,510,"Ravi Kumar","Ravi Kumar","#0F766E","RK","Ravi Kumar","Field Sales Engineer","role Member","Member","Jeedimetla branch","Hyderabad, Telangana","Dhiraj","v4att a","Late · 17 min","in 08:47 am","tel:+919000010007","Call Ravi Kumar","https://wa.me/919000010007","WhatsApp Ravi Kumar","mailto:ravi.kumar@clearenergy.ai","Email Ravi Kumar"],
-    [3,546,"Anil","Anil","#C2410C","A","Anil","Site Engineer","role Member","Member","Pashamylaram Site Office","Sangareddy, Telangana","Priya","v4att g","Present","in 07:55 am","tel:+919000010008","Call Anil","https://wa.me/919000010008","WhatsApp Anil","mailto:anil@clearenergy.ai","Email Anil"],
-    [3,582,"Swapnil Rawal","Swapnil Rawal","#2563EB","SR","Swapnil Rawal","Accounts Executive","role Member","Member","Head office · LB Nagar","Hyderabad, Telangana","Priya","v4att g","Present","in 08:52 am","tel:+919000010009","Call Swapnil Rawal","https://wa.me/919000010009","WhatsApp Swapnil Rawal","mailto:swapnil@clearenergy.ai","Email Swapnil Rawal"],
-    [3,618,"Ravi Teja","Ravi Teja","#B45309","RT","Ravi Teja","Field Sales Engineer","role Member","Member","Head office · LB Nagar","Bengaluru, Karnataka","Priya","v4att g","Present","in 09:22 am","tel:+919000010010","Call Ravi Teja","https://wa.me/919000010010","WhatsApp Ravi Teja","mailto:ravi.teja@clearenergy.ai","Email Ravi Teja"],
-    [3,654,"Bijay Nayak","Bijay Nayak","#0E7490","BN","Bijay Nayak","Field Sales Engineer","role Member","Member","Head office · LB Nagar","Bhubaneswar, Odisha","Dhiraj","v4att g","Present","in 08:58 am","tel:+919000010011","Call Bijay Nayak","https://wa.me/919000010011","WhatsApp Bijay Nayak","mailto:bijay@clearenergy.ai","Email Bijay Nayak"],
-    [4,690]
+    [0,283]
   ]
 }

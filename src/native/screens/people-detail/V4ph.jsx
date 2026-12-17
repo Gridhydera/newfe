@@ -5,11 +5,11 @@ export default function V4ph({ ui }) {
     <div className={ui.className("people-detail-176", "v4ph")} data-native-key="people-detail-176">
       <span
         className={ui.className("people-detail-177", "avt")}
-        title={"Sneha Verma"}
-        style={{ background: "#3B82F6", width: "64px", height: "64px", fontSize: "24px" }}
+        title={ui.heading("people-detail-181", "")}
+        style={{ background: ui.peopleDetailAvatarColor ? ui.peopleDetailAvatarColor() : "#3B82F6", width: "64px", height: "64px", fontSize: "24px" }}
         data-native-key="people-detail-177"
       >
-        {ui.text("people-detail-178", "SV")}
+        {ui.text("people-detail-178", "—")}
       </span>
       <div data-native-key="people-detail-179">
         <h1 data-native-key="people-detail-180">{ui.heading("people-detail-181", "Sneha Verma")}</h1>

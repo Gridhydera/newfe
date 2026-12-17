@@ -76,21 +76,15 @@ export const renderButtonItem3 = [
       className={ui.className("people-cards-" + row[1], "sel")}
       id={"ppoff"}
       data-native-key={"people-cards-" + row[1]}
-      value={ui.value("people-cards-" + row[1], "All")}
+      value={ui.peopleOfficeValue ? ui.peopleOfficeValue() : ui.value("people-cards-" + row[1], "All")}
       onChange={(event) => ui.change("people-cards-" + row[1], event.target.value, event)}
     >
-      <option data-native-key={"people-cards-" + (row[1] + 1)}>
-        {ui.text("people-cards-" + (row[1] + 2), "All offices")}
-      </option>
-      <option data-native-key={"people-cards-" + (row[1] + 3)}>
-        {ui.text("people-cards-" + (row[1] + 4), "Head office · LB Nagar")}
-      </option>
-      <option data-native-key={"people-cards-" + (row[1] + 5)}>
-        {ui.text("people-cards-" + (row[1] + 6), "Jeedimetla branch")}
-      </option>
-      <option data-native-key={"people-cards-" + (row[1] + 7)}>
-        {ui.text("people-cards-" + (row[1] + 8), "Pashamylaram Site Office")}
-      </option>
+      <option value="All">All offices</option>
+      {ui.peopleOptions("offices").map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
     </select>
   ),
   (ui, row) => (
@@ -302,21 +296,15 @@ export const renderButtonItem9 = [
       className={ui.className("people-cards-" + row[1], "sel")}
       id={"ppoff"}
       data-native-key={"people-cards-" + row[1]}
-      value={ui.value("people-cards-" + row[1], "All")}
+      value={ui.peopleOfficeValue ? ui.peopleOfficeValue() : ui.value("people-cards-" + row[1], "All")}
       onChange={(event) => ui.change("people-cards-" + row[1], event.target.value, event)}
     >
-      <option data-native-key={"people-cards-" + (row[1] + 1)}>
-        {ui.text("people-cards-" + (row[1] + 2), "All offices")}
-      </option>
-      <option data-native-key={"people-cards-" + (row[1] + 3)}>
-        {ui.text("people-cards-" + (row[1] + 4), "Head office · LB Nagar")}
-      </option>
-      <option data-native-key={"people-cards-" + (row[1] + 5)}>
-        {ui.text("people-cards-" + (row[1] + 6), "Jeedimetla branch")}
-      </option>
-      <option data-native-key={"people-cards-" + (row[1] + 7)}>
-        {ui.text("people-cards-" + (row[1] + 8), "Pashamylaram Site Office")}
-      </option>
+      <option value="All">All offices</option>
+      {ui.peopleOptions("offices").map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
     </select>
   ),
   (ui, row) => (

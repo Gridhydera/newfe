@@ -21,6 +21,8 @@ export function setCacheScope(user) {
   }
 }
 
+export function getApiCacheEpoch() { return cacheEpoch }
+
 export function getCacheScope() {
   return cacheScope
 }

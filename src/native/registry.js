@@ -92,6 +92,10 @@ export const screens = {
     Component: lazy(() => import('./screens/OverviewScreen')),
     metadata: () => import('./metadata/overview.json').then((m) => m.default),
   },
+  'people-cal': {
+    Component: lazy(() => import('./screens/PeopleScreen')),
+    metadata: () => import('./metadata/people.json').then((m) => m.default),
+  },
   'people-att': {
     Component: lazy(() => import('./screens/PeopleAttScreen')),
     metadata: () => import('./metadata/people-att.json').then((m) => m.default),
