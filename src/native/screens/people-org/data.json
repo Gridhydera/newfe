@@ -1,0 +1,66 @@
+{
+  "aItem1": [
+    [0,186,"att","In office","","4"],
+    [0,191,"att","In the field","","6"],
+    [0,196,"att","Late today","a","2"],
+    [0,201,"leave","On leave","b","1"],
+    [0,206,"att","Not checked in","r","1"],
+    [0,211,"leave-appeals","Leave requests","a","2"]
+  ],
+  "rectItem2": [
+    [0,234,"9","2"],
+    [0,235,"2","16"],
+    [0,236,"16","16"],
+    [1,237]
+  ],
+  "listItem3": [
+    [0,275],
+    [1,286,"Ravi Kumar","Ravi Kumar","#0F766E","RK","Ravi Kumar","v4att a","Late · 17 min"],
+    [1,297,"Bijay Nayak","Bijay Nayak","#0E7490","BN","Bijay Nayak","v4att g","Present"],
+    [1,308,"Amit Patil","Amit Patil","#9D174D","AP","Amit Patil","v4att r","Absent"]
+  ],
+  "listItem4": [
+    [0,331,"Sneha Verma","Sneha Verma","#3B82F6","SV","Sneha Verma","Field Sales Engineer"],
+    [1,342],
+    [0,353,"Swapnil Rawal","Swapnil Rawal","#2563EB","SR","Swapnil Rawal","Accounts Executive"],
+    [0,364,"Ravi Teja","Ravi Teja","#B45309","RT","Ravi Teja","Field Sales Engineer"]
+  ],
+  "rectItem5": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem6": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "aItem7": [
+    [0,186,"att","In office","","4"],
+    [0,191,"att","In the field","","6"],
+    [0,196,"att","Late today","a","2"],
+    [0,201,"leave","On leave","b","1"],
+    [0,206,"att","Not checked in","r","1"],
+    [0,211,"leave-appeals","Leave requests","a","2"]
+  ],
+  "rectItem8": [
+    [0,234,"9","2"],
+    [0,235,"2","16"],
+    [0,236,"16","16"],
+    [1,237]
+  ],
+  "listItem9": [
+    [0,275],
+    [1,286,"Ravi Kumar","Ravi Kumar","#0F766E","RK","Ravi Kumar","v4att a","Late · 17 min"],
+    [1,297,"Bijay Nayak","Bijay Nayak","#0E7490","BN","Bijay Nayak","v4att g","Present"],
+    [1,308,"Amit Patil","Amit Patil","#9D174D","AP","Amit Patil","v4att r","Absent"]
+  ],
+  "listItem10": [
+    [0,331,"Sneha Verma","Sneha Verma","#3B82F6","SV","Sneha Verma","Field Sales Engineer"],
+    [1,342],
+    [0,353,"Swapnil Rawal","Swapnil Rawal","#2563EB","SR","Swapnil Rawal","Accounts Executive"],
+    [0,364,"Ravi Teja","Ravi Teja","#B45309","RT","Ravi Teja","Field Sales Engineer"]
+  ]
+}

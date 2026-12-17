@@ -1,0 +1,136 @@
+{
+  "rectItem1": [
+    [0,20,"3","3"],
+    [0,21,"14","3"],
+    [0,22,"3","14"],
+    [0,23,"14","14"]
+  ],
+  "pathItem2": [
+    [0,82],
+    [1,83,"7","13","5"],
+    [1,84,"12","9","9"],
+    [1,85,"17","6","12"]
+  ],
+  "dtItem3": [
+    [0,281,"Legal name"],
+    [1,283],
+    [0,286,"Vendor type"],
+    [2,288,"Dealer / stockist (authorised)"],
+    [3,290,"Brands / OEM authorisation"],
+    [2,292,"Madas · Dungs (gas trains, filters, regulators)"],
+    [3,294,"Year established"],
+    [2,296,"2009 · 17 years"],
+    [0,298,"GSTIN"],
+    [4,300,"27XXXXX0000X1Z0"," ✓ verified"],
+    [0,304,"PAN"],
+    [5,306,"AAXXX0000X"],
+    [3,309,"MSME / Udyam"],
+    [4,311,"UDYAM-MH-00-0000000"," · Small"],
+    [0,315,"CIN / LLPIN"],
+    [5,317,"U29XXXMH2009PTC000000"]
+  ],
+  "dtItem4": [
+    [0,322,"Registered address"],
+    [1,324,"Andheri East, Mumbai 400093"],
+    [0,326,"Works / warehouse"],
+    [1,328,"Bhiwandi, Thane"],
+    [0,330,"Delivery area"],
+    [1,332,"Pan-India by transport · Mumbai ex-stock"],
+    [2,334],
+    [1,336,"www.… (verified)"],
+    [0,338,"Nature of supply"],
+    [1,340,"Supply only (no installation)"],
+    [0,342,"Payment mode"],
+    [3,344],
+    [0,346,"Vendor since"],
+    [1,348,"Mar-2024 · added by Naveen"],
+    [0,350,"Duplicate check"],
+    [1,352,"GSTIN unique ✓"]
+  ],
+  "headerCell5": [
+    [0,367,"Sort by Name","Name"],
+    [0,369,"Sort by Role","Role"],
+    [0,371,"Sort by Mobile","Mobile"],
+    [0,373,"Sort by Email","Email"],
+    [0,375,"Sort by For","For"],
+    [1,377]
+  ],
+  "cell6": [
+    [0,401,"Accounts"],
+    [0,403,"Billing / payments"],
+    [1,405],
+    [0,407,"accounts@…"],
+    [0,409,"Invoices, PI, ledger"],
+    [2,411]
+  ],
+  "dtItem7": [
+    [0,446,"Payment terms"],
+    [1,448,"Against PI (new) · 15 days after 3 POs"],
+    [0,450,"Credit limit"],
+    [2,452],
+    [0,454,"Typical lead time"],
+    [1,456,"5 days (stock) · 3–4 weeks (indent)"],
+    [3,458,"MOQ"],
+    [1,460,"1 No. (filters) · 5 (fittings)"],
+    [0,462,"Price validity"],
+    [1,464,"30 days from quotation"],
+    [3,466,"Freight"],
+    [1,468,"Extra at actuals · to-pay"]
+  ],
+  "dtItem8": [
+    [0,472,"Warranty"],
+    [1,474,"12 months from supply (OEM)"],
+    [2,476,"After-sales / service"],
+    [1,478,"OEM service through dealer; spares ex-stock"],
+    [2,480,"Returns / rejections"],
+    [1,482,"Replacement within 7 days, freight on vendor"],
+    [2,484,"Rate contract"],
+    [1,486,"None — quote per item"],
+    [2,488,"Agreement / NDA"],
+    [1,490,"Vendor agreement signed 12-Mar-2024"],
+    [0,492,"Insurance"],
+    [1,494,"Transit insurance by Clear Energy"]
+  ],
+  "headerCell9": [
+    [0,509,"gs-h","Sort by Item","Item"],
+    [0,511,"r gs-h","Sort by Quoted price","Quoted price"],
+    [0,513,"gs-h","Sort by Valid till","Valid till"],
+    [0,515,"gs-h","Sort by Position","Position"],
+    [0,517,"gs-h","Sort by Last PO","Last PO"]
+  ],
+  "divItem10": [
+    [0,599,"cb on","✓","GST registration certificate ","· verified 12-Mar-2024"],
+    [1,605,"PAN card"],
+    [1,609,"MSME / Udyam certificate"],
+    [0,613,"cb on","✓","Cancelled cheque / bank letter ","· Admin view"],
+    [0,619,"cb on","✓","OEM authorisation letter (Madas) ","· expires 31-Dec-2026 ⚠"],
+    [0,625,"cb on","✓","PESO / CCOE approval (flameproof items) ","· expires 15-Nov-2026 ⚠"],
+    [0,631,"cb "," ","ISO 9001 ","· not provided"],
+    [0,637,"cb on","✓","Test certificates with each supply ","· per PO"],
+    [0,643,"cb on","✓","Vendor agreement / NDA ","· 12-Mar-2024"]
+  ],
+  "dtItem11": [
+    [0,662,"Rating (PO close-outs)"],
+    [1,664],
+    [0,668,"On-time delivery"],
+    [2,670,"92 % (11 of 12)"],
+    [0,672,"Quality rejections"],
+    [2,674,"0 in 12 months"],
+    [0,676,"Quote response time"],
+    [3,678,"avg 1.2 days"],
+    [0,680,"Price competitiveness"],
+    [2,682,"L1 on 4 of 7 items"],
+    [0,684,"Disputes / claims"],
+    [3,686,"None"]
+  ],
+  "dtItem12": [
+    [0,699,"Bank"],
+    [1,701,"•••• Bank, Andheri East"],
+    [0,703,"Account"],
+    [2,705,"XXXXXX4421"],
+    [0,708,"IFSC"],
+    [2,710,"XXXX0000XXX"],
+    [0,713,"Verified"],
+    [1,715,"penny-drop ✓ 12-Mar-2024"]
+  ]
+}

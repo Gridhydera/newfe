@@ -1,0 +1,50 @@
+{
+  "tableRow1": [
+    [0,218],
+    [1,235,"Casual Leave","leave.t.Casual.q","6","leave.t.Casual.acc","Yearly, up front","leave.t.Casual.cf","0","leave.t.Casual.notice","1","leave.t.Casual.max","3","leave.t.Casual.proof","0","v4sw on","leave.t.Casual.half","Casual Leave half day"],
+    [1,259,"Sick Leave","leave.t.Sick.q","6","leave.t.Sick.acc","Yearly, up front","leave.t.Sick.cf","0","leave.t.Sick.notice","0","leave.t.Sick.max","5","leave.t.Sick.proof","2","v4sw on","leave.t.Sick.half","Sick Leave half day"],
+    [1,283,"Earned Leave","leave.t.Earned.q","12","leave.t.Earned.acc","Monthly","leave.t.Earned.cf","6","leave.t.Earned.notice","7","leave.t.Earned.max","10","leave.t.Earned.proof","0","v4sw on","leave.t.Earned.half","Earned Leave half day"],
+    [1,307,"Work From Home","leave.t.WFH.q","1","leave.t.WFH.acc","Yearly, up front","leave.t.WFH.cf","0","leave.t.WFH.notice","1","leave.t.WFH.max","1","leave.t.WFH.proof","0","v4sw","leave.t.WFH.half","Work From Home half day"],
+    [1,331,"Emergency","leave.t.Emergency.q","0","leave.t.Emergency.acc","Yearly, up front","leave.t.Emergency.cf","0","leave.t.Emergency.notice","0","leave.t.Emergency.max","2","leave.t.Emergency.proof","0","v4sw on","leave.t.Emergency.half","Emergency half day"],
+    [1,355,"Comp-off","leave.t.CompOff.q","0","leave.t.CompOff.acc","Yearly, up front","leave.t.CompOff.cf","0","leave.t.CompOff.notice","1","leave.t.CompOff.max","2","leave.t.CompOff.proof","0","v4sw on","leave.t.CompOff.half","Comp-off half day"]
+  ],
+  "tableRow2": [
+    [0,449],
+    [1,457,"26 Jan 2027","Tuesday","Republic Day","2027-01-26|Republic Day"],
+    [1,472,"01 May 2027","Saturday","May Day","2027-05-01|May Day"],
+    [1,487,"02 Jun 2027","Wednesday","Telangana Formation Day","2027-06-02|Telangana Formation Day"],
+    [1,502,"15 Aug 2027","Sunday","Independence Day","2027-08-15|Independence Day"],
+    [1,517,"02 Oct 2027","Saturday","Gandhi Jayanti","2027-10-02|Gandhi Jayanti"],
+    [1,532,"25 Dec 2027","Saturday","Christmas","2027-12-25|Christmas"]
+  ],
+  "rectItem3": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem4": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "tableRow5": [
+    [0,218],
+    [1,235,"Casual Leave","leave.t.Casual.q","6","leave.t.Casual.acc","Yearly, up front","leave.t.Casual.cf","0","leave.t.Casual.notice","1","leave.t.Casual.max","3","leave.t.Casual.proof","0","v4sw on","leave.t.Casual.half","Casual Leave half day"],
+    [1,259,"Sick Leave","leave.t.Sick.q","6","leave.t.Sick.acc","Yearly, up front","leave.t.Sick.cf","0","leave.t.Sick.notice","0","leave.t.Sick.max","5","leave.t.Sick.proof","2","v4sw on","leave.t.Sick.half","Sick Leave half day"],
+    [1,283,"Earned Leave","leave.t.Earned.q","12","leave.t.Earned.acc","Monthly","leave.t.Earned.cf","6","leave.t.Earned.notice","7","leave.t.Earned.max","10","leave.t.Earned.proof","0","v4sw on","leave.t.Earned.half","Earned Leave half day"],
+    [1,307,"Work From Home","leave.t.WFH.q","1","leave.t.WFH.acc","Yearly, up front","leave.t.WFH.cf","0","leave.t.WFH.notice","1","leave.t.WFH.max","1","leave.t.WFH.proof","0","v4sw","leave.t.WFH.half","Work From Home half day"],
+    [1,331,"Emergency","leave.t.Emergency.q","0","leave.t.Emergency.acc","Yearly, up front","leave.t.Emergency.cf","0","leave.t.Emergency.notice","0","leave.t.Emergency.max","2","leave.t.Emergency.proof","0","v4sw on","leave.t.Emergency.half","Emergency half day"],
+    [1,355,"Comp-off","leave.t.CompOff.q","0","leave.t.CompOff.acc","Yearly, up front","leave.t.CompOff.cf","0","leave.t.CompOff.notice","1","leave.t.CompOff.max","2","leave.t.CompOff.proof","0","v4sw on","leave.t.CompOff.half","Comp-off half day"]
+  ],
+  "tableRow6": [
+    [0,449],
+    [1,457,"26 Jan 2027","Tuesday","Republic Day","2027-01-26|Republic Day"],
+    [1,472,"01 May 2027","Saturday","May Day","2027-05-01|May Day"],
+    [1,487,"02 Jun 2027","Wednesday","Telangana Formation Day","2027-06-02|Telangana Formation Day"],
+    [1,502,"15 Aug 2027","Sunday","Independence Day","2027-08-15|Independence Day"],
+    [1,517,"02 Oct 2027","Saturday","Gandhi Jayanti","2027-10-02|Gandhi Jayanti"],
+    [1,532,"25 Dec 2027","Saturday","Christmas","2027-12-25|Christmas"]
+  ]
+}

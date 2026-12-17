@@ -1,0 +1,70 @@
+{
+  "rectItem1": [
+    [0,21,"3","3"],
+    [0,22,"14","3"],
+    [0,23,"3","14"],
+    [0,24,"14","14"]
+  ],
+  "pathItem2": [
+    [0,83],
+    [1,84,"7","13","5"],
+    [1,85,"12","9","9"],
+    [1,86,"17","6","12"]
+  ],
+  "option3": [
+    [0,173,"Dhiraj · Manager"],
+    [0,175,"Rajender Reddy · Admin"],
+    [0,177,"Sneha Verma · Member"],
+    [0,179,"Ravi Kumar · Member"]
+  ],
+  "divItem4": [
+    [0,184,"stock","15","Items stocked","LB Nagar · Dulapally"],
+    [0,191,"stock","₹20.41 L","Stock value","weighted average cost"],
+    [0,198,"low","0","Below reorder level","all above"],
+    [0,205,"wait","2","Awaiting approval","requests, receipts, adjustments"],
+    [0,212,"dlv","1","In transit","dispatched, not yet delivered"],
+    [1,219]
+  ],
+  "buttonItem5": [
+    [0,226,"stock","","Stock"],
+    [0,228,"mv","","Movements"],
+    [0,230,"dlv","","Deliveries"],
+    [0,232,"sn","on","Serial numbers"]
+  ],
+  "buttonItem6": [
+    [0,235,"issue","+ Request material"],
+    [0,237,"grn","+ Receive goods"],
+    [0,239,"xfer","+ Transfer"],
+    [0,241,"adj","+ Adjust stock"]
+  ],
+  "headerCell7": [
+    [0,252,"Serial number"],
+    [0,254,"Item"],
+    [0,256,"Where now"],
+    [0,258,"Customer"],
+    [0,260,"Delivered · warranty from"],
+    [0,262,"History"]
+  ],
+  "tableRow8": [
+    [0,265,"AAV15-2402-008","2+2 Cyl Manifold with Ambient Air Vaporizer 15Kg/hr with Sta","Dulapally","OPN-0002","OPN-0002"],
+    [0,283,"PRS60-2407-0451","Pressure Reducing Station from 6 Bar to 30 mBar for flow up ","LB Nagar","OPN-0001","OPN-0001"],
+    [0,301,"PRS60-2407-0452","Pressure Reducing Station from 6 Bar to 30 mBar for flow up ","LB Nagar","OPN-0001","OPN-0001"],
+    [0,319,"PRS60-2410-0517","Pressure Reducing Station from 6 Bar to 30 mBar for flow up ","Dulapally","OPN-0002","OPN-0002"],
+    [1,337,"RLO-FS20-2406-0187","Riello Gas Burner FS20"],
+    [1,355,"RLO-FS20-2406-0188","Riello Gas Burner FS20"],
+    [2,373,"RLO-FS20-2409-0231"],
+    [2,394,"RLO-FS20-2409-0232"],
+    [3,415],
+    [4,439],
+    [0,465,"RR16E-2405-1123","Regu Right Pressure Reducing Station - 16ERG1EGF15025","LB Nagar","OPN-0001","OPN-0001"],
+    [0,483,"RR16E-2408-1209","Regu Right Pressure Reducing Station - 16ERG1EGF15025","LB Nagar","OPN-0001","OPN-0001"],
+    [0,501,"RR16E-2408-1210","Regu Right Pressure Reducing Station - 16ERG1EGF15025","LB Nagar","OPN-0001","OPN-0001"],
+    [0,519,"RR16E-2411-1288","Regu Right Pressure Reducing Station - 16ERG1EGF15025","LB Nagar","GRN-0032","GRN-0032"],
+    [0,537,"RR16E-2411-1289","Regu Right Pressure Reducing Station - 16ERG1EGF15025","LB Nagar","GRN-0032","GRN-0032"],
+    [0,555,"RR16E-2411-1290","Regu Right Pressure Reducing Station - 16ERG1EGF15025","LB Nagar","GRN-0032","GRN-0032"],
+    [5,573],
+    [1,597,"TF439-2409-032","Tecflame burner 439Kw"],
+    [0,615,"VR150-2311-014","Vapo Right Heaterless Type LPG Vaporiser 150 Kg/hr","LB Nagar","OPN-0001","OPN-0001"],
+    [6,633]
+  ]
+}

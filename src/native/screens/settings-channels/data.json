@@ -1,0 +1,58 @@
+{
+  "divItem1": [
+    [0,227,"Sender name","channels.from","Clear Energy Grid"],
+    [0,231,"Send from","channels.addr","grid@clearenergy.ai"],
+    [0,235,"Replies go to","channels.reply","support@clearenergy.ai"],
+    [0,239,"Footer line","channels.foot","Clear Energy · LB Nagar, Hyderabad"]
+  ],
+  "dtItem2": [
+    [0,263,"Number"],
+    [1,265,"+91 ••••• •4321 · sample"],
+    [0,267,"Display name"],
+    [1,269,"Clear Energy"],
+    [0,271,"Opted out"],
+    [1,273,"1 person · Ravi Kumar — still gets the app and email"]
+  ],
+  "tableRow3": [
+    [0,304],
+    [1,315,"task_reminder","English","Task reminders","v4st ok","Approved"],
+    [1,328,"lead_followup","English","Lead follow-ups","v4st ok","Approved"],
+    [1,341,"leave_decision","English","Leave decisions","v4st ok","Approved"],
+    [1,354,"announcement","English, Telugu","Announcements","v4st ok","Approved"],
+    [1,367,"late_checkin","English","Late check-in alerts","v4st pend","Pending review"]
+  ],
+  "rectItem4": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem5": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "divItem6": [
+    [0,227,"Sender name","channels.from","Clear Energy Grid"],
+    [0,231,"Send from","channels.addr","grid@clearenergy.ai"],
+    [0,235,"Replies go to","channels.reply","support@clearenergy.ai"],
+    [0,239,"Footer line","channels.foot","Clear Energy · LB Nagar, Hyderabad"]
+  ],
+  "dtItem7": [
+    [0,263,"Number"],
+    [1,265,"+91 ••••• •4321 · sample"],
+    [0,267,"Display name"],
+    [1,269,"Clear Energy"],
+    [0,271,"Opted out"],
+    [1,273,"1 person · Ravi Kumar — still gets the app and email"]
+  ],
+  "tableRow8": [
+    [0,304],
+    [1,315,"task_reminder","English","Task reminders","v4st ok","Approved"],
+    [1,328,"lead_followup","English","Lead follow-ups","v4st ok","Approved"],
+    [1,341,"leave_decision","English","Leave decisions","v4st ok","Approved"],
+    [1,354,"announcement","English, Telugu","Announcements","v4st ok","Approved"],
+    [1,367,"late_checkin","English","Late check-in alerts","v4st pend","Pending review"]
+  ]
+}

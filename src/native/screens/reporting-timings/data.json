@@ -1,0 +1,118 @@
+{
+  "buttonItem1": [
+    [0,227,"pc on","All","Everyone"],
+    [0,229,"pc","Admin","Admins"],
+    [0,231,"pc","Manager","Managers"],
+    [0,233,"pc","Member","Members"]
+  ],
+  "tableRow2": [
+    [0,241],
+    [1,259,"Rajender Reddy","#F29D1B","RR","Rajender Reddy","Admin · Head office · LB Nagar","09:30 am","15 min","09:45 am","06:30 pm","Rajender Reddy"],
+    [1,304,"Naveen Kumar S","#6B5BD6","NK","Naveen Kumar S","Admin · Head office · LB Nagar","09:30 am","15 min","09:45 am","06:30 pm","Naveen Kumar S"],
+    [1,349,"Dhiraj","#E0574F","D","Dhiraj","Manager · Head office · LB Nagar","09:30 am","15 min","09:45 am","06:30 pm","Dhiraj"],
+    [1,394,"Priya","#2F5D8A","P","Priya","Manager · Head office · LB Nagar","10:00 am","15 min","10:15 am","07:00 pm","Priya"],
+    [2,439,"Sneha Verma","#3B82F6","SV","Sneha Verma","Member · Head office · LB Nagar · new timing from 01 Dec","Sneha Verma"],
+    [2,484,"Akshay","#A855F7","A","Akshay","Member · Jeedimetla branch · new timing from 01 Dec","Akshay"],
+    [1,529,"Ravi Kumar","#0F766E","RK","Ravi Kumar","Member · Jeedimetla branch","08:30 am","10 min","08:40 am","05:30 pm","Ravi Kumar"],
+    [1,574,"Anil","#C2410C","A","Anil","Member · Pashamylaram Site Office","08:00 am","10 min","08:10 am","05:00 pm","Anil"],
+    [3,619],
+    [1,664,"Ravi Teja","#B45309","RT","Ravi Teja","Member · Head office · LB Nagar","09:30 am","15 min","09:45 am","06:30 pm","Ravi Teja"],
+    [1,709,"Bijay Nayak","#0E7490","BN","Bijay Nayak","Member · Head office · LB Nagar","09:00 am","10 min","09:10 am","06:00 pm","Bijay Nayak"],
+    [1,754,"Amit Patil","#9D174D","AP","Amit Patil","Member · Head office · LB Nagar","09:30 am","15 min","09:45 am","06:30 pm","Amit Patil"]
+  ],
+  "h3Item3": [
+    [0,801],
+    [1,803,"Rajender Reddy","#F29D1B","RR","Rajender Reddy","23.333333333333332%","60.000000000000014%","09:30 am – 06:30 pm","23.333333333333332%","1.6666666666666679%"],
+    [1,812,"Naveen Kumar S","#6B5BD6","NK","Naveen Kumar S","23.333333333333332%","60.000000000000014%","09:30 am – 06:30 pm","23.333333333333332%","1.6666666666666679%"],
+    [1,821,"Dhiraj","#E0574F","D","Dhiraj","23.333333333333332%","60.000000000000014%","09:30 am – 06:30 pm","23.333333333333332%","1.6666666666666679%"],
+    [1,830,"Priya","#2F5D8A","P","Priya","26.666666666666668%","60%","10:00 am – 07:00 pm","26.666666666666668%","1.6666666666666643%"],
+    [1,839,"Sneha Verma","#3B82F6","SV","Sneha Verma","20%","60%","09:00 am – 06:00 pm","20%","1.1111111111111107%"],
+    [1,848,"Akshay","#A855F7","A","Akshay","20%","60%","09:00 am – 06:00 pm","20%","1.1111111111111107%"],
+    [1,857,"Ravi Kumar","#0F766E","RK","Ravi Kumar","16.666666666666664%","60.00000000000001%","08:30 am – 05:30 pm","16.666666666666664%","1.1111111111111143%"],
+    [1,866,"Anil","#C2410C","A","Anil","13.333333333333334%","59.99999999999999%","08:00 am – 05:00 pm","13.333333333333334%","1.111111111111109%"],
+    [1,875,"Swapnil Rawal","#2563EB","SR","Swapnil Rawal","26.666666666666668%","56.66666666666667%","10:00 am – 06:30 pm","26.666666666666668%","1.6666666666666643%"],
+    [1,884,"Ravi Teja","#B45309","RT","Ravi Teja","23.333333333333332%","60.000000000000014%","09:30 am – 06:30 pm","23.333333333333332%","1.6666666666666679%"],
+    [1,893,"Bijay Nayak","#0E7490","BN","Bijay Nayak","20%","60%","09:00 am – 06:00 pm","20%","1.1111111111111107%"],
+    [1,902,"Amit Patil","#9D174D","AP","Amit Patil","23.333333333333332%","60.000000000000014%","09:30 am – 06:30 pm","23.333333333333332%","1.6666666666666679%"],
+    [2,911],
+    [3,926]
+  ],
+  "option4": [
+    [0,941,"Rajender Reddy"],
+    [0,943,"Naveen Kumar S"],
+    [0,945,"Dhiraj"],
+    [0,947,"Priya"],
+    [0,949,"Sneha Verma"],
+    [0,951,"Akshay"],
+    [0,953,"Ravi Kumar"],
+    [0,955,"Anil"],
+    [0,957,"Swapnil Rawal"],
+    [0,959,"Ravi Teja"],
+    [0,961,"Bijay Nayak"],
+    [0,963,"Amit Patil"]
+  ],
+  "rectItem5": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem6": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "buttonItem7": [
+    [0,227,"pc on","All","Everyone"],
+    [0,229,"pc","Admin","Admins"],
+    [0,231,"pc","Manager","Managers"],
+    [0,233,"pc","Member","Members"]
+  ],
+  "tableRow8": [
+    [0,241],
+    [1,259,"Rajender Reddy","#F29D1B","RR","Rajender Reddy","Admin · Head office · LB Nagar","09:30 am","15 min","09:45 am","06:30 pm","Rajender Reddy"],
+    [1,304,"Naveen Kumar S","#6B5BD6","NK","Naveen Kumar S","Admin · Head office · LB Nagar","09:30 am","15 min","09:45 am","06:30 pm","Naveen Kumar S"],
+    [1,349,"Dhiraj","#E0574F","D","Dhiraj","Manager · Head office · LB Nagar","09:30 am","15 min","09:45 am","06:30 pm","Dhiraj"],
+    [1,394,"Priya","#2F5D8A","P","Priya","Manager · Head office · LB Nagar","10:00 am","15 min","10:15 am","07:00 pm","Priya"],
+    [2,439,"Sneha Verma","#3B82F6","SV","Sneha Verma","Member · Head office · LB Nagar · new timing from 01 Dec","Sneha Verma"],
+    [2,484,"Akshay","#A855F7","A","Akshay","Member · Jeedimetla branch · new timing from 01 Dec","Akshay"],
+    [1,529,"Ravi Kumar","#0F766E","RK","Ravi Kumar","Member · Jeedimetla branch","08:30 am","10 min","08:40 am","05:30 pm","Ravi Kumar"],
+    [1,574,"Anil","#C2410C","A","Anil","Member · Pashamylaram Site Office","08:00 am","10 min","08:10 am","05:00 pm","Anil"],
+    [3,619],
+    [1,664,"Ravi Teja","#B45309","RT","Ravi Teja","Member · Head office · LB Nagar","09:30 am","15 min","09:45 am","06:30 pm","Ravi Teja"],
+    [1,709,"Bijay Nayak","#0E7490","BN","Bijay Nayak","Member · Head office · LB Nagar","09:00 am","10 min","09:10 am","06:00 pm","Bijay Nayak"],
+    [1,754,"Amit Patil","#9D174D","AP","Amit Patil","Member · Head office · LB Nagar","09:30 am","15 min","09:45 am","06:30 pm","Amit Patil"]
+  ],
+  "h3Item9": [
+    [0,801],
+    [1,803,"Rajender Reddy","#F29D1B","RR","Rajender Reddy","23.333333333333332%","60.000000000000014%","09:30 am – 06:30 pm","23.333333333333332%","1.6666666666666679%"],
+    [1,812,"Naveen Kumar S","#6B5BD6","NK","Naveen Kumar S","23.333333333333332%","60.000000000000014%","09:30 am – 06:30 pm","23.333333333333332%","1.6666666666666679%"],
+    [1,821,"Dhiraj","#E0574F","D","Dhiraj","23.333333333333332%","60.000000000000014%","09:30 am – 06:30 pm","23.333333333333332%","1.6666666666666679%"],
+    [1,830,"Priya","#2F5D8A","P","Priya","26.666666666666668%","60%","10:00 am – 07:00 pm","26.666666666666668%","1.6666666666666643%"],
+    [1,839,"Sneha Verma","#3B82F6","SV","Sneha Verma","20%","60%","09:00 am – 06:00 pm","20%","1.1111111111111107%"],
+    [1,848,"Akshay","#A855F7","A","Akshay","20%","60%","09:00 am – 06:00 pm","20%","1.1111111111111107%"],
+    [1,857,"Ravi Kumar","#0F766E","RK","Ravi Kumar","16.666666666666664%","60.00000000000001%","08:30 am – 05:30 pm","16.666666666666664%","1.1111111111111143%"],
+    [1,866,"Anil","#C2410C","A","Anil","13.333333333333334%","59.99999999999999%","08:00 am – 05:00 pm","13.333333333333334%","1.111111111111109%"],
+    [1,875,"Swapnil Rawal","#2563EB","SR","Swapnil Rawal","26.666666666666668%","56.66666666666667%","10:00 am – 06:30 pm","26.666666666666668%","1.6666666666666643%"],
+    [1,884,"Ravi Teja","#B45309","RT","Ravi Teja","23.333333333333332%","60.000000000000014%","09:30 am – 06:30 pm","23.333333333333332%","1.6666666666666679%"],
+    [1,893,"Bijay Nayak","#0E7490","BN","Bijay Nayak","20%","60%","09:00 am – 06:00 pm","20%","1.1111111111111107%"],
+    [1,902,"Amit Patil","#9D174D","AP","Amit Patil","23.333333333333332%","60.000000000000014%","09:30 am – 06:30 pm","23.333333333333332%","1.6666666666666679%"],
+    [2,911],
+    [3,926]
+  ],
+  "option10": [
+    [0,941,"Rajender Reddy"],
+    [0,943,"Naveen Kumar S"],
+    [0,945,"Dhiraj"],
+    [0,947,"Priya"],
+    [0,949,"Sneha Verma"],
+    [0,951,"Akshay"],
+    [0,953,"Ravi Kumar"],
+    [0,955,"Anil"],
+    [0,957,"Swapnil Rawal"],
+    [0,959,"Ravi Teja"],
+    [0,961,"Bijay Nayak"],
+    [0,963,"Amit Patil"]
+  ]
+}

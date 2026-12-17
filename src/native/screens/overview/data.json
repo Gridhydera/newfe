@@ -1,0 +1,60 @@
+{
+  "headerCell1": [
+    [0,215,"Sort by Field","Field"],
+    [0,217,"Sort by Type","Type"],
+    [0,219,"Sort by Req.","Req."],
+    [0,221,"Sort by Rule / values","Rule / values"]
+  ],
+  "tableRow2": [
+    [0,224,"Lead type","enum","yes","Industrial | Retail Business | SAAS / TEaaS — decides which section set the form shows"],
+    [0,234,"Company","text","yes","Duplicate check on save (case-insensitive) with 'open existing' link"],
+    [1,244,"GSTIN · PAN · CIN · Udyam","text","no","GSTIN validated (15 chars, state code, check digit); shown on the lead page"],
+    [1,254,"Plant type (industry)","enum (searchable)","no","Plant-type master — 22 plant types where liquid fuel is burnt (asphalt / hot mix, galvanizing, pharma, food, bakery, dairy, edible oil, textiles, chemicals & paints, powder coating, forging & heat treatment, foundry, re-rolling, aluminium, ceramics, glass, rubber, paper, distillery, hotels & hospitals, agro processing, plastics) + Other (typed) + 37 extended types Admin can enable"],
+    [2,264,"City / Location · State","text","Plant location, not registered office"],
+    [1,274,"Site location (lat, long)","map pin","no","Set from Google Maps (current location or dragged pin); the reference point for visit check-in — 200 m radius"],
+    [1,284,"Contact · Designation · Phone · Email","text","no","Phone enables Call / WhatsApp; designation feeds the contact score"],
+    [3,294,"Owner","user","Assignment; unassigned leads flagged"],
+    [1,304,"Site visit — check-in","location (lat, long, accuracy, address)","no","Google Maps location read from the device; must be within 200 m of the site pin or a reason is required; time from the server; distance from the pin is stored"],
+    [4,314,"Site visit — outcome","enum + Met / Partly met / Not met","Filled in on the lead page after check-in and before check-out: Positive — technical agreement / Positive — ready for proposal / Neutral / Customer not available / Negative; plus whether the visit objective was met"],
+    [4,324,"Site visit — next step + follow-up date","enum or text + date","Required before check-out; the follow-up date is filled automatically from the stage rule (e.g. Negotiation +2 days, customer not available +1 day, closing = none) and can be edited; it creates the lead's next task and shows in Tasks"],
+    [1,334,"Site visit — notes, photos, voice","text + files + audio","no","Written during the visit, before check-out: free-text note, photos (nameplate, gas bank, burner) and a voice note; saved with the visit and shown in the visit log and timeline"],
+    [1,344,"Site visit — check-out","location + time","no","Can be done from anywhere — a different place from check-in is fine; no radius check, no reason, no flag; the place and its distance from check-in and from the pin are saved for information; blocked location saves \"not captured\""],
+    [0,354,"Fuel","enum (grouped)","yes","Fuel master — 32 fuels: 11 liquid (per L), 15 solid (per kg), electricity (per kWh), 5 gaseous (record only); every fuel with a conversion factor gets an estimate"],
+    [1,364,"Equipment · Capacity","dropdown → chips · text","no","Dropdown is linked to the plant type and lists the main equipment to be changed for LPG (e.g. galvanizing → zinc kettle furnace, pre-treatment tank heating, drying oven); Other → typed; capacity text per pick"],
+    [1,374,"Daily consumption","number + unit (+ range)","no","Unit follows the fuel: litres (KL × 1,000; MT ÷ density), kg (t × 1,000) or kWh (MWh × 1,000); range stored as min–max, midpoint used"],
+    [1,384,"Monthly consumption","number + unit","no","Litres; derived from daily × working days when blank"],
+    [2,394,"Hours / day · Working days / month","number","Defaults blank · 30; L/hr = daily ÷ hours"],
+    [1,404,"Notes — fuel & consumption","text","no","Separate from Notes / Remarks: how the fuel is bought and stored, seasonal swings, who confirmed the figures"],
+    [2,414,"Their fuel price","₹/L","Before GST; blank → benchmark for the fuel"],
+    [3,424,"Plant is","enum","Fixed | Mobile — relocation clause flag"],
+    [0,434,"Stage","enum","yes","New, Contacted, Qualified, Site Survey, Proposal Sent, Negotiation, Won, On Hold, Lost — with stage dates"],
+    [1,444,"Follow-up date","date","no","Suggested from cadence; creates / updates the linked Task"],
+    [1,454,"Notes / Remarks","text","no","Free text on the lead; separate Notes module for unattached notes"],
+    [1,464,"Estimate (computed)","server","—","L/hr, LPG kg/hr·day·month, saving ₹/hr·day·month·year, saving %, CO₂ — from Priority parameters prices; recomputed on price change"],
+    [1,474,"Score · Priority (computed)","server","—","0–100 and High / Medium / Low band; stored with breakdown for the page"],
+    [0,484,"Trash","flag","—","Soft delete with 30-day retention; restore from Trash bin"]
+  ],
+  "headerCell3": [
+    [0,502,"Sort by Field","Field"],
+    [0,504,"Sort by Type","Type"],
+    [0,506,"Sort by Req.","Req."],
+    [0,508,"Sort by Rule / values","Rule / values"]
+  ],
+  "tableRow4": [
+    [0,511,"Vendor name · Vendor type","text · enum","yes","OEM, Dealer, Contractor, Service provider"],
+    [1,521,"Category (BOQ head)","enum","yes","Burner, Vaporiser, Cylinder manifold / LOT, Gas detection, Fire protection, Pipeline & fittings, Valves & instrumentation, Civil & shed, Electrical & cabling, Installation contractor, Scissor lift / equipment, Transport, PESO / consultant"],
+    [0,531,"GSTIN · PAN · Udyam · approvals","text","no","GSTIN validated; approvals free text"],
+    [2,541,"Address · City · State","text"],
+    [3,550,"Contact · Designation · Phone · Email · Alt · Website","text","Call / WhatsApp from list and page"],
+    [2,560,"Items / services · Lead time · Payment terms","text · text · enum"],
+    [1,569,"Rating 1–5 · Status","number · enum","no","Status Active / On Hold / Blacklisted (reason + Admin)"],
+    [4,579],
+    [5,589,"Documents","files","no","GST, PAN, cheque, MSME, PESO / test certs, rate contract"],
+    [5,599,"PO history","list","—","PO no., project / lead, amount, date, rating; creates delivery task"],
+    [3,609,"Year established · brands / OEM authorisation · delivery area","text","Who they are and what they are authorised to sell"],
+    [3,619,"Credit limit · price validity · MOQ · freight · warranty · after-sales · returns","text · enum","Commercial terms used on every PO"],
+    [1,629,"Approvals with expiry","files + dates","no","OEM authorisation, PESO / CCOE, ISO, test certificates, agreement / NDA — expiry raises a task, expired mandatory document blocks POs"],
+    [5,639,"Performance","computed","—","Rating, on-time %, rejections, quote response time, L1 share, disputes"],
+    [1,649,"Items supplied · quotes","list","—","Items from the Zoho item master this vendor quotes for; each quote = price, GST, MOQ, lead time, validity, terms, file — many vendors per item, compared side by side"]
+  ]
+}

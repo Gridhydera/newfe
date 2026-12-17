@@ -1,0 +1,138 @@
+{
+  "rectItem1": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem2": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "divItem3": [
+    [0,241,"kpi on","all","Total activities","51","8 people active"],
+    [0,248,"kpi","auth","Sign-ins & outs","15","1 failed"],
+    [0,255,"kpi","changes","Records changed","19","create · edit · delete"],
+    [0,262,"kpi","field","Field activity","10","check-ins & outs"],
+    [0,269,"kpi","export","Exports","3","reports & data"],
+    [0,276,"kpi","alerts","Needs a look","4","failed · deleted · settings"]
+  ],
+  "buttonItem4": [
+    [0,296,"chip on","All","All"],
+    [0,298,"chip","Member","Members"],
+    [0,300,"chip","Manager","Managers"],
+    [0,302,"chip","Admin","Admins"]
+  ],
+  "option5": [
+    [0,309,"Everyone"],
+    [0,311,"Rajender Reddy"],
+    [0,313,"Sneha Verma"],
+    [0,315,"Dhiraj"],
+    [0,317,"Akshay"],
+    [0,319,"Ravi Kumar"],
+    [0,321,"Anil"],
+    [0,323,"Priya"],
+    [0,325,"Naveen Kumar S"]
+  ],
+  "option6": [
+    [0,332,"All modules"],
+    [0,334,"Attendance"],
+    [0,336,"Auth"],
+    [0,338,"Field activity"],
+    [0,340,"Lead"],
+    [0,342,"Leave"],
+    [0,344,"People"],
+    [0,346,"Proposal"],
+    [0,348,"Reports"],
+    [0,350,"Settings"],
+    [0,352,"Task"]
+  ],
+  "option7": [
+    [0,359,"All actions"],
+    [0,361,"Login"],
+    [0,363,"Logout"],
+    [0,365,"Failed login"],
+    [0,367,"Created"],
+    [0,369,"Updated"],
+    [0,371,"Deleted"],
+    [0,373,"Approved"],
+    [0,375,"Check-in"],
+    [0,377,"Export"],
+    [0,379,"Settings"],
+    [0,381,"Leave"],
+    [0,383,"Day completed"],
+    [0,385,"Attendance"]
+  ],
+  "option8": [
+    [0,392,"Whole day"],
+    [0,394,"Morning · before 12 pm"],
+    [0,396,"Afternoon · 12 – 5 pm"],
+    [0,398,"Evening · after 5 pm"]
+  ],
+  "divItem9": [
+    [0,411],
+    [1,413],
+    [2,441,"EVT-48249","M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9","Akshay","role Member","Member","Logout","Akshay logged out","03 Dec 2026, 08:08 pm"],
+    [2,462,"EVT-48248","M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9","Dhiraj","role Manager","Manager","Logout","Dhiraj logged out","03 Dec 2026, 07:59 pm"],
+    [2,483,"EVT-48247","M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3","Rajender Reddy","role Admin","Admin","Login","Rajender Reddy logged in","03 Dec 2026, 07:46 pm"],
+    [2,504,"EVT-48246","M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9","Sneha Verma","role Member","Member","Logout","Sneha Verma logged out","03 Dec 2026, 07:20 pm"],
+    [3,525,"EVT-48245","#E3ECF5","#E3ECF5","#2F5D8A","M4 20h4L19 9l-4-4L4 16z","Priya","role Manager","Manager","#E3ECF5","#2F5D8A","Updated","Priya reassigned “Bharat Polymers” from Anil to Ravi Kumar","Lead","Bharat Polymers","03 Dec 2026, 06:53 pm","Lead","L-0176"],
+    [2,553,"EVT-48243","M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9","Ravi Kumar","role Member","Member","Logout","Ravi Kumar logged out","03 Dec 2026, 06:12 pm"],
+    [3,574,"EVT-48241","#E2F1E8","#E2F1E8","#2E7D4F","m5 13 4 4L19 7","Dhiraj","role Manager","Manager","#E2F1E8","#2E7D4F","Approved","Dhiraj approved a 3% discount on proposal “LPG conversion – MRK Castings”","Proposal","LPG conversion – MRK Castings","03 Dec 2026, 06:01 pm","Proposal","PROP-0087"],
+    [3,602,"EVT-48240","#E3ECF5","#E3ECF5","#2F5D8A","M4 20h4L19 9l-4-4L4 16z","Sneha Verma","role Member","Member","#E3ECF5","#2F5D8A","Updated","Sneha Verma sent proposal “LPG conversion – Deccan Alloys Pvt Ltd” (v1) to the customer by email","Proposal","LPG conversion – Deccan Alloys Pvt Ltd","03 Dec 2026, 05:57 pm","Proposal","PROP-0092"],
+    [3,630,"EVT-48239","#E2F1E8","#E2F1E8","#2E7D4F","M12 5v14M5 12h14","Sneha Verma","role Member","Member","#E2F1E8","#2E7D4F","Created","Sneha Verma created proposal “LPG conversion – Deccan Alloys Pvt Ltd” from lead “Deccan Alloys Pvt Ltd” · ₹ 38.4 L","Proposal","LPG conversion – Deccan Alloys Pvt Ltd","03 Dec 2026, 05:51 pm","Proposal","PROP-0092"],
+    [3,658,"EVT-48238","#E2F1E8","#E2F1E8","#2E7D4F","M12 5v14M5 12h14","Sneha Verma","role Member","Member","#E2F1E8","#2E7D4F","Created","Sneha Verma created “Prepare LPG conversion proposal – Deccan Alloys”","Task","Prepare LPG conversion proposal – Deccan Alloys","03 Dec 2026, 05:41 pm","Task","TSK-1884"],
+    [3,686,"EVT-48242","#D9EBE2","#D9EBE2","#0F4A3A","M5 21V4M5 4h11l-2 4 2 4H5","Ravi Kumar","role Member","Member","#D9EBE2","#0F4A3A","Day completed","Ravi Kumar completed the day · 3 stops · 25 km · full day report ready","Attendance","Ravi Kumar · day report","03 Dec 2026, 05:35 pm","Field activity","ATT-2412"]
+  ],
+  "iItem10": [
+    [0,727,"8:00 · 7 activities","100%"],
+    [0,728,"9:00 · 6 activities","86%"],
+    [0,729,"10:00 · 4 activities","57%"],
+    [0,730,"11:00 · 4 activities","57%"],
+    [0,731,"12:00 · 5 activities","71%"],
+    [0,732,"13:00 · 2 activities","29%"],
+    [0,733,"14:00 · 3 activities","43%"],
+    [0,734,"15:00 · 2 activities","29%"],
+    [0,735,"16:00 · 2 activities","29%"],
+    [0,736,"17:00 · 6 activities","86%"],
+    [0,737,"18:00 · 3 activities","43%"],
+    [0,738,"19:00 · 3 activities","43%"],
+    [0,739,"20:00 · 2 activities","29%"],
+    [1,740]
+  ],
+  "spanItem11": [
+    [0,742,"8 am"],
+    [0,744,"12 pm"],
+    [0,746,"4 pm"],
+    [0,748,"9 pm"]
+  ],
+  "divItem12": [
+    [0,756,"Ravi Kumar","Ravi Kumar","100%","11"],
+    [0,763,"Sneha Verma","Sneha Verma","82%","9"],
+    [0,770,"Dhiraj","Dhiraj","64%","7"],
+    [0,777,"Anil","Anil","55%","6"],
+    [0,784,"Rajender Reddy","Rajender Reddy","55%","6"]
+  ],
+  "divItem13": [
+    [0,797,"Auth","100%","15"],
+    [0,804,"Field activity","67%","10"],
+    [0,811,"Lead","40%","6"],
+    [0,818,"Attendance","27%","4"],
+    [0,825,"Task","27%","4"],
+    [0,832,"Leave","20%","3"],
+    [0,839,"Proposal","20%","3"],
+    [0,846,"Settings","13%","2"],
+    [0,853,"Reports","13%","2"],
+    [0,860,"People","13%","2"]
+  ],
+  "listItem14": [
+    [0,899,"Sign in, sign out and failed sign-ins"],
+    [1,901],
+    [0,903,"Field check-in, check-out and duty start / end"],
+    [0,905,"Leave, attendance and calendar changes"],
+    [0,907,"Report downloads and data exports"],
+    [0,909,"Settings, roles and permission changes"]
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "option1": [
+    [0,193,"Rajender Reddy"],
+    [0,195,"Naveen Kumar S"],
+    [1,197,"Dhiraj"],
+    [1,199,"Priya"],
+    [0,201,"Sneha Verma"],
+    [1,203,"Akshay"],
+    [0,205,"Ravi Kumar"],
+    [1,207,"Anil"],
+    [0,209,"Swapnil Rawal"],
+    [1,211,"Ravi Teja"],
+    [0,213,"Bijay Nayak"],
+    [0,215,"Amit Patil"]
+  ],
+  "dtItem2": [
+    [0,279,"Working days"],
+    [1,281],
+    [0,285,"Balance"],
+    [2,287,"6 casual leave days left"],
+    [0,289,"Approver"],
+    [3,291],
+    [0,293,"Policy"],
+    [2,295,"1 days notice · up to 3 days at a time"]
+  ],
+  "rectItem3": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem4": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "option5": [
+    [0,193,"Rajender Reddy"],
+    [0,195,"Naveen Kumar S"],
+    [1,197,"Dhiraj"],
+    [1,199,"Priya"],
+    [0,201,"Sneha Verma"],
+    [1,203,"Akshay"],
+    [0,205,"Ravi Kumar"],
+    [1,207,"Anil"],
+    [0,209,"Swapnil Rawal"],
+    [1,211,"Ravi Teja"],
+    [0,213,"Bijay Nayak"],
+    [0,215,"Amit Patil"]
+  ],
+  "dtItem6": [
+    [0,279,"Working days"],
+    [1,281],
+    [0,285,"Balance"],
+    [2,287,"6 casual leave days left"],
+    [0,289,"Approver"],
+    [3,291],
+    [0,293,"Policy"],
+    [2,295,"1 days notice · up to 3 days at a time"]
+  ]
+}

@@ -1,0 +1,4028 @@
+import { Children, useEffect, useMemo, useRef, useState } from 'react'
+import seed from '../demo-data.json'
+import { useNative, routeFor } from '../NativeContext'
+import { apiRequest } from '../../lib/api'
+import { apiUrl } from '../../lib/apiUrl'
+import { canAccessModule, canUseAction, moduleForRoute, moduleForScreen } from '../../lib/roleAccess'
+import { buildLeadConsumptionFields, parseLeadConsumption, parseLeadConsumptionRange } from '../lib/leadCalculationPayload'
+import fieldActivityData from '../lib/fieldActivityData.cjs'
+const { listFromResponse, normalizeContactChannel, contactChannelCount, filterContactHistory, filterFieldEmployees, visitDurationLabel, projectFieldMapLocations } = fieldActivityData
+import taskManagementData from '../lib/taskManagementData.cjs'
+const { localDate: taskLocalDate, taskAgeDays, taskPriority, taskStatus, filterTasks, taskBoardColumn } = taskManagementData
+import itemApprovalData from '../lib/itemApprovals.cjs'
+const { itemRequestBody, quoteItems, requestStatus } = itemApprovalData
+import todayModuleData from '../lib/todayModuleData.cjs'
+const { makeTodayValues } = todayModuleData
+import backNav from '../lib/backNav.cjs'
+const { resolveBackTarget, formatBackLabel } = backNav
+const baseModule = (screen) =>
+  screen.startsWith('leads-')
+    ? 'leads'
+    : screen.startsWith('lead-')
+      ? 'leads'
+    : screen.startsWith('tasks') || screen === 'task-filters'
+      ? 'tasks'
+      : screen.startsWith('people')
+        ? 'people'
+        : screen.startsWith('settings') || screen === 'reporting-timings'
+          ? 'settings'
+          : screen.startsWith('announcements')
+            ? 'announcements'
+            : screen.startsWith('leave')
+              ? 'leave'
+              : screen.startsWith('report-')
+                ? 'reports'
+                : screen
+                    .replace(/-(form|detail|page|new)$/, '')
+                    .replace(/^lead$/, 'leads')
+                    .replace(/^vendor$/, 'vendors')
+const initialFilters = { search: '', role: 'All', scope: '', priority: '', segment: 'ind', facets: {} }
+const EMPTY_VALUES = Object.freeze({})
+export function useScreenUI(screen, metadata, support = {}) {
+  const ctx = useNative(),
+    { state, dispatch, field, navigate, View, Toast, Dialog, router, user } = ctx
+  const [filters, Filters] = useState(initialFilters),
+    [menu, Menu] = useState(null),
+    [active, Active] = useState({}),
+    [leadScopes, LeadScopes] = useState([]),
+    [followUpRange, FollowUpRange] = useState('all'),
+    [contactFilter, ContactFilter] = useState('All'),
+    [taskActivityFilter, TaskActivityFilter] = useState('all'),
+    [taskCalendarMonth, TaskCalendarMonth] = useState(() => {
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+      return today.slice(0, 7)
+    }),
+    [taskReplyToCommentId, TaskReplyToCommentId] = useState(''),
+    [contactFiles, ContactFiles] = useState([]),
+    [contactUploading, ContactUploading] = useState(false),
+    [contactSaving, ContactSaving] = useState(false),
+    [visitPosition, VisitPosition] = useState(null),
+    [visitCollapsed, VisitCollapsed] = useState(false),
+    [visitLocationMessage, VisitLocationMessage] = useState(''),
+    [visitDetecting, VisitDetecting] = useState(false),
+    [visitSubmitting, VisitSubmitting] = useState(false),
+    [visitPinSaving, VisitPinSaving] = useState(false),
+    [visitFiles, VisitFiles] = useState([]),
+    [visitRecording, VisitRecording] = useState(false),
+    [visitUploading, VisitUploading] = useState(false),
+    [visitNow, VisitNow] = useState(Date.now()),
+    [estimate, Estimate] = useState(null),
+    [dashboard, Dashboard] = useState(null),
+    [dashboardLoading, DashboardLoading] = useState(false),
+    [dashboardError, DashboardError] = useState(''),
+    [fieldActivity, FieldActivity] = useState(null),
+    [fieldActivityLoading, FieldActivityLoading] = useState(screen.startsWith('field-activity')),
+    [fieldActivityError, FieldActivityError] = useState(''),
+    [followUpSaving, FollowUpSaving] = useState(false),
+    [estimateMessage, EstimateMessage] = useState('Re-calculates as you type. Shown to the sales engineer only; the customer proposal is generated from the Proposal Builder.')
+  const entries = metadata?.entries || {},
+    fields = metadata?.fields || [],
+    module = baseModule(screen),
+    values = state.forms[screen] || EMPTY_VALUES
+  const sharedTaskFilters = state.forms['task-filters-shared'] || EMPTY_VALUES
+  const taskToday = useMemo(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()), [])
+  const todayValues = useMemo(() => makeTodayValues(support.today?.data, user, support.today?.loading, support.today?.error), [support.today?.data, support.today?.loading, support.today?.error, user?.fullName])
+  const taskFilterValue = (suffix, fallback) => sharedTaskFilters[suffix] ?? values[`${screen}-${suffix}`] ?? fallback
+  const taskMemberId = sharedTaskFilters.memberId || ''
+  const taskPriorityFilter = sharedTaskFilters.priority ?? filters.priority
+  const taskDateMode = taskFilterValue('213', 'due')
+  const taskDateRange = taskFilterValue('220', 'any')
+  const taskAgeRange = taskFilterValue('238', 'any')
+  const taskRows = useMemo(() => filterTasks(support.task?.tasks || [], {
+    search: taskFilterValue('208', filters.search),
+    dateMode: taskDateMode,
+    dateRange: taskDateRange,
+    age: taskAgeRange,
+    memberId: taskMemberId,
+    priority: taskPriorityFilter,
+    customFrom: sharedTaskFilters.customFrom,
+    customTo: sharedTaskFilters.customTo,
+  }, { today: taskToday, employees: support.task?.employees, priorities: support.task?.priorities, leads: support.task?.leads }), [support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.leads, filters.search, taskPriorityFilter, taskDateMode, taskDateRange, taskAgeRange, taskMemberId, taskToday, sharedTaskFilters])
+  const taskCalendarModel = useMemo(() => {
+    const calendarRows = filterTasks(support.task?.tasks || [], {
+      search: taskFilterValue('208', filters.search), dateMode: taskDateMode, dateRange: taskDateRange, age: taskAgeRange,
+      memberId: taskMemberId, priority: taskPriorityFilter,
+      customFrom: sharedTaskFilters.customFrom, customTo: sharedTaskFilters.customTo,
+    }, { today: taskToday, employees: support.task?.employees, priorities: support.task?.priorities, leads: support.task?.leads })
+    const [year, month] = taskCalendarMonth.split('-').map(Number)
+    const first = new Date(Date.UTC(year, month - 1, 1))
+    const offset = (first.getUTCDay() + 6) % 7
+    const dayCount = new Date(Date.UTC(year, month, 0)).getUTCDate()
+    const cellCount = Math.ceil((offset + dayCount) / 7) * 7
+    const dateFor = (task) => taskLocalDate(taskDateMode.includes('creat') ? task.createdAt : taskDateMode.includes('mod') ? task.updatedAt : task.dueDate)
+    const rowsByDate = new Map()
+    for (const task of calendarRows) {
+      const date = dateFor(task)
+      if (!date) continue
+      if (!rowsByDate.has(date)) rowsByDate.set(date, [])
+      rowsByDate.get(date).push(task)
+    }
+    const cells = Array.from({ length: cellCount }, (_, index) => {
+      const date = new Date(Date.UTC(year, month - 1, index - offset + 1)).toISOString().slice(0, 10)
+      const tasks = (rowsByDate.get(date) || []).map((task) => {
+        const lead = (support.task?.leads || []).find((row) => row.id === task.leadId)
+        const priority = taskPriority(task, support.task?.priorities || [])
+        const assigneeNames = (task.assigneeIds || []).map((id) => support.task?.employees?.find((employee) => employee.id === id)?.fullName).filter(Boolean).join(', ')
+        const status = taskStatus(task, support.task?.statuses || [])
+        return { ...task, displayTitle: [task.title || task.code || 'Task', lead?.companyName].filter(Boolean).join(' · '), priority, assigneeNames, done: ['done', 'complete', 'completed', 'closed'].includes(status) }
+      })
+      return { date, day: Number(date.slice(-2)), inMonth: date.slice(0, 7) === taskCalendarMonth, tasks }
+    })
+    const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first)
+    return { monthLabel, cells, filteredCount: calendarRows.length, totalCount: (support.task?.tasks || []).length, loading: Boolean(support.task?.loading), today: taskToday }
+  }, [support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.statuses, support.task?.leads, support.task?.loading, taskCalendarMonth, taskFilterValue, filters.search, taskDateMode, taskDateRange, taskAgeRange, taskMemberId, taskPriorityFilter, taskToday, sharedTaskFilters.customFrom, sharedTaskFilters.customTo])
+  const taskTimelineModel = useMemo(() => {
+    const rows = taskRows.map((task) => {
+      const created = taskLocalDate(task.createdAt)
+      const due = taskLocalDate(task.dueDate)
+      const startDate = created || due
+      const endDate = due || created
+      const lead = (support.task?.leads || []).find((row) => row.id === task.leadId)
+      const assigneeNames = (task.assigneeIds || []).map((id) => support.task?.employees?.find((employee) => employee.id === id)?.fullName).filter(Boolean).join(', ')
+      const status = taskStatus(task, support.task?.statuses || [])
+      return { ...task, startDate, endDate, displayTitle: [task.title || task.code || 'Task', lead?.companyName].filter(Boolean).join(' · '), assigneeNames, priority: taskPriority(task, support.task?.priorities || []), done: ['done', 'complete', 'completed', 'closed'].includes(status) }
+    }).filter((task) => task.startDate && task.endDate)
+    const dateValue = (date) => Date.parse(`${date}T00:00:00Z`)
+    const validDates = rows.flatMap((task) => [task.startDate, task.endDate]).filter(Boolean)
+    const today = taskToday
+    if (!validDates.length) validDates.push(today)
+    const minDate = new Date(Math.min(...validDates.map(dateValue)))
+    const maxDate = new Date(Math.max(...validDates.map(dateValue)))
+    const start = Date.UTC(minDate.getUTCFullYear(), minDate.getUTCMonth(), 1)
+    const end = Date.UTC(maxDate.getUTCFullYear(), maxDate.getUTCMonth() + 1, 0)
+    const span = Math.max(1, end - start)
+    const position = (date) => Math.max(0, Math.min(100, ((dateValue(date) - start) / span) * 100))
+    const ticks = []
+    for (let year = minDate.getUTCFullYear(), month = minDate.getUTCMonth(); Date.UTC(year, month, 1) <= end; month += 1) {
+      const cursor = new Date(Date.UTC(year, month, 1))
+      for (const day of [1, 15]) {
+        cursor.setUTCDate(day)
+        if (cursor.getTime() > end) continue
+        const date = cursor.toISOString().slice(0, 10)
+        ticks.push({ date, label: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(cursor), left: position(date) })
+      }
+      const next = new Date(Date.UTC(year, month + 1, 1))
+      year = next.getUTCFullYear()
+      month = next.getUTCMonth() - 1
+    }
+    const monthLabel = (date) => new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+    return {
+      rows: rows.map((task) => {
+        const left = position(task.startDate)
+        const right = position(task.endDate)
+        return { ...task, left, width: Math.max(0.6, right - left), overdue: !task.done && task.endDate < today }
+      }),
+      ticks,
+      todayLeft: today >= new Date(start).toISOString().slice(0, 10) && today <= new Date(end).toISOString().slice(0, 10) ? position(today) : null,
+      rangeLabel: `${monthLabel(new Date(start).toISOString().slice(0, 10))} – ${monthLabel(new Date(end).toISOString().slice(0, 10))}`,
+      filteredCount: taskRows.length,
+      totalCount: (support.task?.tasks || []).length,
+      loading: Boolean(support.task?.loading),
+    }
+  }, [taskRows, support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.statuses, support.task?.leads, support.task?.loading, taskToday])
+  const taskAssigneeIds = values['task-assignee-ids'] ?? (screen === 'tasks-edit'
+    ? support.task?.detail?.assigneeIds || []
+    : user?.employeeId ? [user.employeeId] : [])
+  const selectedTaskAssignees = (support.task?.employees || []).filter((employee) => taskAssigneeIds.includes(employee.id))
+  const taskDetail = support.task?.detail
+  const taskDetailComments = (support.task?.comments || []).filter((comment) => comment.entityId === taskDetail?.id && !comment.deletedAt && taskActivityFilter !== 'updates').slice().sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
+  const taskDetailReminders = (support.task?.reminders || []).filter((reminder) => reminder.entityId === taskDetail?.id && !reminder.deletedAt && reminder.status !== 'cancelled' && taskActivityFilter !== 'comments').slice().sort((a, b) => Date.parse(b.createdAt || b.scheduledAt || 0) - Date.parse(a.createdAt || a.scheduledAt || 0))
+  const taskStatusRow = (support.task?.statuses || []).find((row) => row.id === taskDetail?.statusId || row.systemStateCode === taskDetail?.status || row.code === taskDetail?.status || row.name === taskDetail?.status)
+  const taskStatusSelectId = taskStatusRow?.id || ''
+  const taskDetailLead = (support.task?.leads || []).find((lead) => lead.id === taskDetail?.leadId)
+  const formatTaskDate = (date) => date ? new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(date.length === 10 ? `${date}T12:00:00` : date)) : '—'
+  const formatTaskDateTime = (date) => date ? new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date(date)) : '—'
+  const taskDisplayStatus = taskStatusRow?.name || taskDetail?.status || '—'
+  const taskDueDate = taskManagementData.localDate(taskDetail?.dueDate)
+  const taskOverdueDays = taskDueDate && taskDueDate < taskToday ? Math.floor((Date.parse(`${taskToday}T00:00:00Z`) - Date.parse(`${taskDueDate}T00:00:00Z`)) / 86400000) : 0
+  const taskCreator = (support.task?.employees || []).find((employee) => employee.id === taskDetail?.createdBy)
+  const taskCommentAuthor = (comment) => (support.task?.employees || []).find((employee) => employee.id === comment.createdBy || employee.id === comment.ownerId)?.fullName || comment.ownerName || 'Team member'
+  const recordId =
+    router.query.leadId || router.query.vendorId || router.query.personId || router.query.taskId
+  const visitRecords = support.lead?.related?.visits || []
+
+  const fieldDateKey = screen === 'field-activity' ? 'field-activity-204' : screen === 'field-activity-checkins' || screen === 'field-activity-report' ? 'field-activity-879' : 'field-activity-1732'
+  const fieldToday = taskToday
+  const fieldDate = values[fieldDateKey] || fieldToday
+  const fieldFromDate = screen === 'field-activity-perf' ? values['field-activity-1737'] || fieldDate : fieldDate
+  const fieldToDate = screen === 'field-activity-perf' ? values['field-activity-1740'] || fieldDate : fieldDate
+  const fieldEmployeeSelection = values['field-activity-1773'] || ''
+  const fieldEmployeeId = ''
+  const fieldManagerId = /^[0-9a-f-]{36}$/i.test(fieldEmployeeSelection) ? fieldEmployeeSelection : ''
+  const fieldOfficeSelection = values['field-activity-1761'] || ''
+  const fieldOfficeId = /^[0-9a-f-]{36}$/i.test(fieldOfficeSelection) ? fieldOfficeSelection : ''
+  const fieldStatus = values['field-activity-1785'] || ''
+  const fieldSearch = values[screen === 'field-activity-checkins' ? 'field-activity-980' : 'field-activity-1757'] || ''
+  const activeLeadVisit = visitRecords.find((visit) => !visit.checkOutAt && !['completed', 'checked_out', 'closed'].includes(String(visit.status || '').toLowerCase()))
+  const visitPhotoInputRef = useRef(null)
+  const visitRecorderRef = useRef(null)
+  const visitFilePreviews = useMemo(() => visitFiles.map((file) => ({ file, url: typeof URL !== 'undefined' && URL.createObjectURL ? URL.createObjectURL(file) : '' })), [visitFiles])
+  useEffect(() => {
+    return () => {
+      visitFilePreviews.forEach((item) => {
+        if (item.url && typeof URL !== 'undefined' && URL.revokeObjectURL) URL.revokeObjectURL(item.url)
+      })
+    }
+  }, [visitFilePreviews])
+  const selected = support.lead?.detail || (support.lead ? null :
+    (state.records[module] || []).find((r) => r.id === recordId) ||
+    (module === 'leads' ? seed.leads : module === 'tasks' ? seed.tasks : [])?.find((r) => r.id === recordId))
+  const initials = (user?.fullName || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((x) => x[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+  const leadLoadList = support.lead?.loadList
+  const leadOptions = support.lead?.options
+  const leadEmployees = support.lead?.employees || []
+  const leadStates = support.lead?.states || []
+  useEffect(() => {
+    ContactFiles([])
+    ContactFilter('All')
+    VisitPosition(null)
+    VisitCollapsed(false)
+    VisitLocationMessage('')
+    field(screen, 'lead-detail-live-visit-outcome', '')
+    field(screen, 'lead-detail-live-visit-result', '')
+    field(screen, 'lead-detail-live-visit-next', '')
+    field(screen, 'lead-detail-live-visit-next-text', '')
+    field(screen, 'lead-detail-live-visit-achievement', '')
+    field(screen, 'lead-detail-live-visit-follow-up', '')
+    field(screen, 'lead-detail-live-visit-notes', '')
+    VisitFiles([])
+  }, [support.lead?.detail?.id, field, screen])
+  useEffect(() => {
+    if (!activeLeadVisit?.checkInAt) return undefined
+    VisitNow(Date.now())
+    const timer = setInterval(() => VisitNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [activeLeadVisit?.id, activeLeadVisit?.checkInAt])
+  useEffect(() => {
+    if (!screen.startsWith('field-activity')) return undefined
+    let current = true
+    let timer
+    const load = async () => {
+      FieldActivityLoading(true)
+      try {
+        const summaryParams = new URLSearchParams()
+        if (screen === 'field-activity-perf') {
+          if (fieldFromDate) summaryParams.set('fromDate', fieldFromDate)
+          if (fieldToDate) summaryParams.set('toDate', fieldToDate)
+        } else if (fieldDate) summaryParams.set('date', fieldDate)
+        if (fieldEmployeeId) summaryParams.set('employeeId', fieldEmployeeId)
+        if (fieldManagerId) summaryParams.set('managerId', fieldManagerId)
+        if (fieldOfficeId) summaryParams.set('officeId', fieldOfficeId)
+        const managerParams = new URLSearchParams(summaryParams)
+        managerParams.delete('managerId')
+        const locationQuery = new URLSearchParams()
+        if (fieldEmployeeId) locationQuery.set('employeeId', fieldEmployeeId)
+        if (fieldOfficeId) locationQuery.set('officeId', fieldOfficeId)
+        const [summaryResponse, managerSummaryResponse, visitsResponse, liveResponse, leadResponse] = await Promise.all([
+          apiRequest(`/field/${screen === 'field-activity-perf' ? 'performance' : 'day-report'}?${summaryParams.toString()}`),
+          fieldManagerId
+            ? apiRequest(`/field/${screen === 'field-activity-perf' ? 'performance' : 'day-report'}?${managerParams.toString()}`)
+            : Promise.resolve(null),
+          apiRequest(`/visits?page=1&pageSize=200&fromDate=${encodeURIComponent(fieldFromDate)}&toDate=${encodeURIComponent(fieldToDate)}${fieldEmployeeId ? `&employeeId=${encodeURIComponent(fieldEmployeeId)}` : ''}`),
+          apiRequest(`/field/live?${locationQuery.toString()}`),
+          apiRequest('/leads?page=1&pageSize=200').catch(() => null),
+        ])
+        const summary = listFromResponse(summaryResponse)
+        const visits = listFromResponse(visitsResponse)
+        const locations = listFromResponse(liveResponse)
+        const leads = listFromResponse(leadResponse)
+        const managerSummary = managerSummaryResponse ? listFromResponse(managerSummaryResponse) : summary
+        const managers = [...new Map(managerSummary.filter((row) => row.managerId && row.managerName).map((row) => [row.managerId, { id: row.managerId, name: row.managerName }])).values()].sort((a, b) => a.name.localeCompare(b.name))
+        const permittedEmployeeIds = new Set(summary.map((row) => row.employeeId))
+        const visibleVisits = fieldManagerId ? visits.filter((visit) => permittedEmployeeIds.has(visit.employeeId)) : visits
+        const visibleLocations = fieldManagerId ? locations.filter((location) => permittedEmployeeIds.has(location.employeeId)) : locations
+        if (current) {
+          FieldActivity({ summaries: Array.isArray(summary) ? summary : [], visits: Array.isArray(visibleVisits) ? visibleVisits : [], locations: Array.isArray(visibleLocations) ? visibleLocations : [], leads: Array.isArray(leads) ? leads : [], managers })
+          FieldActivityError('')
+        }
+      } catch (cause) {
+        if (current) {
+          FieldActivity(null)
+          FieldActivityError(cause?.payload?.error?.message || cause?.message || 'Could not load field activity.')
+        }
+      } finally {
+        if (current) FieldActivityLoading(false)
+      }
+    }
+    load()
+    timer = setInterval(load, 60000)
+    return () => { current = false; if (timer) clearInterval(timer) }
+  }, [screen, fieldFromDate, fieldToDate, fieldEmployeeId, fieldManagerId, fieldOfficeId])
+  useEffect(() => () => {
+    const session = visitRecorderRef.current
+    if (session?.recorder) {
+      session.recorder.onstop = null
+      if (session.recorder.state === 'recording') session.recorder.stop()
+    }
+    session?.stream?.getTracks?.().forEach((track) => track.stop())
+  }, [])
+  useEffect(() => () => visitFilePreviews.forEach(({ url }) => { if (url) URL.revokeObjectURL(url) }), [visitFilePreviews])
+  function toggleLeadScope(scope) {
+    LeadScopes((current) => current.includes(scope) ? current.filter((item) => item !== scope) : [...current, scope])
+  }
+  function leadScopeActive(scope) { return leadScopes.includes(scope) }
+  const lastLeadListKeyRef = useRef('')
+  useEffect(() => {
+    if (!support.lead || !['leads', 'leads-retail', 'leads-teaas'].includes(screen)) {
+      lastLeadListKeyRef.current = ''
+      return undefined
+    }
+    const hasFacetFilter = Boolean(
+      filters.facets.leadStageId || filters.facets.leadOwnerId || filters.facets.leadStateId ||
+      filters.facets.leadFuelId || filters.facets.leadPlantTypeId || filters.facets.leadPriorityBand
+    )
+    const buildParams = () => {
+      const params = {}
+      if (filters.search) params.search = filters.search
+      const source = leadOptions || {}
+      const findId = (kind, value) => (source[kind] || []).find((row) => row.id === value || row.name === value || row.code === value)?.id
+      const stageId = filters.facets.leadStageId ? findId('lead-stages', filters.facets.leadStageId) : undefined
+      if (stageId) params.stageId = stageId
+      const ownerId = filters.facets.leadOwnerId ? leadEmployees.find((row) => row.id === filters.facets.leadOwnerId || row.fullName === filters.facets.leadOwnerId)?.id : undefined
+      if (ownerId) params.ownerId = ownerId
+      const stateId = filters.facets.leadStateId ? leadStates.find((row) => row.id === filters.facets.leadStateId || row.name === filters.facets.leadStateId || row.code === filters.facets.leadStateId)?.id : undefined
+      if (stateId) params.stateId = stateId
+      const fuelId = filters.facets.leadFuelId ? findId('fuels', filters.facets.leadFuelId) : undefined
+      if (fuelId) params.fuelId = fuelId
+      const plantTypeId = filters.facets.leadPlantTypeId ? findId('plant-types', filters.facets.leadPlantTypeId) : undefined
+      if (plantTypeId) params.plantTypeId = plantTypeId
+      if (filters.facets.leadPriorityBand) params.priorityBand = filters.facets.leadPriorityBand
+      const wanted = screen === 'leads' ? 'industrial' : screen === 'leads-retail' ? 'retail' : 'teaas'
+      const leadType = (source['lead-types'] || []).find((row) => {
+        const value = String(row.code || row.name || '').toLowerCase()
+        return wanted === 'industrial' ? value === 'ind' || value.includes('industrial') : wanted === 'teaas' ? value.includes('teaas') || value.includes('saas') : value.includes(wanted)
+      })
+      if (leadType?.id) params.leadTypeId = leadType.id
+      return params
+    }
+    const params = buildParams()
+    const key = `${screen}|${JSON.stringify(params)}`
+    // Avoid firing a duplicate unfiltered -> leadTypeId-only refetch when leadOptions resolves and no facet filter is active;
+    // leadListRecords() already filters by segment on the client.
+    if (lastLeadListKeyRef.current && !hasFacetFilter && !filters.search && lastLeadListKeyRef.current.startsWith(`${screen}|{}`)) {
+      return undefined
+    }
+    if (lastLeadListKeyRef.current === key) return undefined
+    const run = () => {
+      lastLeadListKeyRef.current = key
+      leadLoadList(params).catch(() => {})
+    }
+    if (!filters.search) {
+      run()
+      return undefined
+    }
+    const timer = setTimeout(run, 250)
+    return () => clearTimeout(timer)
+  }, [screen, filters.search, filters.facets, leadLoadList, leadOptions, leadEmployees, leadStates])
+  function value(key, fallback) {
+    if (screen === 'priority' && support.priority) return support.priority.value(key, fallback)
+    if (screen === 'tasks-new' && key === 'tasks-new-244') {
+      const dueDate = String(values[key] ?? fallback ?? '')
+      return dueDate >= taskToday ? dueDate : taskToday
+    }
+    if (screen === 'tasks-detail' && key === 'tasks-detail-193') return taskStatusSelectId
+    if (module === 'tasks') {
+      const match = /-(208|213|220|238)$/.exec(key)
+      if (match && sharedTaskFilters[match[1]] !== undefined) return sharedTaskFilters[match[1]]
+    }
+    if (screen.startsWith('field-activity') && ['204', '879', '1238', '1732'].includes(key.slice(key.lastIndexOf('-') + 1)) && values[key] === undefined) return fieldToday
+    if (screen === 'dashboard' && key === 'dashboard-177') {
+      const selected = values[key] ?? fallback ?? '6'
+      return ({ Today: 'today', Yesterday: 'yesterday', 'Last week': 'lastweek', 'Last 3 months': '3', 'Last 6 months': '6', 'Last 12 months': '12', 'Custom dates…': 'custom' })[selected] || selected
+    }
+    if (values[key] !== undefined) return values[key]
+    if (screen === 'tasks-edit' && support.task?.detail) {
+      const task = support.task.detail
+      if (key === 'tasks-new-191') return task.title || ''
+      if (key === 'tasks-new-232') {
+        const priority = (support.task.priorities || []).find((row) => row.id === task.priorityId)
+        return priority?.name || priority?.code || 'Medium'
+      }
+      if (key === 'tasks-new-244') return String(task.dueDate || '').slice(0, 10)
+      if (key === 'tasks-new-248') return task.leadId || ''
+      if (key === 'tasks-new-360') return task.description || ''
+    }
+    if (screen === 'dashboard' && ['dashboard-193', 'dashboard-194'].includes(key)) {
+      const current = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+      if (key === 'dashboard-194') return current
+      const start = new Date(`${current}T00:00:00Z`)
+      start.setUTCDate(1)
+      start.setUTCMonth(start.getUTCMonth() - 6)
+      return start.toISOString().slice(0, 10)
+    }
+    if (screen === 'lead-form' && !recordId && /\/new(?:\?|$)/.test(router.asPath || '') && key !== 'lead-form-type') return ''
+    if (key === 'lead-form-type' && support.lead) {
+      if (router.query.type) return router.query.type
+      const detailType = support.lead.options?.['lead-types']?.find((row) => row.id === support.lead.detail?.leadTypeId)
+      const code = String(detailType?.code || detailType?.name || '').toLowerCase()
+      if (code.includes('retail')) return 'retail'
+      if (code.includes('teaas')) return 'teaas'
+      return 'ind'
+    }
+    const lead = screen === 'lead-form' ? support.lead?.detail : null
+    if (screen === 'lead-detail' && key === 'lead-detail-709') return support.lead?.detail?.followUpDate ? String(support.lead.detail.followUpDate).slice(0, 10) : ''
+    if (lead) {
+      const leadFieldMap = {
+        'lead-form-212': 'sourceId', 'lead-form-237': 'companyName', 'lead-form-244': 'plantTypeId', 'lead-form-372': 'otherPlantType', 'lead-form-377': 'gstin', 'lead-form-386': 'city',
+        'lead-form-407': 'stateId', 'lead-form-412': 'contactName', 'lead-form-417': 'designation', 'lead-form-424': 'phone',
+        'lead-form-429': 'email', 'lead-form-434': 'ownerId', 'lead-form-453': 'retailBusinessTypeId', 'lead-form-483': 'existingVendorName',
+        'lead-form-527': 'biomassTypeId', 'lead-form-555': 'fuelId', 'lead-form-543': 'tenureYears',
+        'lead-form-555': 'fuelId', 'lead-form-657': 'fuelId', 'lead-form-719': 'otherFuel', 'lead-form-759': 'otherEquipment',
+        'lead-form-618': 'currentFuelUnitId', 'lead-form-617': 'currentFuelQuantity', 'lead-form-628': 'currentFuelPrice',
+        'lead-form-632': 'steamTariff', 'lead-form-636': 'heatTariff',
+        'lead-form-786': 'dailyConsumption', 'lead-form-801': 'monthlyConsumption', 'lead-form-815': 'customerFuelPrice',
+        'lead-form-824': 'operatingHoursPerDay', 'lead-form-829': 'workingDaysPerMonth', 'lead-form-836': 'consumptionNotes',
+        'lead-form-850': 'stageId', 'lead-form-857': 'followUpDate', 'lead-form-866': 'notes',
+      }
+      if (key === 'lead-form-daily-max') return lead.dailyConsumptionMax ?? ''
+      if (key === 'lead-form-396') return [lead.siteLatitude, lead.siteLongitude].filter((part) => part != null).join(', ')
+      if (key === 'lead-form-507') return lead.thermalEquipment?.[0]?.equipmentTypeId || ''
+      if (key === 'lead-form-737') return lead.equipment?.[0]?.equipmentTypeId || ''
+      if (key === 'lead-form-244' && !lead.plantTypeId && lead.otherPlantType) return 'other'
+      if (['lead-form-555', 'lead-form-657'].includes(key) && !lead.fuelId && lead.otherFuel) return 'other'
+      if (key === 'lead-form-543') return lead.tenureYears ? `${lead.tenureYears} years` : ''
+      if (leadFieldMap[key]) return lead[leadFieldMap[key]] ?? ''
+    }
+    return (
+      (router.asPath?.includes('/new') &&
+      !fields.find((f) => f.key === key)?.options &&
+      typeof fallback === 'string'
+        ? ''
+        : fallback)
+    )
+  }
+  const dashboardRangeValue = value('dashboard-177', '6')
+  const dashboardRange = ({ Today: 'today', Yesterday: 'yesterday', 'Last week': 'lastweek', 'Last 3 months': '3', 'Last 6 months': '6', 'Last 12 months': '12', 'Custom dates…': 'custom' })[dashboardRangeValue] || dashboardRangeValue
+  const dashboardFrom = value('dashboard-193', '')
+  const dashboardTo = value('dashboard-194', '')
+  useEffect(() => {
+    if (screen !== 'dashboard') return undefined
+    const params = new URLSearchParams({ range: String(dashboardRange || '6') })
+    if (dashboardRange === 'custom') {
+      if (dashboardFrom) params.set('fromDate', dashboardFrom)
+      if (dashboardTo) params.set('toDate', dashboardTo)
+    }
+    let current = true
+    DashboardLoading(true)
+    DashboardError('')
+    apiRequest(`/dashboard?${params}`)
+      .then((response) => {
+        if (current) Dashboard(response?.data ?? response)
+      })
+      .catch((cause) => {
+        if (!current) return
+        Dashboard(null)
+        DashboardError(cause?.payload?.error?.message || cause?.message || 'Could not load dashboard data.')
+      })
+      .finally(() => { if (current) DashboardLoading(false) })
+    return () => { current = false }
+  }, [screen, dashboardRange, dashboardFrom, dashboardTo])
+  function leadConsumptionUnitChoices() {
+    const selected = value('lead-form-type', router.query.type || 'ind')
+    const fuelCandidate = value(selected === 'teaas' ? 'lead-form-555' : 'lead-form-657', support.lead?.detail ? '' : 'Furnace oil (FO)')
+    const fuelId = leadOptionValue('fuels', fuelCandidate)
+    const fuel = (leadOptions?.fuels || []).find((row) => row.id === fuelId)
+    const units = leadOptions?.units || []
+    const base = units.find((row) => row.id === fuel?.unitId)
+    if (!base) return units.filter((row) => ['L', 'KL'].includes(String(row.code).toUpperCase()))
+    const family = (row) => String(row.baseUnitCode || row.code || '').toUpperCase()
+    const compatible = units.filter((row) => row.dimension === base.dimension && family(row) === family(base))
+    if (base.dimension === 'volume' && family(base) === 'L') {
+      const litre = compatible.find((row) => String(row.code).toUpperCase() === 'L')
+      const kilolitre = compatible.find((row) => String(row.code).toUpperCase() === 'KL')
+      if (litre && kilolitre) return [litre, kilolitre]
+    }
+    return [base, ...compatible.filter((row) => row.id !== base.id)].slice(0, 2)
+  }
+  function leadConsumptionUnit(period) {
+    const unitKey = period === 'daily' ? 'lead-daily-unit-id' : 'lead-monthly-unit-id'
+    const detailKey = period === 'daily' ? 'dailyUnitId' : 'monthlyUnitId'
+    const options = leadConsumptionUnitChoices()
+    const selected = values[unitKey] || support.lead?.detail?.[detailKey]
+    if (selected && options.some((row) => row.id === selected)) return selected
+    const fallbackCode = period === 'daily' ? 'KL' : 'L'
+    return options.find((row) => String(row.code).toUpperCase() === fallbackCode)?.id || options[0]?.id || ''
+  }
+  function chooseLeadConsumptionUnit(period, code) {
+    const option = leadConsumptionUnitChoices().find((row) => String(row.code).toUpperCase() === code)
+    if (option) field(screen, period === 'daily' ? 'lead-daily-unit-id' : 'lead-monthly-unit-id', option.id)
+  }
+  function change(key, next, event) {
+    if (screen === 'vendors' && key === 'vendors-346') {
+      if (next === '+ Create new item…') { openItemForm('quote'); return }
+      field(screen, key, next)
+      return
+    }
+    if (screen === 'priority' && support.priority) { support.priority.change(key, next); return }
+    if (screen === 'tasks-detail' && key === 'tasks-detail-193') {
+      if (!taskDetail?.id || !next || next === taskStatusSelectId) return
+      support.task.changeStatus(taskDetail.id, next).then(() => Toast('Task status updated')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not update task status.'))
+      return
+    }
+    if (['tasks-new', 'tasks-edit'].includes(screen) && key === 'tasks-new-204') {
+      const employee = (support.task?.employees || []).find((row) => row.id === next || row.fullName === next)
+      if (employee && !taskAssigneeIds.includes(employee.id)) field(screen, 'task-assignee-ids', [...taskAssigneeIds, employee.id])
+      field(screen, key, '')
+      return
+    }
+    if (module === 'tasks' && /-220$/.test(key) && String(next).toLowerCase().includes('custom')) {
+      field(screen, key, next)
+      field('task-filters-shared', '220', next)
+      Dialog({ kind: 'form', title: 'Custom task date range', fields: [
+        { name: 'From', key: 'fromDate', type: 'date', required: true },
+        { name: 'To', key: 'toDate', type: 'date', required: true },
+      ], onSave: (input) => {
+        if (input.toDate < input.fromDate) throw new Error('The end date must be on or after the start date.')
+        field('task-filters-shared', 'customFrom', input.fromDate)
+        field('task-filters-shared', 'customTo', input.toDate)
+      } })
+      return
+    }
+    if (screen === 'lead-form' && key === 'lead-form-737') {
+      selectLeadEquipment(next)
+      return
+    }
+    const lineMatch = /^lead-cylinder-(\d+)-(brandId|cylinderTypeId|quantityPerMonth|customerPrice|customerDiscount|ourPrice|ourDiscount)$/.exec(key)
+    if (lineMatch && screen === 'lead-form') {
+      const index = Number(lineMatch[1]), property = lineMatch[2]
+      const lines = values['lead-cylinder-lines'] || support.lead?.detail?.cylinderLines || []
+      const nextLines = lines.map((line, row) => row === index ? { ...line, [property]: next } : line)
+      field(screen, 'lead-cylinder-lines', nextLines)
+      return
+    }
+    const thermalMatch = /^lead-thermal-(\d+)-(equipmentTypeId|steamKgPerHour|heatKcalPerHour|hoursPerDay|workingDaysPerMonth)$/.exec(key)
+    if (thermalMatch && screen === 'lead-form') {
+      const index = Number(thermalMatch[1]), property = thermalMatch[2]
+      const lines = values['lead-thermal-equipment'] || support.lead?.detail?.thermalEquipment || []
+      field(screen, 'lead-thermal-equipment', lines.map((line, row) => row === index ? { ...line, [property]: next } : line))
+      return
+    }
+    field(screen, key, next)
+    if (module === 'tasks') {
+      const match = /-(208|213|220|238)$/.exec(key)
+      if (match) field('task-filters-shared', match[1], next)
+    }
+    if (screen === 'lead-form' && key === 'lead-form-244') {
+      field(screen, 'lead-equipment', selectedLeadEquipment(next))
+      field(screen, 'lead-form-737', '')
+    }
+    const e = entries[key],
+      f = fields.find((x) => x.key === key)
+    if (
+      e?.type === 'search' ||
+      (screen === 'lead-followups' && key === 'lead-followups-217') ||
+      /search|filter|^tq$|^ppq$|^ldq$|^saQ$/i.test(e?.id || '') ||
+      /search/i.test(f?.label || '')
+    )
+      Filters((old) => ({ ...old, search: String(next) }))
+    if (module === 'leads' && support.lead && e?.id?.startsWith('ld')) {
+      const optionsById = { ldState: 'states', ldOwner: 'employees', ldStage: 'lead-stages', ldFuel: 'fuels', ldPlant: 'plant-types' }
+      const kind = optionsById[e.id]
+      const selected = kind === 'employees' ? leadEmployees.find((row) => row.id === next || row.fullName === next) : kind === 'states' ? leadStates.find((row) => row.id === next || row.name === next || row.code === next) : kind ? leadOptions?.[kind]?.find((row) => row.id === next || row.name === next || row.code === next) : null
+      const facetKey = { ldState: 'leadStateId', ldOwner: 'leadOwnerId', ldStage: 'leadStageId', ldFuel: 'leadFuelId', ldPlant: 'leadPlantTypeId', ldPrio: 'leadPriorityBand' }[e.id]
+      if (facetKey) Filters((old) => ({ ...old, facets: { ...old.facets, [facetKey]: selected?.id || (e.id === 'ldPrio' ? next : '') } }))
+    }
+    if (screen === 'lead-form' && ['lead-form-244', 'lead-form-555', 'lead-form-657'].includes(key) && next !== 'other') {
+      if (key === 'lead-form-244') field(screen, 'lead-form-372', '')
+      if (key === 'lead-form-555' || key === 'lead-form-657') field(screen, 'lead-form-719', '')
+    }
+    if (
+      f?.options &&
+      !['leads', 'leads-retail', 'leads-teaas'].includes(screen) &&
+      [
+        'people',
+        'people-cards',
+        'vendors',
+        'items',
+        'system-activity',
+        'inventory',
+      ].includes(screen)
+    ) {
+      const text = f.options.find((o) => o.value === next)?.label || ''
+      Filters((old) => ({
+        ...old,
+        facets: { ...old.facets, [key]: !next || /^all|^any|^both/i.test(text) ? '' : text },
+      }))
+    }
+    if (e?.data?.sw) Active((old) => ({ ...old, [key]: next }))
+  }
+  function allValues() {
+    return Object.fromEntries(
+      fields.filter((f) => f.type !== 'file').map((f) => [f.label || f.id || f.key, value(f.key, f.initial)]),
+    )
+  }
+  function leadOptionRows(kind, allLabel, includeOther = false) {
+    if (!support.lead) return []
+    let rows = kind === 'states' ? support.lead.states : kind === 'employees' ? support.lead.employees : support.lead.options?.[kind] || []
+    if (kind === 'equipment-types' && screen === 'lead-form') {
+      const plantId = leadOptionValue('plant-types', value('lead-form-244', ''))
+      const mappings = support.lead.options?.['plant-equipment-mappings']?.filter((mapping) => mapping.plantTypeId === plantId) || []
+      const allowed = new Set(mappings.map((mapping) => mapping.equipmentTypeId))
+      rows = plantId ? rows.filter((row) => allowed.has(row.id)) : []
+    }
+    return <>{allLabel && <option key="all" value="">{allLabel}</option>}{rows.filter((row) => row.active !== false).map((row) => <option key={row.id} value={row.id}>{row.fullName || row.name || row.code}</option>)}{includeOther && <option value="other">Other — write the name below</option>}</>
+  }
+  function leadOptionValue(kind, candidate) {
+    if (!support.lead || candidate == null) return candidate || ''
+    if (candidate === 'other') return 'other'
+    const rows = kind === 'states' ? support.lead.states : kind === 'employees' ? support.lead.employees : support.lead.options?.[kind] || []
+    const row = rows.find((item) => item.id === candidate || item.name === candidate || item.code === candidate || item.fullName === candidate)
+    return row?.id || ''
+  }
+  function allowedLeadEquipmentIds(plantCandidate = value('lead-form-244', '')) {
+    const plantId = leadOptionValue('plant-types', plantCandidate)
+    const mappings = support.lead?.options?.['plant-equipment-mappings'] || []
+    return new Set(mappings.filter((mapping) => mapping.plantTypeId === plantId).map((mapping) => mapping.equipmentTypeId))
+  }
+  function selectedLeadEquipment(plantCandidate = value('lead-form-244', '')) {
+    const source = values['lead-equipment'] ?? support.lead?.detail?.equipment ?? []
+    const allowed = allowedLeadEquipmentIds(plantCandidate)
+    return source.filter((line) => line.otherName?.trim() || (line.equipmentTypeId && allowed.has(line.equipmentTypeId)))
+  }
+  function selectLeadEquipment(equipmentTypeId) {
+    if (!equipmentTypeId) return
+    if (equipmentTypeId === 'other') return
+    const plantId = leadOptionValue('plant-types', value('lead-form-244', ''))
+    if (!plantId) {
+      Toast('Select a plant type before choosing equipment.')
+      field(screen, 'lead-form-737', '')
+      return
+    }
+    const allowed = allowedLeadEquipmentIds()
+    if (!allowed.has(equipmentTypeId)) {
+      const equipmentName = support.lead?.options?.['equipment-types']?.find((row) => row.id === equipmentTypeId)?.name || 'This equipment'
+      const plantName = support.lead?.options?.['plant-types']?.find((row) => row.id === plantId)?.name || 'the selected plant type'
+      const mappings = support.lead?.options?.['plant-equipment-mappings'] || []
+      const mappedPlants = [...new Set(mappings.filter((mapping) => mapping.equipmentTypeId === equipmentTypeId).map((mapping) => support.lead?.options?.['plant-types']?.find((row) => row.id === mapping.plantTypeId)?.name).filter(Boolean))]
+      Toast(mappedPlants.length ? `${equipmentName} is mapped to ${mappedPlants.join(', ')}, not ${plantName}.` : `${equipmentName} has no active plant mapping.`)
+      field(screen, 'lead-form-737', '')
+      return
+    }
+    const lines = selectedLeadEquipment()
+    if (lines.some((line) => line.equipmentTypeId === equipmentTypeId)) {
+      field(screen, 'lead-form-737', '')
+      return
+    }
+    field(screen, 'lead-equipment', [...lines, { equipmentTypeId, capacity: '', capacityUnitId: '' }])
+    field(screen, 'lead-form-737', '')
+  }
+  function removeLeadEquipment(index) {
+    field(screen, 'lead-equipment', selectedLeadEquipment().filter((_, row) => row !== index))
+  }
+  function addOtherLeadEquipment(event) {
+    event?.preventDefault?.()
+    event?.stopPropagation?.()
+    const otherName = String(value('lead-form-759', '')).trim()
+    if (!otherName) {
+      Toast('Enter the equipment name first.')
+      return
+    }
+    const lines = selectedLeadEquipment()
+    if (lines.some((line) => !line.equipmentTypeId && line.otherName?.toLowerCase() === otherName.toLowerCase())) {
+      Toast('That equipment is already selected.')
+      return
+    }
+    field(screen, 'lead-equipment', [...lines, { otherName, capacity: '', capacityUnitId: '' }])
+    field(screen, 'lead-form-759', '')
+  }
+  function leadEquipmentChips() {
+    const lines = selectedLeadEquipment()
+    const names = new Map((support.lead?.options?.['equipment-types'] || []).map((row) => [row.id, row.name || row.code]))
+    if (!lines.length) return <span className="muted">No equipment selected for this plant type.</span>
+    return lines.map((line, index) => <span className="chip on" key={line.id || line.equipmentTypeId || line.otherName || index}>
+      <span>✓ {names.get(line.equipmentTypeId) || line.otherName || 'Equipment'} </span>
+      <input className="cap" placeholder="capacity" value={line.capacity ?? ''} onChange={(event) => {
+        const next = selectedLeadEquipment().map((item, row) => row === index ? { ...item, capacity: event.target.value } : item)
+        field(screen, 'lead-equipment', next)
+      }} />
+      <button type="button" className="x" title="Remove equipment" aria-label={`Remove ${names.get(line.equipmentTypeId) || 'equipment'}`} onClick={() => removeLeadEquipment(index)}>✕</button>
+    </span>)
+  }
+  function removeCylinderLine(index) {
+    const lines = values['lead-cylinder-lines'] || support.lead?.detail?.cylinderLines || []
+    field(screen, 'lead-cylinder-lines', lines.filter((_, row) => row !== index))
+  }
+  function removeThermalLine(index) {
+    const lines = values['lead-thermal-equipment'] || support.lead?.detail?.thermalEquipment || []
+    field(screen, 'lead-thermal-equipment', lines.filter((_, row) => row !== index))
+  }
+  function thermalEquipmentRows() {
+    if (screen !== 'lead-form' || !support.lead) return null
+    const lines = values['lead-thermal-equipment'] || support.lead.detail?.thermalEquipment || []
+    const equipment = (support.lead.options?.['equipment-types'] || []).filter((row) => row.active !== false)
+    return lines.map((line, index) => <div className="grid3" key={line.id || index} style={{ marginTop: 8, alignItems: 'end' }}>
+      <label className="field">Equipment<select className="select" value={line.equipmentTypeId || ''} onChange={(event) => change(`lead-thermal-${index}-equipmentTypeId`, event.target.value, event)}><option value="">Select equipment</option>{equipment.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
+      <label className="field">Steam kg / hour<input className="input" type="number" min="0" value={line.steamKgPerHour ?? ''} onChange={(event) => change(`lead-thermal-${index}-steamKgPerHour`, event.target.value, event)} /></label>
+      <label className="field">Heat kcal / hour<input className="input" type="number" min="0" value={line.heatKcalPerHour ?? ''} onChange={(event) => change(`lead-thermal-${index}-heatKcalPerHour`, event.target.value, event)} /></label>
+      <label className="field">Hours / day<input className="input" type="number" min="0" max="24" value={line.hoursPerDay ?? ''} onChange={(event) => change(`lead-thermal-${index}-hoursPerDay`, event.target.value, event)} /></label>
+      <label className="field">Working days / month<input className="input" type="number" min="0" max="31" value={line.workingDaysPerMonth ?? ''} onChange={(event) => change(`lead-thermal-${index}-workingDaysPerMonth`, event.target.value, event)} /></label>
+      <button type="button" className="btn sm" onClick={() => removeThermalLine(index)}>Remove equipment</button>
+    </div>)
+  }
+  useEffect(() => {
+    if (screen !== 'lead-form' || !support.lead?.previewEstimate) return
+    const companyName = value('lead-form-237', '').trim()
+    const sourceId = leadOptionValue('lead-sources', value('lead-form-212', ''))
+    const selected = value('lead-form-type', router.query.type || 'ind')
+    const typeCode = ({ ind: 'industrial', retail: 'retail', teaas: 'teaas' })[selected] || selected
+    const leadType = (leadOptions?.['lead-types'] || []).find((row) => {
+      const code = String(row.code || row.name || '').toLowerCase()
+      return typeCode === 'industrial' ? code === 'ind' || code.includes('industrial') : typeCode === 'teaas' ? code.includes('teaas') || code.includes('saas') : code.includes(typeCode)
+    })
+    if (!companyName || !sourceId || !leadType) {
+      Estimate(null)
+      EstimateMessage('Complete the company name and lead source to calculate an estimate.')
+      return
+    }
+    const fuelKey = selected === 'teaas' ? 'lead-form-555' : 'lead-form-657'
+    const fuelCandidate = value(fuelKey, support.lead?.detail ? '' : 'Furnace oil (FO)')
+    const fuelId = leadOptionValue('fuels', fuelCandidate)
+    // An industrial preview needs a currently valid fuel master ID. In edit mode,
+    // a legacy or removed ID resolves to an empty value; do not send that partial
+    // form to the calculator, which would otherwise fail its fuel lookup.
+    if (typeCode === 'industrial' && !fuelId) {
+      Estimate(null)
+      EstimateMessage(fuelCandidate === 'other' ? (String(value('lead-form-719', '')).trim() ? 'Add this fuel to Masters with an effective benchmark price and conversion factor before estimating.' : 'Enter the fuel name, then configure its effective benchmark price and conversion factor in Masters.') : fuelCandidate ? 'The saved fuel is no longer available in Masters. Choose a current fuel to calculate prices.' : 'Select a current fuel to calculate prices.')
+      return
+    }
+    if (typeCode === 'industrial' && !support.lead?.priceBasis) {
+      Estimate(null)
+      EstimateMessage(support.lead?.priceBasisError || 'Loading effective prices…')
+      return
+    }
+    const hasConfiguredFuelPrice = support.lead?.priceBasis?.fuelPrices?.some((price) => price.fuelId === fuelId)
+    const customerFuelPrice = Number(value('lead-form-815', ''))
+    if (typeCode === 'industrial' && !hasConfiguredFuelPrice && !(customerFuelPrice > 0)) {
+      const fuelName = (leadOptions?.fuels || []).find((fuel) => fuel.id === fuelId)?.name || 'This fuel'
+      const basisName = support.lead.priceBasis.priceMonth || support.lead.priceBasis.effectiveFrom
+      Estimate(null)
+      EstimateMessage(`${fuelName} has no price in ${basisName}. Enter the customer fuel price or configure its price in the effective price basis.`)
+      return
+    }
+    EstimateMessage('Calculating from the effective price basis…')
+    const dailyRange = parseLeadConsumptionRange(value('lead-form-786', ''), value('lead-form-daily-max', support.lead?.detail?.dailyConsumptionMax || ''))
+    const monthlyRange = parseLeadConsumption(value('lead-form-801', ''))
+    if (typeCode === 'industrial' && (!dailyRange || dailyRange.minimum <= 0 || dailyRange.maximum < dailyRange.minimum)) {
+      Estimate(null)
+      EstimateMessage('Enter daily consumption as a positive value or an ordered range.')
+      return
+    }
+    if (typeCode === 'industrial' && value('lead-form-801', '') && (!monthlyRange || monthlyRange.minimum <= 0)) {
+      Estimate(null)
+      EstimateMessage('Enter monthly consumption as a positive number.')
+      return
+    }
+    const timer = setTimeout(() => {
+      support.lead.previewEstimate({
+        companyName, sourceId, leadTypeId: leadType.id,
+        plantTypeId: leadOptionValue('plant-types', value('lead-form-244', '')) || undefined,
+        fuelId: fuelId || undefined,
+        ...(typeCode === 'industrial' ? buildLeadConsumptionFields({ daily: dailyRange, monthly: monthlyRange, dailyUnitId: leadConsumptionUnit('daily'), monthlyUnitId: leadConsumptionUnit('monthly') }) : {}),
+        currentFuelQuantity: value('lead-form-617', '') || undefined,
+        currentFuelUnitId: leadOptionValue('units', value('lead-form-618', '')) || undefined,
+        currentFuelPrice: value('lead-form-628', '') || undefined,
+        customerFuelPrice: value('lead-form-815', '') || undefined,
+        operatingHoursPerDay: value('lead-form-824', '') || undefined,
+        workingDaysPerMonth: value('lead-form-829', '') || undefined,
+        steamTariff: value('lead-form-632', '') || undefined,
+        heatTariff: value('lead-form-636', '') || undefined,
+        retailBusinessTypeId: leadOptionValue('retail-business-types', value('lead-form-453', '')) || undefined,
+        cylinderLines: selected === 'retail' ? values['lead-cylinder-lines'] || support.lead.detail?.cylinderLines || [] : undefined,
+        thermalEquipment: selected === 'teaas' ? values['lead-thermal-equipment'] || support.lead.detail?.thermalEquipment || [] : undefined,
+      }).then((result) => {
+        Estimate(result?.calculation || result)
+        EstimateMessage('Estimate calculated from the effective price basis.')
+      }).catch((cause) => {
+        Estimate(null)
+        EstimateMessage(cause?.payload?.error?.message || cause?.message || 'Estimate could not be calculated.')
+      })
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [screen, values, leadOptions, support.lead?.previewEstimate, support.lead?.priceBasis, support.lead?.priceBasisError, router.query.type])
+  function checkLeadDuplicate() {
+    if (screen !== 'lead-form' || !support.lead) return
+    const companyName = value('lead-form-237', '').trim()
+    if (companyName.length < 2) return
+    support.lead.getDuplicate(companyName, support.lead.detail?.id).then((result) => {
+      if (result?.duplicate) Toast(`A lead for ${result.lead?.companyName || companyName} already exists.`)
+    }).catch((cause) => Toast(cause?.payload?.error?.message || 'Could not check for a duplicate lead.'))
+  }
+  function followUpDateDirty() {
+    const lead = support.lead?.detail
+    const nextDate = value('lead-detail-709', '')
+    return Boolean(lead?.id && nextDate && nextDate !== String(lead.followUpDate || '').slice(0, 10))
+  }
+  async function saveFollowUpDate() {
+    const lead = support.lead?.detail
+    const nextDate = value('lead-detail-709', '')
+    if (!lead?.id || !nextDate || !followUpDateDirty() || followUpSaving) return
+    FollowUpSaving(true)
+    try {
+      await support.lead.changeFollowUp(lead.id, { followUpDate: nextDate, version: lead.version })
+      Toast('Next follow-up saved')
+    } catch (cause) {
+      Toast(cause?.payload?.error?.message || cause?.message || 'Could not save the follow-up date.')
+    } finally {
+      FollowUpSaving(false)
+    }
+  }
+  function leadListKpiText(key, fallback) {
+    const leadSupport = support.lead
+    if (!leadSupport) return '—'
+    const rows = leadListRecords()
+    if (leadSupport.loading && !rows.length) return '…'
+    const stages = leadSupport.options?.['lead-stages'] || []
+    const stageFor = (lead) => stages.find((stage) => stage.id === lead.stageId)
+    const isWon = (lead) => {
+      const stage = stageFor(lead)
+      return String(stage?.code || stage?.name || '').toLowerCase() === 'won'
+    }
+    const isOpen = (lead) => {
+      const stage = stageFor(lead)
+      const state = String(stage?.code || stage?.name || '').toLowerCase()
+      return stage?.closesLead === false ? true : stage?.closesLead === true ? false : !['won', 'lost'].includes(state)
+    }
+    const openRows = rows.filter(isOpen)
+    const wonRows = rows.filter(isWon)
+    const getKg = (lead) => Number(lead.calculation?.lpgKgPerMonth ?? lead.lpgKgPerMonth ?? 0) || 0
+    const getSavings = (lead) => Number(lead.calculation?.monthlySavings ?? lead.monthlySavings ?? 0) || 0
+    const sum = (list, mapper) => list.reduce((total, row) => total + mapper(row), 0)
+    const number = (value, fractionDigits = 0) => Number(value).toLocaleString('en-IN', { maximumFractionDigits: fractionDigits })
+    const tons = (kg) => `${number(kg / 1000, kg < 100000 ? 1 : 0)} t`
+    const rupees = (amount) => amount >= 10000000 ? `₹${number(amount / 10000000, 2)} Cr` : amount >= 100000 ? `₹${number(amount / 100000, 2)} L` : `₹${number(amount)}`
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const dueRows = openRows.filter((lead) => lead.followUpDate).map((lead) => String(lead.followUpDate).slice(0, 10))
+    const overdue = dueRows.filter((date) => date < today).length
+    const dueToday = dueRows.filter((date) => date === today).length
+    const bands = rows.reduce((counts, lead) => {
+      const band = String(lead.priorityBand || '').toLowerCase()
+      if (band === 'medium') counts.medium += 1
+      if (band === 'low') counts.low += 1
+      return counts
+    }, { medium: 0, low: 0 })
+    const pipelineKg = sum(openRows, getKg)
+    const wonKg = sum(wonRows, getKg)
+    const money = (value) => {
+      const amount = Number(value) || 0
+      return amount >= 10000000 ? `₹${number(amount / 10000000, 2)} Cr` : amount >= 100000 ? `₹${number(amount / 100000, 2)} L` : `₹${number(amount)}`
+    }
+    const countHigh = rows.filter((lead) => String(lead.priorityBand || '').toLowerCase() === 'high').length
+    const countWon = wonRows.length
+    const retailCylinders = (lead) => (lead.cylinderLines || []).reduce((total, line) => total + (Number(line.quantityPerMonth ?? line.quantity ?? 0) || 0), 0)
+    const teaasHeat = (lead) => Number(lead.calculation?.heatKcalPerHour ?? lead.heatKcalPerHour ?? 0) || 0
+    const teaasBilling = (lead) => Number(lead.calculation?.monthlyBilling ?? lead.calculation?.monthlyRevenue ?? lead.monthlyBilling ?? 0) || 0
+    const teaasSavings = (lead) => Number(lead.calculation?.monthlySavings ?? lead.monthlySavings ?? 0) || 0
+    switch (key) {
+      case 'leads-190': return number(openRows.length)
+      case 'leads-195': return `${number(rows.length)} total · ${number(countWon)} won`
+      case 'leads-201': return number(countHigh)
+      case 'leads-205': return `${number(bands.medium)} medium · ${number(bands.low)} low`
+      case 'leads-209': return number(overdue + dueToday)
+      case 'leads-213': return `${number(overdue)} overdue · ${number(dueToday)} today`
+      case 'leads-219':
+        if (screen === 'leads-retail') return number(sum(openRows, retailCylinders))
+        if (screen === 'leads-teaas') return `${number(sum(openRows, teaasHeat))} kcal/hr`
+        return tons(pipelineKg)
+      case 'leads-223':
+        if (screen === 'leads-retail') return money(sum(openRows, (lead) => Number(lead.calculation?.annualRevenue ?? lead.annualRevenue ?? 0) / 12))
+        if (screen === 'leads-teaas') return `${number(sum(openRows, (lead) => Number(lead.calculation?.steamKgPerHour ?? lead.steamKgPerHour ?? 0)) / 1000, 1)} TPH steam`
+        return `≈ ${number(pipelineKg / 1000 / 30 / 0.425)} × 425 kg cylinders a day`
+      case 'leads-227':
+        if (screen === 'leads-retail') return number(sum(wonRows, retailCylinders))
+        if (screen === 'leads-teaas') return money(sum(openRows, teaasBilling))
+        return rupees(sum(openRows, getSavings))
+      case 'leads-231':
+        if (screen === 'leads-retail') return 'Calculated from matching retail leads'
+        if (screen === 'leads-teaas') return 'Calculated from matching TEaaS leads'
+        return 'Current estimates across open leads'
+      case 'leads-235':
+        if (screen === 'leads-teaas') return money(sum(openRows, teaasSavings))
+        return tons(wonKg)
+      case 'leads-239':
+        if (screen === 'leads-teaas') return `${number(openRows.filter((lead) => teaasSavings(lead) > 0).length)} open leads with a saving`
+        if (screen === 'leads-retail') return `${number(wonRows.length)} supplying`
+        return `${number(wonRows.filter((lead) => getKg(lead) > 0).length)} plants supplied`
+      default: return fallback
+    }
+  }
+  function followUpRows(applyRange = true) {
+    const leadSupport = support.lead
+    if (!leadSupport) return []
+    const employees = leadSupport.employees || []
+    const stages = leadSupport.options?.['lead-stages'] || []
+    const selectedOwner = String(value('lead-followups-221', 'All owners')).trim()
+    const selectedStage = String(value('lead-followups-246', 'All stages')).trim()
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const todayDate = new Date(`${today}T00:00:00Z`)
+    const weekEnd = new Date(todayDate)
+    const daysUntilSunday = 7 - (todayDate.getUTCDay() || 7)
+    weekEnd.setUTCDate(weekEnd.getUTCDate() + daysUntilSunday)
+    const weekEndKey = weekEnd.toISOString().slice(0, 10)
+    const leads = leadSupport.leads || []
+    const openTasks = (leadSupport.followUpTasks || []).filter((task) => task.status !== 'done' && !task.completedAt)
+    const tasksByLead = new Map()
+    for (const task of openTasks) {
+      const leadId = task.leadId || task.followUpOf
+      if (leadId && !tasksByLead.has(leadId)) tasksByLead.set(leadId, task)
+    }
+    const scheduledLeadIds = new Set()
+    const scheduledRows = leads.flatMap((lead) => {
+      const task = tasksByLead.get(lead.id)
+      const dueDate = String(lead.followUpDate || task?.dueDate || '').slice(0, 10)
+      if (!dueDate) return []
+      scheduledLeadIds.add(lead.id)
+      return [{
+        task: task || { id: `scheduled-${lead.id}`, leadId: lead.id, dueDate, updatedAt: lead.updatedAt, createdAt: lead.updatedAt, automatic: true },
+        lead,
+        dueDate,
+      }]
+    })
+    const taskOnlyRows = openTasks.flatMap((task) => {
+      const leadId = task.leadId || task.followUpOf
+      if (!leadId || scheduledLeadIds.has(leadId)) return []
+      const lead = leads.find((row) => row.id === leadId) || task.lead
+      const dueDate = String(task.dueDate || '').slice(0, 10)
+      if (!dueDate) return []
+      scheduledLeadIds.add(leadId)
+      const fallbackCompany = String(task.title || '').replace(/^(?:Follow up|Assign an owner)\s*[·:]\s*/i, '').trim()
+      return [{
+        task,
+        lead: lead || { id: leadId, companyName: fallbackCompany || `Lead ${leadId}`, ownerId: task.ownerId },
+        dueDate,
+      }]
+    })
+    return [...scheduledRows, ...taskOnlyRows].flatMap(({ task, lead, dueDate }) => {
+      const stageRecord = stages.find((row) => row.id === lead.stageId)
+      if (stageRecord?.closesLead) return []
+      const owner = employees.find((row) => row.id === (lead.ownerId || task.ownerId))?.fullName || lead.ownerName || 'Unassigned'
+      const stage = stages.find((row) => row.id === lead.stageId)?.name || lead.stageId || '—'
+      if (filters.search && !`${lead.companyName || ''} ${lead.city || ''} ${lead.code || ''}`.toLowerCase().includes(filters.search.toLowerCase())) return []
+      if (selectedOwner && !/^all/i.test(selectedOwner) && owner !== selectedOwner) return []
+      if (selectedStage && !/^all/i.test(selectedStage) && stage !== selectedStage) return []
+      if (applyRange && followUpRange === 'over' && dueDate >= today) return []
+      if (applyRange && followUpRange === 'today' && dueDate !== today) return []
+      if (applyRange && followUpRange === 'week' && (dueDate < today || dueDate > weekEndKey)) return []
+      return [{ task, lead, dueDate, owner, stage }]
+    }).sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+  }
+  function leadFollowUpKpiText(key, fallback) {
+    if (!support.lead) return '—'
+    const allRows = followUpRows(false)
+    if (support.lead.loading && !support.lead.followUpTasks?.length) return '…'
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const overdue = allRows.filter((row) => row.dueDate < today).length
+    const dueToday = allRows.filter((row) => row.dueDate === today).length
+    const upcoming = allRows.filter((row) => row.dueDate > today).length
+    const leads = new Set(allRows.map((row) => row.lead.id))
+    const number = (value) => Number(value).toLocaleString('en-IN')
+    if (key === 'lead-followups-185') return number(leads.size)
+    if (key === 'lead-followups-192') return number(overdue)
+    if (key === 'lead-followups-199') return number(dueToday)
+    if (key === 'lead-followups-206') return number(upcoming)
+    return fallback
+  }
+  function leadListRecords(ignoredScope = '') {
+    const leadSupport = support.lead
+    const options = leadSupport?.options || {}
+    const stages = options['lead-stages'] || []
+    const expected = screen === 'leads' ? 'industrial' : screen === 'leads-retail' ? 'retail' : 'teaas'
+    const stageFor = (lead) => stages.find((stage) => stage.id === lead.stageId)
+    const isOpen = (lead) => {
+      const stage = stageFor(lead)
+      const code = String(stage?.code || stage?.name || '').toLowerCase()
+      return stage?.closesLead === false ? true : stage?.closesLead === true ? false : !['won', 'lost'].includes(code)
+    }
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const currentEmployeeId = user?.employeeId || leadEmployees.find((employee) => employee.userId === user?.id)?.id
+    return (leadSupport?.leads || []).filter((lead) => {
+      const type = (options['lead-types'] || []).find((row) => row.id === lead.leadTypeId)
+      const typeValue = String(type?.code || type?.name || '').toLowerCase()
+      if (expected && !(expected === 'industrial' ? typeValue === 'ind' || typeValue.includes('industrial') : expected === 'teaas' ? typeValue.includes('teaas') || typeValue.includes('saas') : typeValue.includes(expected))) return false
+      if (filters.search && !JSON.stringify(lead).toLowerCase().includes(filters.search.toLowerCase())) return false
+      if (filters.facets.leadStageId && lead.stageId !== filters.facets.leadStageId) return false
+      if (filters.facets.leadOwnerId && lead.ownerId !== filters.facets.leadOwnerId) return false
+      if (filters.facets.leadStateId && lead.stateId !== filters.facets.leadStateId) return false
+      if (filters.facets.leadFuelId && lead.fuelId !== filters.facets.leadFuelId) return false
+      if (filters.facets.leadPlantTypeId && lead.plantTypeId !== filters.facets.leadPlantTypeId) return false
+      if (filters.facets.leadPriorityBand && lead.priorityBand !== filters.facets.leadPriorityBand) return false
+      if (leadScopes.includes('mine') && ignoredScope !== 'mine' && (!currentEmployeeId || lead.ownerId !== currentEmployeeId)) return false
+      if (leadScopes.includes('open') && ignoredScope !== 'open' && !isOpen(lead)) return false
+      if (leadScopes.includes('due') && ignoredScope !== 'due') {
+        const dueDate = lead.followUpDate ? String(lead.followUpDate).slice(0, 10) : ''
+        if (!isOpen(lead) || !dueDate || dueDate > today) return false
+      }
+      return true
+    })
+  }
+  function leadListCountText() {
+    const leadSupport = support.lead
+    const options = leadSupport?.options || {}
+    const expected = screen === 'leads' ? 'industrial' : screen === 'leads-retail' ? 'retail' : 'teaas'
+    const segmentRows = (leadSupport?.leads || []).filter((lead) => {
+      const type = (options['lead-types'] || []).find((row) => row.id === lead.leadTypeId)
+      const typeValue = String(type?.code || type?.name || '').toLowerCase()
+      return expected === 'industrial' ? typeValue === 'ind' || typeValue.includes('industrial') : expected === 'teaas' ? typeValue.includes('teaas') || typeValue.includes('saas') : typeValue.includes(expected)
+    })
+    if (leadSupport?.loading && !segmentRows.length) return 'Loading leads…'
+    const visibleCount = leadListRecords().length
+    return `${visibleCount} of ${segmentRows.length}`
+  }
+  function leadDueCountText() {
+    if (support.lead?.loading && !(support.lead?.leads || []).length) return '…'
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const stages = support.lead?.options?.['lead-stages'] || []
+    const dueCount = leadListRecords('due').filter((lead) => {
+      const stage = stages.find((row) => row.id === lead.stageId)
+      const code = String(stage?.code || stage?.name || '').toLowerCase()
+      const isOpen = stage?.closesLead === false ? true : stage?.closesLead === true ? false : !['won', 'lost'].includes(code)
+      const dueDate = lead.followUpDate ? String(lead.followUpDate).slice(0, 10) : ''
+      return isOpen && dueDate && dueDate <= today
+    }).length
+    return String(dueCount)
+  }
+  function contactHistory() {
+    const logs = support.lead?.related?.contacts || []
+    const channels = ['All', ...new Set(['Call', 'WhatsApp', 'Email', 'Meeting', ...logs.map((log) => normalizeContactChannel(log.channel)).filter(Boolean)])]
+    const channelCount = (channel) => contactChannelCount(logs, channel)
+    const visibleLogs = filterContactHistory(logs, contactFilter)
+      .slice()
+      .sort((a, b) => Date.parse(b.contactedAt || b.createdAt || 0) - Date.parse(a.contactedAt || a.createdAt || 0))
+    const employees = support.lead?.employees || []
+    const iconFor = (channel) => ({ Call: '📞', WhatsApp: '💬', Email: '✉️', Meeting: '👥' })[channel] || '•'
+    const dateFor = (log) => {
+      const timestamp = log.contactedAt || log.createdAt
+      return timestamp ? new Date(timestamp).toLocaleString() : '—'
+    }
+    return <>
+      <div className="v7chips">
+        {channels.map((channel) => <button key={channel} type="button" className={`chip ${contactFilter === channel ? 'on' : ''}`} aria-pressed={contactFilter === channel} onClick={() => ContactFilter(channel)}>
+          {channel} <span className="cnt">{channelCount(channel)}</span>
+        </button>)}
+      </div>
+      <div className="v7clog">
+        {support.lead?.loading && !support.lead?.detail ? <div className="note">Loading contact history…</div> : support.lead?.contactError ? <div className="note" role="alert">{support.lead.contactError} <button type="button" className="btn sm" onClick={() => support.lead.loadDetail(support.lead.detail?.id).catch(() => {})}>Retry</button></div> : !visibleLogs.length ? <div className="note">No contact history recorded.</div> : visibleLogs.map((log) => {
+          const owner = employees.find((employee) => employee.id === log.ownerId || employee.employeeId === log.ownerId)?.fullName || log.employeeName || '—'
+          return <div className="v7cl" key={log.id}>
+            <span className={`v7ico ${String(log.channel || '').toLowerCase()}`}>{iconFor(log.channel)}</span>
+            <div>
+              <b>{log.channel || 'Contact'}{log.direction ? ` · ${log.direction.toLowerCase()}` : ''}</b>
+              {log.outcome ? <> <span className="muted">{log.outcome}</span></> : null}
+              {log.notes ? <div>{log.notes}</div> : null}
+            {Array.isArray(log.attachmentIds) && log.attachmentIds.length ? <div className="v7files">{log.attachmentIds.map((fileId, index) => <a key={fileId} href={apiUrl(`/files/${encodeURIComponent(fileId)}/download`)} download>Attachment {index + 1}</a>)}</div> : null}
+              <small className="muted">{dateFor(log)} · {owner}{log.durationSeconds ? ` · ${Math.round(Number(log.durationSeconds) / 60)} min` : ''}</small>
+            </div>
+          </div>
+        })}
+      </div>
+    </>
+  }
+  async function selectContactFiles(fileList) {
+    const leadId = support.lead?.detail?.id
+    const files = Array.from(fileList || [])
+    if (!files.length) return
+    if (!leadId || leadId === 'example') { Toast('Save this lead before attaching files.'); return }
+    if (!canUseAction(user, moduleForScreen(screen), 'write')) { Toast('Your role does not allow this action.'); return }
+    const allowedTypes = new Set(['application/pdf', 'text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/png', 'image/jpeg', 'image/webp', 'audio/mpeg', 'audio/webm', 'audio/wav'])
+    const unsupported = files.find((file) => file.size > 10 * 1024 * 1024 || !allowedTypes.has(file.type))
+    if (unsupported) { Toast(`${unsupported.name} is not a supported file type or exceeds 10 MB.`); return }
+    ContactFiles((current) => [...current, ...files])
+    Toast(`${files.length} attachment${files.length === 1 ? '' : 's'} selected`)
+  }
+  function removeContactFile(fileName) { ContactFiles((current) => current.filter((file, index) => `${file.name}-${index}` !== fileName)) }
+  function contactOwnerStatus() {
+    const lead = support.lead?.detail
+    if (!lead?.ownerId) return 'No lead owner assigned'
+    const owner = (support.lead?.employees || []).find((employee) => employee.id === lead.ownerId || employee.employeeId === lead.ownerId)
+    const currentUserOwnsLead = [user?.id, user?.employeeId].filter(Boolean).includes(lead.ownerId)
+    return currentUserOwnsLead ? 'You own this lead' : `Owned by ${owner?.fullName || lead.ownerName || 'another team member'}`
+  }
+  async function submitContactLog() {
+    const lead = support.lead?.detail
+    if (!lead?.id || lead.id === 'example') { Toast('Open a saved lead before logging contact.'); return }
+    if (!canUseAction(user, moduleForScreen(screen), 'write')) { Toast('Your role does not allow this action.'); return }
+    if (contactSaving || contactUploading) return
+    const channel = String(value('lead-detail-962', 'Call')).trim()
+      const outcome = String(value('lead-detail-986', '')).trim()
+    const notes = String(value('lead-detail-998', '')).trim()
+    const contactedAt = String(value('lead-detail-982', '')).trim()
+    if (!channel) { Toast('Choose a contact channel.'); return }
+    ContactSaving(true)
+    const attachmentIds = []
+    try {
+      ContactUploading(true)
+      for (const file of contactFiles) {
+        const result = await support.lead.uploadContactAttachment(lead.id, file)
+        const item = result?.file || result
+        if (!item?.id) throw new Error(`The server did not return an attachment ID for ${file.name}.`)
+        attachmentIds.push(item.id)
+      }
+      await support.lead.logContact(lead.id, {
+        channel,
+        ...(outcome ? { outcome } : {}),
+        ...(contactedAt ? { contactedAt: new Date(contactedAt).toISOString() } : {}),
+        ...(notes ? { notes } : {}),
+        ...(attachmentIds.length ? { attachmentIds } : {}),
+      })
+      field(screen, 'lead-detail-998', '')
+      field(screen, 'lead-detail-982', '')
+      ContactFiles([])
+      Toast('Contact logged')
+    } catch (cause) {
+      if (attachmentIds.length) await Promise.allSettled(attachmentIds.map((fileId) => support.lead.deleteContactAttachment(fileId)))
+      Toast(cause?.payload?.error?.message || cause?.message || 'Could not log this contact.')
+    } finally {
+      ContactUploading(false)
+      ContactSaving(false)
+    }
+  }
+  function leadNotes() {
+    const lead = support.lead?.detail
+    const notes = (support.lead?.related?.notes || []).slice().sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
+    if (lead?.notes?.trim()) notes.unshift({ id: `lead-note-${lead.id}`, text: lead.notes, createdBy: lead.updatedBy || lead.createdBy, createdAt: lead.updatedAt || lead.createdAt, isLeadRemarks: true })
+    const employees = support.lead?.employees || []
+    if (support.lead?.loading && !lead) return <div className="note">Loading notes…</div>
+    if (!notes.length) return <div className="note">No notes recorded for this lead.</div>
+    return notes.map((note) => {
+      const author = note.ownerName || employees.find((employee) => employee.id === note.ownerId || employee.id === note.createdBy)?.fullName || 'Team member'
+      const date = note.createdAt ? new Date(note.createdAt).toLocaleString() : ''
+      return <div className="n" key={note.id}><small><b>{author}</b>{date ? ` · ${date}` : ''}{note.isLeadRemarks ? ' · lead remarks' : ''}</small>{note.text || '—'}</div>
+    })
+  }
+  function leadComments() {
+    const comments = (support.lead?.related?.comments || []).slice().sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
+    const employees = support.lead?.employees || []
+    if (support.lead?.loading && !support.lead?.detail) return <div className="note">Loading comments…</div>
+    if (!comments.length) return <div className="note">No comments yet. Start the conversation below.</div>
+    return comments.map((comment) => {
+      const author = comment.ownerName || employees.find((employee) => employee.id === comment.ownerId || employee.id === comment.createdBy)?.fullName || 'Team member'
+      return <div className="n" key={comment.id}><small><b>{author}</b>{comment.createdAt ? ` · ${new Date(comment.createdAt).toLocaleString()}` : ''}</small>{comment.text || '—'}</div>
+    })
+  }
+  function leadSiteLocation() {
+    const lead = support.lead?.detail
+    const latitude = lead?.siteLatitude
+    const longitude = lead?.siteLongitude
+    const address = lead?.siteAddress || [lead?.city, (support.lead?.states || []).find((row) => row.id === lead?.stateId)?.name].filter(Boolean).join(', ')
+    if (!hasCoordinate(latitude) || !hasCoordinate(longitude)) return <div className="note">No site pin has been saved for this lead yet.{address ? ` Site address: ${address}` : ''}</div>
+    const coordinates = `${Number(latitude).toFixed(5)}, ${Number(longitude).toFixed(5)}`
+    const mapUrl = `https://maps.google.com/maps?q=${encodeURIComponent(`${latitude},${longitude}`)}&z=15&output=embed`
+    return <div className="vm-location-map">
+      <div className="vm-map" style={{ position: 'relative', overflow: 'hidden', borderRadius: 10, minHeight: 190, background: '#EDF2E6' }}>
+        <iframe title={`Map for ${address || 'lead site pin'}`} src={mapUrl} loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" style={{ display: 'block', width: '100%', height: 210, border: 0 }} />
+        <span className="vm-badge" style={{ position: 'absolute', top: 8, left: 8, background: '#fff', borderRadius: 6, padding: '3px 7px', boxShadow: '0 1px 4px #0002' }}>Google Maps</span>
+      </div>
+      <div className="vm-meta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
+        <span>Site pin <b className="mono">{coordinates}</b>{address ? <span className="sub">{address}</span> : null}</span>
+        <a href={`https://www.google.com/maps?q=${encodeURIComponent(coordinates)}`} target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>
+      </div>
+    </div>
+  }
+  function leadVisitPanel() {
+    const visits = (support.lead?.related?.visits || []).slice().sort((a, b) => Date.parse(b.checkInAt || b.createdAt || 0) - Date.parse(a.checkInAt || a.createdAt || 0))
+    const activeVisit = visitCollapsed ? null : visits.find((visit) => !visit.checkOutAt && !['completed', 'checked_out', 'closed'].includes(String(visit.status || '').toLowerCase()))
+    const lastVisit = visits[0]
+    const displayedPosition = visitPosition || (activeVisit && hasCoordinate(activeVisit.latitude ?? activeVisit.checkInLatitude) && hasCoordinate(activeVisit.longitude ?? activeVisit.checkInLongitude) ? { latitude: Number(activeVisit.latitude ?? activeVisit.checkInLatitude), longitude: Number(activeVisit.longitude ?? activeVisit.checkInLongitude), accuracyMetres: activeVisit.accuracyMetres } : null)
+    const displayedCoordinates = displayedPosition ? `${Number(displayedPosition.latitude).toFixed(5)}, ${Number(displayedPosition.longitude).toFixed(5)}` : '—'
+    const outcomeId = value('lead-detail-live-visit-outcome', activeVisit?.outcomeId || '')
+    const achievement = value('lead-detail-live-visit-achievement', activeVisit?.objectiveResult || '')
+    const nextStepId = value('lead-detail-live-visit-next', activeVisit?.nextStepTypeId || '')
+    const nextStepText = value('lead-detail-live-visit-next-text', activeVisit?.nextStepText || '')
+    const selectedNextStep = (support.lead?.options?.['next-step-types'] || []).find((row) => row.id === nextStepId)
+    const isOtherNextStep = String(selectedNextStep?.code || selectedNextStep?.name || '').toLowerCase() === 'other'
+    const distance = displayedPosition ? visitDistanceFromPin(displayedPosition) : null
+    const visitDistance = activeVisit?.distanceMetres ?? distance
+    const currentStage = (support.lead?.options?.['lead-stages'] || []).find((row) => row.id === support.lead?.detail?.stageId)
+    const suggestedDays = Number(currentStage?.followUpDays)
+    const suggestedFollowUp = Number.isInteger(suggestedDays) && suggestedDays >= 0 ? dateAfterDays(suggestedDays) : ''
+    const followUpDate = value('lead-detail-live-visit-follow-up', activeVisit?.followUpDate || support.lead?.detail?.followUpDate || suggestedFollowUp)
+    const followUpHint = activeVisit?.followUpDate || support.lead?.detail?.followUpDate ? 'Current follow-up date · saved to the lead on check-out' : suggestedFollowUp ? `Auto · ${currentStage.name} +${suggestedDays} day${suggestedDays === 1 ? '' : 's'}` : 'Optional · saved to the lead and follow-up task'
+    const hasSitePin = hasCoordinate(support.lead?.detail?.siteLatitude) && hasCoordinate(support.lead?.detail?.siteLongitude)
+    const radius = Number(support.lead?.fieldPolicy?.siteRadiusMetres)
+    const hasRadius = Number.isFinite(radius) && radius > 0
+    const isInsideRadius = distance != null && hasRadius ? distance <= radius : null
+    const siteAddress = support.lead?.detail?.siteAddress || [support.lead?.detail?.city, (support.lead?.states || []).find((row) => row.id === support.lead?.detail?.stateId)?.name].filter(Boolean).join(', ')
+    return <div className="vm-side" style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
+      <div className="vm-state">{support.lead?.visitError ? support.lead.visitError : activeVisit ? `Checked in · ${activeVisit.checkInAt ? new Date(activeVisit.checkInAt).toLocaleString() : 'time unavailable'}` : lastVisit ? `Last visit · ${lastVisit.checkInAt ? new Date(lastVisit.checkInAt).toLocaleString() : 'time unavailable'}` : 'Not checked in'}</div>
+      {support.lead?.visitError ? <button type="button" className="btn sm" onClick={() => support.lead.loadDetail(support.lead.detail?.id).catch(() => {})}>Retry loading visits</button> : null}
+      {displayedPosition && !support.lead?.visitError ? <div className="vm-meta" style={{ display: 'grid', gap: 7, padding: 10, border: '1px solid var(--border)', borderRadius: 9, background: '#fff' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}><span className="muted">Coordinates</span><span className="mono">{displayedCoordinates}</span></div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}><span className="muted">Accuracy</span><span>{displayedPosition.accuracyMetres != null ? `±${Math.round(displayedPosition.accuracyMetres)} m` : '—'}</span></div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}><span className="muted">Site address</span><span style={{ textAlign: 'right' }}>{siteAddress || 'No site address saved'}</span></div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}><span className="muted">From site pin</span><span>{distance == null ? '—' : `${Math.round(distance)} m`}</span></div>
+        {isInsideRadius == null ? <small className="muted">{hasSitePin ? 'The workspace radius is checked when you check in.' : 'Save a site pin to compare your location.'}</small> : <div style={{ padding: '6px 8px', borderRadius: 7, background: isInsideRadius ? '#e5f1ea' : '#fff0e8', color: isInsideRadius ? 'var(--green,#1E5B3E)' : '#a64b18', fontWeight: 700 }}>{isInsideRadius ? `✓ Inside the ${radius} m check-in radius` : `${Math.round(distance)} m away · a reason will be required`}</div>}
+      </div> : null}
+      {support.lead?.visitError ? null : activeVisit ? <div style={{ display: 'grid', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <span className="btn primary" style={{ pointerEvents: 'none', opacity: .65 }}>Checked in {activeVisit.checkInAt ? new Date(activeVisit.checkInAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
+          <span style={{ color: 'var(--green,#1E5B3E)', fontVariantNumeric: 'tabular-nums' }}>● {(() => { const startedAt = Date.parse(activeVisit.checkInAt || ''); const elapsed = Number.isFinite(startedAt) ? Math.max(0, Math.floor((visitNow - startedAt) / 1000)) : 0; return `${String(Math.floor(elapsed / 3600)).padStart(2, '0')}:${String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}` })()} on site</span>
+        </div>
+        <div><b>Log the visit while you are on it</b><div className="muted">Fill these in after check-in, then check out. Outcome and next step are required.</div></div>
+        <div style={{ borderLeft: '2px solid var(--border)', marginLeft: 10, paddingLeft: 16, display: 'grid', gap: 14 }}>
+          <div><b style={{ color: 'var(--green,#1E5B3E)' }}>1&nbsp; CHECK IN</b><div style={{ marginTop: 5 }}>Checked in {activeVisit.checkInAt ? new Date(activeVisit.checkInAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—'}{visitDistance == null ? '' : ` · ${Math.round(Number(visitDistance))} m from the site pin`}</div></div>
+          <div>
+            <label className="field">2&nbsp; OUTCOME<select className="select" value={outcomeId} onChange={(event) => change('lead-detail-live-visit-outcome', event.target.value, event)}><option value="">Choose an outcome</option>{(support.lead?.options?.['visit-outcomes'] || []).filter((row) => row.active !== false).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
+            <div role="group" aria-label="Visit objective result" style={{ display: 'flex', gap: 4, marginTop: 6 }}>
+              {['Met', 'Partly met', 'Not met'].map((status) => <button key={status} type="button" className="btn sm" aria-pressed={achievement === status} style={{ background: achievement === status ? 'var(--green,#1E5B3E)' : undefined, color: achievement === status ? '#fff' : undefined }} onClick={(event) => change('lead-detail-live-visit-achievement', status, event)}>{status}</button>)}
+            </div>
+            <small className="muted">Choose how much of the visit objective was achieved.</small>
+          </div>
+          <div>
+            <label className="field">3&nbsp; NEXT STEP<select className="select" value={nextStepId} onChange={(event) => change('lead-detail-live-visit-next', event.target.value, event)}><option value="">Select the next step…</option>{(support.lead?.options?.['next-step-types'] || []).filter((row) => row.active !== false).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
+            {isOtherNextStep ? <input className="input" style={{ marginTop: 6 }} placeholder="Describe the next step" value={nextStepText} onChange={(event) => change('lead-detail-live-visit-next-text', event.target.value, event)} /> : null}
+            <div style={{ marginTop: 7, padding: 9, borderRadius: 9, background: 'var(--surface-muted,#f3f4f1)', display: 'grid', gap: 5 }}>
+              <label className="field">Next follow-up<input type="date" className="input" value={followUpDate} onChange={(event) => change('lead-detail-live-visit-follow-up', event.target.value, event)} /></label>
+              <small className="muted">{followUpHint}</small>
+            </div>
+          </div>
+          <div>
+            <label className="field">4&nbsp; NOTES, PHOTOS AND VOICE<textarea className="input" style={{ minHeight: 72 }} placeholder="What happened on this visit…" value={value('lead-detail-live-visit-notes', activeVisit.notes || '')} onChange={(event) => change('lead-detail-live-visit-notes', event.target.value, event)} /></label>
+            <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginTop: 6 }}>
+              <input ref={visitPhotoInputRef} type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime" multiple hidden onChange={selectVisitPhotos} />
+              <button type="button" className="btn sm" onClick={() => visitPhotoInputRef.current?.click()}>📷 Add photo/video</button>
+              <button type="button" className="btn sm" disabled={visitUploading} onClick={toggleVisitVoiceRecording}>{visitRecording ? '■ Stop voice note' : '🎙 Record voice note'}</button>
+            </div>
+            {visitFilePreviews.length || activeVisit.attachments?.length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(130px,1fr))', gap: 6, marginTop: 7 }}>
+              {visitFilePreviews.map((preview, index) => visitMediaPreview(preview, index, preview.url, true))}
+              {(activeVisit.attachments || []).map((attachment, index) => visitMediaPreview(attachment, visitFilePreviews.length + index))}
+              {(activeVisit.attachmentIds || []).filter((fileId) => !(activeVisit.attachments || []).some((file) => file.id === fileId)).map((fileId, index) => <a key={fileId} href={apiUrl(`/files/${encodeURIComponent(fileId)}/download`)} download>Attachment {index + 1}</a>)}
+            </div> : null}
+          </div>
+          <div>
+            <b style={{ color: 'var(--green,#1E5B3E)' }}>5&nbsp; CHECK OUT</b>
+            <div className="muted" style={{ margin: '5px 0 8px' }}>{nextStepId || nextStepText ? 'Check-out works from anywhere. Your location will be saved with the visit.' : 'Choose a next step to enable check-out.'}</div>
+            <button type="button" className="btn primary" aria-busy={visitDetecting || visitSubmitting} disabled={visitSubmitting || visitDetecting || visitRecording || !canUseAction(user, 'field', 'write')} onClick={() => checkOutLead(activeVisit)}>{visitDetecting ? 'Detecting location…' : visitSubmitting ? (visitUploading ? 'Uploading visit files…' : 'Saving visit…') : '📍 Detect location & check out'}</button>
+          </div>
+        </div>
+      </div>
+        : <>
+          {visitLocationMessage ? <small className="note" role="status">{visitLocationMessage}</small> : null}
+          <button type="button" className="btn" aria-busy={visitDetecting} disabled={visitDetecting || visitSubmitting || !canUseAction(user, 'field', 'write')} onClick={detectVisitLocation}>{visitDetecting ? 'Detecting location…' : visitPosition ? '📍 Detect my location again' : '📍 Detect my location'}</button>
+          {hasSitePin ? <button type="button" className="btn primary" disabled={support.lead?.loading || visitDetecting || visitSubmitting || visitPinSaving || !visitPosition || !canUseAction(user, 'field', 'write')} onClick={checkInLead}>{visitSubmitting ? 'Checking in…' : 'Check in'}</button> : <div className="note">
+            Save the customer site pin before checking in.
+            {visitPosition ? <button type="button" className="btn sm" disabled={visitPinSaving || visitSubmitting || !canUseAction(user, 'field', 'write')} onClick={saveDetectedSitePin}>{visitPinSaving ? 'Saving site pin…' : 'Use detected location as site pin'}</button> : null}
+            <button type="button" className="btn sm" disabled={!canUseAction(user, 'leads', 'write')} onClick={() => navigate(`/lead/${encodeURIComponent(support.lead?.detail?.id || '')}/edit`)}>Edit site pin</button>
+          </div>}
+        </>}
+      {lastVisit?.outcomeName || lastVisit?.outcome ? <small className="muted">Last outcome: {lastVisit.outcomeName || lastVisit.outcome}</small> : null}
+      {!activeVisit && lastVisit?.attachments?.length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(130px,1fr))', gap: 6 }}>{lastVisit.attachments.map((attachment, index) => visitMediaPreview(attachment, index))}</div> : null}
+    </div>
+  }
+  function hasCoordinate(value) {
+    return value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
+  }
+  function getCurrentPosition() {
+    return new Promise((resolve, reject) => {
+      if (!globalThis.navigator?.geolocation) { reject(new Error('Location is not available in this browser.')); return }
+      globalThis.navigator.geolocation.getCurrentPosition(
+        (position) => resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracyMetres: position.coords.accuracy }),
+        (error) => reject(new Error(error?.message || 'Could not read your location.')),
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+      )
+    })
+  }
+  function visitDistanceMetres(a, b) {
+    const radians = (degrees) => degrees * Math.PI / 180
+    const dLat = radians(b.latitude - a.latitude)
+    const dLon = radians(b.longitude - a.longitude)
+    const lat1 = radians(a.latitude)
+    const lat2 = radians(b.latitude)
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2
+    return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h))
+  }
+  function visitDistanceFromPin(position) {
+    const lead = support.lead?.detail
+    if (!lead || lead.siteLatitude == null || lead.siteLongitude == null) return null
+    return visitDistanceMetres(position, { latitude: Number(lead.siteLatitude), longitude: Number(lead.siteLongitude) })
+  }
+  function dateAfterDays(days) {
+    const date = new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())}T12:00:00Z`)
+    date.setUTCDate(date.getUTCDate() + days)
+    return date.toISOString().slice(0, 10)
+  }
+  async function detectVisitLocation() {
+    if (!canUseAction(user, 'field', 'write')) { Toast('Your role does not allow this action.'); return }
+    VisitDetecting(true)
+    VisitLocationMessage('')
+    try {
+      const position = await getCurrentPosition()
+      VisitPosition(position)
+      VisitLocationMessage('')
+    } catch (cause) {
+      VisitPosition(null)
+      VisitLocationMessage(cause?.message || 'Could not read your location.')
+    } finally {
+      VisitDetecting(false)
+    }
+  }
+  async function saveDetectedSitePin() {
+    const lead = support.lead?.detail
+    if (!lead?.id || !visitPosition || visitPinSaving) return
+    if (!canUseAction(user, 'field', 'write')) { Toast('Your role does not allow this action.'); return }
+    VisitPinSaving(true)
+    try {
+      const address = lead.siteAddress || [lead.city, (support.lead?.states || []).find((row) => row.id === lead.stateId)?.name].filter(Boolean).join(', ') || undefined
+      await support.lead.changeSiteLocation(lead.id, {
+        latitude: visitPosition.latitude,
+        longitude: visitPosition.longitude,
+        accuracyMetres: visitPosition.accuracyMetres,
+        ...(address ? { address } : {}),
+        version: lead.version,
+      })
+      Toast('Site pin saved from detected location')
+    } catch (cause) {
+      Toast(cause?.payload?.error?.message || cause?.message || 'Could not save the site pin.')
+    } finally {
+      VisitPinSaving(false)
+    }
+  }
+  function selectVisitPhotos(event) {
+    const selectedFiles = Array.from(event.target.files || [])
+    VisitFiles((current) => [...current, ...selectedFiles].slice(0, 8))
+    event.target.value = ''
+  }
+  function removeVisitFile(index) {
+    VisitFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))
+  }
+  function visitMediaPreview(media, index, previewUrl, removable = false) {
+    const file = media?.file || media
+    const mimeType = String(file?.type || media?.mimeType || '').toLowerCase()
+    const name = file?.name || media?.originalName || `Visit attachment ${index + 1}`
+    const fileId = media?.id
+    const src = previewUrl || (fileId ? apiUrl(`/files/${encodeURIComponent(fileId)}/preview`) : '')
+    const mediaStyle = { display: 'block', width: '100%', maxHeight: 180, objectFit: 'contain', borderRadius: 7, background: '#111' }
+    return <div key={fileId || `${name}-${index}`} style={{ minWidth: 120, maxWidth: 210, padding: 6, border: '1px solid var(--border)', borderRadius: 8, background: '#fff' }}>
+      {mimeType.startsWith('image/') && src ? <img src={src} alt={name} loading="lazy" style={mediaStyle} /> : mimeType.startsWith('video/') && src ? <video src={src} controls playsInline preload="metadata" aria-label={name} style={mediaStyle} /> : mimeType.startsWith('audio/') && src ? <audio src={src} controls preload="metadata" aria-label={name} style={{ display: 'block', width: '100%' }} /> : null}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5, marginTop: 5 }}>
+        {fileId ? <a href={apiUrl(`/files/${encodeURIComponent(fileId)}/download`)} download>{name}</a> : <small>{name}</small>}
+        {removable ? <button type="button" className="btn sm" aria-label={`Remove ${name}`} onClick={() => removeVisitFile(index)}>Remove</button> : null}
+      </div>
+    </div>
+  }
+  async function toggleVisitVoiceRecording() {
+    const session = visitRecorderRef.current
+    if (session?.recorder?.state === 'recording') {
+      session.recorder.stop()
+      return
+    }
+    if (!globalThis.navigator?.mediaDevices?.getUserMedia || !globalThis.MediaRecorder) {
+      Toast('Voice recording is not available in this browser.')
+      return
+    }
+    try {
+      const stream = await globalThis.navigator.mediaDevices.getUserMedia({ audio: true })
+      const preferredType = globalThis.MediaRecorder.isTypeSupported?.('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm'
+      const recorder = new globalThis.MediaRecorder(stream, { mimeType: preferredType })
+      const chunks = []
+      recorder.ondataavailable = (event) => { if (event.data?.size) chunks.push(event.data) }
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop())
+        if (chunks.length) {
+          const blob = new Blob(chunks, { type: 'audio/webm' })
+          const file = new File([blob], `visit-voice-note-${Date.now()}.webm`, { type: 'audio/webm' })
+          VisitFiles((current) => [...current, file].slice(0, 8))
+        }
+        VisitRecording(false)
+        visitRecorderRef.current = null
+      }
+      visitRecorderRef.current = { recorder, stream }
+      recorder.start()
+      VisitRecording(true)
+    } catch (cause) {
+      visitRecorderRef.current?.stream?.getTracks?.().forEach((track) => track.stop())
+      visitRecorderRef.current = null
+      VisitRecording(false)
+      Toast(cause?.message || 'Could not start voice recording.')
+    }
+  }
+  async function checkInLead() {
+    const lead = support.lead?.detail
+    if (!lead?.id) return
+    if (!canUseAction(user, 'field', 'write')) { Toast('Your role does not allow this action.'); return }
+    if (!hasCoordinate(lead.siteLatitude) || !hasCoordinate(lead.siteLongitude)) { Toast('Save a site pin in Edit before checking in.'); return }
+    if (!visitPosition) { Toast('Detect your location before checking in.'); return }
+    if (visitSubmitting || visitDetecting) return
+    VisitSubmitting(true)
+    try {
+      const position = visitPosition
+      try { await support.lead.checkIn({ leadId: lead.id, ...position }) }
+      catch (cause) {
+        if (!/radius|outside|reason/i.test(cause?.payload?.error?.message || cause?.message || '')) throw cause
+        const outsideRadiusReason = globalThis.prompt?.('You are outside the site radius. Enter a reason to check in:')?.trim()
+        if (!outsideRadiusReason) return
+        await support.lead.checkIn({ leadId: lead.id, ...position, outsideRadiusReason })
+      }
+      VisitPosition(null)
+      VisitCollapsed(false)
+      VisitLocationMessage('')
+      Toast('Checked in at site')
+    } catch (cause) { Toast(cause?.payload?.error?.message || cause?.message || 'Could not check in.') }
+    finally { VisitSubmitting(false) }
+  }
+  async function checkOutLead(visit) {
+    if (!visit?.id) return
+    if (visitSubmitting || visitDetecting) return
+    try {
+      const outcomeId = value('lead-detail-live-visit-outcome', '')
+      const achievement = value('lead-detail-live-visit-achievement', visit.objectiveResult || '')
+      const nextStepTypeId = value('lead-detail-live-visit-next', '')
+      const nextStepText = String(value('lead-detail-live-visit-next-text', '')).trim()
+      const notes = String(value('lead-detail-live-visit-notes', visit.notes || '')).trim()
+      const currentStage = (support.lead?.options?.['lead-stages'] || []).find((row) => row.id === support.lead?.detail?.stageId)
+      const suggestedDays = Number(currentStage?.followUpDays)
+      const suggestedFollowUp = Number.isInteger(suggestedDays) && suggestedDays >= 0 ? dateAfterDays(suggestedDays) : ''
+      const followUpDate = String(value('lead-detail-live-visit-follow-up', visit.followUpDate || support.lead?.detail?.followUpDate || suggestedFollowUp)).trim()
+      if (!outcomeId || !achievement || (!nextStepTypeId && !nextStepText)) { Toast('Choose an outcome, whether the objective was met, and the next step before checking out.'); return }
+      if (visitRecording) { Toast('Stop the voice recording before checking out.'); return }
+      if (!canUseAction(user, 'field', 'write')) { Toast('Your role does not allow this action.'); return }
+      VisitSubmitting(true)
+      VisitUploading(visitFiles.length > 0)
+      const uploadedFiles = []
+      for (const file of visitFiles) {
+        const purpose = file.type.startsWith('audio/') ? 'visit-voice-note' : file.type.startsWith('video/') ? 'visit-video' : 'visit-photo'
+        const uploaded = await support.lead.uploadVisitAttachment(visit.id, file, purpose)
+        if (uploaded?.id) uploadedFiles.push(uploaded.id)
+      }
+      const attachmentIds = [...new Set([...(visit.attachmentIds || []), ...uploadedFiles])]
+      const updatedVisit = await support.lead.saveVisitOutcome(visit.id, {
+        outcomeId,
+        objectiveResult: achievement,
+        ...(nextStepTypeId ? { nextStepTypeId } : {}),
+        ...(nextStepText ? { nextStepText } : {}),
+        followUpDate: followUpDate || undefined,
+        notes,
+        attachmentIds,
+        version: visit.version,
+      })
+      if (uploadedFiles.length) VisitFiles([])
+      let position
+      VisitDetecting(true)
+      try { position = await getCurrentPosition() }
+      catch (cause) {
+        const locationUnavailableReason = globalThis.prompt?.(`Could not read your location (${cause.message}). Enter a reason to check out:`)?.trim()
+        if (!locationUnavailableReason) { await support.lead.loadDetail(support.lead.detail?.id); return }
+        position = { locationUnavailableReason }
+      } finally { VisitDetecting(false) }
+      await support.lead.checkOut(visit.id, { ...position, version: updatedVisit.version }, support.lead.detail?.id)
+      VisitCollapsed(true)
+      VisitPosition(null)
+      VisitLocationMessage('')
+      field(screen, 'lead-detail-live-visit-outcome', '')
+      field(screen, 'lead-detail-live-visit-result', '')
+      field(screen, 'lead-detail-live-visit-next', '')
+      field(screen, 'lead-detail-live-visit-next-text', '')
+      field(screen, 'lead-detail-live-visit-achievement', '')
+      field(screen, 'lead-detail-live-visit-follow-up', '')
+      field(screen, 'lead-detail-live-visit-notes', '')
+      Toast('Checked out')
+    } catch (cause) { Toast(cause?.payload?.error?.message || cause?.message || 'Could not check out.') }
+    finally { VisitSubmitting(false); VisitUploading(false) }
+  }
+  function leadContactLink(kind) {
+    const lead = support.lead?.detail
+    const phone = String(lead?.phone || '').trim()
+    const phoneDigits = phone.replace(/\D/g, '')
+    const phoneWithCountry = phoneDigits.length === 10 ? `91${phoneDigits}` : phoneDigits
+    if (kind === 'tel') return phone ? `tel:${phone.startsWith('+') ? '+' : ''}${phoneDigits.length === 10 ? `91${phoneDigits}` : phoneDigits}` : undefined
+    if (kind === 'whatsapp') return phone ? `https://wa.me/${phoneWithCountry}?text=${encodeURIComponent(`Hello ${lead.contactName || 'there'}, this is ${user?.fullName || ''} from Clear Energy about ${lead.companyName || 'your enquiry'}.`)}` : undefined
+    if (kind === 'email') return lead?.email ? `mailto:${lead.email}` : undefined
+    return undefined
+  }
+  function leadDetailText(key, fallback) {
+    const lead = support.lead?.detail
+    if (!lead) return support.lead?.loading ? 'Loading…' : '—'
+    const options = support.lead.options || {}
+    const label = (kind, id) => (options[kind] || []).find((row) => row.id === id)?.name || ''
+    const unitLabel = (id) => { const unit = (options.units || []).find((row) => row.id === id); return unit?.code || unit?.name || '' }
+    const number = (value, digits = 0) => value == null || value === '' || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString('en-IN', { maximumFractionDigits: digits })
+    const rupees = (value) => value == null || value === '' || !Number.isFinite(Number(value)) ? '—' : `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
+    const calculation = lead.calculation || support.lead.related?.estimate?.calculation || support.lead.related?.estimate || {}
+    const liveScore = support.lead.related?.score || {}
+    const scoreValue = liveScore.score ?? lead.score ?? calculation.score
+    const priorityValue = liveScore.priorityBand || lead.priorityBand || calculation.priorityBand
+    const stateName = (support.lead.states || []).find((row) => row.id === lead.stateId)?.name || label('states', lead.stateId)
+    const location = [lead.city, stateName].filter(Boolean).join(', ') || lead.address || lead.siteAddress
+    const ownerName = (support.lead.employees || []).find((row) => row.id === lead.ownerId)?.fullName || lead.ownerName
+    const equipment = (lead.equipment || []).map((line) => {
+      const name = line.otherName || label('equipment-types', line.equipmentTypeId)
+      const capacity = [line.capacity, unitLabel(line.capacityUnitId)].filter(Boolean).join(' ')
+      return [name, capacity].filter(Boolean).join(' · ')
+    }).filter(Boolean).join(', ')
+    const fuelName = lead.otherFuel || label('fuels', lead.fuelId)
+    const monthlyUnit = unitLabel(lead.monthlyUnitId) || calculation.fuelUnitCode || 'unit'
+    const dailyUnit = unitLabel(lead.dailyUnitId) || calculation.fuelUnitCode || 'unit'
+    const monthlyConsumption = lead.monthlyConsumption || calculation.monthlyConsumptionBase
+    const hours = Number(lead.operatingHoursPerDay || 0)
+    const liquidPerHour = calculation.liquidFuelPerHour ?? (hours > 0 && monthlyConsumption ? Number(monthlyConsumption) / Number(lead.workingDaysPerMonth || 30) / hours : null)
+    const lpgPerHour = calculation.lpgKgPerHour
+    const source = label('lead-sources', lead.sourceId)
+    const noteRows = (support.lead.related?.notes || []).slice().sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
+    const latestNote = noteRows[0]
+    const noteCount = noteRows.length + (lead.notes?.trim() ? 1 : 0)
+    const commentCount = support.lead.related?.comments?.length || 0
+    switch (key) {
+      case 'lead-detail-164': return lead.code || lead.id || '—'
+      case 'lead-detail-169': return `${label('lead-stages', lead.stageId) || '—'} ▾`
+      case 'lead-detail-171': return `${priorityValue || '—'}${scoreValue == null ? '' : ` · ${scoreValue}`}`
+      case 'lead-detail-173': return `📍 ${support.lead.related?.visits?.length || 0} check-ins`
+      case 'lead-detail-273': return rupees(calculation.monthlySavings)
+      case 'lead-detail-278': return calculation.annualSavings == null ? '—' : `₹${(Number(calculation.annualSavings) / 100000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} L`
+      case 'lead-detail-283': return calculation.lpgKgPerMonth == null ? '—' : `${number(calculation.lpgKgPerMonth)} kg`
+      case 'lead-detail-288': return calculation.co2AvoidedKg == null ? '—' : `${number(Number(calculation.co2AvoidedKg) * 12 / 1000, 1)} t`
+      case 'lead-detail-303': return lead.contactName || '—'
+      case 'lead-detail-304': return lead.designation ? ` · ${lead.designation}` : ''
+      case 'lead-detail-308': return lead.phone || '—'
+      case 'lead-detail-318': return lead.email || '—'
+      case 'lead-detail-322': return location || '—'
+      case 'lead-detail-326': return lead.gstin || '—'
+      case 'lead-detail-330': return ownerName || 'Unassigned'
+      case 'lead-detail-334': return source || '—'
+      case 'lead-detail-344': return equipment || '—'
+      case 'lead-detail-348': return location || '—'
+      case 'lead-detail-352': return label('plant-types', lead.plantTypeId) || lead.otherPlantType || '—'
+      case 'lead-detail-356': return fuelName || '—'
+      case 'lead-detail-360': return monthlyConsumption ? `${number(monthlyConsumption)} ${monthlyUnit}/month${liquidPerHour == null ? '' : ` · ${number(liquidPerHour, 1)} ${calculation.fuelUnitCode || monthlyUnit}/hr`}` : lead.dailyConsumption ? `${number(lead.dailyConsumption, 2)}${lead.dailyConsumptionMax && lead.dailyConsumptionMax !== lead.dailyConsumption ? `–${number(lead.dailyConsumptionMax, 2)}` : ''} ${dailyUnit}/day` : '—'
+      case 'lead-detail-364': return lead.operatingHoursPerDay ? `${number(lead.operatingHoursPerDay)} hrs/day` : '—'
+      case 'lead-detail-368': return calculation.lpgKgPerMonth == null ? '—' : `${number(calculation.lpgKgPerMonth)} kg/month${lpgPerHour == null ? '' : ` · ${number(lpgPerHour, 1)} kg/hr`}`
+      case 'lead-detail-372': return `${calculation.hourlySavings == null ? '—' : `${rupees(calculation.hourlySavings)}/hr`}${calculation.savingPercent == null ? '' : ` · ${number(calculation.savingPercent, 1)}%`}`
+      case 'lead-detail-824': return scoreValue == null ? '—' : String(scoreValue)
+      case 'lead-detail-826': return priorityValue || '—'
+      case 'lead-detail-830': return isThermalLead ? 'Heat load' : 'Volume'
+      case 'lead-detail-870': return String(noteCount)
+      case 'lead-detail-883': return latestNote ? `Last note ${latestNote.createdAt ? new Date(latestNote.createdAt).toLocaleString() : ''} · ${(support.lead.employees || []).find((employee) => employee.id === latestNote.ownerId)?.fullName || 'Team member'}` : lead.notes?.trim() ? 'Lead remarks saved' : 'No notes yet'
+      case 'lead-detail-797': return `${commentCount} comments · same thread as Lead follow-ups`
+      case 'lead-detail-801': return commentCount ? '' : 'No comments yet. Start the conversation below.'
+      case 'lead-detail-383': return support.lead.visitError ? 'Check-in count unavailable' : `${support.lead.related?.visits?.length || 0} check-ins on this lead`
+      case 'lead-detail-393': {
+        const radius = Number(support.lead.fieldPolicy?.siteRadiusMetres)
+        return Number.isFinite(radius) && radius > 0 ? ` The engineer must be inside the ${radius} m site radius (or give a reason).` : ' The engineer must be inside the workspace site radius (or give a reason).'
+      }
+      case 'lead-detail-379': return lead.siteAddress || location || 'Site location not set'
+      case 'lead-detail-451': return lead.siteLatitude != null && lead.siteLongitude != null ? `${lead.siteLatitude}, ${lead.siteLongitude}` : 'No site pin saved'
+      case 'lead-detail-861': return `Score uses the current lead details and estimate${scoreValue == null ? '; score unavailable' : ` · ${scoreValue} points`}.`
+      case 'lead-detail-700': return String((support.lead.related?.tasks?.length || 0) + (support.lead.related?.followUps?.length || 0))
+      case 'lead-detail-711': {
+        if (!lead.followUpDate) return 'No follow-up scheduled'
+        const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+        const due = String(lead.followUpDate).slice(0, 10)
+        const days = Math.round((Date.parse(`${due}T00:00:00`) - Date.parse(`${today}T00:00:00`)) / 86400000)
+        return days < 0 ? `Overdue by ${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'}` : days === 0 ? 'Due today' : `Due in ${days} day${days === 1 ? '' : 's'}`
+      }
+      case 'lead-detail-715': return `Follow-up thread · ${commentCount} comments`
+      default: return fallback
+    }
+  }
+  function priorityPillClass() {
+    const band = String(support.lead?.related?.score?.priorityBand || support.lead?.detail?.priorityBand || '').toLowerCase()
+    return `pill${band === 'high' ? ' hot' : band === 'medium' ? ' hold' : ''}`
+  }
+  function scoreBreakdownRows() {
+    const lead = support.lead?.detail
+    if (!lead) return []
+    const score = support.lead?.related?.score || {}
+    const parts = score.parts || lead.calculation?.parts || score.scoreBreakdown || lead.calculation?.scoreBreakdown || {}
+    const leadType = (support.lead?.options?.['lead-types'] || []).find((row) => row.id === lead.leadTypeId)
+    const typeCode = String(leadType?.code || leadType?.name || '').toLowerCase()
+    const total = score.score ?? lead.score ?? lead.calculation?.score
+    if (typeCode.includes('retail')) {
+      const value = total == null || !Number.isFinite(Number(total)) ? null : Number(total)
+      return [{ key: 'retail-margin', label: 'Retail margin', value, maximum: 100, width: `${value == null ? 0 : Math.max(0, Math.min(100, value))}%` }]
+    }
+    const thermal = typeCode.includes('teaas') || typeCode.includes('saas')
+    const definitions = [
+      { key: thermal ? 'heatLoad' : 'volume', label: thermal ? 'Heat load' : 'Volume', maximum: 30 },
+      { key: 'savings', label: 'Savings', maximum: 20 },
+      { key: 'fuelFit', label: 'Fuel fit', maximum: 15 },
+      { key: 'contact', label: 'Contact', maximum: 15 },
+      { key: 'stage', label: 'Stage', maximum: 20 },
+    ]
+    return definitions.map((row) => {
+      const value = parts[row.key] == null || !Number.isFinite(Number(parts[row.key])) ? null : Number(parts[row.key])
+      return { ...row, value, width: `${value == null ? 0 : Math.max(0, Math.min(100, value / row.maximum * 100))}%` }
+    })
+  }
+  function leadStageSteps() {
+    const stages = (leadOptions?.['lead-stages'] || [])
+      .filter((stage) => stage.active !== false)
+      .slice()
+    const hasConfiguredOrder = stages.some((stage) => stage.sortOrder != null && Number.isFinite(Number(stage.sortOrder)))
+    const defaultOrder = ['new', 'contacted', 'qualified', 'site survey', 'proposal sent', 'negotiation', 'on hold', 'won', 'lost']
+    stages.sort((a, b) => {
+      if (hasConfiguredOrder) return Number(a.sortOrder ?? 999) - Number(b.sortOrder ?? 999)
+      const aName = String(a.code || a.name || '').toLowerCase()
+      const bName = String(b.code || b.name || '').toLowerCase()
+      const aIndex = defaultOrder.indexOf(aName)
+      const bIndex = defaultOrder.indexOf(bName)
+      if (aIndex >= 0 || bIndex >= 0) return (aIndex < 0 ? 999 : aIndex) - (bIndex < 0 ? 999 : bIndex)
+      return aName.localeCompare(bName)
+    })
+    const currentIndex = stages.findIndex((stage) => stage.id === support.lead?.detail?.stageId)
+    return stages.map((stage, index) => ({
+      ...stage,
+      state: index === currentIndex ? 'cur' : currentIndex >= 0 && index < currentIndex ? 'done' : '',
+      marker: index === currentIndex ? 'now' : currentIndex >= 0 && index < currentIndex ? '✓' : '—',
+    }))
+  }
+  async function changeLeadStage(stageId) {
+    const lead = support.lead?.detail
+    if (!lead?.id || !stageId || stageId === lead.stageId) return
+    if (!canUseAction(user, moduleForScreen(screen), 'write')) {
+      Toast('Your role does not allow this action.')
+      return
+    }
+    try {
+      await support.lead.changeStage(lead.id, stageId, lead.version)
+      Toast('Lead stage updated')
+    } catch (cause) {
+      Toast(cause?.payload?.error?.message || cause?.message || 'Could not update the lead stage.')
+    }
+  }
+  function save(title) {
+    if (!canUseAction(user, moduleForScreen(screen), 'write')) {
+      Toast('Your role does not allow changes here.')
+      return false
+    }
+    const inputs = allValues(),
+      selectedSegment = screen === 'lead-form' ? value('lead-form-type', router.query.type || 'ind') : '',
+      required = fields.filter((f) => {
+        if (!f.label.includes('*') || f.type === 'checkbox' || f.type === 'radio') return false
+        if (screen !== 'lead-form') return true
+        if (/business type/i.test(f.label)) return selectedSegment === 'retail'
+        if (/add equipment/i.test(f.label)) return selectedSegment === 'teaas'
+        if (/current fuel/i.test(f.label)) return selectedSegment === 'ind'
+        return true
+      })
+    const missing = required.find((f) => !String(value(f.key, f.initial) || '').trim())
+    if (missing) {
+      Toast('Please complete ' + missing.label.replace('*', '').trim())
+      return false
+    }
+    if ((screen === 'tasks-new' || screen === 'tasks-edit') && support.task) {
+      const taskTitle = String(value('tasks-new-191', '') || '').trim()
+      const priorityName = String(value('tasks-new-232', 'Medium') || '').trim()
+      const priority = (support.task.priorities || []).find((row) => row.id === priorityName || row.name?.toLowerCase() === priorityName.toLowerCase() || row.code?.toLowerCase() === priorityName.toLowerCase())
+      const dueDate = String(value('tasks-new-244', taskToday) || '').slice(0, 10)
+      const selectedLead = String(value('tasks-new-248', '') || '').trim()
+      const lead = (support.task.leads || []).find((row) => row.id === selectedLead || row.companyName?.toLowerCase() === selectedLead.toLowerCase() || row.code === selectedLead)
+      const editing = screen === 'tasks-edit'
+      const uiTaskEditStatus = String(values['tasks-edit-status'] ?? taskStatusRow?.systemStateCode ?? taskStatusRow?.code ?? taskDetail?.status ?? '')
+      const selectedTaskStatus = (support.task.statuses || []).find((row) => [row.id, row.systemStateCode, row.code, row.name].includes(uiTaskEditStatus))
+      if (!taskTitle) { Toast('Enter what needs doing.'); return false }
+      if (!taskAssigneeIds.length) { Toast('Assign this task to at least one active person.'); return false }
+      if (!priority?.id) { Toast('Choose a valid task priority.'); return false }
+      if (!dueDate || (screen === 'tasks-new' && dueDate < taskToday)) { Toast('Choose a due date that is today or later.'); return false }
+      if (editing && !selectedTaskStatus) { Toast('Choose a valid task status.'); return false }
+      const body = {
+        title: taskTitle,
+        assigneeIds: taskAssigneeIds,
+        priorityId: priority.id,
+        dueDate,
+        description: String(value('tasks-new-360', '') || '').trim(),
+        ...(lead ? { leadId: lead.id } : editing ? { leadId: null } : {}),
+      }
+      const taskId = support.task.detail?.id || router.query.taskId
+      if (editing && !support.task.detail) { Toast('Task details are still loading. Try again shortly.'); return false }
+      const request = editing ? support.task.update(taskId, body) : support.task.create(body)
+      request
+        .then((updated) => editing && selectedTaskStatus.id !== taskStatusRow?.id
+          ? support.task.changeStatus(taskId, selectedTaskStatus.id, updated?.version)
+          : updated)
+        .then(() => { Toast(editing ? 'Task updated' : 'Task created'); navigate(editing ? `/task/${encodeURIComponent(taskId)}` : '/task') })
+        .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || (editing ? 'Could not update the task.' : 'Could not create task.')))
+      return true
+    }
+    if (module === 'leads' && support.lead) {
+      const read = (fieldId, labelPattern) => {
+        const fieldInfo = (fieldId ? fields.find((f) => f.id === fieldId) : null) || fields.find((f) => labelPattern?.test(f.label || ''))
+        return fieldInfo ? value(fieldInfo.key, fieldInfo.initial) : ''
+      }
+      const optionId = (kind, valueText) => (support.lead.options?.[kind] || []).find((row) => row.id === valueText || row.name === valueText || row.code === valueText)?.id
+      const segmentSelection = screen === 'lead-form' ? selectedSegment : screen.replace('leads-', '')
+      const segment = ({ ind: 'industrial', retail: 'retail', teaas: 'teaas' })[segmentSelection] || segmentSelection
+      const dailyMinimum = value('lead-form-786', '')
+      const dailyMaximum = value('lead-form-daily-max', support.lead?.detail?.dailyConsumptionMax || '')
+      const dailyValues = parseLeadConsumptionRange(dailyMinimum, dailyMaximum)
+      const monthlyValue = read('', /^monthly consumption$/i)
+      const monthlyValues = monthlyValue ? parseLeadConsumption(monthlyValue) : null
+      if (segment === 'industrial' && (!dailyValues || dailyValues.minimum <= 0 || dailyValues.maximum < dailyValues.minimum)) {
+        Toast('Enter daily consumption as a positive value or an ordered range.')
+        return false
+      }
+      if (segment === 'industrial' && monthlyValue && (!monthlyValues || monthlyValues.minimum <= 0)) {
+        Toast('Enter monthly consumption as a positive number.')
+        return false
+      }
+      const leadType = (support.lead.options?.['lead-types'] || []).find((row) => {
+        const typeValue = String(row.code || row.name || '').toLowerCase()
+        return segment === 'industrial' ? typeValue === 'ind' || typeValue.includes('industrial') : segment === 'teaas' ? typeValue.includes('teaas') || typeValue.includes('saas') : typeValue.includes(segment)
+      })
+      const location = String(read('siteLL', /site location/i) || '').split(',').map((part) => part.trim())
+      const body = {
+        companyName: read('', /company \*/i),
+        leadTypeId: leadType?.id,
+        sourceId: optionId('lead-sources', read('v12src', /lead source/i)),
+        gstin: read('', /gstin/i) || undefined,
+        pan: read('', /^pan$/i) || undefined,
+        cin: read('', /^cin$/i) || undefined,
+        udyam: read('', /udyam/i) || undefined,
+        plantTypeId: optionId('plant-types', read('plantSel', /plant type/i)) || undefined,
+        otherPlantType: read('', /other.*plant type/i) || undefined,
+        city: read('', /city \/ location/i) || undefined,
+        stateId: support.lead.states.find((row) => row.id === read('', /^state$/i) || row.name === read('', /^state$/i) || row.code === read('', /^state$/i))?.id,
+        contactName: read('', /contact person/i) || undefined,
+        designation: read('', /designation/i) || undefined,
+        phone: read('', /phone \/ mobile/i) || undefined,
+        email: read('', /^email$/i) || undefined,
+        ownerId: support.lead.employees.find((row) => row.id === read('', /owner \(sales engineer\)/i) || row.fullName === read('', /owner \(sales engineer\)/i))?.id,
+        siteLatitude: location.length === 2 ? location[0] : undefined,
+        siteLongitude: location.length === 2 ? location[1] : undefined,
+        fuelId: optionId('fuels', read('fuelSel', /current fuel/i)) || optionId('fuels', read('v12cfuel', /current fuel/i)) || undefined,
+        ...(segment === 'industrial' ? buildLeadConsumptionFields({ daily: dailyValues, monthly: monthlyValues, dailyUnitId: leadConsumptionUnit('daily'), monthlyUnitId: leadConsumptionUnit('monthly') }) : {}),
+        customerFuelPrice: read('v12cpr', /their price/i) || read('', /their fuel price/i) || undefined,
+        operatingHoursPerDay: read('', /operating hours \/ day/i) || undefined,
+        workingDaysPerMonth: read('', /working days \/ month/i) || undefined,
+        consumptionNotes: read('', /notes.*fuel.*consumption/i) || undefined,
+        notes: read('', /notes \/ remarks/i) || undefined,
+        retailBusinessTypeId: optionId('retail-business-types', read('v12biz', /business type/i)) || undefined,
+        biomassTypeId: optionId('biomass-types', read('v12biot', /biomass type/i)) || undefined,
+        otherFuel: read('', /other.*name of the fuel/i) || undefined,
+        tenureYears: String(read('v12ten', /contract tenure/i) || '').match(/\d+/)?.[0] || undefined,
+        steamTariff: read('v12tst', /tariff.*tonne/i) || undefined,
+        heatTariff: read('v12tkc', /tariff.*kcal/i) || undefined,
+        equipment: segmentSelection === 'ind' ? selectedLeadEquipment().map((line) => ({ ...line, capacity: line.capacity || undefined, capacityUnitId: line.capacityUnitId || undefined })) : undefined,
+        thermalEquipment: segmentSelection === 'teaas' ? (values['lead-thermal-equipment'] || support.lead.detail?.thermalEquipment || (() => { const id = optionId('equipment-types', read('v12eqsel', /add equipment/i)); return id ? [{ equipmentTypeId: id }] : [] })()).map((line) => ({ ...line, steamKgPerHour: line.steamKgPerHour === '' ? undefined : Number(line.steamKgPerHour || 0), heatKcalPerHour: line.heatKcalPerHour === '' ? undefined : Number(line.heatKcalPerHour || 0), hoursPerDay: Number(line.hoursPerDay || 0), workingDaysPerMonth: Number(line.workingDaysPerMonth || 0) })) : undefined,
+        cylinderLines: segmentSelection === 'retail' ? (values['lead-cylinder-lines'] || support.lead.detail?.cylinderLines || []).filter((line) => line.cylinderTypeId && line.quantityPerMonth !== '').map((line) => ({ ...line, quantityPerMonth: Number(line.quantityPerMonth), customerPrice: line.customerPrice === '' || line.customerPrice == null ? undefined : Number(line.customerPrice), customerDiscount: line.customerDiscount === '' || line.customerDiscount == null ? undefined : Number(line.customerDiscount), ourPrice: line.ourPrice === '' || line.ourPrice == null ? undefined : Number(line.ourPrice), ourDiscount: line.ourDiscount === '' || line.ourDiscount == null ? undefined : Number(line.ourDiscount) })) : undefined,
+        currentFuelQuantity: read('v12cqty', /^monthly quantity$/i) || undefined,
+        currentFuelUnitId: optionId('units', read('v12cunit', /^monthly quantity$/i)) || undefined,
+        currentFuelPrice: read('v12cpr', /their price/i) || undefined,
+      }
+      if (!body.companyName || !body.leadTypeId || !body.sourceId) {
+        Toast('Choose a lead source and enter a company name before saving.')
+        return false
+      }
+      if (segment === 'industrial' && read('plantSel', /plant type/i) === 'other' && !body.otherPlantType?.trim()) {
+        Toast('Enter the plant type name.')
+        return false
+      }
+      if (segment === 'industrial' && (read('fuelSel', /current fuel/i) === 'other' || read('v12cfuel', /current fuel/i) === 'other') && !body.otherFuel?.trim()) {
+        Toast('Enter the fuel name.')
+        return false
+      }
+      const requestedStageId = optionId('lead-stages', read('', /^stage$/i))
+      const requestedFollowUp = read('', /follow-up date/i)
+      support.lead.save(body, recordId).then(async (saved) => {
+        let current = saved
+        if (requestedStageId && requestedStageId !== current.stageId) current = await support.lead.changeStage(current.id, requestedStageId, current.version)
+        if (requestedFollowUp && requestedFollowUp !== current.followUpDate) await support.lead.changeFollowUp(current.id, { followUpDate: requestedFollowUp, version: current.version })
+        Toast('Lead saved'); navigate('/lead')
+      }).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not save the lead.'))
+      return true
+    }
+    const name =
+      Object.entries(inputs).find(([key]) => /company|title|full name|e\.g\.|person.*name/i.test(key))?.[1] ||
+      Object.values(inputs).find((v) => typeof v === 'string' && v.trim()) ||
+      title
+    const record = {
+      id:
+        router.query.leadId ||
+        router.query.vendorId ||
+        router.query.personId ||
+        router.query.taskId ||
+        'react-' + Date.now(),
+      name: String(name),
+      values: inputs,
+      createdAt: new Date().toISOString(),
+      status: /draft/i.test(title) ? 'Draft' : 'Active',
+    }
+    dispatch({ type: 'record', module, record })
+    Toast(title + ' saved.')
+    View(null)
+    if (
+      ['lead-form', 'vendor-form', 'tasks-new', 'people-new', 'announcements-new', 'leave-new'].includes(
+        screen,
+      )
+    )
+      navigate(
+        {
+          leads: '/lead',
+          vendors: '/vendor',
+          tasks: '/task',
+          people: '/people',
+          announcements: '/announcements',
+          leave: '/leave',
+        }[module] || '/',
+      )
+    return true
+  }
+  function download() {
+    const rows = Object.values(entries)
+      .filter((e) => e.tag === 'tr' && e.text)
+      .map((e) => [e.text])
+    const csv =
+      '\ufeff' +
+      [['Grid · ' + module], ...rows]
+        .map((row) => row.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(','))
+        .join('\r\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    Dialog({ kind: 'download', title: 'Download ' + module, url, filename: 'Grid-' + module + '.csv' })
+  }
+  function openGeneric(title, kind = 'form', extra = {}) {
+    Dialog({ kind, title, ...extra })
+  }
+  function submitTaskComment() {
+    const commentText = String(value('tasks-detail-304', '') || '').trim()
+    if (!taskDetail?.id || !commentText) { Toast('Write a comment before sending.'); return }
+    support.task.addComment(taskDetail.id, commentText, Boolean(values['tasks-detail-333']), taskReplyToCommentId || undefined)
+      .then(() => { field(screen, 'tasks-detail-304', ''); TaskReplyToCommentId(''); Toast(taskReplyToCommentId ? 'Reply sent' : 'Comment sent') })
+      .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send the comment.'))
+  }
+  function replyToTaskComment(commentId) {
+    if (!commentId) return
+    TaskReplyToCommentId(commentId)
+    document.querySelector('[data-native-key="tasks-detail-304"]')?.focus()
+  }
+  function toggleTaskCommentPin(comment) {
+    support.task.pinComment(comment).then(() => Toast(comment.pinned ? 'Comment unpinned' : 'Comment pinned'))
+      .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not update the pin.'))
+  }
+  function toggleTaskCommentReaction(comment) {
+    support.task.toggleCommentReaction(comment, 'like').catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not update the reaction.'))
+  }
+  function itemFormFields() {
+    const approval = support.itemApprovals
+    return [
+      { name: 'Name', key: 'name', required: true, minLength: 2 },
+      { name: 'Category', key: 'categoryId', type: 'select', required: true, options: (approval?.categories || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.name })), resets: ['subcategoryId'] },
+      { name: 'Sub-category', key: 'subcategoryId', type: 'select', required: true, options: (input) => (approval?.subcategories || []).filter((row) => row.active !== false && row.categoryId === input.categoryId).map((row) => ({ value: row.id, label: row.name })) },
+      { name: 'Purchase cost', key: 'purchaseCost', type: 'number', required: true, min: 0, step: 'any' },
+      { name: 'Selling price', key: 'sellingPrice', type: 'number', min: 0, step: 'any' },
+      { name: 'HSN', key: 'hsnCode', maxLength: 8 },
+      { name: 'GST rate', key: 'gstRateId', type: 'select', options: (approval?.taxRates || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: `${row.name || `${row.percent}%`} ` })) },
+      { name: 'Unit', key: 'unitId', type: 'select', required: true, options: (approval?.units || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.code || row.name })) },
+      { name: 'Pack quantity', key: 'packQuantity', type: 'number', min: 1, step: '1' },
+      { name: 'Description', key: 'description' },
+      { name: 'Specifications', key: 'specifications' },
+      { name: 'SKU / part code', key: 'sku' },
+      { name: 'Make / brand', key: 'make' },
+      { name: 'Attachments', key: 'attachments', type: 'file', multiple: true, accept: 'image/*,.pdf' },
+    ]
+  }
+  async function itemBody(input, origin, existing) {
+    const files = Array.isArray(input.attachments) ? input.attachments : input.attachments ? [input.attachments] : []
+    const uploaded = files.length ? await Promise.all(files.map((file) => support.itemApprovals.upload(file))) : []
+    const attachmentIds = [...(existing?.attachmentIds || []), ...uploaded.map((file) => file.id).filter(Boolean)]
+    return itemRequestBody(input, origin, attachmentIds)
+  }
+  function itemInitialValues(row = {}) {
+    const spec = row.specifications
+    return {
+      name: row.name || '', categoryId: row.categoryId || '', subcategoryId: row.subcategoryId || '',
+      purchaseCost: row.purchaseCost ?? '', sellingPrice: row.sellingPrice ?? '', hsnCode: row.hsnCode || '',
+      gstRateId: row.gstRateId || '', unitId: row.unitId || '', packQuantity: row.packQuantity ?? '',
+      description: row.description || '', specifications: typeof spec === 'string' ? spec : spec?.notes || (spec ? JSON.stringify(spec) : ''),
+      sku: row.sku || '', make: row.make || '', reason: '',
+    }
+  }
+  function openItemForm(origin = 'items', request = null, direct = false) {
+    const approval = support.itemApprovals
+    if (!approval) { Toast('Item approval service is unavailable.'); return }
+    if (request && user?.roleCode !== 'Admin') { Toast('Only an Admin can review item requests.'); return }
+    if (direct && user?.roleCode !== 'Admin') { Toast('Only an Admin can create an item directly.'); return }
+    if (!request && !direct && !canUseAction(user, 'item-requests', 'write')) { Toast('You do not have permission to request a new item.'); return }
+    const title = request ? `Review ${request.code || 'item request'}` : 'Create new item'
+    Dialog({
+      kind: 'form', title, fields: itemFormFields(),
+      initialValues: itemInitialValues(request || {}),
+      onSave: async (input) => {
+        const purchaseCost = Number(input.purchaseCost)
+        if (!String(input.name || '').trim()) throw new Error('Item name is required.')
+        if (!input.categoryId) throw new Error('Pick a category.')
+        if (!input.subcategoryId) throw new Error('Pick a sub-category.')
+        if (!(purchaseCost > 0)) throw new Error('Enter a positive purchase cost.')
+        if (input.hsnCode && !/^\d{4}(?:\d{2}|\d{4})?$/.test(String(input.hsnCode).trim())) throw new Error('HSN must be 4, 6 or 8 digits.')
+        const body = await itemBody(input, origin, request)
+        if (direct) delete body.origin
+        if (request) {
+          await approval.approve(request, body)
+          if (screen === 'today') await support.today?.refresh?.().catch(() => {})
+          Toast(`${request.code || 'Item request'} approved and added to the item master.`)
+        } else if (direct) {
+          await approval.createDirect(body)
+          Toast('Item created in the item master.')
+        } else {
+          const created = await approval.submit(body)
+          if (origin === 'quote' && created?.status === 'pending') field('vendors', 'vendors-346', `request:${created.id}`)
+          Toast(created?.status === 'approved' ? 'Item created in the item master.' : `${created?.code || 'Item request'} sent for Admin approval.`)
+        }
+      },
+    })
+  }
+  async function reviewItemRequest(request) {
+    try {
+      const row = await support.itemApprovals.loadRequest(request.id)
+      openItemForm('items', row || request)
+    } catch (cause) { Toast(cause?.payload?.error?.message || cause?.message || 'Could not load this item request.') }
+  }
+  function activate(key, event) {
+    const e = entries[key]
+    if (!e) return
+    const d = e.data || {},
+      text = e.text || '',
+      id = e.id || ''
+    if (event) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+    if (screen === 'today') {
+      event?.preventDefault?.()
+      if (d.tdqa === 'tdnewtask') { router.push('/task/new?from=today'); return }
+      if (d.tdqa === 'tdnewann') { router.push('/announcements?new=1&from=today'); return }
+      if (d.tdqa === 'tdnewemp') { router.push('/people?new=1&from=today'); return }
+      if (d.tdqa === 'tdopen:dashboard' || d.tdopen === 'dashboard') { router.push('/dashboard?from=today'); return }
+      if (d.tdjump) {
+        document.querySelector(d.tdjump)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        return
+      }
+      if (d.tdopen === 'task-filters') { router.push('/task?from=today'); return }
+      if (d.tdopen === 'lead-followups') { router.push('/lead/follow-ups?from=today'); return }
+      if (d.tdopen === 'announcements') { router.push('/announcements?from=today'); return }
+      if (d.tdpeople === 'att') { router.push('/people?tab=att&from=today'); return }
+      if (d.tdpeople === 'cal') { router.push('/people?tab=leave&from=today'); return }
+      if (d.tdann) { router.push('/announcements?from=today'); return }
+      if (d.tdlv) { router.push('/leave?from=today'); return }
+      if (d.tdcal) { router.push('/people?tab=leave&from=today'); return }
+      if (key === 'today-293' || key === 'today-310') { router.push('/people?tab=att&from=today'); return }
+      if (key === 'today-330') {
+        const employee = support.today?.data?.absences?.[0]?.employee
+        if (!employee?.id) { Toast('No employee currently needs a check-in reminder.'); return }
+        apiRequest('/reminders', { method: 'POST', body: { entityType: 'employees', entityId: employee.id, recipientIds: [employee.id], channels: ['App'], message: 'Please check in for today or contact your manager.', scheduleType: 'now' } })
+          .then(() => Toast(`Reminder queued for ${employee.fullName || 'the employee'}.`))
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send the reminder.'))
+        return
+      }
+      if (key === 'today-384' || key === 'today-400') { router.push('/inventory?from=today'); return }
+      const attendanceRows = support.today?.data?.attendance || []
+      const fieldIds = new Set((support.today?.data?.activeVisits || []).map((visit) => visit.employeeId))
+      const attendanceGroups = {
+        late: attendanceRows.filter((row) => row.result?.status === 'late'),
+        absent: attendanceRows.filter((row) => row.result?.status === 'absent'),
+        leave: attendanceRows.filter((row) => row.result?.status === 'leave'),
+        field: attendanceRows.filter((row) => fieldIds.has(row.employee?.id)),
+        office: attendanceRows.filter((row) => row.result?.checkInAt && !fieldIds.has(row.employee?.id)),
+      }
+      const personSlots = {
+        'today-615': ['late', 0], 'today-622': ['late', 1], 'today-636': ['absent', 0], 'today-648': ['leave', 0],
+        'today-660': ['field', 0], 'today-667': ['field', 1], 'today-674': ['field', 2], 'today-681': ['field', 3], 'today-688': ['field', 4],
+        'today-702': ['office', 0], 'today-709': ['office', 1], 'today-716': ['office', 2],
+      }
+      if (Object.prototype.hasOwnProperty.call(personSlots, key)) {
+        const [group, slot] = personSlots[key]
+        const employee = attendanceGroups[group][slot]?.employee
+        if (employee?.id) router.push(`/people/${encodeURIComponent(employee.id)}?from=today`)
+        return
+      }
+      const taskSlotByKey = { 'today-423': 0, 'today-434': 1, 'today-445': 2, 'today-456': 3, 'today-467': 4, 'today-427': 0, 'today-438': 1, 'today-449': 2, 'today-460': 3, 'today-471': 4 }
+      if (Object.prototype.hasOwnProperty.call(taskSlotByKey, key)) {
+        const tasks = (support.today?.data?.dueTasks || []).filter((task) => task.dueDate < (support.today?.data?.date || taskToday)).slice().sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))
+        const task = tasks[taskSlotByKey[key]]
+        if (!task) { Toast('This task is no longer due. Refresh Today and try again.'); return }
+        if (key === 'today-427' || key === 'today-438' || key === 'today-449' || key === 'today-460' || key === 'today-471') {
+          support.task.remind(task.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.'))
+        } else navigate(`/task/${encodeURIComponent(task.id)}`)
+        return
+      }
+      const followupSlotByKey = { 'today-484': 0, 'today-496': 1, 'today-505': 2, 'today-517': 3, 'today-526': 4, 'today-538': 5, 'today-550': 6, 'today-559': 7, 'today-571': 8, 'today-583': 9, 'today-595': 10, 'today-491': 0, 'today-500': 1, 'today-512': 2, 'today-521': 3, 'today-533': 4, 'today-545': 5, 'today-554': 6, 'today-566': 7, 'today-578': 8, 'today-590': 9, 'today-599': 10 }
+      if (Object.prototype.hasOwnProperty.call(followupSlotByKey, key)) {
+        const leads = (support.today?.data?.dueFollowups || []).slice().sort((a, b) => String(a.followUpDate || '').localeCompare(String(b.followUpDate || '')))
+        const lead = leads[followupSlotByKey[key]]
+        if (!lead) { Toast('This follow-up is no longer due. Refresh Today and try again.'); return }
+        if (key === 'today-491' || key === 'today-500' || key === 'today-512' || key === 'today-521' || key === 'today-533' || key === 'today-545' || key === 'today-554' || key === 'today-566' || key === 'today-578' || key === 'today-590' || key === 'today-599') {
+          Dialog({ kind: 'form', title: `Log follow-up · ${lead.companyName || 'Lead'}`, fields: [
+            { name: 'Notes', key: 'notes', type: 'textarea', required: true },
+            { name: 'Next follow-up date', key: 'followUpDate', type: 'date' },
+          ], onSave: async (input) => {
+            await apiRequest(`/leads/${encodeURIComponent(lead.id)}/follow-ups`, { method: 'POST', body: { notes: input.notes, ...(input.followUpDate ? { followUpDate: input.followUpDate } : {}) } })
+            await support.today.refresh()
+            Toast('Follow-up logged.')
+          } })
+        } else navigate(`/lead/${encodeURIComponent(lead.id)}`)
+        return
+      }
+      const itemSlotByKey = { 'today-350': 0, 'today-366': 1 }
+      if (Object.prototype.hasOwnProperty.call(itemSlotByKey, key)) {
+        const request = (support.today?.data?.pendingItemRequests || [])[itemSlotByKey[key]]
+        if (!request) { Toast('This item request is no longer waiting. Refresh Today and try again.'); return }
+        reviewItemRequest(request)
+        return
+      }
+      if (key === 'today-256' && support.today?.data?.pendingLeaves?.[0]) {
+        const request = support.today.data.pendingLeaves[0]
+        apiRequest(`/leave/requests/${encodeURIComponent(request.id)}/approve`, { method: 'POST', body: { version: request.version } })
+          .then(() => Promise.all([support.today.refresh(), Toast('Leave request approved.')]))
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not approve this leave request.'))
+        return
+      }
+      if ([260, 276].includes(Number(key.slice(key.lastIndexOf('-') + 1)))) { navigate('leave'); return }
+    }
+    if (screen === 'items' && key === 'items-222') { openItemForm('items'); return }
+    if (screen === 'masters' && key === 'masters-183') { openItemForm('items', null, true); return }
+    if (screen === 'tasks-detail' && d.act === 'filt') {
+      TaskActivityFilter(({ all: 'all', c: 'comments', s: 'updates' })[d.f] || 'all')
+      return
+    }
+    if (screen === 'tasks-detail' && (d.act === 'reply' || /\breply\b/i.test(text))) {
+      document.querySelector('[data-native-key="tasks-detail-304"]')?.focus()
+      return
+    }
+    if (screen === 'tasks-detail' && key === 'tasks-detail-340') {
+      submitTaskComment()
+      return
+    }
+    if (screen === 'tasks-detail' && key === 'tasks-detail-210') {
+      if (!taskDetail?.id) { Toast('Task details are still loading.'); return }
+      support.task.remind(taskDetail.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.'))
+      return
+    }
+    if (screen === 'lead-followups' && d.fu) {
+      FollowUpRange(d.fu)
+      return
+    }
+    if (screen === 'tasks-cal' && d.tcm) {
+      const [year, month] = taskCalendarMonth.split('-').map(Number)
+      const next = new Date(Date.UTC(year, month - 1 + Number(d.tcm), 1))
+      TaskCalendarMonth(`${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}`)
+      return
+    }
+    if (module === 'tasks' && id === 'tmem') {
+      const options = [{ value: '', label: 'All members' }, ...(support.task?.employees || []).filter((employee) => employee.active !== false).map((employee) => ({ value: employee.id, label: employee.fullName }))]
+      Dialog({ kind: 'form', title: 'Filter tasks by member', fields: [{ name: 'Member', key: 'memberId', type: 'select', options }], onSave: (input) => field('task-filters-shared', 'memberId', input.memberId || '') })
+      return
+    }
+    if (module === 'tasks' && d.rem) {
+      const task = (support.task?.tasks || []).find((row) => row.id === d.rem || row.code === d.rem)
+      if (!task) { Toast('This task is not available. Refresh the task list and try again.'); return }
+      support.task.remind(task.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.'))
+      return
+    }
+    if (screen === 'dashboard' && key === 'dashboard-195') {
+      const params = new URLSearchParams({ range: String(dashboardRange || '6') })
+      if (dashboardRange === 'custom') {
+        if (dashboardFrom) params.set('fromDate', dashboardFrom)
+        if (dashboardTo) params.set('toDate', dashboardTo)
+      }
+      DashboardLoading(true)
+      apiRequest(`/dashboard?${params}`)
+        .then((response) => Dashboard(response?.data ?? response))
+        .catch((cause) => { DashboardError(cause?.payload?.error?.message || cause?.message || 'Could not load dashboard data.') })
+        .finally(() => DashboardLoading(false))
+      return
+    }
+    if (screen === 'priority' && support.priority) {
+      if (key === 'priority-844') { support.priority.save(); return }
+      if (key === 'priority-846') { support.priority.reset(); return }
+      if (/^priority-\d+$/.test(key) && (key === 'priority-1053' || key === 'priority-1092' || key === 'priority-1128' || key === 'priority-1164' || key === 'priority-1200' || key === 'priority-1236' || key === 'priority-1272')) {
+        Toast('Historical price records load from the API. Edit a record from its details after opening it.'); return
+      }
+    }
+    if (e.className === 'cmdk' || e.className === 'gsearch') {
+      event?.preventDefault?.()
+      event?.stopPropagation?.()
+      Dialog({ kind: 'search', title: 'Search CRM' })
+      return
+    }
+    if (e.className === 'brand-logo') {
+      navigate('/')
+      return
+    }
+    if (screen === 'lead-form' && key === 'lead-form-760') {
+      addOtherLeadEquipment(event)
+      return
+    }
+    if (screen === 'dashboard' && key === 'dashboard-197') {
+      if (!canUseAction(user, moduleForScreen(screen), 'export')) {
+        Toast('Your role does not allow exporting dashboard data.')
+        return
+      }
+      const rows = (dashboard?.leadSeries || []).map((item) => [item.label || item.key || '', item.created ?? 0, item.won ?? 0, item.proposals ?? 0, item.saving ?? 0])
+      const csv = [['Period', 'Leads Created', 'Won', 'Proposals Sent', 'Annual Saving'], ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+      if (typeof document !== 'undefined') {
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `dashboard-${dashboardRange || '6'}.csv`
+        a.click()
+        URL.revokeObjectURL(url)
+      }
+      Toast('Dashboard summary downloaded')
+      return
+    }
+    if (d.tdjump) {
+      event?.preventDefault?.()
+      if (typeof document !== 'undefined') {
+        document.querySelector(d.tdjump)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+      return
+    }
+    const inSidebar = Boolean(event?.currentTarget?.closest?.('aside.side, nav.nav'))
+    const tdPeopleTarget = d.tdpeople === 'att' ? 'people:att' : d.tdpeople === 'cal' ? 'people:leave' : d.tdpeople ? 'people' : ''
+    const tdQaTarget = d.tdqa?.startsWith('tdopen:') ? d.tdqa.slice('tdopen:'.length) : ''
+    const dbOrTdTarget = d.dbopen || d.tdopen || tdQaTarget || tdPeopleTarget || (d.dblv || d.tdlv ? 'leave-appeals' : '') || (d.tdann ? 'announcements' : '') || (d.tdcal ? 'people:leave' : '') || (d.dbp || d.tdp ? `people:person=${d.dbp || d.tdp}` : '') || (d.tdlead ? 'leads' : '')
+    const navRoute = d.v4 || d.v4tab || d.v101go || d.pfopen || d.go || dbOrTdTarget || ((module === 'field-activity' || inSidebar) ? d.tab : '')
+    if (navRoute) {
+      event?.preventDefault?.()
+      if (!canAccessModule(user, moduleForRoute(navRoute), 'read')) {
+        Toast('Your role does not allow access to that page.')
+        return
+      }
+      navigate(navRoute)
+      return
+    }
+    const requiredAction = /export|download/i.test(`${text} ${id}`)
+      ? 'export'
+      : /delete|remove|purge/i.test(`${text} ${id}`)
+        ? 'delete'
+        : /approve|reject/i.test(`${text} ${id}`)
+          ? 'approve'
+          : /save|send|create|add|edit|update|submit|invite|assign|publish|restore|import/i.test(`${text} ${id}`)
+            ? 'write'
+            : null
+    if (requiredAction && !canUseAction(user, moduleForScreen(screen), requiredAction)) {
+      Toast('Your role does not allow this action.')
+      return
+    }
+    if (module === 'leads' && support.lead) {
+      const lead = support.lead.detail
+      const leadId = lead?.id || recordId
+      if (screen === 'lead-form' && key === 'lead-form-489') {
+        const lines = values['lead-cylinder-lines'] || lead?.cylinderLines || []
+        field(screen, 'lead-cylinder-lines', [...lines, {
+          brandId: support.lead.options?.brands?.find((row) => row.active !== false)?.id || '',
+          cylinderTypeId: support.lead.options?.['cylinder-types']?.find((row) => row.active !== false)?.id || '',
+          quantityPerMonth: '', customerPrice: '', customerDiscount: '', ourPrice: '', ourDiscount: '',
+        }])
+        return
+      }
+      if (screen === 'lead-form' && key === 'lead-form-508') {
+        const selectedId = leadOptionValue('equipment-types', value('lead-form-507', ''))
+        if (!selectedId) { Toast('Select equipment before adding it.'); return }
+        const lines = values['lead-thermal-equipment'] || lead?.thermalEquipment || []
+        if (lines.some((line) => line.equipmentTypeId === selectedId)) { Toast('This equipment is already on the lead.'); return }
+        field(screen, 'lead-thermal-equipment', [...lines, { equipmentTypeId: selectedId, hoursPerDay: 0, workingDaysPerMonth: 0 }])
+        return
+      }
+      if (/move to trash|delete lead|remove lead/i.test(`${text} ${id}`) && leadId && leadId !== 'example') {
+        Dialog({ kind: 'confirm', title: 'Move lead to trash?', message: `Move ${lead?.companyName || 'this lead'} to Trash?`, onConfirm: async () => { await support.lead.remove(leadId, lead?.version); Toast('Lead moved to Trash'); navigate('/lead') } })
+        return
+      }
+      if (key !== 'lead-detail-1007' && /log contact|record a call|record contact/i.test(text) && leadId && leadId !== 'example') {
+        Dialog({ kind: 'form', title: 'Log contact', fields: [
+          { name: 'Channel', type: 'select', required: true, options: ['Call', 'WhatsApp', 'Email', 'Meeting'].map((label) => ({ value: label, label })) },
+          { name: 'Outcome', type: 'text' },
+          { name: 'Contacted at', key: 'contactedAt', type: 'datetime-local' },
+          { name: 'Duration seconds', key: 'durationSeconds', type: 'number' },
+          { name: 'Notes', type: 'textarea' },
+        ], onSave: async (input) => { await support.lead.logContact(leadId, { channel: input.Channel, outcome: input.Outcome || undefined, contactedAt: input.contactedAt || undefined, durationSeconds: input.durationSeconds ? Number(input.durationSeconds) : undefined, notes: input.Notes || undefined }); Toast('Contact logged') } })
+        return
+      }
+      if (key === 'lead-detail-168' && leadId && leadId !== 'example') {
+        if (!canUseAction(user, moduleForScreen(screen), 'write')) { Toast('Your role does not allow this action.'); return }
+        Dialog({ kind: 'form', title: 'Change lead stage', fields: [{ name: 'Stage', key: 'stageId', type: 'select', required: true, options: (support.lead.options?.['lead-stages'] || []).filter((stage) => stage.active !== false).map((stage) => ({ value: stage.id, label: stage.name })) }], onSave: async (input) => { await support.lead.changeStage(leadId, input.stageId, lead?.version); Toast('Lead stage updated') } })
+        return
+      }
+      if (key === 'lead-detail-888' && leadId && leadId !== 'example') {
+        const note = String(value('lead-detail-879', '')).trim()
+        if (!note) { Toast('Write a note before adding it.'); return }
+        support.lead.addNote(leadId, note)
+          .then(() => { field(screen, 'lead-detail-879', ''); Toast('Note added') })
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not add the note.'))
+        return
+      }
+      if (key === 'lead-detail-811' && leadId && leadId !== 'example') {
+        const comment = String(value('lead-detail-804', '')).trim()
+        if (!comment) { Toast('Write a comment before posting it.'); return }
+        support.lead.addComment(leadId, comment)
+          .then(() => { field(screen, 'lead-detail-804', ''); Toast('Comment posted') })
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not post the comment.'))
+        return
+      }
+      if (key === 'lead-detail-1007' && leadId && leadId !== 'example') {
+        submitContactLog()
+        return
+      }
+      if (/log follow-up done|save follow-up|complete follow-up/i.test(text) && leadId && leadId !== 'example') {
+        const outcomeText = value('lead-detail-556', '')
+        const nextText = value('lead-detail-586', '')
+        const outcome = (support.lead.options?.['visit-outcomes'] || []).find((row) => row.id === outcomeText || row.name === outcomeText || row.code === outcomeText)
+        const next = (support.lead.options?.['next-step-types'] || []).find((row) => row.id === nextText || row.name === nextText || row.code === nextText)
+        if (!outcome) { Toast('Choose a valid visit outcome before logging this follow-up.'); return }
+        support.lead.logFollowUp(leadId, { outcomeId: outcome.id, ...(next ? { nextStepTypeId: next.id } : {}), notes: value('lead-detail-623', '') || undefined, followUpDate: value('lead-detail-612', '') || undefined, attachmentIds: [] }).then(() => Toast('Follow-up logged')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not log follow-up.'))
+        return
+      }
+      if (/assign owner|change owner|reassign/i.test(text) && leadId && leadId !== 'example') {
+        Dialog({ kind: 'form', title: 'Assign lead owner', fields: [{ name: 'Owner', type: 'select', required: true, options: support.lead.employees.filter((employee) => employee.active !== false).map((employee) => ({ value: employee.id, label: employee.fullName })) }], onSave: async (input) => { await support.lead.changeOwner(leadId, input.Owner || null, lead?.version); Toast('Lead owner updated') } })
+        return
+      }
+      const stageMatch = lead && (support.lead.options?.['lead-stages'] || []).find((stage) => text.toLowerCase().includes(String(stage.name || stage.code).toLowerCase()))
+      if (stageMatch && /stage|move|mark|won|lost|qualif|negotiat|proposal/i.test(text) && leadId && leadId !== 'example') {
+        support.lead.changeStage(leadId, stageMatch.id, lead.version).then(() => Toast('Lead stage updated')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not update the lead stage.'))
+        return
+      }
+      if (/export/i.test(text)) {
+        support.lead.exportLeads({ format: 'csv', filters: { search: filters.search }, sortBy: state.sort.leads?.column, sortOrder: state.sort.leads?.order === -1 ? 'desc' : 'asc' }).then((result) => {
+          const fileId = result?.resultFileId || result?.file?.id
+          if (fileId) Dialog({ kind: 'download', title: 'Download leads', url: apiUrl(`/files/${encodeURIComponent(fileId)}/download`), filename: 'leads.csv' })
+          else Toast(result?.message || 'Lead export submitted.')
+        }).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not export leads.'))
+        return
+      }
+      if (/^import\b/i.test(text.trim())) {
+        Dialog({ kind: 'form', title: 'Import leads', fields: [
+          { name: 'Download CSV template', type: 'link', href: apiUrl(`/leads/import/template?format=csv&leadTypeId=${encodeURIComponent((support.lead.options?.['lead-types'] || []).find((row) => { const code = String(row.code || row.name || '').toLowerCase(); return screen === 'leads' ? code === 'ind' || code.includes('industrial') : screen === 'leads-retail' ? code.includes('retail') : code.includes('teaas') || code.includes('saas') })?.id || '')}`) },
+          { name: 'CSV or XLSX file', key: 'file', type: 'file', required: true },
+          { name: 'Default lead type', key: 'defaultLeadTypeId', type: 'select', required: true, options: (support.lead.options?.['lead-types'] || []).map((row) => ({ value: row.id, label: row.name })) },
+          { name: 'Duplicate handling', key: 'duplicateStrategy', type: 'select', required: true, options: [{ value: 'skip', label: 'Skip existing companies' }, { value: 'error', label: 'Stop on first duplicate' }] },
+        ], onSave: async (input) => {
+          if (!(input.file instanceof File)) throw new Error('Choose a CSV or XLSX file.')
+          const uploaded = await support.lead.uploadImportFile(input.file)
+          const preview = await support.lead.importPreview({ fileId: uploaded.id, defaultLeadTypeId: input.defaultLeadTypeId })
+          const errors = preview.errors || []
+          if (errors.length) throw new Error(`${errors.length} row${errors.length === 1 ? '' : 's'} need correction. First issue: ${errors[0].error}`)
+          const committed = await support.lead.importCommit({ previewId: preview.id, duplicateStrategy: input.duplicateStrategy })
+          await support.lead.refresh()
+          Toast(committed?.message || `Imported ${preview.rows?.length ?? 0} lead rows.`)
+        } })
+        return
+      }
+    }
+    const route = d.v4 || d.v4tab || d.v101go || d.pfopen || d.go
+    if (route) {
+      if (!canAccessModule(user, moduleForRoute(route), 'read')) {
+        Toast('Your role does not allow access to that page.')
+        return
+      }
+      navigate(route)
+      return
+    }
+    if (module === 'reports' && /^\d{2}/.test(text)) {
+      View('report-' + Number(text.slice(0, 2)))
+      return
+    }
+    if (d.st) {
+      navigate('reporting-timings:' + d.st)
+      return
+    }
+    if (d.back || d.lv || /cancel|back to|discard/i.test(text) || /cancel$/.test(id)) {
+      dispatch({ type: 'reset', screen })
+      View(null)
+      Dialog(null)
+      if (screen === 'settings-roles' && support.discard) support.discard()
+      else {
+        const back = resolveBackTarget(screen, module, router.query, support.task?.detail?.id || support.lead?.detail?.id)
+        if (back?.route) router.push(back.route)
+      }
+      return
+    }
+    if (id === 'v4save' && support.save) {
+      if (!canUseAction(user, moduleForScreen(screen), 'write')) {
+        Toast('Your role does not allow changes here.')
+        return
+      }
+      support.save()
+      return
+    }
+    if (id === 'v8radd') {
+      support.newRole?.()
+      return
+    }
+    if (d.v && ['board', 'list', 'cal', 'tl'].includes(d.v)) {
+      if (router.query?.tab === 'trash') {
+        router.push('/task' + (router.query?.from === 'today' ? '?from=today' : ''))
+      }
+      View(d.v === 'board' ? 'task-filters' : 'tasks-' + d.v)
+      return
+    }
+    if (d.ppview) {
+      View(d.ppview === 'cards' ? 'people-cards' : 'people')
+      return
+    }
+    if (d.v101tab) {
+      View(d.v101tab === 'stock' ? 'inventory' : 'inventory-' + d.v101tab)
+      return
+    }
+    if (d.view && ['live', 'checkins', 'report', 'perf'].includes(d.view)) {
+      View(d.view === 'live' ? 'field-activity' : 'field-activity-' + d.view)
+      return
+    }
+    if (d.tab && module === 'proposal') {
+      View(d.tab === 'new' ? 'proposal' : 'proposal-' + d.tab)
+      return
+    }
+    if (d.pprole || d.srf) {
+      Filters((v) => ({ ...v, role: d.pprole || d.srf }))
+      Active((v) => ({ ...v, [key]: true }))
+      return
+    }
+    if (d.pri) {
+      const next = taskPriorityFilter === d.pri ? '' : d.pri
+      Filters((v) => ({ ...v, priority: next }))
+      field('task-filters-shared', 'priority', next)
+      return
+    }
+    if (d.seg) {
+      Filters((v) => ({ ...v, segment: d.seg }))
+      View(d.seg === 'ind' ? 'leads' : 'leads-' + d.seg)
+      return
+    }
+    if (screen === 'lead-form' && d.m) {
+      field(screen, 'lead-form-type', d.m)
+      Active((old) => ({ ...old, leadType: d.m }))
+      return
+    }
+    if (d.cf || d.act === 'filt') {
+      Filters((v) => ({ ...v, scope: d.cf || d.f }))
+      return
+    }
+    if (d.ord || e.tag === 'th') {
+      dispatch({ type: 'sort', key: module, column: text })
+      return
+    }
+    if (d.t && /^TSK-/.test(d.t)) {
+      navigate('/task/' + encodeURIComponent(d.t))
+      return
+    }
+    if (d.pp || d.person || d.pname) {
+      navigate('/people/' + encodeURIComponent(d.pp || d.person || d.pname))
+      return
+    }
+    if (d.v6task || d.task || d.tid) {
+      navigate('/task/' + encodeURIComponent(d.v6task || d.task || d.tid))
+      return
+    }
+    if ((d.lid || d.id) && e.tag === 'tr') {
+      navigate('/lead/' + encodeURIComponent(d.lid || d.id))
+      return
+    }
+    if (e.tag === 'tr' && module === 'leads') {
+      navigate('/lead/' + encodeURIComponent(e.record || key))
+      return
+    }
+    if (e.tag === 'tr' && module === 'vendors') {
+      navigate('/vendor/' + encodeURIComponent(e.record || key))
+      return
+    }
+    if (/new retail/i.test(text)) {
+      navigate('/lead/new?type=retail')
+      return
+    }
+    if (/new teaa/i.test(text)) {
+      navigate('/lead/new?type=teaas')
+      return
+    }
+    if (/new lead|add lead/i.test(text) || (d.a === 'new' && module === 'leads')) {
+      navigate('/lead/new?type=' + (screen === 'leads-retail' ? 'retail' : screen === 'leads-teaas' ? 'teaas' : 'ind'))
+      return
+    }
+    if (/add vendor|new vendor/i.test(text)) {
+      navigate('/vendor/new')
+      return
+    }
+    if (id === 'tnew' || /new task/i.test(text)) {
+      View('tasks-new')
+      return
+    }
+    if (screen !== 'people-new' && (id === 'ppadd' || /add member/i.test(text))) {
+      View('people-new')
+      return
+    }
+    if (screen === 'people-new' && (id === 'nesave' || /add member/i.test(text))) {
+      const people = support.people
+      if (!people) { Toast('People service is unavailable.'); return }
+      const fullName = String(value('people-new-193', '')).trim()
+      const workEmail = String(value('people-new-201', '')).trim()
+      const roleId = value('people-new-218', people.roles.find((row) => String(row.code || row.name).toLowerCase() === 'member')?.id || people.roles[0]?.id || '')
+      const officeId = value('people-new-228', people.offices[0]?.id || '')
+      if (!fullName || !workEmail || !roleId || !officeId) {
+        Toast('Enter a name and work email, and select a role and office.')
+        return
+      }
+      const reportingManagerId = value('people-new-242', '')
+      const body = {
+        fullName,
+        workEmail,
+        phone: String(value('people-new-197', '')).trim() || undefined,
+        designation: String(value('people-new-214', '')).trim() || undefined,
+        joiningDate: value('people-new-205', '') || undefined,
+        roleId,
+        officeId,
+        baseLocation: String(value('people-new-238', '')).trim() || undefined,
+        reportingManagerId: reportingManagerId || undefined,
+      }
+      people.create(body).then(() => {
+        Toast('Employee added.')
+        dispatch({ type: 'reset', screen: 'people-new' })
+        View(null)
+        navigate('/people')
+      }).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not add this employee.'))
+      return
+    }
+    if (screen === 'people-detail' && key === 'people-detail-209') {
+      const people = support.people
+      const employee = people?.detail
+      if (!employee?.id) { Toast('Wait for the employee profile to load.'); return }
+      if (!canUseAction(user, 'people', 'write')) { Toast('Your role does not allow employee changes.'); return }
+      const createsCycle = (candidateId) => {
+        let cursor = (people.employees || []).find((row) => row.id === candidateId)
+        const visited = new Set([employee.id])
+        while (cursor?.reportingManagerId) {
+          if (visited.has(cursor.reportingManagerId)) return true
+          visited.add(cursor.reportingManagerId)
+          cursor = (people.employees || []).find((row) => row.id === cursor.reportingManagerId)
+        }
+        return false
+      }
+      Dialog({
+        kind: 'form',
+        title: 'Edit member details',
+        initialValues: {
+          fullName: employee.fullName || '',
+          workEmail: employee.workEmail || '',
+          phone: employee.phone || '',
+          departmentId: employee.departmentId || '',
+          designationId: employee.designationId || '',
+          employmentTypeId: employee.employmentTypeId || '',
+          baseLocation: employee.baseLocation || '',
+          roleId: employee.roleId || '',
+          officeId: employee.officeId || '',
+          reportingManagerId: employee.reportingManagerId || '',
+        },
+        fields: [
+          { name: 'Full name', key: 'fullName', required: true },
+          { name: 'Work email', key: 'workEmail', type: 'email', required: true, autoComplete: 'off' },
+          { name: 'Phone', key: 'phone', type: 'tel' },
+          { name: 'Department', key: 'departmentId', type: 'select', resets: ['designationId'], options: [{ value: '', label: (people.departments || []).filter((r) => r.active !== false).length ? 'No department' : 'No department (configure in Masters)' }, ...(people.departments || []).filter((row) => row.active !== false || row.id === employee.departmentId).map((row) => ({ value: row.id, label: row.name }))] },
+          { name: 'Designation', key: 'designationId', type: 'select', options: (values) => [{ value: '', label: (people.designations || []).filter((r) => r.active !== false).length ? 'No designation' : 'No designation (configure in Masters)' }, ...(people.designations || []).filter((row) => (row.active !== false || row.id === employee.designationId) && (!values.departmentId || !row.departmentId || row.departmentId === values.departmentId)).map((row) => ({ value: row.id, label: row.name }))] },
+          { name: 'Employment type', key: 'employmentTypeId', type: 'select', options: [{ value: '', label: (people.employmentTypes || []).filter((r) => r.active !== false).length ? 'Not specified' : 'Not specified (configure in Masters)' }, ...(people.employmentTypes || []).filter((row) => row.active !== false || row.id === employee.employmentTypeId).map((row) => ({ value: row.id, label: row.name }))] },
+          { name: 'Base location', key: 'baseLocation' },
+          { name: 'Role', key: 'roleId', type: 'select', required: true, options: (people.roles || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.name || row.code })) },
+          { name: 'Office', key: 'officeId', type: 'select', required: true, options: (people.offices || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.name })) },
+          { name: 'Reports to', key: 'reportingManagerId', type: 'select', options: [{ value: '', label: 'No manager' }, ...(people.employees || []).filter((row) => {
+            if (row.active === false || row.id === employee.id || createsCycle(row.id)) return false
+            const role = (people.roles || []).find((r) => r.id === row.roleId || (r.code || r.name) === row.roleCode)
+            if (!role) return true
+            if (role.code === 'Admin' || role.name === 'Admin') return true
+            return !Array.isArray(role.permissions) || role.permissions.some((p) => p.scope === 'team' || p.scope === 'all')
+          }).map((row) => ({ value: row.id, label: row.fullName }))] },
+        ],
+        onSave: async (input) => {
+          await people.update(employee.id, {
+            ...input,
+            reportingManagerId: input.reportingManagerId || undefined,
+            departmentId: input.departmentId || undefined,
+            designationId: input.designationId || undefined,
+            employmentTypeId: input.employmentTypeId || undefined,
+          })
+          Toast('Employee details updated.')
+        },
+      })
+      return
+    }
+    if (id === 'annnew' || /new announcement/i.test(text)) {
+      View('announcements-new')
+      return
+    }
+    if (/apply leave|request leave/i.test(text)) {
+      View('leave-new')
+      return
+    }
+    if (id === 'ttrash' || (/trash/.test(text.toLowerCase()) && module === 'tasks')) {
+      View(null)
+      router.push('/task?tab=trash' + (router.query?.from === 'today' ? '&from=today' : ''))
+      return
+    }
+    if (id === 'genZip' || (/\.zip|word|pdf|excel/i.test(text) && !/csv/i.test(text))) {
+      Dialog({
+        kind: 'unported',
+        title: 'Document export',
+        message: 'This advanced document export has not been migrated yet. No file has been generated.',
+      })
+      return
+    }
+    if (/^(download|export)/i.test(text) || d.act === 'csv') {
+      download()
+      return
+    }
+    if (/print/i.test(text)) {
+      Dialog({ kind: 'print', title: 'Print this view' })
+      return
+    }
+    if (
+      /save|create task|send for approval|send now|publish/i.test(text) ||
+      ['ntsave', 'nesave', 'nlsend', 'adsend', 'addraft'].includes(id)
+    ) {
+      save(text.replace(/\s+/g, ' ').trim() || 'Record')
+      return
+    }
+    if (/complete|mark.*done/i.test(text) || d.v6 === 'done') {
+      const task = support.task?.detail || support.task?.tasks?.find((row) => row.id === router.query.taskId || row.code === router.query.taskId)
+      if (module === 'tasks' && task?.id) {
+        support.task.complete(task.id).then(() => Toast('Task marked complete')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not complete the task.'))
+        return
+      }
+      Toast('Task marked complete')
+      dispatch({
+        type: 'record',
+        module: 'tasks',
+        record: { id: router.query.taskId || key, name: text, status: 'Done', values: { Status: 'Done' } },
+      })
+      return
+    }
+    if (/delete|remove|reject|cancel request/i.test(text) || d.del || d.rm || d.rmeq) {
+      const confirmTitle =
+        d.offdel !== undefined || /office/i.test(text)
+          ? 'Remove office?'
+          : text.length > 60
+            ? 'Confirm action'
+            : text || 'Remove record'
+      openGeneric(confirmTitle, 'confirm', {
+        ...(d.offdel !== undefined || /office/i.test(text) ? { message: text } : {}),
+        onConfirm: () => {
+          dispatch({ type: 'remove', key: e.record || key })
+          Toast('Record removed')
+        },
+      })
+      return
+    }
+    if (/restore/i.test(text)) {
+      dispatch({ type: 'recover', key: e.record || key })
+      Toast('Record restored')
+      return
+    }
+    if (/edit/i.test(text)) {
+      if (module === 'leads') {
+        navigate('/lead/' + (router.query.leadId || 'example') + '/edit')
+        return
+      }
+      if (module === 'vendors') {
+        navigate('/vendor/' + (router.query.vendorId || 'example') + '/edit')
+        return
+      }
+      openGeneric('Edit ' + (d.ted || module))
+      return
+    }
+    if (e.tag === 'a' && e.href) {
+      if (/^https?:|^mailto:|^tel:/.test(e.href)) {
+        Dialog({ kind: 'external', title: 'Open link', url: e.href })
+        return
+      }
+      const target = e.href.replace(/^#/, '')
+      if (target) {
+        navigate(target)
+        return
+      }
+    }
+    if (/add note|log contact|send$|reply/i.test(text) || d.act === 'send') {
+      openGeneric(/contact/i.test(text) ? 'Log contact' : 'Add comment', 'note')
+      return
+    }
+    if (d.v101new) {
+      openGeneric(
+        { issue: 'Request material', grn: 'Receive goods', xfer: 'Transfer stock', adj: 'Adjust stock' }[
+          d.v101new
+        ] || 'Inventory movement',
+        'inventory',
+      )
+      return
+    }
+    if (/new custom role/i.test(text)) {
+      support.newRole?.()
+      return
+    }
+    if (!inSidebar && /new|add|attach|invite|remind|check.in|check.out|approve|assign|schedule/i.test(text)) {
+      openGeneric(text.replace(/^[+＋]\s*/, ''))
+      return
+    }
+    if (d.pptab && ['att', 'org', 'leave'].includes(d.pptab)) {
+      View('people-' + d.pptab)
+      return
+    }
+    if (d.pptab === 'dir') {
+      View('people')
+      return
+    }
+    if (d.pptab || d.ppgo || d.pft) {
+      Active((v) => ({ ...v, [module + 'Tab']: d.pptab || d.ppgo || d.pft }))
+      Toast(text + ' selected')
+      return
+    }
+    if (d.sw) {
+      Active((v) => ({ ...v, [key]: !v[key] }))
+      return
+    }
+    if (d.open || d.id || d.kpi || d.filter) {
+      Active((v) => ({ ...v, [key]: !v[key] }))
+      if (d.filter) Filters((v) => ({ ...v, scope: d.filter }))
+      else if (d.id) openGeneric(text.slice(0, 90) || 'Details', 'details', { entry: e })
+      return
+    }
+    if (e.tag === 'button' && !text) {
+      openGeneric('Record actions', 'menu', { entry: e })
+      return
+    }
+    Active((v) => ({ ...v, [key]: !v[key] }))
+  }
+  function visible(key) {
+    if (state.deleted[key]) return false
+    if (screen === 'priority' && support.priority?.matchesRow) {
+      return support.priority.matchesRow(key)
+    }
+    const e = entries[key]
+    if (!e || !e.text) return true
+    if (filters.search && !e.text.toLowerCase().includes(filters.search.toLowerCase())) return false
+    if (filters.role !== 'All' && module === 'people' && !e.text.includes(filters.role)) return false
+    if (filters.priority && !e.text.includes(filters.priority) && module === 'tasks') return false
+    if (
+      Object.values(filters.facets).some(
+        (value) => value && !e.text.toLowerCase().includes(value.toLowerCase()),
+      )
+    )
+      return false
+    return true
+  }
+  function rows(key, fragment) {
+    if (screen === 'people-att' && key === 'people-att-263' && support.people) {
+      const people = support.people
+      const children = Children.toArray(fragment?.props?.children)
+      if (people.loading && !people.attendance.length) return <>{children[0]}<tr><td colSpan="7" className="muted">Loading attendance…</td></tr></>
+      const formatTime = (time) => time ? new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'
+      const employees = people.employees.filter((employee) => employee.active !== false)
+      if (!employees.length) return <>{children[0]}<tr><td colSpan="7" className="muted">No employees are available.</td></tr></>
+      return <>{children[0]}{employees.map((employee) => {
+        const day = people.attendance.find((row) => row.employeeId === employee.id) || {}
+        const timing = people.timings.find((row) => row.employeeId === employee.id)
+        const office = people.offices.find((row) => row.id === employee.officeId)
+        const status = String(day.status || 'No attendance').replace(/^./, (letter) => letter.toUpperCase())
+        const tone = ['Late', 'Absent'].includes(status) ? 'a' : status === 'On leave' || status === 'Leave' ? 'b' : 'g'
+        return <tr className="v4row" key={employee.id} onClick={() => navigate(`/people/${encodeURIComponent(employee.id)}`)}>
+          <td><b>{employee.fullName}</b></td>
+          <td><span className={`v4att ${tone}`}>{status}</span>{day.leaveTypeName && <small>{day.leaveTypeName}</small>}</td>
+          <td>{formatTime(day.checkInAt)}</td>
+          <td>{formatTime(day.checkOutAt)}</td>
+          <td>{timing ? `${timing.startTime || '—'} · ${timing.graceMinutes ?? '—'} min` : '—'}</td>
+          <td>{office?.name || employee.officeName || '—'}</td>
+          <td></td>
+        </tr>
+      })}</>
+    }
+    if (screen === 'people' && key === 'people-282' && support.people) {
+      const children = Children.toArray(fragment?.props?.children)
+      const people = support.people
+      if (people.loading && !people.employees.length) return <>{children[0]}<tr><td colSpan="6" className="muted">Loading people…</td></tr></>
+      const search = String(value('people-250', '')).trim().toLowerCase()
+      const selectedOffice = value('people-259', 'All')
+      const filtered = people.employees.filter((employee) => {
+        const role = people.roles.find((row) => row.id === employee.roleId)
+        const office = people.offices.find((row) => row.id === employee.officeId)
+        const report = people.employees.find((row) => row.id === employee.reportingManagerId)
+        const searchable = [employee.fullName, employee.designation, employee.workEmail, employee.phone, role?.name, role?.code, office?.name, employee.baseLocation, report?.fullName].join(' ').toLowerCase()
+        return (!search || searchable.includes(search)) &&
+          (filters.role === 'All' || String(role?.name || role?.code || employee.roleCode || '').toLowerCase().includes(filters.role.toLowerCase())) &&
+          (selectedOffice === 'All' || employee.officeId === selectedOffice)
+      })
+      if (!filtered.length) return <>{children[0]}<tr><td colSpan="6" className="muted">{people.employees.length ? 'No people match these filters.' : 'No people have been added yet.'}</td></tr></>
+      return <>{children[0]}{filtered.map((employee) => {
+        const role = people.roles.find((row) => row.id === employee.roleId)
+        const office = people.offices.find((row) => row.id === employee.officeId)
+        const manager = people.employees.find((row) => row.id === employee.reportingManagerId)
+        const day = people.attendance.find((row) => row.employeeId === employee.id)
+        const initials = String(employee.fullName || '?').split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
+        const roleName = role?.name || role?.code || employee.roleCode || 'Unassigned'
+        return <tr className="v4row" key={employee.id} onClick={() => navigate(`/people/${encodeURIComponent(employee.id)}`)}>
+          <td><span style={{ display: 'inline-flex', gap: 9, alignItems: 'center' }}><span className="avt" style={{ width: 30, height: 30, fontSize: 11 }}>{initials}</span><span><b>{employee.fullName || 'Unnamed member'}</b><small>{employee.designation || employee.departmentName || ''}</small></span></span></td>
+          <td><span className={`role ${roleName.toLowerCase()}`}>{roleName}</span></td>
+          <td>{office?.name || employee.officeName || '—'}<small>{employee.baseLocation || employee.city || ''}</small></td>
+          <td>{manager?.fullName || '—'}</td>
+          <td><span className={`v4att ${['late', 'absent'].includes(String(day?.status || '').toLowerCase()) || employee.active === false ? 'a' : 'g'}`}>{employee.active === false ? 'Inactive' : day?.status ? day.status[0].toUpperCase() + day.status.slice(1) : '—'}</span><small>{day?.checkInAt ? new Date(day.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</small></td>
+          <td className="v4ct">{employee.phone && <a href={`tel:${employee.phone}`} onClick={(event) => event.stopPropagation()} aria-label={`Call ${employee.fullName}`}>Call</a>}{employee.workEmail && <a href={`mailto:${employee.workEmail}`} onClick={(event) => event.stopPropagation()} aria-label={`Email ${employee.fullName}`}>Email</a>}</td>
+        </tr>
+      })}</>
+    }
+    if (screen === 'masters' && key === 'masters-207') {
+      const approval = support.itemApprovals
+      if (approval?.loading && !approval.requests.length) return <tr><td colSpan="8" className="muted">Loading item approvals…</td></tr>
+      const pending = (approval?.requests || []).filter((row) => requestStatus(row) === 'pending')
+      if (!pending.length) return <tr><td colSpan="8" className="muted">No item requests are waiting for review.</td></tr>
+      const byId = (rows, id) => (rows || []).find((row) => row.id === id)
+      const money = (value) => value == null || value === '' ? '—' : `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      const dateLabel = (value) => value ? new Date(value).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
+      return pending.map((request) => {
+        const category = byId(approval?.categories, request.categoryId)?.name || '—'
+        const subcategory = byId(approval?.subcategories, request.subcategoryId)?.name || '—'
+        const unit = byId(approval?.units, request.unitId)?.code || byId(approval?.units, request.unitId)?.name || '—'
+        const tax = byId(approval?.taxRates, request.gstRateId)
+        const employee = byId(approval?.employees, request.ownerId)
+        const quote = request.proposedQuote
+        const quoteLabel = quote ? [quote.vendorName || quote.vendorNameSnapshot, quote.unitPrice ? money(quote.unitPrice) : ''].filter(Boolean).join(' · ') : '—'
+        return <tr key={request.id} data-v10id={request.code || request.id}>
+          <td><b>{request.name || 'Untitled item'}</b><span className="sub mono">{request.code || request.id}</span></td>
+          <td>{category}<span className="sub">{subcategory}</span></td>
+          <td className="r mono">{money(request.purchaseCost)}</td><td className="r mono">{money(request.sellingPrice)}</td>
+          <td>HSN {request.hsnCode || '—'}<span className="sub">GST {tax?.percent ?? '—'} % · {unit}{request.packQuantity ? ` · ${request.packQuantity} per pack` : ''}</span></td>
+          <td>{request.submittedByName || employee?.fullName || 'Team member'}<span className="sub">{dateLabel(request.submittedAt || request.createdAt)}{request.origin === 'quote' ? ' · from a quotation' : ''}</span></td>
+          <td>{quoteLabel}</td><td className="nowrap"><button type="button" className="btn sm primary" onClick={() => reviewItemRequest(request)}>Review</button></td>
+        </tr>
+      })
+    }
+    if (screen === 'items' && key === 'items-418') {
+      const approval = support.itemApprovals
+      const children = Children.toArray(fragment?.props?.children)
+      const activeItems = (approval?.items || []).filter((item) => item.active !== false && item.status !== 'inactive')
+      const byId = (rows, id) => (rows || []).find((row) => row.id === id)
+      const money = (value) => value == null || value === '' ? '—' : `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      const dynamicRows = activeItems.map((item) => {
+        const category = byId(approval?.categories, item.categoryId)?.name || '—'
+        const subcategory = byId(approval?.subcategories, item.subcategoryId)?.name || '—'
+        const unit = byId(approval?.units, item.unitId)?.code || byId(approval?.units, item.unitId)?.name || '—'
+        return <tr key={`api-item-${item.id}`} className="v7pgh" data-item-id={item.id}>
+          <td><span className="co">{item.name}</span><span className="sub mono">{item.sku || 'no SKU'} · HSN {item.hsnCode || '—'}</span></td>
+          <td>{category}<span className="sub">{subcategory}</span></td><td className="mono">{unit}</td>
+          <td className="r mono">{money(item.purchaseCost)}</td><td className="r mono">{money(item.sellingPrice)}</td>
+          <td className="r">—</td><td className="r">—</td><td><span className="pill active">Active</span></td><td>—</td>
+        </tr>
+      })
+      if (approval?.loading && !activeItems.length) return <>{children}<tr><td colSpan="9" className="muted">Loading items…</td></tr></>
+      return <>{children}{dynamicRows}</>
+    }
+    if (screen === 'tasks-list' && key === 'tasks-list-285' && support.task) {
+      if (support.task.loading && !support.task.tasks.length) return <tr><td colSpan={10}>Loading tasks…</td></tr>
+      if (support.task.error && !support.task.tasks.length) return <tr><td colSpan={10} role="alert">{support.task.error}</td></tr>
+      if (!taskRows.length) return <tr><td colSpan={10}>No tasks match these filters.</td></tr>
+      const labelDate = (value) => { const date = taskLocalDate(value); return date ? new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—' }
+      return taskRows.map((task) => {
+        const priority = taskPriority(task, support.task.priorities) || 'Medium'
+        const priorityClass = ['Urgent', 'High', 'Medium', 'Low'].find((value) => value.toLowerCase() === priority.toLowerCase()) || 'Medium'
+        const employee = (support.task.employees || []).find((row) => (task.assigneeIds || []).includes(row.id))
+        const age = taskAgeDays(task, taskToday)
+        const due = taskLocalDate(task.dueDate)
+        const statusLabels = { todo: 'To-Do', week: 'This Week', prog: 'In Progress', progress: 'In Progress', done: 'Done' }
+        const rawStatus = (support.task.statuses || []).find((row) => row.systemStateCode === task.status || row.code === task.status || row.name === task.status)?.name || task.status || '—'
+        const status = statusLabels[String(rawStatus).toLowerCase()] || rawStatus
+        const lead = (support.task.leads || []).find((row) => row.id === task.leadId)
+        const displayCode = task.code || lead?.code || (task.followUpOf ? 'Follow-up' : 'Task')
+        const comments = (support.task.comments || []).filter((row) => row.entityId === task.id).length
+        const reminders = (support.task.reminders || []).filter((row) => row.entityId === task.id && row.status !== 'cancelled').length
+        const overdue = due && due < taskToday && taskBoardColumn(task, support.task.statuses) !== 'done'
+        return <tr key={task.id} className="rw" data-t={task.id} onClick={() => navigate(`/task/${encodeURIComponent(task.id)}`)}>
+          <td><input type="checkbox" className="rs" checked={!!values[`task-select-${task.id}`]} onClick={(event) => event.stopPropagation()} onChange={(event) => field(screen, `task-select-${task.id}`, event.target.checked)} /></td>
+          <td><b>{task.title || 'Untitled task'}</b><small>{[displayCode, lead?.companyName].filter(Boolean).join(' · ')}</small></td>
+          <td><span className={`pr ${priorityClass}`}>{priority}</span></td>
+          <td>{employee ? <span className="avs" title={employee.fullName}><span className="avt">{employee.fullName.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()}</span></span> : null}{employee?.fullName || 'Unassigned'}</td>
+          <td><span className={`age${age > 30 ? ' old' : ''}`}>{age} d</span></td>
+          <td><span className={`due${overdue ? ' over' : ''}`}>{labelDate(due)}</span></td>
+          <td>{status}</td><td>{comments || ''}</td><td>{reminders || ''}</td>
+          <td><button className="btn sm" type="button" onClick={(event) => { event.stopPropagation(); support.task.remind(task.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.')) }}>Remind</button></td>
+        </tr>
+      })
+    }
+    if (screen.startsWith('field-activity')) {
+      const suffix = key.slice(key.lastIndexOf('-') + 1)
+      const summaries = fieldActivity?.summaries || []
+      const visits = fieldActivity?.visits || []
+      const locations = fieldActivity?.locations || []
+        const employeeSelectionMatches = !!fieldManagerId && summaries.some((row) => row.managerId === fieldManagerId)
+      const employeeById = new Map(summaries.map((row) => [row.employeeId, row]))
+      const leads = fieldActivity?.leads?.length ? fieldActivity.leads : state.records.leads || []
+      const leadName = (id) => leads.find((row) => row.id === id)?.companyName || id || '—'
+      const employeeName = (visit) => visit.employeeName || employeeById.get(visit.employeeId)?.name || (visit.employeeId === user?.employeeId ? user?.fullName : '') || '—'
+      const time = (value) => value ? new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'
+      const duration = visitDurationLabel
+      const emptyRows = (colSpan) => <tr key={`${key}-empty`}><td colSpan={colSpan}>{fieldActivityLoading ? 'Loading field activity…' : fieldActivityError ? fieldActivityError : 'No field activity recorded for this date.'}</td></tr>
+      if (suffix === '1283') {
+        if (fieldActivityLoading && !summaries.length) return emptyRows(10)
+        const matching = filterFieldEmployees(summaries, { search: fieldSearch, status: fieldStatus, employeeSelection: fieldEmployeeSelection, employeeSelectionMatches })
+        return matching.length ? matching.map((row) => {
+          const point = locations.filter((location) => location.employeeId === row.employeeId).sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))[0] || row.points?.at(-1)
+          const activeVisit = row.visitRecords?.find((visit) => !visit.checkOutAt)
+          const attendance = row.attendance || {}
+          const current = activeVisit ? 'At customer' : row.missingSignal ? 'No recent GPS' : attendance.status || 'No check-in'
+          return <tr key={row.employeeId}>
+            <th scope="row" style={{ fontWeight: 600 }}>{row.name}<span style={{ fontWeight: 400, color: 'var(--muted)' }}> · {row.roleName || 'Employee'}</span></th>
+            <td>{time(attendance.checkInAt)}</td><td>{time(attendance.checkOutAt)}</td>
+            <td className="r">{Number(row.recordedDistanceKm || 0).toFixed(1)} km</td><td className="r">—</td>
+            <td className="r">{Math.round(Number(row.minutesAtCustomers || 0))} m</td>
+            <td className="r">{Number(row.unplannedStops?.length || 0)}{row.missingSignal ? ' / no signal' : ''}</td>
+            <td className="r">{row.visits}</td><td>{point ? time(point.timestamp) : current}</td>
+          </tr>
+        }) : emptyRows(10)
+      }
+      if (suffix === '1472') {
+        if (fieldActivityLoading && !visits.length) return emptyRows(6)
+        const selectedVisits = visits.filter((visit) => !employeeSelectionMatches || employeeName(visit) === fieldEmployeeSelection || visit.employeeId === fieldEmployeeId)
+        return selectedVisits.length ? selectedVisits.map((visit) => <tr key={visit.id}>
+          <td style={{ fontWeight: 600 }}>{employeeName(visit)}</td><td>{leadName(visit.leadId)}</td>
+          <td>{time(visit.checkInAt)}</td><td>{time(visit.checkOutAt)}</td><td className="r" style={{ fontWeight: 600, color: 'var(--primary)' }}>{duration(visit)}</td><td className="r">—</td>
+        </tr>) : emptyRows(6)
+      }
+      if (suffix === '1887') {
+        if (fieldActivityLoading && !summaries.length) return emptyRows(9)
+        return summaries.length ? summaries.map((row) => {
+          const attendance = row.attendance || {}
+          const hours = attendance.checkInAt && attendance.checkOutAt ? Math.max(0, (Date.parse(attendance.checkOutAt) - Date.parse(attendance.checkInAt)) / 3600000) : null
+          return <tr key={row.employeeId} className="pfr">
+            <th scope="row">{row.name}</th><td>{time(attendance.checkInAt)}</td><td>{hours == null ? '—' : `${time(attendance.checkOutAt)} · ${hours.toFixed(1)} h`}</td>
+            <td>{row.visits}</td><td>—</td><td>—</td><td>{Number(row.recordedDistanceKm || 0).toFixed(1)} km</td>
+            <td>{row.points?.length ? 'GPS recorded' : 'No GPS samples'}</td><td>{row.attendance?.status || (row.visits ? 'Visit recorded' : 'No activity')}</td>
+          </tr>
+        }) : emptyRows(9)
+      }
+    }
+    if (screen === 'dashboard' && key === 'dashboard-356') {
+      const people = dashboard?.team || []
+      if (!dashboard) return [<tr key="dashboard-team-status"><td colSpan="7" className="muted">{dashboardLoading ? 'Loading team data…' : 'Team data unavailable.'}</td></tr>]
+      return [
+        <tr key="dashboard-team-heading">
+          {['Sales engineer', 'State', 'Leads', 'Proposals', 'Won', 'Win rate', 'Visits'].map((label, index) => <th key={label} className={index > 1 ? 'r' : ''}>{label}</th>)}
+        </tr>,
+        ...(people.length ? people.map((person, index) => {
+          const initials = String(person.name || '').split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
+          const colors = ['#3B82F6', '#6B5BD6', '#B45309', '#0E7490', '#BE185D']
+          return <tr className="v4row" key={person.id || person.name} onClick={() => navigate(`people/person=${encodeURIComponent(person.name)}`)}>
+            <td><span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><span className="avt" style={{ background: colors[index % colors.length], width: 22, height: 22, fontSize: 8 }}>{initials}</span><b>{person.name}</b></span></td>
+            <td>{person.state || '—'}</td><td className="r">{person.leads}</td><td className="r">{person.proposals}</td><td className="r">{person.won}</td><td className="r">{person.winRate} %</td><td className="r">{person.visits}</td>
+          </tr>
+        }) : [<tr key="dashboard-team-empty"><td colSpan="7" className="muted">No sales activity in this period.</td></tr>]),
+      ]
+    }
+    if (screen === 'priority' && key === 'priority-333' && support.priority?.matchesRow) {
+      const q = String(support.priority?.values?.['priority-search'] || '').trim()
+      if (q) {
+        const anyFuel = Array.from({ length: 27 }, (_, i) => `priority-${335 + i * 17}`).some((k) => support.priority.matchesRow(k))
+        if (!anyFuel) return <tr><td colSpan={6} className="muted">No priority parameters match &ldquo;{q}&rdquo;.</td></tr>
+      }
+    }
+    if (screen === 'priority' && key === 'priority-1048' && support.priority) {
+      const history = support.priority.history || []
+      const findFuel = (record, test) => {
+        const fuel = support.priority.fuels?.find((row) => test(`${row.code || ''} ${row.name || ''}`))
+        return record.fuelPrices?.find((price) => price.fuelId === fuel?.id)?.benchmarkPrice ?? '—'
+      }
+      const formatDate = (date) => date ? new Date(`${String(date).slice(0,10)}T00:00:00`).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : 'until changed'
+      const dayBefore = (date) => { if(!date)return null;const day=new Date(`${String(date).slice(0,10)}T00:00:00Z`);day.setUTCDate(day.getUTCDate()-1);return day.toISOString().slice(0,10) }
+      return history.map((record,index) => {
+        const data = record.data || record
+        const current = record.id === support.priority.basis?.id
+        const newer = index>0 ? (history[index-1].data||history[index-1]) : null
+        const intervalEnd = data.effectiveUntil || (newer ? dayBefore(newer.effectiveFrom) : null)
+        const code = record.code || record.id?.slice(0,8) || '—'
+        return <tr key={record.id} className={current?'on':''}>
+          <td className="sno">{index+1}</td>
+          <td className="nowrap"><button type="button" className="btn sm" onClick={()=>support.priority.editRecord(record)}>Edit</button></td>
+          <td className="nowrap"><b>{formatDate(data.effectiveFrom)}</b> → <span className="muted">{formatDate(intervalEnd)}</span>{current&&<span className="pill active">in force</span>}<small className="muted" style={{display:'block'}}>{code}</small></td>
+          <td className="nowrap">{data.priceMonth||'—'}</td>
+          <td className="r mono">{data.lpgPricePerKg??'—'}</td>
+          <td className="r mono">{findFuel(data,(v)=>/light diesel oil|\bLDO\b/i.test(v))}</td>
+          <td className="r mono">{findFuel(data,(v)=>/furnace oil|\bFO\b/i.test(v))}</td>
+          <td className="r mono">{findFuel(data,(v)=>/HSD|diesel/i.test(v))}</td>
+          <td className="r mono">{findFuel(data,(v)=>/tyre pyrolysis/i.test(v))}</td>
+          <td className="r mono">{findFuel(data,(v)=>/Indian coal/i.test(v))}</td>
+          <td className="r mono">{data.liquidTransportPerUnit??'—'}</td>
+          <td className="v7pbwhy">{data.reason||'—'}</td>
+          <td className="nowrap">{record.createdBy||'—'}<small className="muted" style={{display:'block'}}>{record.createdAt?new Date(record.createdAt).toLocaleString():''}</small></td>
+        </tr>
+      })
+    }
+    if (module === 'leads' && support.lead) {
+      const leadOptions = support.lead.options || {}
+      const label = (kind, id) => (leadOptions[kind] || []).find((row) => row.id === id)?.name || id || '—'
+      const stageFor = (lead) => label('lead-stages', lead.stageId)
+      const ownerFor = (lead) => support.lead.employees.find((row) => row.id === lead.ownerId)?.fullName || lead.ownerName || 'Unassigned'
+      const dateFor = (value) => value ? String(value).slice(0, 10) : '—'
+      const scoreFor = (lead) => lead.score ?? lead.calculation?.score ?? '—'
+      const priorityFor = (lead) => lead.priorityBand || lead.calculation?.priorityBand || ''
+      const contactActions = (lead) => {
+        const phone = String(lead.phone || '').trim()
+        const digits = phone.replace(/\D/g, '')
+        if (!digits) return null
+        const internationalPhone = digits.length === 10 ? `91${digits}` : digits
+        const telPhone = `${phone.startsWith('+') ? '+' : digits.length === 10 ? '+91' : ''}${digits}`
+        const message = `Hello ${lead.contactName || 'there'}, this is ${user?.fullName || ''} from Clear Energy about ${lead.companyName || 'your enquiry'}.`
+        return <div style={{ marginTop: 4, whiteSpace: 'nowrap' }}>
+          <a className="ico" href={`tel:${telPhone}`} title={`Call ${lead.phone}`} aria-label={`Call ${lead.contactName || lead.companyName}`} onClick={(event) => event.stopPropagation()}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.6a2 2 0 0 1-.5 2.1L8 9.7a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.8.3 1.7.5 2.6.7a2 2 0 0 1 1.7 2z" /></svg>
+          </a>
+          <a className="ico wa" href={`https://wa.me/${internationalPhone}?text=${encodeURIComponent(message)}`} title={`WhatsApp ${lead.phone}`} aria-label={`Message ${lead.contactName || lead.companyName} on WhatsApp`} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1l-.9 1.1c-.2.2-.3.2-.6.1-1.6-.8-2.9-2-3.9-3.7-.1-.3 0-.4.1-.6l.6-.8c.1-.2.1-.4 0-.6l-.9-2.1c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.7s1.2 3.2 1.3 3.4c.2.2 2.3 3.6 5.7 5 .8.3 1.4.5 1.9.7.8.2 1.5.2 2.1.1.6-.1 1.8-.8 2.1-1.5.3-.7.3-1.3.2-1.5-.1-.1-.3-.2-.7-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2z" /></svg>
+          </a>
+        </div>
+      }
+      if (screen === 'lead-form' && key === 'lead-form-487') {
+        const lines = values['lead-cylinder-lines'] || support.lead.detail?.cylinderLines || []
+        const brands = (leadOptions.brands || []).filter((row) => row.active !== false)
+        const cylinderTypes = (leadOptions['cylinder-types'] || []).filter((row) => row.active !== false)
+        if (!lines.length) return <tr><td colSpan="8">Add a cylinder line to record this lead’s monthly volume.</td></tr>
+        return lines.map((line, index) => <tr key={line.id || index}>
+          <td><select className="select" value={line.brandId || ''} onChange={(event) => change(`lead-cylinder-${index}-brandId`, event.target.value, event)}><option value="">Select brand</option>{brands.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></td>
+          <td><select className="select" value={line.cylinderTypeId || ''} onChange={(event) => change(`lead-cylinder-${index}-cylinderTypeId`, event.target.value, event)}><option value="">Select type</option>{cylinderTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></td>
+          <td><input className="input" type="number" min="0" value={line.quantityPerMonth ?? ''} onChange={(event) => change(`lead-cylinder-${index}-quantityPerMonth`, event.target.value, event)} /></td>
+          <td><input className="input" type="number" min="0" step="0.01" aria-label="Their price including GST per cylinder" placeholder="₹" value={line.customerPrice ?? ''} onChange={(event) => change(`lead-cylinder-${index}-customerPrice`, event.target.value, event)} /></td>
+          <td><input className="input" type="number" min="0" step="0.01" aria-label="Their discount per cylinder" placeholder="₹" value={line.customerDiscount ?? ''} onChange={(event) => change(`lead-cylinder-${index}-customerDiscount`, event.target.value, event)} /></td>
+          <td><input className="input" type="number" min="0" step="0.01" value={line.ourPrice ?? ''} onChange={(event) => change(`lead-cylinder-${index}-ourPrice`, event.target.value, event)} /></td>
+          <td><input className="input" type="number" min="0" step="0.01" aria-label="Discount we offer per cylinder" value={line.ourDiscount ?? ''} onChange={(event) => change(`lead-cylinder-${index}-ourDiscount`, event.target.value, event)} /></td>
+          <td><button type="button" className="btn sm" onClick={() => removeCylinderLine(index)}>Remove</button></td>
+        </tr>)
+      }
+      if (screen === 'lead-detail' && key === 'lead-detail-664') {
+        const visits = support.lead.related?.visits || []
+        if (support.lead.loading) return <tr><td colSpan="5">Loading visits…</td></tr>
+        if (support.lead.visitError) return <tr><td colSpan="5">{support.lead.visitError} <button type="button" className="btn sm" onClick={() => support.lead.loadDetail(support.lead.detail?.id).catch(() => {})}>Retry</button></td></tr>
+        if (!visits.length) return <tr><td colSpan="5">No site visits recorded.</td></tr>
+        return visits.map((visit) => {
+          const minutes = visit.checkOutAt ? Math.max(0, Math.round((Date.parse(visit.checkOutAt) - Date.parse(visit.checkInAt)) / 60000)) : null
+          const checkInLatitude = visit.checkInLatitude ?? visit.latitude ?? visit.checkInLocation?.latitude
+          const checkInLongitude = visit.checkInLongitude ?? visit.longitude ?? visit.checkInLocation?.longitude
+          const checkOutLatitude = visit.checkOutLatitude ?? visit.checkOutLocation?.latitude
+          const checkOutLongitude = visit.checkOutLongitude ?? visit.checkOutLocation?.longitude
+          const checkInCoordinates = checkInLatitude == null || checkInLongitude == null ? '—' : `${Number(checkInLatitude).toFixed(5)}, ${Number(checkInLongitude).toFixed(5)}`
+          const checkOutCoordinates = checkOutLatitude == null || checkOutLongitude == null ? '—' : `${Number(checkOutLatitude).toFixed(5)}, ${Number(checkOutLongitude).toFixed(5)}`
+          const employeeName = visit.employeeName || support.lead.employees.find((employee) => employee.id === visit.employeeId || employee.employeeId === visit.employeeId)?.fullName || '—'
+          const outcomeName = visit.outcomeName || label('visit-outcomes', visit.outcomeId) || visit.outcome || 'Not recorded'
+          return <tr key={visit.id}>
+            <td className="nowrap">{dateFor(visit.checkInAt)}<span className="sub">{employeeName}{minutes == null ? ' · In progress' : ` · ${Math.floor(minutes / 60)} h ${minutes % 60} m`}</span></td>
+            <td className="mono nowrap">{visit.checkInAt ? new Date(visit.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}<span className="sub">{checkInCoordinates}</span></td>
+            <td className="mono nowrap">{visit.checkOutAt ? new Date(visit.checkOutAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}<span className="sub">{checkOutCoordinates}</span></td>
+            <td>{visit.distanceMetres == null ? visit.insideRadius ? 'On site' : '—' : `${Math.round(visit.distanceMetres)} m from pin${visit.insideRadius ? ' · inside radius' : ' · outside radius'}`}</td>
+            <td>{outcomeName}<span className="sub">{visit.objectiveResult || visit.outsideRadiusReason || '—'}</span></td>
+          </tr>
+        })
+      }
+      if (screen === 'lead-followups' && key === 'lead-followups-281') {
+        const taskRows = followUpRows()
+        if (support.lead.loading) return <tr><td colSpan="10">Loading follow-ups…</td></tr>
+        if (!taskRows.length) return <tr><td colSpan="10">No follow-ups match these filters.</td></tr>
+        return taskRows.map(({ task, lead, dueDate, owner, stage }, index) => {
+          const dueStatus = dueDate < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) ? 'overdue' : ''
+          return <tr key={task.id} className="rw" onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td>{index + 1}</td><td><b>{lead.companyName}</b><span className="sub">{lead.code || lead.id} · {lead.city || '—'}</span></td><td>{owner}</td><td>{stage}</td><td>{label('fuels', lead.fuelId)} · {lead.monthlyConsumption || '—'}</td><td className={dueStatus}>{dateFor(dueDate)}</td><td>{dateFor(task.updatedAt || task.createdAt)}</td><td></td><td></td><td><button className="btn sm" onClick={(event) => { event.stopPropagation(); navigate(`/lead/${encodeURIComponent(lead.id)}`) }}>Remind</button></td></tr>
+        })
+      }
+      const records = leadListRecords()
+      const tableKey = screen === 'leads' ? 'leads-621' : screen === 'leads-retail' ? 'leads-retail-2931' : 'leads-teaas-3861'
+      if (key === tableKey) {
+        if (support.lead.loading) return <tr><td colSpan={metadata?.tables?.[0]?.columns || 14}>Loading leads…</td></tr>
+        if (!records.length) return <tr><td colSpan={metadata?.tables?.[0]?.columns || 14}>No leads match these filters.</td></tr>
+        if (screen === 'leads-retail') return records.map((lead, index) => <tr key={lead.id} data-lid={lead.id} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td className="sno">{index + 1}</td><td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td><td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId)}</span></td><td>{label('retail-business-types', lead.retailBusinessTypeId)}</td><td>{(lead.cylinderLines || []).map((line) => `${line.quantityPerMonth || line.quantity || ''} ${label('cylinder-types', line.cylinderTypeId)}`).filter(Boolean).join(' · ') || '—'}</td><td>{(lead.cylinderLines || []).map((line) => line.brandId ? label('brands', line.brandId) : line.supplierName).filter(Boolean).join(' · ') || '—'}</td><td className="r num">{lead.calculation?.annualRevenue != null ? `₹${lead.calculation.annualRevenue}` : '—'}</td><td className="r num">{lead.score ?? '—'}<span className="sub">{lead.priorityBand || ''}</span></td><td><span className="pill stage">{stageFor(lead)}</span></td><td>{dateFor(lead.followUpDate)}</td><td>{ownerFor(lead)}</td></tr>)
+        if (screen === 'leads-teaas') return records.map((lead, index) => <tr key={lead.id} data-lid={lead.id} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td className="sno">{index + 1}</td><td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td><td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId)}</span></td><td>{label('plant-types', lead.plantTypeId)}</td><td>{(lead.thermalEquipment || []).map((item) => label('equipment-types', item.equipmentTypeId)).join(' · ') || '—'}</td><td className="r num">{lead.calculation?.heatKcalPerHour ?? '—'}</td><td>{label('fuels', lead.fuelId)}</td><td>{lead.steamTariff || lead.heatTariff || '—'}</td><td className="r num">{lead.calculation?.monthlySavings ?? '—'}</td><td className="r num">{scoreFor(lead)}<span className="sub">{priorityFor(lead)}</span></td><td>{stageFor(lead)}</td><td>{dateFor(lead.followUpDate)}</td><td>{ownerFor(lead)}</td><td></td></tr>)
+        return records.map((lead, index) => {
+          const score = scoreFor(lead)
+          const scoreNumber = Number(score)
+          const priority = priorityFor(lead)
+          const priorityClass = String(priority).toLowerCase() === 'high' ? 'pill hot' : String(priority).toLowerCase() === 'medium' ? 'pill hold' : 'pill cold'
+          return <tr key={lead.id} data-lid={lead.id} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}>
+            <td className="sno">{index + 1}</td>
+            <td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td>
+            <td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId)}</span></td>
+            <td>{label('plant-types', lead.plantTypeId)}</td>
+            <td>{lead.contactName || '—'}<span className="sub">{lead.designation || ''}</span>{contactActions(lead)}</td>
+            <td>{label('fuels', lead.fuelId)}</td>
+            <td className="r num">{lead.monthlyConsumption || '—'}</td>
+            <td className="r num">{lead.operatingHoursPerDay || '—'}</td>
+            <td className="r num">{lead.calculation?.lpgKgPerMonth ?? '—'}</td>
+            <td className="r num">{lead.calculation?.monthlySavings ?? '—'}</td>
+            <td className="r num"><span title="Current lead score">{score}</span>{Number.isFinite(scoreNumber) ? <span className="scorebar" aria-label={`Score ${score} of 100`}><i style={{ width: `${Math.max(0, Math.min(100, scoreNumber))}%` }} /></span> : null}<span className="sub">{priority ? <span className={priorityClass}>{priority}</span> : ''}</span></td>
+            <td><span className="pill stage">{stageFor(lead)}</span></td>
+            <td>{dateFor(lead.followUpDate)}</td>
+            <td>{ownerFor(lead)}</td>
+            <td></td>
+          </tr>
+        })
+      }
+    }
+    let children = Children.toArray(fragment.props.children)
+    const sorting = state.sort[module]
+    if (sorting) {
+      const normalize = (text) =>
+        String(text)
+          .replace(/[▾▴↕↑↓]/g, '')
+          .trim()
+          .toLowerCase()
+      const table = metadata?.tables.find((t) => t.bodyKey === key)
+      const column = table?.headers.findIndex((h) => normalize(h) === normalize(sorting.column)) ?? -1
+      const text = (node) =>
+        node == null || typeof node === 'boolean'
+          ? ''
+          : typeof node === 'string' || typeof node === 'number'
+            ? String(node)
+            : Array.isArray(node)
+              ? node.map(text).join(' ')
+              : text(node.props?.children)
+      if (column >= 0)
+        children = children.slice().sort((a, b) => {
+          const x = text(Children.toArray(a.props?.children)[column]),
+            y = text(Children.toArray(b.props?.children)[column])
+          const nx = Number(x.replace(/[₹,%\s]/g, '')),
+            ny = Number(y.replace(/[₹,%\s]/g, ''))
+          return (
+            (Number.isFinite(nx) && Number.isFinite(ny)
+              ? nx - ny
+              : x.localeCompare(y, 'en', { numeric: true, sensitivity: 'base' })) * sorting.order
+          )
+        })
+    }
+    const table = metadata?.tables?.[0],
+      added = state.records[module] || []
+    if (!added.length || !table || table.bodyKey !== key) return children
+    return [
+      ...children,
+      ...added.map((record) => (
+        <tr className="native-custom-row" key={record.id}>
+          <td>
+            <button
+              onClick={() =>
+                navigate(
+                  '/' +
+                    ({ leads: 'lead', vendors: 'vendor', tasks: 'task', people: 'people' }[module] ||
+                      module) +
+                    '/' +
+                    record.id,
+                )
+              }
+            >
+              {record.name}
+            </button>
+          </td>
+          {Array.from({ length: Math.max(0, (table.columns || 4) - 1) }, (_, index) => (
+            <td key={index}>
+              {index === 0 ? record.status : Object.values(record.values || {})[index] || '—'}
+            </td>
+          ))}
+        </tr>
+      )),
+    ]
+  }
+  function boardColumn(key, title, fragment) {
+    if (screen === 'task-filters' && support.task) {
+      const column = title.startsWith('This Week') ? 'week' : title.startsWith('In Progress') ? 'progress' : title.startsWith('Done') ? 'done' : 'todo'
+      const children = Children.toArray(fragment?.props?.children)
+      const headerKey = children[0]?.props?.['data-native-key']
+      if (headerKey && state.folded[headerKey]) {
+        return <>{children[0]}</>
+      }
+      const columnTasks = taskRows.filter((task) => taskBoardColumn(task, support.task.statuses) === column)
+      if (support.task.loading && !support.task.tasks.length) {
+        return <>{children[0]}{column === 'todo' ? <div className="muted">Loading tasks…</div> : null}</>
+      }
+      return <>{children[0]}{support.task.error && !support.task.tasks.length ? <div className="muted" role="alert">{support.task.error}</div> : columnTasks.length ? columnTasks.map((task) => taskCard(task)) : <div className="muted">No tasks match these filters.</div>}</>
+    }
+    const added = state.records.tasks || []
+    if (!title.startsWith('To-Do')) return fragment
+    return (
+      <>
+        {fragment}
+        {added.map((r) => (
+          <div className="tc" key={r.id} role="button" tabIndex={0} onClick={() => navigate('/task/' + r.id)}>
+            <div className="tt">{r.name}</div>
+            <div className="mod">Modified: {new Date(r.createdAt).toLocaleDateString('en-GB')}</div>
+            <div className="mt">
+              <span className="pr Medium">{r.values.Priority || 'Medium'}</span>
+            </div>
+            <div className="ft">{r.status}</div>
+          </div>
+        ))}
+      </>
+    )
+  }
+  function taskCard(task) {
+    const priority = taskPriority(task, support.task?.priorities) || 'Medium'
+    const priorityClass = ['Urgent', 'High', 'Medium', 'Low'].find((value) => value.toLowerCase() === priority.toLowerCase()) || 'Medium'
+    const age = taskAgeDays(task, taskToday)
+    const due = taskLocalDate(task.dueDate)
+    const modified = taskLocalDate(task.updatedAt || task.createdAt)
+    const employee = (support.task?.employees || []).find((row) => (task.assigneeIds || []).includes(row.id))
+    const initials = (employee?.fullName || '').trim().split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
+    const comments = (support.task?.comments || []).filter((row) => row.entityId === task.id).length
+    const reminders = (support.task?.reminders || []).filter((row) => row.entityId === task.id && row.status !== 'cancelled').length
+    const overdue = due && due < taskToday && taskBoardColumn(task, support.task?.statuses) !== 'done'
+    const avatarColors = ['#3B82F6', '#A855F7', '#0F766E', '#C2410C', '#6D5AE6', '#D9534F', '#087F8C', '#B01854']
+    const avatarColor = avatarColors[[...(employee?.id || employee?.fullName || '')].reduce((sum, character) => sum + character.charCodeAt(0), 0) % avatarColors.length]
+    const dateLabel = (value) => value ? new Date(`${value}T12:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date'
+    return <div className="tc" key={task.id} role="button" tabIndex={0} data-t={task.id} onClick={() => navigate(`/task/${encodeURIComponent(task.id)}`)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') navigate(`/task/${encodeURIComponent(task.id)}`) }}>
+      <button className="qb" type="button" title="Send reminder" aria-label={`Send reminder for ${task.title}`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); support.task?.remind(task.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.')) }}>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0" /></svg>
+      </button>
+      <div className="tt">{task.title || 'Untitled task'}</div>
+      <div className="mod">Modified: {dateLabel(modified)}</div>
+      <div className="mt"><span className={`pr ${priorityClass}`}>{priority}</span><span className={`age${age > 30 ? ' old' : ''}`} title={`Created ${dateLabel(taskLocalDate(task.createdAt))}`}>{age} d old</span></div>
+      <div className="ft"><span className={`due${overdue ? ' over' : ''}`}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>{dateLabel(due)}</span><span className="sp" />{comments ? <span className="icc" title="Comments"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>{comments}</span> : null}{reminders ? <span className="icc bl" title="Reminders sent"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/></svg>{reminders}</span> : null}{initials ? <span className="avs" title={employee.fullName}><span className="avt" style={{ background: avatarColor, width: '22px', height: '22px', fontSize: '8px' }}>{initials}</span></span> : null}</div>
+    </div>
+  }
+  const dashNumber = (value) => Number(value || 0).toLocaleString('en-IN')
+  const dashMoney = (value) => {
+    const amount = Number(value || 0)
+    if (amount >= 10000000) return `₹${(amount / 10000000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} Cr`
+    if (amount >= 100000) return `₹${(amount / 100000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} L`
+    return `₹${Math.round(amount).toLocaleString('en-IN')}`
+  }
+  const dashTrend = (metric, money = false) => {
+    if (!metric) return dashboardLoading ? '…' : '—'
+    if (metric.previous === 0) return '—'
+    const arrow = metric.percent >= 0 ? '▲' : '▼'
+    return `${arrow} ${Math.abs(metric.percent)} %`
+  }
+  const dashPeriodLabel = () => {
+    if (!dashboard?.period?.from || !dashboard?.period?.to) return dashboardLoading ? 'Loading current period…' : 'Period unavailable'
+    const format = (date) => new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+    return dashboard.period.from === dashboard.period.to ? format(dashboard.period.from) : `${format(dashboard.period.from)} – ${format(dashboard.period.to)}`
+  }
+  const dashDateLimits = () => {
+    const max = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const min = new Date(`${max}T00:00:00Z`)
+    min.setUTCMonth(min.getUTCMonth() - 12)
+    return { min: min.toISOString().slice(0, 10), max }
+  }
+  const fieldActivityDateLimits = () => {
+    const max = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+    const min = new Date(`${max}T00:00:00Z`)
+    min.setUTCDate(min.getUTCDate() - 366)
+    return { min: min.toISOString().slice(0, 10), max }
+  }
+  const fieldActivityMapPin = (index) => {
+    const projected = projectFieldMapLocations(fieldActivity?.locations, 5)[index]
+    const location = projected?.point
+    if (!location) return null
+    const summary = (fieldActivity?.summaries || []).find((row) => row.employeeId === location.employeeId)
+    const employeeName = summary?.name || (location.employeeId === user?.employeeId ? user?.fullName : null) || 'Employee'
+    const activeVisit = (summary?.visitRecords || fieldActivity?.visits || []).find((visit) => visit.employeeId === location.employeeId && !visit.checkOutAt)
+    const lead = fieldActivity?.leads?.find((row) => row.id === activeVisit?.leadId)
+    const ageMinutes = Math.max(0, (Date.now() - Date.parse(location.timestamp)) / 60000)
+    const stateClass = activeVisit ? 'pin st-visit on' : ageMinutes > 30 ? 'pin st-off' : 'pin st-idle'
+    const coordinates = `${Number(location.latitude).toFixed(5)}, ${Number(location.longitude).toFixed(5)}`
+    return { id: location.employeeId, initials: employeeName.split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase(), className: stateClass, style: projected.style, ariaLabel: `${employeeName}, ${activeVisit ? `On a visit${lead?.companyName ? ` at ${lead.companyName}` : ''}` : ageMinutes > 30 ? 'No recent signal' : 'Latest GPS location'}, ${coordinates}${location.accuracyMetres == null ? '' : `, accuracy ${Math.round(Number(location.accuracyMetres))} m`}`, coordinates }
+  }
+  const fieldActivityVisitForSlot = (slot) => (fieldActivity?.visits || []).slice().sort((a, b) => String(a.checkInAt || '').localeCompare(String(b.checkInAt || '')))[slot]
+  const dashSixMonthsList = useMemo(() => {
+    const all = dashboard?.leadSeries || []
+    return [...all.slice(-6), ...Array.from({ length: Math.max(0, 6 - all.length) }, () => null)]
+  }, [dashboard?.leadSeries])
+  const dashSixMonths = () => dashSixMonthsList
+  const dashCharts = useMemo(() => {
+    const lineMax = Math.max(1, ...dashSixMonthsList.flatMap((month) => [Number(month?.created || 0), Number(month?.won || 0)]))
+    const lineFor = (fieldName) => dashSixMonthsList.map((month, index) => `${24 + index * 104.8},${154 - Number(month?.[fieldName] || 0) / lineMax * 132}`).join(' ')
+    const sparkFor = (fieldName) => {
+      const values = dashSixMonthsList.map((month) => Number(month?.[fieldName] || 0))
+      const max = Math.max(1, ...values)
+      return values.map((value, index) => `${index * 17.6},${22 - value / max * 20}`).join(' ')
+    }
+  return {
+      line: { created: lineFor('created'), won: lineFor('won') },
+      spark: {
+        leadsCreated: sparkFor('leadsCreated'),
+        proposalsSent: sparkFor('proposalsSent'),
+        won: sparkFor('won'),
+        annualSaving: sparkFor('annualSaving'),
+      },
+    }
+  }, [dashSixMonthsList])
+  const dashLinePoints = (fieldName) => dashCharts.line[fieldName] || ''
+  const dashSparkline = (fieldName) => dashCharts.spark[fieldName] || ''
+  const dashPipelineRows = () => {
+    if (!dashboard) return <div className="v4fr"><span>{dashboardLoading ? 'Loading…' : '—'}</span></div>
+    const rows = dashboard.pipelineByStage || []
+    const max = Math.max(1, ...rows.map((row) => Number(row.count || 0)))
+    const colors = ['#86b59c', '#68a083', '#4a8a69', '#2f7051', '#1b5e3f', '#0f3d27', '#c9a14a', '#b5462b']
+    return rows.length ? rows.map((row, index) => {
+      const previous = index ? Number(rows[index - 1].count || 0) : null
+      const percent = previous ? Math.round(Number(row.count || 0) * 100 / previous) : null
+      return <div className="v4fr" key={row.id || row.name}>
+        <span>{row.name}</span><div><i style={{ width: `${Math.max(0, Number(row.count || 0) / max * 100)}%`, background: colors[index % colors.length] }} /></div>
+        <b>{dashNumber(row.count)}</b><small>{percent == null ? '' : `${percent} %`}</small>
+      </div>
+    }) : <div className="v4fr"><span>No leads</span><b>0</b></div>
+  }
+  const dashTaskBars = () => {
+    const rows = dashboard?.taskStatuses || []
+    if (!dashboard) return <div className="muted">{dashboardLoading ? 'Loading task data…' : 'Task data unavailable.'}</div>
+    const max = Math.max(1, ...rows.map((row) => Number(row.count || 0)))
+    const colors = ['#6E7470', '#C9A14A', '#0F4A3A', '#2E7D4F']
+    return rows.map((row, index) => {
+      const height = Number(row.count || 0) / max * 100
+      const overdueHeight = row.count ? Number(row.overdue || 0) / Number(row.count) * height : 0
+      return <a href="#" className="v4bc" key={row.key} title={`${row.label} · ${row.count}${row.overdue ? ` · ${row.overdue} overdue` : ''}`} onClick={(event) => { event.preventDefault(); navigate('task-filters') }}>
+        <div className="v4bp"><i style={{ height: `${height}%`, background: colors[index % colors.length] }} />{row.overdue > 0 && <i className="ov" style={{ height: `${overdueHeight}%` }} />}</div>
+        <b>{dashNumber(row.count)}</b><small>{row.label}</small>
+      </a>
+    })
+  }
+  const dashUpcomingLeaves = () => {
+    const rows = dashboard?.upcomingLeaves || []
+    return rows.length ? rows.map((leave) => {
+      const date = new Date(`${leave.fromDate}T12:00:00`)
+      const day = date.toLocaleDateString('en-GB', { day: 'numeric' })
+      const month = date.toLocaleDateString('en-GB', { month: 'short' })
+      const initials = String(leave.employee || '').split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
+      const details = `${leave.leaveType} · ${leave.days} day${leave.days === 1 ? '' : 's'}`
+      return <a href="#" className="v4wk" data-dblv={leave.id} key={leave.id} onClick={(event) => { event.preventDefault(); navigate('people:leave') }}>
+        <span className="v4wd"><b>{day}</b>{month}</span>
+        <span><span className="avt" style={{ background: '#6B5BD6', width: 20, height: 20, fontSize: 8 }}>{initials}</span> <b>{leave.employee}</b> · {details} {leave.outToday && <span className="v4att b">out today</span>}</span>
+      </a>
+    }) : <div className="muted" style={{ padding: '12px 0' }}>{dashboardLoading ? 'Loading leave schedule…' : 'No approved leave in the next two weeks.'}</div>
+  }
+  const taskTrashOpen = module === 'tasks' && router.query?.tab === 'trash'
+  const taskTrashRows = useMemo(() => {
+    const rows = support.task?.deletedTasks || []
+    const q = String(taskFilterValue('208', filters.search) || '').trim().toLowerCase()
+    const memberId = taskMemberId
+    return rows.filter((row) => {
+      if (memberId && !(row.assigneeIds || []).includes(memberId) && row.ownerId !== memberId) return false
+      if (q) {
+        const lead = (support.task?.leads || []).find((l) => l.id === row.leadId)
+        const text = `${row.title || ''} ${row.code || ''} ${lead?.companyName || ''}`.toLowerCase()
+        if (!text.includes(q)) return false
+      }
+      return true
+    })
+  }, [support.task?.deletedTasks, support.task?.leads, taskFilterValue, filters.search, taskMemberId])
+  function renderTaskTrash() {
+    const rows = taskTrashRows
+    const employees = support.task?.employees || []
+    const leads = support.task?.leads || []
+    const formatDate = (value) => value ? new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
+    return (
+      <div className="tbl" style={{ background: '#fff', border: '1px solid var(--border)', borderRadius: 10, overflow: 'hidden' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr>
+              <th>Task</th>
+              <th>Assignee</th>
+              <th>Deleted</th>
+              <th style={{ textAlign: 'right' }}>Restore</th>
+            </tr>
+          </thead>
+          <tbody>
+            {support.task?.loading && !(support.task?.deletedTasks || []).length ? (
+              <tr><td colSpan={4} className="muted">Loading deleted tasks…</td></tr>
+            ) : !rows.length ? (
+              <tr><td colSpan={4} className="muted">No deleted tasks in Trash.</td></tr>
+            ) : rows.map((row) => {
+              const emp = employees.find((e) => (row.assigneeIds || []).includes(e.id) || e.id === row.ownerId)
+              const lead = leads.find((l) => l.id === row.leadId)
+              const code = row.code || lead?.code || (row.followUpOf ? 'Follow-up' : 'Task')
+              return (
+                <tr key={row.id}>
+                  <td><b>{row.title || 'Untitled task'}</b><small style={{ display: 'block', color: 'var(--muted)' }}>{[code, lead?.companyName].filter(Boolean).join(' · ')}</small></td>
+                  <td>{emp?.fullName || 'Unassigned'}</td>
+                  <td>{formatDate(row.deletedAt || row.updatedAt)}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      onClick={() => support.task.restoreTask(row.id, row.version).then(() => Toast('Task restored')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not restore task.'))}
+                    >
+                      Restore
+                    </button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        <div className="note" style={{ padding: '10px 14px', borderTop: '1px solid var(--border)', color: 'var(--muted)', fontSize: 12 }}>
+          Deleted tasks stay in Trash for 30 days before permanent removal.
+        </div>
+      </div>
+    )
+  }
+  return {
+    taskTrashOpen,
+    renderTaskTrash,
+    dashboard,
+    dashboardLoading,
+    dashboardError,
+    dashboardDateLimits: dashDateLimits,
+    fieldActivityDateLimits,
+    fieldActivityManagerValue: (index) => fieldActivity?.managers?.[index]?.id || '',
+    fieldActivityMapPin,
+    dashboardLinePoints: dashLinePoints,
+    dashboardSparkline: dashSparkline,
+    dashboardPipelineRows: dashPipelineRows,
+    dashboardTaskBars: dashTaskBars,
+    dashboardUpcomingLeaves: dashUpcomingLeaves,
+    taskCalendar: taskCalendarModel,
+    taskTimeline: taskTimelineModel,
+    openTask: (id) => navigate(`/task/${encodeURIComponent(id)}`),
+    boardColumn,
+    followUpOwners: () => (support.lead?.employees || []).filter((employee) => employee.active !== false).map((employee) => employee.fullName).filter(Boolean),
+    followUpStages: () => (support.lead?.options?.['lead-stages'] || []).filter((stage) => stage.active !== false).map((stage) => stage.name).filter(Boolean),
+    heading: (key, text) => screen === 'today' && key === 'today-173'
+      ? `${Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date())) < 12 ? 'Good morning' : Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date())) < 17 ? 'Good afternoon' : 'Good evening'}, `
+      : screen === 'lead-form'
+      ? (support.lead?.detail ? 'Edit lead' : 'New lead')
+      : screen === 'lead-detail'
+        ? support.lead?.detail?.companyName || (support.lead?.loading ? 'Loading lead…' : 'Lead unavailable')
+        : screen === 'tasks-detail'
+          ? taskDetail?.title || (support.task?.loading ? 'Loading task…' : 'Task unavailable')
+        : screen === 'people-detail'
+          ? support.people?.detail?.fullName || (support.people?.loading ? 'Loading profile…' : 'Profile unavailable')
+        : selected?.companyName || selected?.name || selected?.n || selected?.t || text,
+    hidden: (key, original) => {
+      if (screen === 'lead-form' && key === 'lead-form-642') return value('lead-form-type', router.query.type || 'ind') !== 'ind'
+      if (screen === 'lead-form' && key === 'lead-form-441') return value('lead-form-type', router.query.type || 'ind') !== 'retail'
+      if (screen === 'lead-form' && key === 'lead-form-493') return value('lead-form-type', router.query.type || 'ind') !== 'teaas'
+      if (screen === 'dashboard' && key === 'dashboard-192') return dashboardRange !== 'custom'
+      return original
+    },
+    hasLiveLead: screen === 'lead-detail',
+    leadWriteAllowed: canUseAction(user, moduleForScreen(screen), 'write'),
+    timeline: () => {
+      const related = support.lead?.related || {}
+      const employees = support.lead?.employees || []
+      const actorName = (actorId, fallback) => fallback || employees.find((employee) => employee.id === actorId || employee.userId === actorId || employee.employeeId === actorId)?.fullName || (actorId === user?.id ? user?.fullName : '') || 'Team member'
+      const events = []
+      const push = (id, type, title, description, at, actorId, actor) => {
+        if (!at) return
+        events.push({ id: id || `${type}-${at}`, type, title, description: String(description || '').trim(), at, actorName: actorName(actorId, actor) })
+      }
+      for (const event of related.timeline || []) {
+        const action = String(event.actionCode || '').toLowerCase()
+        if (action === 'create') push(event.id, 'lead', 'Lead created', '', event.createdAt, event.actorId, event.actorName)
+        else if (action === 'update') {
+          const before = event.changes?.before || {}
+          const after = event.changes?.after || {}
+          const ignored = new Set(['id', 'kind', 'organizationId', 'version', 'updatedAt', 'updatedBy', 'calculation', 'score', 'priorityBand'])
+          const changed = Object.keys(after).filter((key) => !ignored.has(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+          if (!changed.length) continue
+          const labels = { stageId: 'stage', ownerId: 'owner', followUpDate: 'next follow-up', siteLatitude: 'site pin', siteLongitude: 'site pin', siteAddress: 'site address', companyName: 'company', contactName: 'contact', phone: 'phone', email: 'email', notes: 'lead notes' }
+          const unique = [...new Set(changed.map((key) => labels[key] || key.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)))]
+          const description = unique.slice(0, 3).join(', ')
+          push(event.id, 'lead', `Lead updated${description ? ` · ${description}` : ''}`, '', event.createdAt, event.actorId, event.actorName)
+        }
+      }
+      for (const visit of related.visits || []) {
+        const employee = employees.find((row) => row.id === visit.employeeId || row.employeeId === visit.employeeId)
+        const distance = visit.distanceMetres == null ? '' : `${Math.round(Number(visit.distanceMetres))} m from site pin${visit.insideRadius ? ' · inside radius' : ' · outside radius'}`
+        push(`${visit.id}-check-in`, 'visit', 'Checked in at site', [distance, visit.outsideRadiusReason].filter(Boolean).join(' · '), visit.checkInAt || visit.createdAt, visit.createdBy, visit.employeeName || employee?.fullName)
+        if (visit.checkOutAt) {
+          const outcome = visit.outcomeName || (support.lead?.options?.['visit-outcomes'] || []).find((row) => row.id === visit.outcomeId)?.name || visit.outcome || ''
+          const attachmentCount = Array.isArray(visit.attachmentIds) ? visit.attachmentIds.length : 0
+          push(`${visit.id}-check-out`, 'visit', 'Checked out from site', [outcome, visit.objectiveResult || visit.objective, visit.nextStepText, visit.notes, attachmentCount ? `${attachmentCount} attachment${attachmentCount === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '), visit.checkOutAt, visit.updatedBy || visit.createdBy, visit.employeeName || employee?.fullName)
+        }
+      }
+      for (const log of related.contacts || []) {
+        const channel = log.channel || 'Contact'
+        push(log.id, 'contact', `${channel} logged${log.outcome ? ` · ${log.outcome}` : ''}`, log.notes, log.contactedAt || log.createdAt, log.createdBy, log.employeeName)
+      }
+      for (const note of related.notes || []) push(note.id, 'note', 'Note added', note.text, note.createdAt, note.createdBy || note.ownerId, note.ownerName)
+      for (const comment of related.comments || []) push(comment.id, 'comment', 'Comment posted', comment.text, comment.createdAt, comment.createdBy || comment.ownerId, comment.ownerName)
+      for (const followUp of related.followUps || []) {
+        const outcome = followUp.outcomeName || (support.lead?.options?.['visit-outcomes'] || []).find((row) => row.id === followUp.outcomeId)?.name || ''
+        push(followUp.id, 'follow-up', 'Follow-up logged', [outcome, followUp.notes].filter(Boolean).join(' · '), followUp.createdAt, followUp.createdBy || followUp.ownerId, followUp.employeeName)
+      }
+      events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+      if (support.lead?.loading && !support.lead?.detail) return <div className="note">Loading lead activity…</div>
+      if (!events.length) return <div className="note">No activity recorded for this lead.</div>
+      return events.map((event) => <div className="tl" key={event.id}>
+        <div className={`dot ${['visit', 'contact'].includes(event.type) ? 'task' : event.type === 'note' || event.type === 'comment' ? 'note' : ''}`} />
+        <div><div className="t"><b>{event.title}</b>{event.description ? ` — ${event.description}` : ''}</div>
+          <div className="m">{new Date(event.at).toLocaleString()} · {event.actorName}</div>
+        </div>
+      </div>)
+    },
+    value,
+    checkLeadDuplicate,
+    saveFollowUpDate,
+    followUpDateDirty,
+    followUpSaving,
+    leadOptions: leadOptionRows,
+    peopleOptions: (kind) => {
+      const rows = support.people?.[kind] || []
+      return rows.filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.name || row.fullName || row.code || '—' }))
+    },
+    peopleDefault: (kind) => {
+      const rows = (support.people?.[kind] || []).filter((row) => row.active !== false)
+      if (kind === 'roles') return rows.find((row) => String(row.code || row.name).toLowerCase() === 'member')?.id || rows[0]?.id || ''
+      return rows[0]?.id || ''
+    },
+    peopleContact: (kind) => {
+      const employee = support.people?.detail
+      if (kind === 'phone') return employee?.phone || ''
+      if (kind === 'email') return employee?.workEmail || ''
+      return ''
+    },
+    leadStageSteps,
+    changeLeadStage,
+    toggleLeadScope,
+    leadScopeActive,
+    leadNotes,
+    leadComments,
+    leadSiteLocation,
+    leadVisitPanel,
+    contactHistory,
+    selectContactFiles,
+    removeContactFile,
+    contactFiles,
+    contactUploading,
+    contactSaving,
+    submitContactLog,
+    contactOwnerStatus,
+    taskAssignees: () => selectedTaskAssignees,
+    taskRecord: () => taskDetail,
+    submitTaskComment,
+    taskTitleShort: () => taskDetail?.title ? `${taskDetail.title.slice(0, 56)}${taskDetail.title.length > 56 ? '…' : ''}` : support.task?.loading ? 'Loading task…' : 'Task unavailable',
+    taskCommentRows: () => taskDetailComments,
+    taskTopLevelCommentRows: () => taskDetailComments.filter((comment) => !comment.parentCommentId || !taskDetailComments.some((parent) => parent.id === comment.parentCommentId)),
+    taskCommentReplies: (comment) => taskDetailComments.filter((reply) => reply.parentCommentId === comment.id),
+    taskCommentPinned: (comment) => Boolean(comment.pinned),
+    taskCommentReactionCount: (comment) => (comment.reactions || []).filter((reaction) => reaction.code === 'like').length,
+    taskCommentReactedByMe: (comment) => (comment.reactions || []).some((reaction) => reaction.code === 'like' && (reaction.createdBy === user?.id || reaction.userId === user?.id)),
+    replyToTaskComment,
+    toggleTaskCommentPin,
+    toggleTaskCommentReaction,
+    taskReminderRows: () => taskDetailReminders,
+    taskCommentAuthor,
+    taskCommentInitials: (comment) => taskCommentAuthor(comment).split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase(),
+    taskCommentDate: formatTaskDateTime,
+    taskLoading: () => Boolean(support.task?.loading && !taskDetail),
+    taskCreatorName: () => taskDetail?.createdByName || taskCreator?.fullName || taskDetail?.createdBy || (support.task?.loading ? 'Loading…' : '—'),
+    taskEmployeeName: (id) => (support.task?.employees || []).find((employee) => employee.id === id)?.fullName || '',
+    openTaskLead: () => { if (taskDetailLead?.id) navigate(`/lead/${encodeURIComponent(taskDetailLead.id)}`) },
+    taskReminderRecipients: (reminder) => {
+      const ids = reminder.recipientIds || reminder.recipients || []
+      return ids.map((entry) => typeof entry === 'string' ? (support.task?.employees || []).find((employee) => employee.id === entry)?.fullName || '' : entry.fullName || entry.name || '').filter(Boolean).join(', ') || 'assigned members'
+    },
+    taskReminderChannels: (reminder) => Array.isArray(reminder.channels) ? reminder.channels : reminder.channel ? [reminder.channel] : ['App'],
+    taskReadReceiptsLabel: () => {
+      const readers = [...new Set((Array.isArray(taskDetail?.readReceipts) ? taskDetail.readReceipts : []).map((receipt) => receipt.readerName || (support.task?.employees || []).find((employee) => employee.id === receipt.employeeId)?.fullName).filter(Boolean))]
+      return readers.length ? `Seen by ${readers.join(', ')}` : support.task?.loading && !taskDetail ? 'Loading read receipts…' : 'No read receipts yet.'
+    },
+    taskStatusLabel: () => taskDisplayStatus,
+    taskStatusValue: () => taskStatusSelectId,
+    taskStatusOptions: () => (support.task?.statuses || []).filter((status) => status.active !== false && status.id && status.name),
+    taskStatusOptionValue: (status) => status.systemStateCode || status.code || status.name,
+    taskEditStatusValue: () => String(values['tasks-edit-status'] ?? taskStatusRow?.systemStateCode ?? taskStatusRow?.code ?? taskDetail?.status ?? ''),
+    taskLeadName: () => taskDetailLead?.companyName || (taskDetail?.leadId ? 'Lead unavailable' : '—'),
+    taskLeadId: () => taskDetailLead?.id || taskDetail?.leadId || '',
+    taskDueLabel: () => taskDetail?.dueDate ? `Due ${formatTaskDate(taskDetail.dueDate)}${taskOverdueDays ? ` · ${taskOverdueDays} day${taskOverdueDays === 1 ? '' : 's'} late` : taskDueDate === taskToday ? ' · due today' : ''}` : 'No due date',
+    taskIsOverdue: () => taskOverdueDays > 0,
+    taskAgeLabel: () => taskDetail?.createdAt ? `${taskAgeDays(taskDetail, taskToday)} day${taskAgeDays(taskDetail, taskToday) === 1 ? '' : 's'} old` : 'Age unavailable',
+    taskAgeDaysValue: () => taskDetail?.createdAt ? taskAgeDays(taskDetail, taskToday) : 0,
+    taskPriorityLabel: () => taskPriority(taskDetail, support.task?.priorities || []) || '—',
+    taskDescription: () => taskDetail?.description || '—',
+    taskDateLabel: formatTaskDate,
+    taskCommentCount: () => (support.task?.comments || []).filter((comment) => comment.entityId === taskDetail?.id && !comment.deletedAt).length + (support.task?.reminders || []).filter((reminder) => reminder.entityId === taskDetail?.id && !reminder.deletedAt && reminder.status !== 'cancelled').length,
+    taskActivityFilter: () => taskActivityFilter,
+    taskLastModified: () => taskDetail?.updatedAt ? `${formatTaskDateTime(taskDetail.updatedAt)} · comments, reminders and status changes are also recorded in System Activity.` : 'No modification date available.',
+    taskAssigneeOptions: () => (support.task?.employees || []).filter((employee) => employee.active !== false && !taskAssigneeIds.includes(employee.id)),
+    taskIsEditing: () => screen === 'tasks-edit',
+    editTask: () => {
+      const id = support.task?.detail?.id || router.query.taskId
+      if (!canUseAction(user, 'tasks', 'write')) { Toast('Your role does not allow task changes.'); return }
+      if (id) navigate(`/task/${encodeURIComponent(id)}/edit`)
+    },
+    taskLeadOptions: () => (support.task?.leads || []).filter((lead) => lead.active !== false && !lead.deletedAt && lead.companyName).slice().sort((a, b) => String(a.companyName).localeCompare(String(b.companyName))),
+    removeTaskAssignee: (employeeId) => field(screen, 'task-assignee-ids', taskAssigneeIds.filter((id) => id !== employeeId)),
+    taskDateMinimum: () => screen === 'tasks-new' ? taskToday : undefined,
+    leadContactLink,
+    scoreBreakdownRows,
+    priorityPillClass,
+    leadOptionValue,
+    leadEquipmentChips,
+    removeCylinderLine,
+    thermalEquipmentRows,
+    change,
+    activate,
+    visible,
+    rows,
+    disabled: (key, original) => {
+      if (screen === 'lead-form' && ['lead-form-372', 'lead-form-719', 'lead-form-759'].includes(key)) {
+        const selected = key === 'lead-form-372' ? value('lead-form-244', '') : key === 'lead-form-719' ? value(value('lead-form-type', 'ind') === 'teaas' ? 'lead-form-555' : 'lead-form-657', '') : 'other'
+        return !canUseAction(user, moduleForScreen(screen), 'write') || selected !== 'other'
+      }
+      const entry = entries[key]
+      const text = `${entry?.text || ''} ${entry?.id || ''}`
+      const action = /export|download/i.test(text)
+        ? 'export'
+        : /delete|remove|purge/i.test(text)
+          ? 'delete'
+          : /approve|reject/i.test(text)
+            ? 'approve'
+            : /save|send|create|add|edit|update|submit|invite|assign|publish|restore|import/i.test(text)
+              ? 'write'
+              : null
+      if (action && !canUseAction(user, moduleForScreen(screen), action)) return true
+      if (['v4save', 'v4disc'].includes(entry?.id) && support.save) return !support.dirty
+      if (original && Object.keys(values).length && /save|send|create/i.test(entry?.text || '')) return false
+      return original
+    },
+    checked: (key, defaultValue) => values[key] ?? !!defaultValue,
+    consumptionUnit: leadConsumptionUnit,
+    consumptionUnitChoices: leadConsumptionUnitChoices,
+    leadFuelBenchmark: () => {
+      const fuelKey = value('lead-form-type', router.query.type || 'ind') === 'teaas' ? 'lead-form-555' : 'lead-form-657'
+      const fuelId = leadOptionValue('fuels', value(fuelKey, ''))
+      const row = support.lead?.priceBasis?.fuelPrices?.find((item) => item.fuelId === fuelId)
+      return row ? `benchmark ₹${Number(row.benchmarkPrice).toLocaleString('en-IN')} · ${support.lead.priceBasis.priceMonth || 'effective price basis'}` : 'Benchmark from effective price basis'
+    },
+    chooseConsumptionUnit: chooseLeadConsumptionUnit,
+    submit: (key, event) => {
+      event.preventDefault()
+      save('Record')
+    },
+    file: async (key, files) => {
+      if (!files?.[0]) return
+      field(screen, key, files[0].name)
+      Toast('Selected ' + files[0].name)
+    },
+    fold: (key, event) => {
+      if (event.target.closest('a,button,input,select,textarea')) return
+      dispatch({ type: 'fold', key })
+    },
+    className: (key, name) => {
+      const entry = entries[key]
+      const data = entry?.data || {}
+      if (module === 'tasks' && data.pri) {
+        name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
+        if (taskPriorityFilter === data.pri) name = `${name} on`.trim()
+      }
+      if (screen === 'dashboard') {
+        const trendKeys = { 'dashboard-215': 'leadsCreated', 'dashboard-229': 'proposalsSent', 'dashboard-243': 'won', 'dashboard-257': 'annualSaving' }
+        const metricName = trendKeys[key]
+        if (metricName) {
+          const percent = dashboard?.sales?.[metricName]?.percent
+          name = name.split(/\s+/).filter((part) => part !== 'up' && part !== 'dn').join(' ')
+          if (percent != null) name = `${name} ${percent < 0 ? 'dn' : 'up'}`.trim()
+        }
+      }
+      if (screen === 'lead-followups' && data.fu) {
+        name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
+        if (followUpRange === data.fu) name = `${name} on`.trim()
+      }
+      if (screen === 'lead-form' && data.m) {
+        const selectedType = value('lead-form-type', router.query.type || 'ind')
+        const isSelected = selectedType === data.m
+        const withoutSelectedClass = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
+        name = isSelected ? `${withoutSelectedClass} on`.trim() : withoutSelectedClass
+      }
+      if (screen === 'people' && data.pprole) {
+        const selected = filters.role === data.pprole || (data.pprole === 'All' && filters.role === 'All')
+        name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
+        if (selected) name = `${name} on`.trim()
+      }
+      if (screen === 'today') {
+        const todayData = support.today?.data
+        const dueTasks = (todayData?.dueTasks || []).filter((task) => task.dueDate < (todayData?.date || taskToday))
+        const followups = (todayData?.dueFollowups || []).slice().sort((a, b) => String(a.followUpDate || '').localeCompare(String(b.followUpDate || '')))
+        const slotGroups = {
+          'today-243': (todayData?.pendingLeaves || []), 'today-264': (todayData?.appeals || []), 'today-280': (todayData?.lateAttendance || []),
+          'today-297': (todayData?.lateAttendance || []).slice(1), 'today-314': (todayData?.absences || []),
+          'today-338': (todayData?.pendingItemRequests || []), 'today-354': (todayData?.pendingItemRequests || []).slice(1),
+          'today-370': (todayData?.inventoryApprovals || []), 'today-388': (todayData?.inventoryApprovals || []).slice(1),
+          'today-420': dueTasks, 'today-431': dueTasks.slice(1), 'today-442': dueTasks.slice(2), 'today-453': dueTasks.slice(3), 'today-464': dueTasks.slice(4),
+          'today-481': followups, 'today-493': followups.slice(1), 'today-502': followups.slice(2), 'today-514': followups.slice(3), 'today-523': followups.slice(4),
+          'today-535': followups.slice(5), 'today-547': followups.slice(6), 'today-556': followups.slice(7), 'today-568': followups.slice(8), 'today-580': followups.slice(9), 'today-592': followups.slice(10),
+          'today-729': [...(todayData?.upcomingLeaves || []), ...(todayData?.upcomingAnnouncements || []), ...(todayData?.upcomingHolidays || [])],
+          'today-739': [...(todayData?.upcomingLeaves || []), ...(todayData?.upcomingAnnouncements || []), ...(todayData?.upcomingHolidays || [])].slice(1),
+          'today-748': [...(todayData?.upcomingLeaves || []), ...(todayData?.upcomingAnnouncements || []), ...(todayData?.upcomingHolidays || [])].slice(2),
+          'today-758': [...(todayData?.upcomingLeaves || []), ...(todayData?.upcomingAnnouncements || []), ...(todayData?.upcomingHolidays || [])].slice(3),
+          'today-768': [...(todayData?.upcomingLeaves || []), ...(todayData?.upcomingAnnouncements || []), ...(todayData?.upcomingHolidays || [])].slice(4),
+        }
+        if (Object.prototype.hasOwnProperty.call(slotGroups, key) && !slotGroups[key]?.length) name = `${name} native-access-hidden`
+        const slotCounts = {
+          'today-615': (todayData?.lateAttendance || []), 'today-622': (todayData?.lateAttendance || []).slice(1),
+          'today-636': (todayData?.absences || []), 'today-648': (todayData?.attendance || []).filter((row) => row.result?.status === 'leave'),
+          'today-660': (todayData?.attendance || []).filter((row) => new Set((todayData?.activeVisits || []).map((visit) => visit.employeeId)).has(row.employee?.id)),
+          'today-667': (todayData?.attendance || []).filter((row) => new Set((todayData?.activeVisits || []).map((visit) => visit.employeeId)).has(row.employee?.id)).slice(1),
+          'today-674': (todayData?.attendance || []).filter((row) => new Set((todayData?.activeVisits || []).map((visit) => visit.employeeId)).has(row.employee?.id)).slice(2),
+          'today-681': (todayData?.attendance || []).filter((row) => new Set((todayData?.activeVisits || []).map((visit) => visit.employeeId)).has(row.employee?.id)).slice(3),
+          'today-688': (todayData?.attendance || []).filter((row) => new Set((todayData?.activeVisits || []).map((visit) => visit.employeeId)).has(row.employee?.id)).slice(4),
+          'today-702': (todayData?.attendance || []).filter((row) => row.result?.checkInAt && !(todayData?.activeVisits || []).some((visit) => visit.employeeId === row.employee?.id)),
+          'today-709': (todayData?.attendance || []).filter((row) => row.result?.checkInAt && !(todayData?.activeVisits || []).some((visit) => visit.employeeId === row.employee?.id)).slice(1),
+          'today-716': (todayData?.attendance || []).filter((row) => row.result?.checkInAt && !(todayData?.activeVisits || []).some((visit) => visit.employeeId === row.employee?.id)).slice(2),
+        }
+        if (Object.prototype.hasOwnProperty.call(slotCounts, key) && !slotCounts[key]?.length) name = `${name} native-access-hidden`
+      }
+      if (['task-filters-169', 'tasks-list-169', 'tasks-cal-169', 'tasks-tl-169'].includes(key) && router.query?.from !== 'today') {
+        name = `${name} native-access-hidden`
+      }
+      if (module === 'tasks' && ['task-filters-192', 'tasks-list-192', 'tasks-cal-192', 'tasks-tl-192'].includes(key)) {
+        const clean = name.split(/\s+/).filter((p) => p !== 'on').join(' ')
+        name = taskTrashOpen ? `${clean} on`.trim() : clean
+      }
+      if (module === 'tasks' && key === 'task-filters-176' && taskTrashOpen) {
+        name = name.split(/\s+/).filter((p) => p !== 'on').join(' ')
+      }
+      const route = data.v4 || data.v4tab || data.v101go || data.pfopen || data.go
+      const hidden = entry?.tag === 'a' && route && !canAccessModule(user, moduleForRoute(route), 'read')
+      return (
+        name +
+        (state.folded[key] ? ' native-folded' : '') +
+        (active[key] ? ' native-selected' : '') +
+        (hidden ? ' native-access-hidden' : '')
+      )
+    },
+    text: (key, text) => {
+      if (screen === 'today' && Object.prototype.hasOwnProperty.call(todayValues, key)) return todayValues[key]
+      const svgBackKeys = new Set(['tasks-new-174', 'people-new-174', 'people-detail-174', 'leave-new-174', 'task-filters-170', 'tasks-list-170', 'tasks-cal-170', 'tasks-tl-170'])
+      const textOnlyBackKeys = new Set(['announcements-new-171', 'tasks-detail-171', 'reminders-comments-171'])
+      if (svgBackKeys.has(key) || textOnlyBackKeys.has(key)) {
+        const target = resolveBackTarget(screen, module, router.query, support.task?.detail?.id || support.lead?.detail?.id)
+        return formatBackLabel(target.label, svgBackKeys.has(key))
+      }
+      if (module === 'people' && support.people) {
+        const { employees = [], offices = [], loading } = support.people
+        const formattedToday = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date())
+        if (/^people(?:-(?:cards|att|leave|org))?-175$/.test(key)) {
+          if (loading && !employees.length) return 'Loading team…'
+          const stateCount = new Set([
+            ...employees.map((e) => e.stateId || e.state || e.stateName).filter(Boolean),
+            ...offices.map((o) => o.stateId || o.state || o.stateName).filter(Boolean),
+          ]).size
+          return `${employees.length} ${employees.length === 1 ? 'person' : 'people'} · ${offices.length} ${offices.length === 1 ? 'office' : 'offices'}${stateCount ? ` in ${stateCount} ${stateCount === 1 ? 'state' : 'states'}` : ''} · ${formattedToday}`
+        }
+        if (key === 'people-att-252') {
+          return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date())
+        }
+      }
+      if (screen === 'people' && support.people) {
+        const { employees = [], attendance = [], leaveRequests = [], loading } = support.people
+        const statusRows = attendance.map((row) => String(row.status || '').toLowerCase())
+        const pendingLeaves = leaveRequests.filter((row) => ['pending', 'submitted'].includes(String(row.status || '').toLowerCase()))
+        const counts = {
+          'people-189': statusRows.filter((status) => status === 'present').length,
+          'people-194': attendance.filter((row) => row.checkInAt && !row.checkOutAt).length,
+          'people-199': statusRows.filter((status) => status === 'late').length,
+          'people-204': statusRows.filter((status) => status === 'leave').length,
+          'people-209': statusRows.filter((status) => status === 'absent').length,
+          'people-215': pendingLeaves.length,
+        }
+        if (Object.prototype.hasOwnProperty.call(counts, key)) return loading ? '…' : String(counts[key])
+        if (key === 'people-188') return 'Present'
+        if (key === 'people-193') return 'Checked in'
+        if (key === 'people-198') return 'Late today'
+        if (key === 'people-203') return 'On leave'
+        if (key === 'people-208') return 'Not checked in'
+        if (key === 'people-213') return 'Leave requests'
+      }
+      if (screen === 'people-detail' && support.people?.detail) {
+        const employee = support.people.detail
+        const role = support.people.roles.find((row) => row.id === employee.roleId)
+        const office = support.people.offices.find((row) => row.id === employee.officeId)
+        const manager = support.people.employees.find((row) => row.id === employee.reportingManagerId)
+        const initials = String(employee.fullName || '?').split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
+        if (key === 'people-detail-178') return initials
+        if (key === 'people-detail-183') return employee.designation || ''
+        if (key === 'people-detail-185') return role?.name || role?.code || employee.roleCode || 'Unassigned'
+        if (key === 'people-detail-186') return ` · ${office?.name || employee.officeName || '—'} · ${employee.baseLocation || employee.city || '—'}`
+        if (key === 'people-detail-190') return manager?.fullName || '—'
+        if (key === 'people-detail-193') return (support.people.attendance.find((row) => row.employeeId === employee.id)?.status || 'No attendance today').replace(/^./, (letter) => letter.toUpperCase())
+      }
+      if (screen === 'people-att' && support.people) {
+        const statuses = support.people.attendance.map((row) => String(row.status || '').toLowerCase())
+        if (key === 'people-att-252') return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).format(new Date())
+        if (key === 'people-att-254') return 'Current attendance records'
+        if (key === 'people-att-256') return `Present ${statuses.filter((status) => status === 'present').length} · Late ${statuses.filter((status) => status === 'late').length} · On leave ${statuses.filter((status) => status === 'leave').length} · Absent ${statuses.filter((status) => status === 'absent').length}`
+      }
+      if (screen === 'items' && key === 'items-220') {
+        const actorIds = new Set([user?.id, user?.employeeId].filter(Boolean).map(String))
+        const mine = (support.itemApprovals?.requests || []).filter((row) => actorIds.has(String(row.ownerId || '')) || actorIds.has(String(row.createdBy || '')))
+        const waiting = mine.filter((row) => requestStatus(row) === 'pending').length
+        return support.itemApprovals?.loading && !mine.length ? 'Loading…' : `${mine.length} · ${waiting} waiting for Admin`
+      }
+      if (screen === 'masters' && key === 'masters-181') {
+        const pending = (support.itemApprovals?.requests || []).filter((row) => requestStatus(row) === 'pending').length
+        return support.itemApprovals?.loading && !support.itemApprovals.requests.length ? 'Loading approvals…' : `${pending} waiting · reviewing as ${user?.fullName || 'Admin'} · ${user?.roleCode || 'Admin'}`
+      }
+      if (screen === 'masters' && key === 'masters-269') {
+        const decided = (support.itemApprovals?.requests || []).filter((row) => requestStatus(row) !== 'pending').length
+        return support.itemApprovals?.loading && !support.itemApprovals.requests.length ? 'Decided · loading…' : `Decided · ${decided}`
+      }
+      if (['task-filters-195', 'tasks-list-195', 'tasks-cal-195', 'tasks-tl-195'].includes(key) && support.task) {
+        return `Trash · ${(support.task.deletedTasks || []).length}`
+      }
+      if ((screen === 'task-filters' || screen === 'tasks-list') && support.task) {
+        if (screen === 'task-filters') {
+          const countKeys = { '289': 'todo', '867': 'week', '1449': 'progress', '1535': 'done' }
+          const column = countKeys[key.slice(key.lastIndexOf('-') + 1)]
+          if (column) return String(taskRows.filter((task) => taskBoardColumn(task, support.task.statuses) === column).length)
+        }
+        if (key === 'task-filters-281' || key === 'tasks-list-281') {
+          if (taskTrashOpen) return String(taskTrashRows.length)
+          return support.task.loading && !support.task.tasks.length ? 'Loading tasks…' : String(taskRows.length)
+        }
+        if (key === 'task-filters-282' || key === 'tasks-list-282') {
+          if (taskTrashOpen) return ` of ${(support.task.deletedTasks || []).length} deleted tasks`
+          return support.task.loading && !support.task.tasks.length ? '' : ` of ${support.task.tasks.length} tasks`
+        }
+      }
+      if (module === 'tasks' && key.endsWith('-257')) {
+        const employee = support.task?.employees?.find((row) => row.id === taskMemberId)
+        return employee?.fullName || 'All members'
+      }
+      if (screen === 'field-activity') {
+        const suffix = key.slice(key.lastIndexOf('-') + 1)
+        const pinSlot = { '592': 0, '595': 1, '598': 2, '601': 3, '604': 4 }[suffix]
+        if (pinSlot !== undefined) return fieldActivityMapPin(pinSlot)?.initials || ''
+        const visitSlots = { '709': [0, 'time'], '717': [0, 'lead'], '719': [0, 'detail'], '722': [1, 'time'], '730': [1, 'lead'], '732': [1, 'duration'], '734': [1, 'detail'], '737': [2, 'time'], '746': [2, 'lead'], '748': [2, 'duration'], '750': [2, 'detail'], '753': [3, 'time'], '761': [3, 'lead'], '763': [3, 'duration'], '765': [3, 'detail'], '768': [4, 'time'], '776': [4, 'lead'], '778': [4, 'duration'], '780': [4, 'detail'], '784': [5, 'time'], '792': [5, 'lead'], '794': [5, 'duration'], '796': [5, 'detail'], '799': [6, 'time'], '807': [6, 'lead'], '809': [6, 'duration'], '811': [6, 'detail'], '815': [7, 'time'], '823': [7, 'lead'], '825': [7, 'duration'], '827': [7, 'detail'] }[suffix]
+        if (visitSlots) {
+          const [slot, kind] = visitSlots
+          const visit = fieldActivityVisitForSlot(slot)
+          if (!visit) return fieldActivityLoading ? 'Loading visit history…' : slot === 0 ? 'No recorded visits' : ''
+          const lead = fieldActivity?.leads?.find((row) => row.id === visit.leadId)
+          if (kind === 'time') return visit.checkInAt ? new Date(visit.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'
+          if (kind === 'lead') return lead?.companyName || visit.leadId || 'Customer visit'
+          if (kind === 'duration') return visitDurationLabel(visit)
+          return [visit.checkOutAt ? 'Checked out' : 'In progress', visit.outcomeName || visit.outcome || visit.objective || visit.notes].filter(Boolean).join(' · ')
+        }
+      }
+      if (screen.startsWith('field-activity') && ['1777', '1779', '1781'].includes(key.slice(key.lastIndexOf('-') + 1))) {
+        const index = { '1777': 0, '1779': 1, '1781': 2 }[key.slice(key.lastIndexOf('-') + 1)]
+        const managers = fieldActivity?.managers || []
+        return managers[index]?.name || (fieldActivityLoading ? 'Loading…' : '—')
+      }
+      if (screen === 'dashboard') {
+        const sales = dashboard?.sales || {}
+        const operations = dashboard?.operations || {}
+        const attendance = operations.attendance || {}
+        const approvals = operations.approvals || {}
+        const empty = dashboardLoading ? '…' : '—'
+        const ownerList = (items) => items?.length ? items.join(', ') : 'No overdue items'
+        const approvalLabels = [['leave', 'leave'], ['appeals', 'appeal'], ['compOff', 'comp-off'], ['items', 'item request'], ['inventory', 'inventory approval']]
+          .filter(([keyName]) => Number(approvals[keyName] || 0) > 0)
+          .map(([keyName, label]) => `${dashNumber(approvals[keyName])} ${label}${Number(approvals[keyName]) === 1 ? '' : 's'}`)
+        const series = dashSixMonths()
+        const maxCreated = Math.max(0, ...series.flatMap((month) => [Number(month?.created || 0), Number(month?.won || 0)]))
+        const dashboardValues = {
+          'dashboard-175': dashboard ? `Sales and operations at a glance · as of ${new Date(`${dashboard.date}T12:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} · sales tiles compare with the previous period` : dashboardError ? 'Dashboard data could not be loaded.' : 'Loading live sales and operations data…',
+          'dashboard-206': `Sales · ${dashPeriodLabel()}`,
+          'dashboard-213': dashboard ? dashNumber(sales.leadsCreated?.value) : empty,
+          'dashboard-216': dashTrend(sales.leadsCreated),
+          'dashboard-219': dashboard ? 'vs previous period' : empty,
+          'dashboard-227': dashboard ? dashNumber(sales.proposalsSent?.value) : empty,
+          'dashboard-230': dashTrend(sales.proposalsSent),
+          'dashboard-233': dashboard ? 'vs previous period' : empty,
+          'dashboard-241': dashboard ? dashNumber(sales.won?.value) : empty,
+          'dashboard-244': dashTrend(sales.won),
+          'dashboard-247': dashboard ? 'vs previous period' : empty,
+          'dashboard-255': dashboard ? dashMoney(sales.annualSaving?.value) : empty,
+          'dashboard-258': dashTrend(sales.annualSaving, true),
+          'dashboard-261': dashboard ? 'vs previous period' : empty,
+          'dashboard-274': dashboard ? dashNumber(operations.tasksOverdue?.count) : empty,
+          'dashboard-276': dashboard ? ownerList(operations.tasksOverdue?.owners) : empty,
+          'dashboard-285': dashboard ? dashNumber(operations.followUpsOverdue?.count) : empty,
+          'dashboard-287': dashboard ? ownerList(operations.followUpsOverdue?.owners) : empty,
+          'dashboard-295': dashboard ? `${dashNumber(attendance.checkedIn)} / ${dashNumber(attendance.total)}` : empty,
+          'dashboard-297': dashboard ? `${dashNumber(attendance.late)} late · ${dashNumber(attendance.onLeave)} on leave · ${dashNumber(attendance.absent)} absent` : empty,
+          'dashboard-305': dashboard ? dashNumber(approvals.total) : empty,
+          'dashboard-307': dashboard ? (approvalLabels.join(' · ') || 'No approvals waiting') : empty,
+          'dashboard-319': dashboard ? '0' : empty,
+          'dashboard-322': dashboard ? dashNumber(Math.ceil(maxCreated / 2)) : empty,
+          'dashboard-325': dashboard ? dashNumber(maxCreated) : empty,
+          'dashboard-329': series[0]?.label || '', 'dashboard-331': series[1]?.label || '', 'dashboard-333': series[2]?.label || '',
+          'dashboard-335': series[3]?.label || '', 'dashboard-337': series[4]?.label || '', 'dashboard-339': series[5]?.label || '',
+        }
+        if (Object.prototype.hasOwnProperty.call(dashboardValues, key)) return dashboardValues[key]
+      }
+      if (screen.startsWith('field-activity')) {
+        const summaries = fieldActivity?.summaries || []
+        const visits = fieldActivity?.visits || []
+        const checkedIn = summaries.filter((row) => row.attendance?.checkInAt).length
+        const late = summaries.filter((row) => row.attendance?.status === 'late').length
+        const activeVisits = visits.filter((visit) => !visit.checkOutAt && visit.status === 'active').length
+        const totalDistance = summaries.reduce((sum, row) => sum + Number(row.recordedDistanceKm || 0), 0)
+        const completedVisits = visits.filter((visit) => visit.status === 'completed' || !!visit.checkOutAt).length
+        const unplannedStops = summaries.reduce((sum, row) => sum + (row.unplannedStops?.length || 0), 0)
+        const missingSignals = summaries.filter((row) => row.missingSignal).length
+        const leaveCount = summaries.filter((row) => row.attendance?.status === 'leave').length
+        const empty = fieldActivityLoading ? '…' : '—'
+        const metrics = {
+          '227': fieldActivity ? `${checkedIn} / ${summaries.filter((row) => row.active !== false).length}` : empty,
+          '237': fieldActivity ? String(activeVisits) : empty,
+          '246': empty,
+          '255': fieldActivity ? String(unplannedStops) : empty,
+          '264': fieldActivity ? String(missingSignals) : empty,
+          '273': fieldActivity ? `${totalDistance.toFixed(1)} km` : empty,
+          '1803': fieldActivity ? `${checkedIn} of ${summaries.length}` : empty,
+          '1812': fieldActivity ? String(late) : empty,
+          '1819': fieldActivity ? String(Math.max(0, summaries.length - checkedIn - leaveCount)) : empty,
+          '1826': fieldActivity ? String(leaveCount) : empty,
+          '1833': fieldActivity ? `${completedVisits} of ${visits.length}` : empty,
+          '1842': fieldActivity ? `${totalDistance.toFixed(1)} km` : empty,
+          '1849': empty,
+          '1856': fieldActivity ? String(missingSignals) : empty,
+        }
+        const metric = metrics[key.slice(key.lastIndexOf('-') + 1)]
+        if (metric !== undefined) return metric
+      }
+      const textKeyMatch = key.match(/^(.*)-(\d+)$/)
+      const parentEntry = textKeyMatch
+        ? entries[`${textKeyMatch[1]}-${Number(textKeyMatch[2]) - 1}`]
+        : null
+      const navCountType = entries[key]?.data?.v6cnt || parentEntry?.data?.v6cnt
+      if (navCountType === 'task-filters' || navCountType === 'tasks') {
+        const count = support.navCounts?.tasks
+        if (count != null && Number.isFinite(Number(count))) return Number(count).toLocaleString('en-IN')
+        return support.navCounts?.loading ? '…' : '—'
+      }
+      if (navCountType === 'leads') {
+        const liveCount = support.lead?.summary?.open ?? support.navCounts?.leads
+        if (liveCount != null && Number.isFinite(Number(liveCount))) return Number(liveCount).toLocaleString('en-IN')
+        return support.navCounts?.loading ? '…' : '—'
+      }
+      if (screen === 'lead-followups') {
+        if (['lead-followups-185', 'lead-followups-192', 'lead-followups-199', 'lead-followups-206'].includes(key)) return leadFollowUpKpiText(key, text)
+        if (key === 'lead-followups-187') return 'matching follow-ups'
+        if (key === 'lead-followups-194') return 'need a reminder'
+        if (key === 'lead-followups-201') return 'follow-ups'
+        if (key === 'lead-followups-208') return 'upcoming follow-ups'
+        if (key === 'lead-followups-204') return 'Upcoming follow-ups'
+      }
+      if (['leads', 'leads-retail', 'leads-teaas'].includes(screen)) {
+        const leadCardKey = key.match(/^leads(?:-retail|-teaas)?-(190|195|201|205|209|213|219|223|227|231|235|239)$/)?.[1]
+        if (leadCardKey) return leadListKpiText(`leads-${leadCardKey}`, text)
+        const retailKpiMap = { '2777': 'leads-190', '2781': 'leads-195', '2784': 'leads-201', '2788': 'leads-205', '2791': 'leads-209', '2795': 'leads-213', '2798': 'leads-219', '2802': 'leads-223', '2805': 'leads-227', '2809': 'leads-231', '2812': 'leads-235', '2816': 'leads-239' }
+        const teaasKpiMap = { '3704': 'leads-190', '3708': 'leads-195', '3711': 'leads-201', '3715': 'leads-205', '3718': 'leads-209', '3722': 'leads-213', '3725': 'leads-219', '3729': 'leads-223', '3732': 'leads-227', '3736': 'leads-231', '3739': 'leads-235', '3743': 'leads-239' }
+        const retailKey = key.startsWith('leads-retail-') ? retailKpiMap[key.slice('leads-retail-'.length)] : ''
+        if (retailKey) return leadListKpiText(retailKey, text)
+        const teaasKey = key.startsWith('leads-teaas-') ? teaasKpiMap[key.slice('leads-teaas-'.length)] : ''
+        if (teaasKey) return leadListKpiText(teaasKey, text)
+        const leadToolbarKey = key.match(/^leads(?:-retail|-teaas)?-(512|525|2877|3799)$/)?.[1]
+        if (leadToolbarKey === '512') return leadDueCountText()
+        if (leadToolbarKey === '525' || leadToolbarKey === '2877' || leadToolbarKey === '3799') return leadListCountText()
+      }
+      if (screen === 'priority' && support.priority) {
+        if (key === 'priority-849') return support.priority.saving ? 'Saving parameters…' : support.priority.message || (support.priority.loading ? 'Loading saved parameters…' : support.priority.basis ? `Price basis: ${support.priority.basis.priceMonth || support.priority.basis.effectiveFrom} · version ${support.priority.basis.version}` : 'No saved price basis')
+        if (key === 'priority-862') return support.priority.basis?.priceMonth || text
+        const rule = support.priority.rules?.[0]
+        const high = Number(rule?.highThreshold ?? 70), medium = Number(rule?.mediumThreshold ?? 45)
+        if (key === 'priority-176') return `High · score ≥ ${high}`
+        if (key === 'priority-183') return `Medium · ${medium}–${high - 1}`
+        if (key === 'priority-188') return `Low · < ${medium}`
+        const cadenceKeys = {'priority-816':'New','priority-820':'Contacted','priority-824':'Qualified','priority-828':'Site Survey','priority-832':'Proposal Sent','priority-836':'Negotiation','priority-840':'On Hold'}
+        const stageName = cadenceKeys[key]
+        if (stageName) {
+          const stage = support.priority.stages?.find((row)=>String(row.name||row.code).toLowerCase()===stageName.toLowerCase())
+          const ruleForStage = support.priority.followUps?.find((row)=>row.stageId===stage?.id)
+          if (ruleForStage) return ` +${ruleForStage.intervalDays} d`
+        }
+      }
+      if (screen === 'proposal' && Number.isInteger(support.proposalCalculation?.historicalPeriodsAvailable)) {
+        const count = support.proposalCalculation.historicalPeriodsAvailable
+        const periodLabel = `${count} historical period${count === 1 ? '' : 's'}`
+        if (key === 'proposal-998') return `saved a month, average over ${periodLabel}`
+        if (key === 'proposal-1003') return `saved across ${periodLabel}`
+        if (key === 'proposal-1018') return `vs selected fuel across ${periodLabel} (Annexure II)`
+      }
+      if (screen === 'proposal') {
+        const result = support.proposalCalculation
+        const money = (value) => value == null || !Number.isFinite(Number(value)) ? '—' : `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
+        const metric = (value, suffix = '') => value == null || !Number.isFinite(Number(value)) ? '—' : `${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 1 })}${suffix}`
+        const savings = result?.savingsComparison
+        if (key === 'proposal-987') return result ? 'Calculation ready' : 'Enter proposal inputs'
+        if (key === 'proposal-991') return result ? `${support.proposalFuel?.name || 'Selected fuel'} → LPG · effective price basis` : 'Enter a company, fuel and consumption to calculate this proposal.'
+        if (['proposal-996', 'proposal-1001', 'proposal-1006', 'proposal-1011', 'proposal-1016', 'proposal-1021', 'proposal-1026', 'proposal-1031', 'proposal-1036'].includes(key)) {
+          if (!result) return '—'
+          if (key === 'proposal-996') return money(savings?.avg)
+          if (key === 'proposal-1001') return money(savings?.total)
+          if (key === 'proposal-1006') return money(savings?.annual)
+          if (key === 'proposal-1011') return metric(result.co2AvoidedTonnesPerYear, ' t')
+          if (key === 'proposal-1016') return money(savings?.total)
+          if (key === 'proposal-1021') return money(result.boq?.total)
+          if (key === 'proposal-1026') return metric(result.sizing?.kgph, ' kg/hr')
+          if (key === 'proposal-1031') return `${metric(result.manifolds)} × 2`
+          if (key === 'proposal-1036') return result.sizing?.L && result.sizing?.W ? `${metric(result.sizing.L)} m × ${metric(result.sizing.W)} m` : '—'
+        }
+        if (key === 'proposal-1033' && result) return `${metric(result.manifolds)} manifolds · ${metric(result.cylinders)} cylinders · ${metric(result.vaporisers)} vaporisers`
+        if (key === 'proposal-1023' && result) {
+          if (support.proposalModel !== 'epc') return 'Clear Energy funded · zero capex model'
+          return result.paybackMonths == null ? 'Payback unavailable until BOQ prices are entered' : `${metric(result.paybackMonths, ' months')} EPC payback`
+        }
+        if (key === 'proposal-1028' && result) return `LPG draw vs ${metric(result.vapCap, ' kg/hr')} vaporiser capacity`
+        if (key === 'proposal-1063') return result?.savingsComparison?.start || '—'
+        if (key === 'proposal-1065') return result?.savingsComparison?.end || '—'
+      }
+      if (screen === 'lead-form' && key === 'lead-form-164') return support.lead?.detail?.companyName || 'New lead'
+      if (screen === 'lead-form' && key === 'lead-form-767') return `(${selectedLeadEquipment().length} selected)`
+      if (screen === 'lead-form' && key === 'lead-form-793') {
+        const range = parseLeadConsumptionRange(value('lead-form-786', ''), value('lead-form-daily-max', support.lead?.detail?.dailyConsumptionMax || ''))
+        const unit = leadConsumptionUnitChoices().find((row) => row.id === leadConsumptionUnit('daily'))?.code || ''
+        if (!range) return 'Enter a daily amount or range'
+        const mid = (range.minimum + range.maximum) / 2
+        return range.minimum === range.maximum ? `Estimate uses ${mid.toLocaleString('en-IN')} ${unit}` : `Range kept as ${range.minimum.toLocaleString('en-IN')}–${range.maximum.toLocaleString('en-IN')} ${unit} · estimate uses ${mid.toLocaleString('en-IN')} ${unit}`
+      }
+      if (screen === 'lead-form' && key === 'lead-form-808') {
+        if (value('lead-form-801', '')) return 'Entered monthly consumption is used'
+        const range = parseLeadConsumptionRange(value('lead-form-786', ''), value('lead-form-daily-max', support.lead?.detail?.dailyConsumptionMax || ''))
+        const days = Number(value('lead-form-829', '30'))
+        const units = leadOptions?.units || []
+        const dailyUnit = units.find((row) => row.id === leadConsumptionUnit('daily'))
+        const monthlyUnit = units.find((row) => row.id === leadConsumptionUnit('monthly'))
+        const conversion = dailyUnit && monthlyUnit && dailyUnit.dimension === monthlyUnit.dimension ? Number(dailyUnit.conversionMultiplier || 1) / Number(monthlyUnit.conversionMultiplier || 1) : 1
+        const unit = monthlyUnit?.code || dailyUnit?.code || ''
+        return range && Number.isFinite(days) && days > 0 ? `Blank → daily average × ${days} days = ${((((range.minimum + range.maximum) / 2) * days * conversion)).toLocaleString('en-IN')} ${unit}` : 'Blank → daily average × working days'
+      }
+      if (screen === 'lead-form' && key === 'lead-form-814') {
+        const fuelKey = value('lead-form-type', router.query.type || 'ind') === 'teaas' ? 'lead-form-555' : 'lead-form-657'
+        const fuelId = leadOptionValue('fuels', value(fuelKey, ''))
+        const fuel = leadOptions?.fuels?.find((row) => row.id === fuelId)
+        const unitCode = leadOptions?.units?.find((row) => row.id === fuel?.unitId)?.code || 'unit'
+        return `Their fuel price (₹/${unitCode} before GST)`
+      }
+      if (screen === 'lead-form' && key === 'lead-form-817') {
+        const fuelId = leadOptionValue('fuels', value(value('lead-form-type', 'ind') === 'teaas' ? 'lead-form-555' : 'lead-form-657', ''))
+        const row = support.lead?.priceBasis?.fuelPrices?.find((item) => item.fuelId === fuelId)
+        return row ? `Blank → ${support.lead.priceBasis.priceMonth || 'effective basis'} benchmark ₹${Number(row.benchmarkPrice).toLocaleString('en-IN')}` : 'Blank → benchmark from effective price basis'
+      }
+      if (screen === 'lead-form' && key === 'lead-form-948') return support.lead?.priceBasisError || estimateMessage
+      if (screen === 'lead-form' && key === 'lead-form-877') {
+        const basis = support.lead?.priceBasis
+        return basis ? `${basis.priceMonth || basis.effectiveFrom || 'Effective'} prices` : (support.lead?.priceBasisError ? 'Prices unavailable' : 'Loading prices…')
+      }
+      if (screen === 'lead-form' && key === 'lead-form-879') return String(support.lead?.priceBasis?.fuelPrices?.length ?? '—')
+      if (screen === 'lead-detail') {
+        const liveKeys = ['lead-detail-164', 'lead-detail-169', 'lead-detail-171', 'lead-detail-173', 'lead-detail-273', 'lead-detail-278', 'lead-detail-283', 'lead-detail-288', 'lead-detail-303', 'lead-detail-304', 'lead-detail-308', 'lead-detail-318', 'lead-detail-322', 'lead-detail-326', 'lead-detail-330', 'lead-detail-334', 'lead-detail-344', 'lead-detail-348', 'lead-detail-352', 'lead-detail-356', 'lead-detail-360', 'lead-detail-364', 'lead-detail-368', 'lead-detail-372', 'lead-detail-379', 'lead-detail-383', 'lead-detail-393', 'lead-detail-451', 'lead-detail-700', 'lead-detail-711', 'lead-detail-715', 'lead-detail-797', 'lead-detail-801', 'lead-detail-824', 'lead-detail-826', 'lead-detail-830', 'lead-detail-834', 'lead-detail-840', 'lead-detail-846', 'lead-detail-852', 'lead-detail-858', 'lead-detail-861', 'lead-detail-870', 'lead-detail-883']
+        if (liveKeys.includes(key)) return leadDetailText(key, text)
+      }
+      if (screen === 'lead-form' && estimate) {
+        const number = (value) => Number.isFinite(Number(value)) ? Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 }) : value
+        const precise = (value) => value == null || value === '' ? '—' : Number.isFinite(Number(value)) ? Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'
+        const rupees = (value) => Number.isFinite(Number(value)) ? `₹${precise(value)}${estimate.fuelUnitCode ? ` /${estimate.fuelUnitCode}` : ''}` : '—'
+        if (key === 'lead-form-917' && estimate.lpgConversionFactor != null) return `LPG at ${precise(estimate.lpgConversionFactor)} kg/${estimate.fuelUnitCode}`
+        if (key === 'lead-form-927') return `${estimate.fuelName || 'Fuel'} all-in cost`
+        if (key === 'lead-form-932') return `LPG per ${estimate.fuelUnitCode || 'unit'} displaced`
+        if (key === 'lead-form-937') return `Saving per ${estimate.fuelUnitCode || 'unit'}`
+        if (key === 'lead-form-886' && estimate.monthlySavings != null) return `₹${number(estimate.monthlySavings)}`
+        if (key === 'lead-form-892' && estimate.annualSavings != null) return `₹${number(estimate.annualSavings)}`
+        if (key === 'lead-form-898' && estimate.hourlySavings != null) return `₹${number(estimate.hourlySavings)}`
+        if (key === 'lead-form-904' && estimate.lpgKgPerMonth != null) return `${number(estimate.lpgKgPerMonth)} kg`
+        if (key === 'lead-form-914' && estimate.liquidFuelPerDay != null) return `${precise(estimate.liquidFuelPerHour)} ${estimate.fuelUnitCode}/hr · ${precise(estimate.liquidFuelPerDay)} ${estimate.fuelUnitCode}/day`
+        if (key === 'lead-form-918' && estimate.lpgKgPerDay != null) return `${precise(estimate.lpgKgPerHour)} kg/hr · ${precise(estimate.lpgKgPerDay)} kg/day`
+        if (key === 'lead-form-924' && estimate.cylindersPerDay != null) return precise(estimate.cylindersPerDay)
+        if (key === 'lead-form-929' && estimate.fuelAllInCostPerUnit != null) return rupees(estimate.fuelAllInCostPerUnit)
+        if (key === 'lead-form-934' && estimate.lpgEquivalentCostPerUnit != null) return rupees(estimate.lpgEquivalentCostPerUnit)
+        if (key === 'lead-form-939' && estimate.savingPerUnit != null) return `${rupees(estimate.savingPerUnit)} · ${precise(estimate.savingPercent)}%`
+        if (key === 'lead-form-944' && estimate.co2AvoidedKg != null) return `${number(estimate.co2AvoidedKg)} kg/mo · ${precise(Number(estimate.co2AvoidedKg) * 12 / 1000)} t/yr`
+        if (key === 'lead-form-958' && estimate.score != null) return String(estimate.score)
+        if (key === 'lead-form-960' && estimate.priorityBand) return `${estimate.priorityBand} priority`
+      }
+      if (screen === 'lead-form' && ['lead-form-886', 'lead-form-892', 'lead-form-898', 'lead-form-904', 'lead-form-914', 'lead-form-918', 'lead-form-924', 'lead-form-929', 'lead-form-934', 'lead-form-939', 'lead-form-944', 'lead-form-958', 'lead-form-960', 'lead-form-970', 'lead-form-976'].includes(key)) return '—'
+      return text === 'All changes saved' && support.dirty ? 'Unsaved changes' : text
+    },
+    identity: (kind) =>
+      kind === 'name'
+        ? user?.fullName || ''
+        : kind === 'role'
+          ? user?.roleCode || ''
+          : kind === 'meta'
+            ? (user?.roleCode || '') + ' · Clear Energy'
+            : initials,
+    account: () => ctx.Account((v) => !v),
+    newRolePanel: () => support.rolePanel || null,
+    permissionsMatrix: () => support.matrix || null,
+    usersTable: () => support.users || null,
+    permissionHistory: () => support.history || <div className="note">No changes recorded yet.</div>,
+    proposalCalculation: support.proposalCalculation || null,
+    proposalRows: () => support.proposalCalculation?.savingsComparison?.rows || [],
+    itemApprovals: support.itemApprovals,
+    itemApprovalQuoteItems: () => {
+      const staticOptions = String(entries['vendors-346']?.text || '').toLocaleLowerCase()
+      return quoteItems(support.itemApprovals?.items, support.itemApprovals?.requests, user)
+        .filter((row) => row.pending || !staticOptions.includes(row.name.toLocaleLowerCase()))
+    },
+    itemApprovalOwnRows: () => {
+      const approval = support.itemApprovals
+      const actorIds = new Set([user?.id, user?.employeeId].filter(Boolean).map(String))
+      const mine = (approval?.requests || []).filter((row) => actorIds.has(String(row.ownerId || '')) || actorIds.has(String(row.createdBy || '')))
+      if (approval?.loading && !mine.length) return <div className="muted">Loading item requests…</div>
+      if (!mine.length) return <p className="muted" style={{ margin: '6px 0 0' }}>Nothing submitted yet. Items you create go to Admin for approval, then join this list for everyone.</p>
+      const statusLabel = { pending: 'Pending approval', approved: 'Approved', rejected: 'Rejected' }
+      const statusClass = { pending: 'pill hold v10st', approved: 'pill active v10st', rejected: 'pill v10rej v10st' }
+      const dateLabel = (value) => value ? new Date(value).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
+      return mine.map((row) => {
+        const status = requestStatus(row)
+        const category = (approval?.categories || []).find((entry) => entry.id === row.categoryId)?.name || '—'
+        const subcategory = (approval?.subcategories || []).find((entry) => entry.id === row.subcategoryId)?.name || '—'
+        const decisionName = row.decisionByName || (approval?.employees || []).find((entry) => entry.id === row.decisionBy)?.fullName || (row.decisionBy === user?.id ? user?.fullName : '') || 'Admin'
+        return <div className="v10row" key={row.id}><div><b>{row.name}</b><small>{row.code || row.id} · {category} › {subcategory} · submitted {dateLabel(row.submittedAt || row.createdAt)}</small>{status !== 'pending' && <small className={status === 'rejected' ? 'v10why' : ''}>{status === 'approved' ? 'Approved' : 'Rejected'} by {decisionName} · {dateLabel(row.decisionAt)}{row.reason ? ` · ${row.reason}` : ''}{row.changedFields?.length ? ` · Admin changed: ${row.changedFields.join('; ')}` : ''}</small>}</div><div><span className={statusClass[status]}>{statusLabel[status]}</span></div></div>
+      })
+    },
+    itemApprovalHistoryRows: () => {
+      const approval = support.itemApprovals
+      const history = (approval?.requests || []).filter((row) => requestStatus(row) !== 'pending').sort((a, b) => String(b.decisionAt || b.updatedAt || '').localeCompare(String(a.decisionAt || a.updatedAt || '')))
+      if (approval?.loading && !history.length) return <div className="v10row muted">Loading decided requests…</div>
+      if (!history.length) return <div className="v10row muted">No decided requests yet.</div>
+      return history.map((row) => {
+        const status = requestStatus(row)
+        const category = (approval?.categories || []).find((entry) => entry.id === row.categoryId)?.name || '—'
+        const subcategory = (approval?.subcategories || []).find((entry) => entry.id === row.subcategoryId)?.name || '—'
+        const decisionName = row.decisionByName || (approval?.employees || []).find((entry) => entry.id === row.decisionBy)?.fullName || (row.decisionBy === user?.id ? user?.fullName : '') || 'Admin'
+        const dateLabel = (value) => value ? new Date(value).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
+        return <div className="v10row" key={row.id}><div><b>{row.name}</b><small>{row.code || row.id} · by {row.submittedByName || 'Team member'} · {category} › {subcategory}</small><small className={status === 'rejected' ? 'v10why' : ''}>{status === 'approved' ? 'Approved' : 'Rejected'} by {decisionName} · {dateLabel(row.decisionAt)}{row.reason ? ` · ${row.reason}` : ''}{row.changedFields?.length ? ` · changed: ${row.changedFields.join('; ')}` : ''}</small></div><div><span className={status === 'approved' ? 'pill active v10st' : 'pill v10rej v10st'}>{status === 'approved' ? 'Approved' : 'Rejected'}</span></div></div>
+      })
+    },
+    openItemRequestForm: (origin = 'items') => openItemForm(origin),
+    openSearch: () => Dialog({ kind: 'search', title: 'Search CRM' }),
+  }
+}

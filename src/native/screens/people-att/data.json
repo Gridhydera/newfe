@@ -1,0 +1,72 @@
+{
+  "aItem1": [
+    [0,186,"att","In office","","4"],
+    [0,191,"att","In the field","","6"],
+    [0,196,"att","Late today","a","2"],
+    [0,201,"leave","On leave","b","1"],
+    [0,206,"att","Not checked in","r","1"],
+    [0,211,"leave-appeals","Leave requests","a","2"]
+  ],
+  "rectItem2": [
+    [0,234,"9","2"],
+    [0,235,"2","16"],
+    [0,236,"16","16"],
+    [1,237]
+  ],
+  "headerCell3": [
+    [0,265,"Person"],
+    [0,267,"Status"],
+    [0,269,"Check-in"],
+    [0,271,"Check-out"],
+    [0,273,"Reporting · grace"],
+    [0,275,"Where"],
+    [1,277]
+  ],
+  "tableRow4": [
+    [0,439,"Swapnil Rawal","Swapnil Rawal","#2563EB","SR","Swapnil Rawal","08:52 am","06:35 pm","10:00 am · 15 min","Head office · LB Nagar"],
+    [0,458,"Ravi Teja","Ravi Teja","#B45309","RT","Ravi Teja","09:22 am","06:40 pm","09:30 am · 15 min","Field · Bengaluru"],
+    [0,477,"Bijay Nayak","Bijay Nayak","#0E7490","BN","Bijay Nayak","08:58 am","06:05 pm","09:00 am · 10 min","Field · Bhubaneswar"],
+    [1,496]
+  ],
+  "rectItem5": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem6": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "aItem7": [
+    [0,186,"att","In office","","4"],
+    [0,191,"att","In the field","","6"],
+    [0,196,"att","Late today","a","2"],
+    [0,201,"leave","On leave","b","1"],
+    [0,206,"att","Not checked in","r","1"],
+    [0,211,"leave-appeals","Leave requests","a","2"]
+  ],
+  "rectItem8": [
+    [0,234,"9","2"],
+    [0,235,"2","16"],
+    [0,236,"16","16"],
+    [1,237]
+  ],
+  "headerCell9": [
+    [0,265,"Person"],
+    [0,267,"Status"],
+    [0,269,"Check-in"],
+    [0,271,"Check-out"],
+    [0,273,"Reporting · grace"],
+    [0,275,"Where"],
+    [1,277]
+  ],
+  "tableRow10": [
+    [0,439,"Swapnil Rawal","Swapnil Rawal","#2563EB","SR","Swapnil Rawal","08:52 am","06:35 pm","10:00 am · 15 min","Head office · LB Nagar"],
+    [0,458,"Ravi Teja","Ravi Teja","#B45309","RT","Ravi Teja","09:22 am","06:40 pm","09:30 am · 15 min","Field · Bengaluru"],
+    [0,477,"Bijay Nayak","Bijay Nayak","#0E7490","BN","Bijay Nayak","08:58 am","06:05 pm","09:00 am · 10 min","Field · Bhubaneswar"],
+    [1,496]
+  ]
+}

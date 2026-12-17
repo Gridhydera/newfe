@@ -1,0 +1,86 @@
+{
+  "aItem1": [
+    [0,186,"att","In office","","4"],
+    [1,191,"att","In the field","","6"],
+    [0,196,"att","Late today","a","2"],
+    [0,201,"leave","On leave","b","1"],
+    [1,206,"att","Not checked in","r","1"],
+    [1,211,"leave-appeals","Leave requests","a","2"]
+  ],
+  "rectItem2": [
+    [0,234,"9","2"],
+    [0,235,"2","16"],
+    [0,236,"16","16"],
+    [1,237]
+  ],
+  "buttonItem3": [
+    [0,251,"chip on","All","Everyone"],
+    [0,253,"chip","Admin","Admins"],
+    [0,255,"chip","Manager","Managers"],
+    [0,257,"chip","Member","Members"],
+    [1,259],
+    [2,268]
+  ],
+  "aItem4": [
+    [0,281,"Rajender Reddy","Rajender Reddy","#F29D1B","RR","Rajender Reddy","Founder & Managing Director","Head office · LB Nagar","v4att g","Present"],
+    [0,292,"Naveen Kumar S","Naveen Kumar S","#6B5BD6","NK","Naveen Kumar S","Head of Operations","Head office · LB Nagar","v4att b","On leave"],
+    [0,303,"Dhiraj","Dhiraj","#E0574F","D","Dhiraj","Sales Manager · Industrial","Head office · LB Nagar","v4att a","Late · 22 min"],
+    [0,314,"Priya","Priya","#2F5D8A","P","Priya","Sales Manager · Commercial","Head office · LB Nagar","v4att g","Present"],
+    [0,325,"Sneha Verma","Sneha Verma","#3B82F6","SV","Sneha Verma","Field Sales Engineer","Field · Hyderabad","v4att g","Present"],
+    [0,336,"Akshay","Akshay","#A855F7","A","Akshay","Field Sales Engineer","Field · Hyderabad","v4att g","Present"],
+    [0,347,"Ravi Kumar","Ravi Kumar","#0F766E","RK","Ravi Kumar","Field Sales Engineer","Field · Hyderabad","v4att a","Late · 17 min"],
+    [0,358,"Anil","Anil","#C2410C","A","Anil","Site Engineer","Field · Sangareddy","v4att g","Present"],
+    [0,369,"Swapnil Rawal","Swapnil Rawal","#2563EB","SR","Swapnil Rawal","Accounts Executive","Head office · LB Nagar","v4att g","Present"],
+    [0,380,"Ravi Teja","Ravi Teja","#B45309","RT","Ravi Teja","Field Sales Engineer","Field · Bengaluru","v4att g","Present"],
+    [0,391,"Bijay Nayak","Bijay Nayak","#0E7490","BN","Bijay Nayak","Field Sales Engineer","Field · Bhubaneswar","v4att g","Present"],
+    [0,402,"Amit Patil","Amit Patil","#9D174D","AP","Amit Patil","Field Sales Engineer","Field · Pune","v4att r","Absent"]
+  ],
+  "rectItem5": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem6": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "aItem7": [
+    [0,186,"att","In office","","4"],
+    [1,191,"att","In the field","","6"],
+    [0,196,"att","Late today","a","2"],
+    [0,201,"leave","On leave","b","1"],
+    [1,206,"att","Not checked in","r","1"],
+    [1,211,"leave-appeals","Leave requests","a","2"]
+  ],
+  "rectItem8": [
+    [0,234,"9","2"],
+    [0,235,"2","16"],
+    [0,236,"16","16"],
+    [1,237]
+  ],
+  "buttonItem9": [
+    [0,251,"chip on","All","Everyone"],
+    [0,253,"chip","Admin","Admins"],
+    [0,255,"chip","Manager","Managers"],
+    [0,257,"chip","Member","Members"],
+    [1,259],
+    [2,268]
+  ],
+  "aItem10": [
+    [0,281,"Rajender Reddy","Rajender Reddy","#F29D1B","RR","Rajender Reddy","Founder & Managing Director","Head office · LB Nagar","v4att g","Present"],
+    [0,292,"Naveen Kumar S","Naveen Kumar S","#6B5BD6","NK","Naveen Kumar S","Head of Operations","Head office · LB Nagar","v4att b","On leave"],
+    [0,303,"Dhiraj","Dhiraj","#E0574F","D","Dhiraj","Sales Manager · Industrial","Head office · LB Nagar","v4att a","Late · 22 min"],
+    [0,314,"Priya","Priya","#2F5D8A","P","Priya","Sales Manager · Commercial","Head office · LB Nagar","v4att g","Present"],
+    [0,325,"Sneha Verma","Sneha Verma","#3B82F6","SV","Sneha Verma","Field Sales Engineer","Field · Hyderabad","v4att g","Present"],
+    [0,336,"Akshay","Akshay","#A855F7","A","Akshay","Field Sales Engineer","Field · Hyderabad","v4att g","Present"],
+    [0,347,"Ravi Kumar","Ravi Kumar","#0F766E","RK","Ravi Kumar","Field Sales Engineer","Field · Hyderabad","v4att a","Late · 17 min"],
+    [0,358,"Anil","Anil","#C2410C","A","Anil","Site Engineer","Field · Sangareddy","v4att g","Present"],
+    [0,369,"Swapnil Rawal","Swapnil Rawal","#2563EB","SR","Swapnil Rawal","Accounts Executive","Head office · LB Nagar","v4att g","Present"],
+    [0,380,"Ravi Teja","Ravi Teja","#B45309","RT","Ravi Teja","Field Sales Engineer","Field · Bengaluru","v4att g","Present"],
+    [0,391,"Bijay Nayak","Bijay Nayak","#0E7490","BN","Bijay Nayak","Field Sales Engineer","Field · Bhubaneswar","v4att g","Present"],
+    [0,402,"Amit Patil","Amit Patil","#9D174D","AP","Amit Patil","Field Sales Engineer","Field · Pune","v4att r","Absent"]
+  ]
+}

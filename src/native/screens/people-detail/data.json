@@ -1,0 +1,84 @@
+{
+  "aItem1": [
+    [0,223],
+    [1,225,"att","Attendance"],
+    [1,227,"leave","Leaves · 2"],
+    [1,229,"tasks","Tasks · 11"]
+  ],
+  "divItem2": [
+    [0,233,"Attendance · Dec","100 %","0 late · 0 absent"],
+    [0,240,"Attendance · Nov","92 %","2 late · 0 leave"],
+    [0,247,"Open tasks","11","2 overdue"],
+    [0,254,"Leave left · casual","5 days","of 6"]
+  ],
+  "divItem3": [
+    [0,268,"Leads created","84"],
+    [0,273,"Proposals","26"],
+    [1,278],
+    [0,283,"Site visits","146"]
+  ],
+  "divItem4": [
+    [0,289],
+    [1,294,"L-0412","K2 Infragen Ltd"," · Negotiation · follow-up 04 Dec"],
+    [2,304,"L-0398","KNR Constructions Ltd"," · Proposal Sent · follow-up 02 Dec "],
+    [1,316,"L-0421","SLMI Infra Projects Pvt Ltd"," · Proposal Sent · follow-up 03 Dec"],
+    [1,326,"L-0301","Telangana Foods"," · Won · follow-up —"],
+    [1,336,"L-0288","Unibic Biscuits"," · Won · follow-up —"],
+    [1,346,"L-0447","Deccan Alloys Pvt Ltd"," · Negotiation · follow-up 05 Dec"],
+    [3,356,"L-0161","MRK Castings"," · Negotiation · follow-up 04 Dec"],
+    [2,366,"L-0458","Dwarka Tiffins"," · Negotiation · follow-up 28 Nov "],
+    [3,378,"L-0461","Sangam Dhaba"," · Contacted · follow-up 05 Dec"],
+    [1,388,"L-0463","Khadyam Tiffins"," · Qualified · follow-up 10 Dec"],
+    [1,398,"L-0402","Karachi Bakery"," · Won · follow-up —"],
+    [1,408,"L-0542","Annapurna Caterers"," · Proposal Sent · follow-up 05 Dec"],
+    [1,418,"L-0545","Sri Lakshmi Dairy Products Pvt Ltd"," · Site Survey · follow-up 06 Dec"],
+    [1,428,"L-0550","Nizam Biscuits Pvt Ltd"," · Negotiation · follow-up 05 Dec"]
+  ],
+  "rectItem5": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem6": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "aItem7": [
+    [0,223],
+    [1,225,"att","Attendance"],
+    [1,227,"leave","Leaves · 2"],
+    [1,229,"tasks","Tasks · 11"]
+  ],
+  "divItem8": [
+    [0,233,"Attendance · Dec","100 %","0 late · 0 absent"],
+    [0,240,"Attendance · Nov","92 %","2 late · 0 leave"],
+    [0,247,"Open tasks","11","2 overdue"],
+    [0,254,"Leave left · casual","5 days","of 6"]
+  ],
+  "divItem9": [
+    [0,268,"Leads created","84"],
+    [0,273,"Proposals","26"],
+    [1,278],
+    [0,283,"Site visits","146"]
+  ],
+  "divItem10": [
+    [0,289],
+    [1,294,"L-0412","K2 Infragen Ltd"," · Negotiation · follow-up 04 Dec"],
+    [2,304,"L-0398","KNR Constructions Ltd"," · Proposal Sent · follow-up 02 Dec "],
+    [1,316,"L-0421","SLMI Infra Projects Pvt Ltd"," · Proposal Sent · follow-up 03 Dec"],
+    [1,326,"L-0301","Telangana Foods"," · Won · follow-up —"],
+    [1,336,"L-0288","Unibic Biscuits"," · Won · follow-up —"],
+    [1,346,"L-0447","Deccan Alloys Pvt Ltd"," · Negotiation · follow-up 05 Dec"],
+    [3,356,"L-0161","MRK Castings"," · Negotiation · follow-up 04 Dec"],
+    [2,366,"L-0458","Dwarka Tiffins"," · Negotiation · follow-up 28 Nov "],
+    [3,378,"L-0461","Sangam Dhaba"," · Contacted · follow-up 05 Dec"],
+    [1,388,"L-0463","Khadyam Tiffins"," · Qualified · follow-up 10 Dec"],
+    [1,398,"L-0402","Karachi Bakery"," · Won · follow-up —"],
+    [1,408,"L-0542","Annapurna Caterers"," · Proposal Sent · follow-up 05 Dec"],
+    [1,418,"L-0545","Sri Lakshmi Dairy Products Pvt Ltd"," · Site Survey · follow-up 06 Dec"],
+    [1,428,"L-0550","Nizam Biscuits Pvt Ltd"," · Negotiation · follow-up 05 Dec"]
+  ]
+}

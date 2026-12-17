@@ -1,0 +1,26 @@
+{
+  "buttonItem1": [
+    [0,209,"tgl on","all","Everyone"],
+    [0,211,"tgl","roles","By role"],
+    [0,213,"tgl","offices","By office"],
+    [0,215,"tgl","people","Specific people"]
+  ],
+  "rectItem2": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem3": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "buttonItem4": [
+    [0,209,"tgl on","all","Everyone"],
+    [0,211,"tgl","roles","By role"],
+    [0,213,"tgl","offices","By office"],
+    [0,215,"tgl","people","Specific people"]
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "rectItem1": [
+    [0,21,"3","3"],
+    [0,22,"14","3"],
+    [0,23,"3","14"],
+    [0,24,"14","14"]
+  ],
+  "pathItem2": [
+    [0,83],
+    [1,84,"7","13","5"],
+    [1,85,"12","9","9"],
+    [1,86,"17","6","12"]
+  ],
+  "option3": [
+    [0,173,"Dhiraj · Manager"],
+    [0,175,"Rajender Reddy · Admin"],
+    [0,177,"Sneha Verma · Member"],
+    [0,179,"Ravi Kumar · Member"]
+  ],
+  "divItem4": [
+    [0,184,"stock","15","Items stocked","LB Nagar · Dulapally"],
+    [0,191,"stock","₹20.41 L","Stock value","weighted average cost"],
+    [0,198,"low","0","Below reorder level","all above"],
+    [0,205,"wait","2","Awaiting approval","requests, receipts, adjustments"],
+    [0,212,"dlv","1","In transit","dispatched, not yet delivered"],
+    [1,219]
+  ],
+  "buttonItem5": [
+    [0,226,"stock","","Stock"],
+    [0,228,"mv","on","Movements"],
+    [0,230,"dlv","","Deliveries"],
+    [0,232,"sn","","Serial numbers"]
+  ],
+  "buttonItem6": [
+    [0,235,"issue","+ Request material"],
+    [0,237,"grn","+ Receive goods"],
+    [0,239,"xfer","+ Transfer"],
+    [0,241,"adj","+ Adjust stock"]
+  ],
+  "option7": [
+    [0,247,"All movements"],
+    [0,249,"Opening stock"],
+    [0,251,"Goods received"],
+    [0,253,"Issue / delivery"],
+    [0,255,"Customer return"],
+    [0,257,"Transfer"],
+    [0,259,"Adjustment"]
+  ],
+  "headerCell8": [
+    [0,272,"gs-h","Sort by Document","Document"],
+    [0,274,"gs-h","Sort by Type","Type"],
+    [0,276,"gs-h","Sort by Warehouse","Warehouse"],
+    [0,278,"gs-h","Sort by Customer / vendor","Customer / vendor"],
+    [0,280,"gs-h","Sort by Items","Items"],
+    [0,282,"r gs-h","Sort by Qty","Qty"],
+    [0,284,"gs-h","Sort by Status","Status"],
+    [0,286,"gs-h","Sort by By · approved","By · approved"]
+  ]
+}

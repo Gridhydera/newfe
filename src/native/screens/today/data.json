@@ -1,0 +1,51 @@
+{
+  "rectItem1": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem2": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "rectItem3": [
+    [0,230,"4","4"],
+    [0,231,"13","4"],
+    [0,232,"4","13"],
+    [0,233,"13","13"]
+  ],
+  "divItem4": [
+    [0,405],
+    [1,410],
+    [2,418],
+    [3,420,"TSK-1902","Dwarka Tiffins, Lakdi-ka-pul – 19 kg cylinder trial","Sneha Verma · due 28 Nov · High","TSK-1902"],
+    [3,431,"TSK-1899","Sri Balaji Family Dhaba – first cylinder delivery","Akshay · due 01 Dec · Medium","TSK-1899"],
+    [3,442,"TSK-1851","Annapurna Rice Mills – burner trial report","Anil · due 02 Dec · Urgent","TSK-1851"],
+    [3,453,"TSK-1905","Follow up · Hyderabad Forgings","Akshay · due 29 Nov · Medium","TSK-1905"],
+    [3,464,"TSK-1906","Follow up · Bharat Polymers","Ravi Kumar · due 01 Dec · Medium","TSK-1906"]
+  ],
+  "divItem5": [
+    [0,476],
+    [1,481,"L-0398","KNR Constructions Ltd","Sneha Verma · Proposal Sent · ","follow-up overdue since 02 Dec"," · A. Sridhar Reddy ","L-0398"],
+    [2,493,"L-0421","SLMI Infra Projects Pvt Ltd","Sneha Verma · Proposal Sent · follow-up due today · Venu Komuravelli ","L-0421"],
+    [1,502,"L-0512","Cuttack Agro Oils Ltd","Bijay Nayak · Proposal Sent · ","follow-up overdue since 01 Dec"," · P. Das ","L-0512"],
+    [3,514,"L-0519","Paradip Agro Chemicals Pvt Ltd","Bijay Nayak · Contacted · follow-up due today · A. Behera ","L-0519"],
+    [1,523,"L-0530","Nellore Aqua Feeds Ltd","Naveen Kumar S · New · ","follow-up overdue since 02 Dec"," · Contact to confirm","L-0530"],
+    [1,535,"L-0176","Bharat Polymers","Ravi Kumar · Contacted · ","follow-up overdue since 01 Dec"," · Lakshmi ","L-0176"],
+    [3,547,"L-0198","Kakatiya Foods","Ravi Kumar · Proposal Sent · follow-up due today · Suresh ","L-0198"],
+    [1,556,"L-0203","Hyderabad Forgings","Akshay · Contacted · ","follow-up overdue since 29 Nov"," · Rakesh ","L-0203"],
+    [1,568,"L-0190","Annapurna Rice Mills","Anil · Proposal Sent · ","follow-up overdue since 02 Dec"," · Gopal ","L-0190"],
+    [1,580,"L-0458","Dwarka Tiffins","Sneha Verma · Negotiation · ","follow-up overdue since 28 Nov"," · Ramesh ","L-0458"],
+    [2,592,"L-0548","Godavari Rice Industries","Naveen Kumar S · Contacted · follow-up due today · K. Subba Rao ","L-0548"]
+  ],
+  "aItem6": [
+    [0,660,"Sneha Verma","Sneha Verma","Sneha Verma","#3B82F6","SV","Sneha","09:05 am"],
+    [0,667,"Akshay","Akshay","Akshay","#A855F7","A","Akshay","08:56 am"],
+    [0,674,"Anil","Anil","Anil","#C2410C","A","Anil","07:55 am"],
+    [0,681,"Ravi Teja","Ravi Teja","Ravi Teja","#B45309","RT","Ravi","09:22 am"],
+    [0,688,"Bijay Nayak","Bijay Nayak","Bijay Nayak","#0E7490","BN","Bijay","08:58 am"]
+  ]
+}

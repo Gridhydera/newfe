@@ -1,0 +1,40 @@
+{
+  "rectItem1": [
+    [0,21,"3","3"],
+    [0,22,"14","3"],
+    [0,23,"3","14"],
+    [1,24]
+  ],
+  "option2": [
+    [0,173,"Dhiraj · Manager"],
+    [0,175,"Rajender Reddy · Admin"],
+    [0,177,"Sneha Verma · Member"],
+    [0,179,"Ravi Kumar · Member"]
+  ],
+  "divItem3": [
+    [0,184,"stock","15","Items stocked","LB Nagar · Dulapally"],
+    [0,191,"stock","₹20.41 L","Stock value","weighted average cost"],
+    [0,198,"low","0","Below reorder level","all above"],
+    [0,205,"wait","2","Awaiting approval","requests, receipts, adjustments"],
+    [0,212,"dlv","1","In transit","dispatched, not yet delivered"],
+    [1,219]
+  ],
+  "buttonItem4": [
+    [0,226,"stock","","Stock"],
+    [0,228,"mv","","Movements"],
+    [0,230,"dlv","on","Deliveries"],
+    [0,232,"sn","","Serial numbers"]
+  ],
+  "buttonItem5": [
+    [0,235,"issue","+ Request material"],
+    [0,237,"grn","+ Receive goods"],
+    [0,239,"xfer","+ Transfer"],
+    [0,241,"adj","+ Adjust stock"]
+  ],
+  "divItem6": [
+    [0,245],
+    [1,264,"Approved · to dispatch ","Pick, pack, pick serial numbers, add vehicle and e-way bill.","ISS-0043","ISS-0043","pill v101blue","Approved · to dispatch","K2 Infragen Ltd","LB Nagar · 3 items · Trial / on approval · ₹1,16,390.00","Requested by Sneha Verma · 02 Dec, 16:45"],
+    [1,283,"In transit ","Delivery Challan issued; proof of delivery is taken on the app.","ISS-0042","DC-0042","pill v101blue","In transit","SLMI Infra Projects Pvt Ltd","Dulapally · 3 items · Installation at site · ₹5,34,699.30","TS07 UH 2208 · Srinivas · left 03 Dec, 10:15"],
+    [1,302,"Delivered ","Signed for at site — the stock now sits with the customer.","ISS-0041","DC-0041","pill active","Delivered","KNR Constructions Ltd","LB Nagar · 4 items · Trial / on approval · ₹4,55,680.00","Received by A. Sridhar Reddy · 20 Nov, 12:15"]
+  ]
+}

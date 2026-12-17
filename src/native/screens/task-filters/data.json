@@ -1,0 +1,97 @@
+{
+  "rectItem1": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem2": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "option3": [
+    [0,221,"Any time"],
+    [1,223],
+    [0,225,"Due today"],
+    [0,227,"Due this week"],
+    [0,229,"Next 7 days"],
+    [0,231,"This month"],
+    [0,233,"Custom range"]
+  ],
+  "option4": [
+    [0,239],
+    [1,241,"0 – 7 days"],
+    [1,243,"8 – 15 days"],
+    [1,245,"16 – 30 days"],
+    [1,247,"More than 30 days"]
+  ],
+  "buttonItem5": [
+    [0,264,"Urgent","#B5472B","Urgent"],
+    [0,267,"High","#C9A14A","High"],
+    [0,270,"Medium","#2F5D8A","Medium"],
+    [0,273,"Low","#9AA19C","Low"]
+  ],
+  "h4Item6": [
+    [0,285],
+    [1,290,"TSK-1902","TSK-1902","Dwarka Tiffins, Lakdi-ka-pul – 19 kg cylinder trial","Modified: 24 Nov 2026","pr High","High","age old","Created 16 Oct 2026","48 d old","due over","28 Nov 2026","1"],
+    [2,322,"TSK-1905","TSK-1905","Follow up · Hyderabad Forgings","Modified: 25 Nov 2026","pr Medium","Medium","age","Created 25 Nov 2026","8 d old","due over","29 Nov 2026","Akshay","Akshay","#A855F7","A"],
+    [2,346,"TSK-1899","TSK-1899","Sri Balaji Family Dhaba – first cylinder delivery","Modified: 29 Nov 2026","pr Medium","Medium","age old","Created 15 Oct 2026","49 d old","due over","01 Dec 2026","Akshay","Akshay","#A855F7","A"],
+    [2,370,"TSK-1906","TSK-1906","Follow up · Bharat Polymers","Modified: 28 Nov 2026","pr Medium","Medium","age","Created 28 Nov 2026","5 d old","due over","01 Dec 2026","Ravi Kumar","Ravi Kumar","#0F766E","RK"],
+    [2,394,"TSK-1907","TSK-1907","Follow up · Cuttack Agro Oils Ltd","Modified: 28 Nov 2026","pr High","High","age","Created 28 Nov 2026","5 d old","due over","01 Dec 2026","Bijay Nayak","Bijay Nayak","#0E7490","BN"],
+    [2,418,"TSK-1908","TSK-1908","Follow up · KNR Constructions Ltd","Modified: 29 Nov 2026","pr High","High","age","Created 29 Nov 2026","4 d old","due over","02 Dec 2026","Sneha Verma","Sneha Verma","#3B82F6","SV"],
+    [2,442,"TSK-1909","TSK-1909","Follow up · Nellore Aqua Feeds Ltd","Modified: 30 Nov 2026","pr Low","Low","age","Created 30 Nov 2026","3 d old","due over","02 Dec 2026","Naveen Kumar S","Naveen Kumar S","#6B5BD6","NK"],
+    [3,466],
+    [4,494],
+    [1,518,"TSK-1873","TSK-1873","Send revised quote to MRK Castings","Modified: 03 Dec 2026","pr Urgent","Urgent","age","Created 27 Nov 2026","6 d old","due","04 Dec 2026","3"],
+    [2,550,"TSK-1903","TSK-1903","Sangam Dhaba – commercial LPG pitch","Modified: 30 Nov 2026","pr Medium","Medium","age old","Created 16 Oct 2026","48 d old","due","05 Dec 2026","Sneha Verma","Sneha Verma","#3B82F6","SV"],
+    [2,574,"TSK-1881","TSK-1881","Collect GST certificate from Kakatiya Foods","Modified: 03 Dec 2026","pr Medium","Medium","age","Created 03 Dec 2026","0 d old","due","06 Dec 2026","Ravi Kumar","Ravi Kumar","#0F766E","RK"],
+    [2,598,"TSK-1923","TSK-1923","Follow up · Rourkela Steel Re-Rolling Mills Ltd","Modified: 30 Nov 2026","pr High","High","age","Created 30 Nov 2026","3 d old","due","07 Dec 2026","Bijay Nayak","Bijay Nayak","#0E7490","BN"],
+    [2,622,"TSK-1924","TSK-1924","Follow up · Nashik Bio Pharma Ltd","Modified: 04 Dec 2026","pr Medium","Medium","age","Created 04 Dec 2026","-1 d old","due","07 Dec 2026","Amit Patil","Amit Patil","#9D174D","AP"],
+    [2,646,"TSK-1925","TSK-1925","Follow up · Venus Polymers","Modified: 30 Nov 2026","pr High","High","age","Created 30 Nov 2026","3 d old","due","08 Dec 2026","Akshay","Akshay","#A855F7","A"],
+    [2,670,"TSK-1926","TSK-1926","Assign an owner · Ciro Pharma Pvt Ltd","Modified: 06 Dec 2026","pr Low","Low","age","Created 06 Dec 2026","-3 d old","due","08 Dec 2026","Dhiraj","Dhiraj","#E0574F","D"],
+    [2,694,"TSK-1927","TSK-1927","Follow up · Guntur Spices & Foods","Modified: 01 Dec 2026","pr Medium","Medium","age","Created 01 Dec 2026","2 d old","due","08 Dec 2026","Naveen Kumar S","Naveen Kumar S","#6B5BD6","NK"],
+    [2,718,"TSK-1928","TSK-1928","Follow up · Hubli Textile Processors","Modified: 02 Dec 2026","pr High","High","age","Created 02 Dec 2026","1 d old","due","09 Dec 2026","Ravi Teja","Ravi Teja","#B45309","RT"],
+    [2,742,"TSK-1904","TSK-1904","Khadyam Tiffins – collect KYC documents","Modified: 20 Nov 2026","pr Low","Low","age old","Created 16 Oct 2026","48 d old","due","10 Dec 2026","Sneha Verma","Sneha Verma","#3B82F6","SV"],
+    [2,766,"TSK-1929","TSK-1929","Follow up · Utkal Dairy Cooperative","Modified: 08 Dec 2026","pr Low","Low","age","Created 08 Dec 2026","-5 d old","due","10 Dec 2026","Bijay Nayak","Bijay Nayak","#0E7490","BN"],
+    [2,790,"TSK-1879","TSK-1879","Vendor KYC – Shree Gas Equipments","Modified: 25 Nov 2026","pr Low","Low","age","Created 25 Nov 2026","8 d old","due","12 Dec 2026","Swapnil Rawal","Swapnil Rawal","#2563EB","SR"],
+    [2,814,"TSK-1840","TSK-1840","Renew PESO licence documents","Modified: 28 Nov 2026","pr High","High","age old","Created 02 Nov 2026","31 d old","due","15 Dec 2026","Swapnil Rawal","Swapnil Rawal","#2563EB","SR"],
+    [2,838,"TSK-1930","TSK-1930","Follow up · SAPL Industries","Modified: 15 Nov 2026","pr Medium","Medium","age","Created 15 Nov 2026","18 d old","due","15 Dec 2026","Dhiraj","Dhiraj","#E0574F","D"]
+  ],
+  "h4Item7": [
+    [0,863],
+    [1,868,"TSK-1910","TSK-1910","Follow up · Kakatiya Foods","Modified: 03 Dec 2026","pr High","High","age","Created 03 Dec 2026","0 d old","03 Dec 2026","Ravi Kumar","Ravi Kumar","#0F766E","RK"],
+    [1,892,"TSK-1911","TSK-1911","Follow up · SLMI Infra Projects Pvt Ltd","Modified: 30 Nov 2026","pr High","High","age","Created 30 Nov 2026","3 d old","03 Dec 2026","Sneha Verma","Sneha Verma","#3B82F6","SV"],
+    [1,916,"TSK-1912","TSK-1912","Follow up · Paradip Agro Chemicals Pvt Ltd","Modified: 30 Nov 2026","pr Medium","Medium","age","Created 30 Nov 2026","3 d old","03 Dec 2026","Bijay Nayak","Bijay Nayak","#0E7490","BN"],
+    [1,940,"TSK-1797","TSK-1797","Maryadha Ramana – cylinder bank sizing","Modified: 30 Nov 2026","pr Medium","Medium","age old","Created 24 Sep 2026","70 d old","04 Dec 2026","Naveen Kumar S","Naveen Kumar S","#6B5BD6","NK"],
+    [1,964,"TSK-1913","TSK-1913","Follow up · K2 Infragen Ltd","Modified: 02 Dec 2026","pr High","High","age","Created 02 Dec 2026","1 d old","04 Dec 2026","Sneha Verma","Sneha Verma","#3B82F6","SV"],
+    [1,988,"TSK-1914","TSK-1914","Follow up · Deccan Pharma canteen","Modified: 01 Dec 2026","pr Medium","Medium","age","Created 01 Dec 2026","2 d old","04 Dec 2026","Ravi Kumar","Ravi Kumar","#0F766E","RK"],
+    [2,1012,"TSK-1932","TSK-1932","Sunrise Hospitals – central kitchen – close the rate contract","Modified: 01 Dec 2026","pr High","High","Created 01 Dec 2026","2 d old","04 Dec 2026","Akshay","Akshay","#A855F7","A"],
+    [2,1036,"TSK-1936","TSK-1936","Medchal Pharma Labs Pvt Ltd – follow up on the TEaaS proposal","Modified: 27 Nov 2026","pr High","High","Created 27 Nov 2026","6 d old","04 Dec 2026","Akshay","Akshay","#A855F7","A"],
+    [1,1060,"TSK-1884","TSK-1884","Prepare LPG conversion proposal – Deccan Alloys","Modified: 03 Dec 2026","pr High","High","age","Created 03 Dec 2026","0 d old","05 Dec 2026","Sneha Verma","Sneha Verma","#3B82F6","SV"],
+    [2,1084,"TSK-1915","TSK-1915","Assign an owner · Raghava Constructions (India) Pvt Ltd","Modified: 03 Dec 2026","pr Low","Low","Created 03 Dec 2026","0 d old","05 Dec 2026","Dhiraj","Dhiraj","#E0574F","D"],
+    [1,1108,"TSK-1916","TSK-1916","Follow up · Hotel Minerva Grand","Modified: 02 Dec 2026","pr Medium","Medium","age","Created 02 Dec 2026","1 d old","05 Dec 2026","Akshay","Akshay","#A855F7","A"],
+    [1,1132,"TSK-1917","TSK-1917","Follow up · City Care Clinic","Modified: 03 Dec 2026","pr Medium","Medium","age","Created 03 Dec 2026","0 d old","05 Dec 2026","Ravi Kumar","Ravi Kumar","#0F766E","RK"],
+    [1,1156,"TSK-1918","TSK-1918","Follow up · Jharsuguda Alu Products Pvt Ltd","Modified: 28 Nov 2026","pr High","High","age","Created 28 Nov 2026","5 d old","05 Dec 2026","Bijay Nayak","Bijay Nayak","#0E7490","BN"],
+    [1,1180,"TSK-1919","TSK-1919","Follow up · Peenya Forge Works","Modified: 03 Dec 2026","pr High","High","age","Created 03 Dec 2026","0 d old","05 Dec 2026","Ravi Teja","Ravi Teja","#B45309","RT"],
+    [2,1204,"TSK-1931","TSK-1931","Annapurna Caterers – send the revised price for 47.5 kg","Modified: 28 Nov 2026","pr Medium","Medium","Created 28 Nov 2026","5 d old","05 Dec 2026","Sneha Verma","Sneha Verma","#3B82F6","SV"],
+    [2,1228,"TSK-1939","TSK-1939","Nizam Biscuits Pvt Ltd – agree the ₹/1000 kcal tariff","Modified: 02 Dec 2026","pr High","High","Created 02 Dec 2026","1 d old","05 Dec 2026","Sneha Verma","Sneha Verma","#3B82F6","SV"],
+    [1,1252,"TSK-1858","TSK-1858","Hotel Minerva – 47.5 kg cylinder trial follow-up","Modified: 01 Dec 2026","pr Medium","Medium","age","Created 18 Nov 2026","15 d old","06 Dec 2026","Akshay","Akshay","#A855F7","A"],
+    [1,1276,"TSK-1920","TSK-1920","Follow up · Sri Venkateswara Industries","Modified: 03 Dec 2026","pr Medium","Medium","age","Created 03 Dec 2026","0 d old","06 Dec 2026","Anil","Anil","#C2410C","A"],
+    [1,1300,"TSK-1921","TSK-1921","Assign an owner · Vintage Coffee and Beverages Ltd","Modified: 03 Dec 2026","pr Low","Low","age","Created 03 Dec 2026","0 d old","06 Dec 2026","Dhiraj","Dhiraj","#E0574F","D"],
+    [1,1324,"TSK-1922","TSK-1922","Follow up · Vizag Hot Mix Infra Pvt Ltd","Modified: 03 Dec 2026","pr High","High","age","Created 03 Dec 2026","0 d old","06 Dec 2026","Naveen Kumar S","Naveen Kumar S","#6B5BD6","NK"],
+    [2,1348,"TSK-1934","TSK-1934","Sri Lakshmi Dairy Products Pvt Ltd – share the site-survey report","Modified: 30 Nov 2026","pr High","High","Created 30 Nov 2026","3 d old","06 Dec 2026","Sneha Verma","Sneha Verma","#3B82F6","SV"],
+    [2,1372,"TSK-1938","TSK-1938","Krishna Galvanisers – first call with the plant manager","Modified: 02 Dec 2026","pr Medium","Medium","Created 02 Dec 2026","1 d old","07 Dec 2026","Bijay Nayak","Bijay Nayak","#0E7490","BN"],
+    [2,1396,"TSK-1935","TSK-1935","Mahaveer Textile Processors – send TEaaS tariff options","Modified: 01 Dec 2026","pr Medium","Medium","Created 01 Dec 2026","2 d old","08 Dec 2026","Amit Patil","Amit Patil","#9D174D","AP"],
+    [2,1420,"TSK-1933","TSK-1933","Hyderabad Food Court Co. – site visit at the Hitec City food court","Modified: 02 Dec 2026","pr Medium","Medium","Created 02 Dec 2026","1 d old","09 Dec 2026","Naveen Kumar S","Naveen Kumar S","#6B5BD6","NK"]
+  ],
+  "h4Item8": [
+    [0,1531],
+    [1,1536,"TSK-1571","Nilachal Bakery","Modified: 16 Oct 2026","pr Low","Low","05 May 2026","Dhiraj","Dhiraj","#E0574F","D"],
+    [1,1555,"TSK-1580","Sheela Foam Limited","Modified: 16 Oct 2026","pr Medium","Medium","14 May 2026","Dhiraj","Dhiraj","#E0574F","D"],
+    [1,1574,"TSK-1640","Call SAPL Industries on 25 June","Modified: 16 Oct 2026","pr Medium","Medium","25 Jun 2026","Dhiraj","Dhiraj","#E0574F","D"],
+    [1,1593,"TSK-1755","Karachi Bakery","Modified: 24 Sep 2026","pr Low","Low","01 Sep 2026","Sneha Verma","Sneha Verma","#3B82F6","SV"],
+    [1,1612,"TSK-1849","Venus Polymers – energy audit data","Modified: 30 Nov 2026","pr High","High","30 Nov 2026","Akshay","Akshay","#A855F7","A"]
+  ]
+}

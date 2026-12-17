@@ -1,0 +1,237 @@
+import { Suspense, createContext, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import Head from 'next/head'
+import { screens } from './registry'
+import { screenFor } from './screenRouting'
+import routes from './routes.json'
+import { useNative } from './NativeContext'
+import SharedShell, { SHARED_SHELL_SCREENS } from './SharedShell'
+import PersistentSidebar from './PersistentSidebar'
+import { useScreenUI } from './hooks/useScreenUI'
+import { useNativeRoles } from './RoleManagement'
+import { useLeadManagement } from './hooks/useLeadManagement'
+import { useProposalManagement } from './hooks/useProposalManagement'
+import { usePriorityManagement } from './hooks/usePriorityManagement'
+import { useTaskManagement } from './hooks/useTaskManagement'
+import { useItemApprovalManagement } from './hooks/useItemApprovalManagement'
+import { useTodayManagement } from './hooks/useTodayManagement'
+import { usePeopleManagement } from './hooks/usePeopleManagement'
+import NativeDialog from './NativeDialog'
+import { canAccessModule, moduleForRoute, moduleForScreen } from '../lib/roleAccess'
+const cache = new Map()
+const ModuleSupportContext = createContext({ taskSupport: null, leadSupport: null, peopleSupport: null, hasSharedShell: false })
+export function warmScreen(target) {
+  const s = screenFor(target)
+  if (s && !cache.has(s) && screens[s]?.metadata) {
+    screens[s].metadata().then((data) => cache.set(s, data)).catch(() => {})
+  }
+}
+function Page({ name, support = {}, shell = false }) {
+  const { router, user, navCounts } = useNative(),
+    [metadata, Metadata] = useState(cache.get(name) || null)
+  const today = useTodayManagement(name, router.asPath)
+  const itemApprovals = useItemApprovalManagement(name, user, today.data)
+  const entry = screens[name],
+    ui = useScreenUI(name, metadata, { ...support, navCounts, itemApprovals, today })
+  useEffect(() => {
+    let current = true
+    if (cache.has(name)) {
+      Metadata(cache.get(name))
+      return
+    }
+    entry?.metadata().then((data) => {
+      cache.set(name, data)
+      if (current) startTransition(() => Metadata(data))
+    })
+    return () => {
+      current = false
+    }
+  }, [name])
+  useLayoutEffect(() => {
+    if (shell || !metadata) return
+    const nav = document.querySelector('.native-shared[data-native-screen] .side .nav')
+    if (!nav) return
+    nav.querySelectorAll('a').forEach((link) => {
+      const route =
+        link.getAttribute('data-v4') ||
+        link.getAttribute('data-v4tab') ||
+        link.getAttribute('data-v101go') ||
+        link.getAttribute('data-pfopen') ||
+        link.getAttribute('data-go')
+      if (!route) return
+      const hidden = !canAccessModule(user, moduleForRoute(route), 'read')
+      link.classList.toggle('native-access-hidden', hidden)
+      if (hidden) link.setAttribute('aria-hidden', 'true')
+      else link.removeAttribute('aria-hidden')
+    })
+  }, [metadata, name, user?.roleCode, user?.modulePermissions])
+  if (!entry)
+    return (
+      <main className="native-loading">
+        This view is unavailable. <a href="/">Go to Today</a>
+      </main>
+    )
+  const Component = entry.Component
+  return (
+    <>
+      <Head>
+        <title>{name.replace(/-/g, ' ')} · Grid</title>
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+      </Head>
+      {support.error && (
+        <div className="native-roles-error" role="alert">
+          {support.error} {support.priority && <button type="button" onClick={support.priority.refresh}>Retry</button>}
+        </div>
+      )}
+      {support.lead?.error && (
+        <div className="native-roles-error" role="alert">
+          {support.lead.error} <button type="button" onClick={support.lead.refresh}>Retry</button>
+        </div>
+      )}
+      {support.people?.error && (
+        <div className="native-roles-error" role="alert">
+          {support.people.error} <button type="button" onClick={() => support.people.refresh().catch(() => {})}>Retry</button>
+        </div>
+      )}
+      {metadata ? (
+        <Suspense fallback={<div className="native-loading">Opening your workspace…</div>}>
+          <Component ui={ui} shell={shell} />
+        </Suspense>
+      ) : (
+        <div className="native-loading">Opening your workspace…</div>
+      )}
+    </>
+  )
+}
+function RolesPage({ shell = false }) {
+  const support = useNativeRoles()
+  return <Page name="settings-roles" support={support} shell={shell} />
+}
+const LEAD_LIST_SCREENS = new Set(['leads', 'leads-retail', 'leads-teaas'])
+const TASK_VIEW_SCREENS = new Set(['task-filters', 'tasks-list', 'tasks-cal', 'tasks-tl'])
+function LeadPage({ name }) {
+  const { router, dispatch } = useNative()
+  const { leadSupport } = useContext(ModuleSupportContext)
+  useLayoutEffect(() => {
+    if (name === 'lead-form') dispatch({ type: 'reset', screen: 'lead-form' })
+  }, [name, router.query.leadId, dispatch])
+  const { hasSharedShell } = useContext(ModuleSupportContext)
+  const pageKey = LEAD_LIST_SCREENS.has(name) ? 'leads-segment-shell' : name + String(router.query.leadId || '')
+  return <Page key={pageKey} name={name} support={{ lead: leadSupport }} shell={LEAD_LIST_SCREENS.has(name) && hasSharedShell} />
+}
+function ProposalPage() {
+  const support = useProposalManagement('proposal')
+  return <Page name="proposal" support={{ proposalCalculation: support.calculation, proposalFuel: support.selectedFuel, proposalModel: support.model, error: support.error }} />
+}
+function PriorityPage({ shell = false }) {
+  const { refreshNavCounts } = useNative()
+  const priority = usePriorityManagement(refreshNavCounts)
+  return <Page name="priority" support={{ priority, error: priority.error }} shell={shell} />
+}
+const LEAD_SCREENS = new Set(['leads', 'leads-retail', 'leads-teaas', 'lead-form', 'lead-detail', 'lead-followups'])
+
+export function AppShell({ children }) {
+  const ctx = useNative()
+  const routeKey = String(ctx.router.pathname || '/').replace(/^\//, '')
+  const target = routes[routeKey] || (routeKey === '' ? 'dashboard' : routeKey)
+  const name = screenFor(target, ctx.router.asPath, ctx.view)
+  const actorKey = `${ctx.user?.id || ''}:${ctx.user?.organizationId || ''}`
+  const taskSupport = useTaskManagement(name, ctx.router.query.taskId, ctx.user?.id, ctx.refreshNavCounts, actorKey)
+  const leadScreen = LEAD_SCREENS.has(name) ? name : ''
+  const leadSupport = useLeadManagement(leadScreen, leadScreen ? ctx.router.query.leadId : null, ctx.refreshNavCounts, actorKey, ctx.leadsEpoch)
+  const peopleSupport = usePeopleManagement(name, name === 'people-detail' ? ctx.router.query.personId : null, actorKey, ctx.refreshNavCounts)
+  const permitted = canAccessModule(ctx.user, moduleForScreen(name), 'read')
+  const useSharedShell = permitted && SHARED_SHELL_SCREENS.has(name)
+  useEffect(() => {
+    if (!ctx.user?.id || typeof window === 'undefined') return undefined
+    const warm = ['today', 'dashboard', 'task-filters', 'tasks-list', 'tasks-cal', 'tasks-tl', 'leads', 'leads-retail', 'leads-teaas']
+    const run = () => {
+      for (const s of warm) {
+        if (s !== name && !cache.has(s) && screens[s]?.metadata) {
+          screens[s].metadata().then((data) => cache.set(s, data)).catch(() => {})
+        }
+      }
+    }
+    const id = typeof window.requestIdleCallback === 'function' ? window.requestIdleCallback(run) : setTimeout(run, 1200)
+    return () => {
+      if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(id)
+      else clearTimeout(id)
+    }
+  }, [ctx.user?.id, name])
+  const supportContextValue = useMemo(
+    () => ({ taskSupport, leadSupport, peopleSupport, hasSharedShell: useSharedShell }),
+    [taskSupport, leadSupport, peopleSupport, useSharedShell],
+  )
+  return (
+    <ModuleSupportContext.Provider value={supportContextValue}>
+      <div className="native-app-frame">
+        <PersistentSidebar name={name} />
+        <div className="native-app-content">
+          {useSharedShell ? <SharedShell name={name}>{children}</SharedShell> : children}
+        </div>
+      </div>
+    </ModuleSupportContext.Provider>
+  )
+}
+
+export default function NativeScreen({ target }) {
+  const ctx = useNative(),
+    { taskSupport, peopleSupport, hasSharedShell } = useContext(ModuleSupportContext),
+    name = screenFor(target, ctx.router.asPath, ctx.view)
+  useEffect(() => {
+    ctx.View(null)
+  }, [ctx.router.asPath])
+  useEffect(() => {
+    if (!ctx.toast) return
+    const timer = setTimeout(() => ctx.Toast(''), 3500)
+    return () => clearTimeout(timer)
+  }, [ctx.toast])
+  const permitted = canAccessModule(ctx.user, moduleForScreen(name), 'read')
+  const useSharedShell = permitted && SHARED_SHELL_SCREENS.has(name)
+  const content = !permitted ? (
+    <main className="native-loading" role="alert">
+      Your role does not allow access to this page. <a href="/">Go to Today</a>
+    </main>
+  ) : name === 'settings-roles' ? (
+    <RolesPage shell={useSharedShell} />
+  ) : name === 'proposal' ? (
+    <ProposalPage key={name} />
+  ) : name === 'priority' ? (
+    <PriorityPage key={name} shell={useSharedShell} />
+  ) : LEAD_SCREENS.has(name) ? (
+    <LeadPage name={name} />
+  ) : (
+    <Page key={TASK_VIEW_SCREENS.has(name) ? 'tasks-view-shell' : name} name={name} support={{ task: taskSupport, people: peopleSupport }} shell={useSharedShell} />
+  )
+  return (
+    <>
+      {useSharedShell && !hasSharedShell ? <SharedShell name={name}>{content}</SharedShell> : content}
+      <NativeDialog />
+      {ctx.account && (
+        <div className="native-account" role="menu">
+          <strong>{ctx.user.fullName}</strong>
+          <small>{ctx.user.roleCode}</small>
+          <button role="menuitem" onClick={() => ctx.navigate('people:person=' + ctx.user.fullName)}>
+            My profile
+          </button>
+          <button
+            role="menuitem"
+            onClick={() => {
+              ctx.Account(false)
+              ctx.logout()
+            }}
+          >
+            Sign out
+          </button>
+          <button role="menuitem" onClick={() => ctx.Account(false)}>
+            Close
+          </button>
+        </div>
+      )}
+      {ctx.toast && (
+        <div className="native-toast" role="status">
+          {ctx.toast}
+        </div>
+      )}
+    </>
+  )
+}

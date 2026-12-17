@@ -1,0 +1,71 @@
+const ADMIN_ONLY_MODULES = new Set(['roles'])
+const ADMIN_WRITE_MODULES = new Set([
+  'roles', 'settings', 'price-bases', 'priority-rules', 'follow-up-rules', 'offices',
+  'warehouses', 'reporting-timings', 'holidays', 'notification-templates',
+  'document-templates',
+])
+
+const screenModules = [
+  [/^today$/, 'today'],
+  [/^dashboard$/, 'dashboard'],
+  [/^tasks?($|-)|^task-filters$/, 'tasks'],
+  [/^leads?($|-)/, 'leads'],
+  [/^vendors?($|-)|^compare$/, 'vendors'],
+  [/^items?$/, 'items'],
+  [/^masters$/, 'masters'],
+  [/^(inventory|warehouses)($|-)/, 'inventory'],
+  [/^people($|-)/, 'employees'],
+  [/^leave($|-)/, 'leave'],
+  [/^field-activity($|-)/, 'field'],
+  [/^announcements($|-)/, 'announcements'],
+  [/^reports?($|-)/, 'reports'],
+  [/^priority($|-)/, 'priority-rules'],
+  [/^system-activity$/, 'activity'],
+  [/^reminders-comments$/, 'reminders'],
+  [/^proposal($|-)/, 'proposals'],
+  [/^settings-roles$/, 'roles'],
+  [/^settings-offices$/, 'offices'],
+  [/^settings-timings$/, 'reporting-timings'],
+  [/^settings-leave$/, 'leave'],
+  [/^settings-notif$/, 'notifications'],
+  [/^settings-/, 'settings'],
+]
+
+function normalizedModule(screen) {
+  const value = String(screen || '').replace(/:.*/, '')
+  return screenModules.find(([pattern]) => pattern.test(value))?.[1] || value
+}
+
+export function moduleForScreen(screen) {
+  return normalizedModule(screen)
+}
+
+export function moduleForRoute(route) {
+  const [root, sub] = String(route || '').replace(/^\//, '').split(':')
+  if (root === 'reporting-timings') {
+    return ({ roles: 'roles', offices: 'offices', timings: 'reporting-timings', general: 'settings' })[
+      sub
+    ] || 'settings'
+  }
+  if (root === 'task-filters') return sub === 'trash' ? 'trash' : 'tasks'
+  return normalizedModule(root)
+}
+
+export function canAccessModule(user, moduleCode, action = 'read') {
+  const roleCode = String(user?.roleCode || '').trim().toLowerCase()
+  if (roleCode === 'admin') return true
+  if (!user || !moduleCode || ADMIN_ONLY_MODULES.has(moduleCode)) return false
+  const grants = Array.isArray(user.modulePermissions) ? user.modulePermissions : []
+  const grant = grants.find((item) => item.moduleCode === moduleCode)
+  return Boolean(grant && Array.isArray(grant.actions) && grant.actions.includes(action))
+}
+
+export function canUseAction(user, moduleCode, action) {
+  const roleCode = String(user?.roleCode || '').trim().toLowerCase()
+  if (roleCode === 'admin') return true
+  if (action !== 'read' && ADMIN_WRITE_MODULES.has(moduleCode)) return false
+  if (!canAccessModule(user, moduleCode, action)) return false
+  if (moduleCode === 'employees' && action !== 'read' && roleCode === 'member') return false
+  if (moduleCode === 'trash' && action !== 'read') return false
+  return true
+}

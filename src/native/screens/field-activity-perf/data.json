@@ -1,0 +1,226 @@
+{
+  "rectItem1": [
+    [0,20,"3","3"],
+    [0,21,"14","3"],
+    [0,22,"3","14"],
+    [0,23,"14","14"]
+  ],
+  "pathItem2": [
+    [0,93],
+    [1,94,"7","13","5"],
+    [1,95,"12","9","9"],
+    [1,96,"17","6","12"]
+  ],
+  "buttonItem3": [
+    [0,190],
+    [1,192,"checkins","false","","Today's check-ins"],
+    [1,194,"report","false","","Day report"],
+    [1,196,"perf","true","on","Daily performance"]
+  ],
+  "spanItem4": [
+    [0,301],
+    [1,305,"chip on","all","true","Everyone ","5"],
+    [1,309,"chip ","visit","false","On a visit ","2"],
+    [1,313,"chip ","travel","false","Travelling ","1"],
+    [1,317,"chip ","flag","false","Needs attention ","2"]
+  ],
+  "buttonItem5": [
+    [0,323,"pcard on","ravi","true","av st-visit","RK","Ravi Kumar","Field Sales Engineer","pill st-visit","On a visit","Vasavi Ladies Hostel · Kothapet","Since 12:41 · 34 min on site","21.4 km","Visits 3 of 5"],
+    [0,346,"pcard ","anil","false","av st-travel","AK","Akshay","Field Sales Engineer","pill st-travel","Travelling","On NH 65 towards Hayathnagar","Moving · 34 km/h · 24 min","28.9 km","Visits 2 of 4"],
+    [0,369,"pcard ","priya","false","av st-visit","SV","Sneha Verma","Field Sales Engineer","pill st-visit","On a visit","Khadyam Tiffins · Uppal","Since 13:02 · 13 min on site","15.4 km","Visits 3 of 4"],
+    [0,392,"pcard ","kiran","false","av st-idle","AN","Anil","Site Engineer","pill st-idle","Unplanned stop","B.N. Reddy Nagar · no customer nearby","Stopped for 22 min","18.3 km","Visits 1 of 2"],
+    [0,415,"pcard ","suresh","false","av st-off","PR","Priya","Sales Manager · Commercial","pill st-off","No signal","Last seen near Saroornagar","No location since 11:48 · 1 h 27 m","10.6 km","Visits 1 of 4"]
+  ],
+  "pathItem6": [
+    [0,498,"M180 300 L180 640","#E2D9C6","9"],
+    [0,499,"M330 290 L330 170","#E2D9C6","9"],
+    [0,500,"M330 290 L300 400 L250 470","#E2D9C6","9"],
+    [0,501,"M700 420 L720 640","#E2D9C6","9"],
+    [0,502,"M900 380 L900 180","#E2D9C6","9"],
+    [0,503,"M80 205 L330 232 L470 222","#E2D9C6","9"],
+    [0,504,"M690 330 L820 330 L900 300","#E2D9C6","9"],
+    [0,505,"M40 600 L250 470","#E2D9C6","9"],
+    [0,506,"M760 520 L1000 520","#E2D9C6","9"],
+    [0,507,"M620 560 L840 560","#E2D9C6","9"],
+    [0,508,"M560 95 L300 62 L0 80","#E2D9C6","9"],
+    [0,509,"M560 95 L603 82 L650 70 L1000 40","#E2D9C6","9"],
+    [0,510,"M180 300 L180 640","#fff","6"],
+    [0,511,"M330 290 L330 170","#fff","6"],
+    [0,512,"M330 290 L300 400 L250 470","#fff","6"],
+    [0,513,"M700 420 L720 640","#fff","6"],
+    [0,514,"M900 380 L900 180","#fff","6"],
+    [0,515,"M80 205 L330 232 L470 222","#fff","6"],
+    [0,516,"M690 330 L820 330 L900 300","#fff","6"],
+    [0,517,"M40 600 L250 470","#fff","6"],
+    [0,518,"M760 520 L1000 520","#fff","6"],
+    [0,519,"M620 560 L840 560","#fff","6"],
+    [0,520,"M560 95 L300 62 L0 80","#fff","6"],
+    [0,521,"M560 95 L603 82 L650 70 L1000 40","#fff","6"],
+    [0,522,"M560 0 L560 200 L520 280 L470 350 L430 520 L400 640","#DCD1BA","13"],
+    [0,523,"M470 355 L380 430 L250 470 L100 520 L0 540","#DCD1BA","13"],
+    [0,524,"M470 350 L560 430 L700 420","#DCD1BA","13"],
+    [0,525,"M560 430 L620 560 L660 640","#DCD1BA","13"],
+    [0,526,"M560 200 L680 300 L690 330 L700 420","#DCD1BA","13"],
+    [0,527,"M560 0 L560 200 L520 280 L470 350 L430 520 L400 640","#fff","9"],
+    [0,528,"M470 355 L380 430 L250 470 L100 520 L0 540","#fff","9"],
+    [0,529,"M470 350 L560 430 L700 420","#fff","9"],
+    [0,530,"M560 430 L620 560 L660 640","#fff","9"],
+    [0,531,"M560 200 L680 300 L690 330 L700 420","#fff","9"]
+  ],
+  "textItem7": [
+    [0,543,"450","52","UPPAL"],
+    [0,545,"628","196","NAGOLE"],
+    [0,547,"118","282","DILSUKHNAGAR"],
+    [0,549,"356","332","KOTHAPET"],
+    [0,551,"508","388","L.B. NAGAR"],
+    [0,553,"560","476","MANSOORABAD"],
+    [0,555,"792","452","VANASTHALIPURAM"],
+    [0,557,"905","352","HAYATHNAGAR"],
+    [0,559,"168","455","SAROORNAGAR"],
+    [0,561,"700","605","B.N. REDDY NAGAR"]
+  ],
+  "divItem8": [
+    [0,578],
+    [1,581,"70%","65.625%"],
+    [2,582,"70%","65.625%","Nilachal Bakery · Vanasthalipuram","1"],
+    [1,584,"56%","31.250%"],
+    [2,585,"56%","31.250%","City Care Clinic · Nagole","2"],
+    [1,587,"33%","45.313%"],
+    [2,588,"33%","45.313%","Vasavi Ladies Hostel · Kothapet","3"],
+    [3,590,"pin st-visit on ","ravi","33%","45.313%","Ravi Kumar, On a visit, Vasavi Ladies Hostel · Kothapet","RK"],
+    [3,593,"pin st-travel  ","anil","82%","61.719%","Akshay, Travelling, On NH 65 towards Hayathnagar","AK"],
+    [3,596,"pin st-visit  ","priya","65%","10.938%","Sneha Verma, On a visit, Khadyam Tiffins · Uppal","SV"],
+    [3,599,"pin st-idle  ","kiran","62%","87.500%","Anil, Unplanned stop, B.N. Reddy Nagar · no customer nearby","AN"],
+    [3,602,"pin st-off  ","suresh","16%","78.125%","Priya, No signal, Last seen near Saroornagar","PR"],
+    [4,605],
+    [5,609,"stoplbl","70%","65.625%","Nilachal Bakery","43 min"],
+    [5,614,"stoplbl","56%","31.250%","City Care Clinic","1 h 04 m"],
+    [5,619,"stoplbl up","33%","45.313%","Vasavi Ladies Hostel","34 min · on site now"]
+  ],
+  "buttonItem9": [
+    [0,894,"kpi ","office","var(--primary)","5","sw visit","Inside the office","of 6 office staff · 120 m radius"],
+    [0,902,"kpi ","field","var(--blue)","5","sw travel","In the field","of 6 field staff · tracked live"],
+    [0,910,"kpi ","attn","var(--amber)","1","sw idle","Late today","checked in after 09:30"],
+    [0,918,"kpi ","attn","var(--red)","1","sw miss","Not checked in","Amit Patil · due 09:30"],
+    [0,926,"kpi on","all","var(--grey)","1","sw off","On leave / absent","Naveen Kumar S · casual leave"],
+    [1,934]
+  ],
+  "spanItem10": [
+    [0,943],
+    [1,947,"Dhiraj checked in 22 min late (09:52)"],
+    [2,949,"late","Ask for late reason"],
+    [1,951,"· Amit Patil hasn't checked in (due 09:30)"],
+    [2,953,"remind","Send WhatsApp reminder"],
+    [2,955,"absent","Mark absent"]
+  ],
+  "spanItem11": [
+    [0,961],
+    [1,963,"chip on","all","true","Everyone ","12"],
+    [1,967,"chip ","office","false","Office ","6"],
+    [1,971,"chip ","field","false","Field ","6"],
+    [1,975,"chip ","attn","false","Needs attention ","4"]
+  ],
+  "divItem12": [
+    [0,995,"crow ","av s st-in","RR","Rajender Reddy","Founder & MD · Mansoorabad","pill st-in","In office","09:18"],
+    [0,1007,"crow ","av s st-in","SR","Swapnil Rawal","Accounts · Mansoorabad","pill st-in","In office","08:52"],
+    [0,1019,"crow ","av s st-in","RT","Ravi Teja","Sales · Bengaluru office","pill st-in","In office","09:22"],
+    [0,1031,"crow ","av s st-in","BN","Bijay Nayak","Sales · Bhubaneswar office","pill st-in","In office","08:58"],
+    [0,1043,"crow hl","av s st-late","D","Dhiraj","Sales Manager · Industrial · 22 min late","pill st-late","Late","09:52"],
+    [1,1055]
+  ],
+  "divItem13": [
+    [0,1080,"av s st-visit","RK","Ravi Kumar","Vasavi Ladies Hostel · Kothapet · Since 12:41 · 34 min on site","pill st-visit","On a visit","08:47","ravi"],
+    [0,1095,"av s st-travel","A","Akshay","On NH 65 towards Hayathnagar · Moving · 34 km/h · 24 min","pill st-travel","Travelling","08:56","anil"],
+    [0,1110,"av s st-visit","SV","Sneha Verma","Khadyam Tiffins · Uppal · Since 13:02 · 13 min on site","pill st-visit","On a visit","09:05","priya"],
+    [0,1125,"av s st-idle","A","Anil","B.N. Reddy Nagar · no customer nearby · Stopped for 22 min","pill st-idle","Unplanned stop","07:55","kiran"],
+    [0,1140,"av s st-off","P","Priya","Last seen near Saroornagar · No location since 11:48 · 1 h 27 m","pill st-off","No signal","09:30","suresh"],
+    [1,1155]
+  ],
+  "headerCell14": [
+    [0,1264,"Person"],
+    [0,1266,"Checked in"],
+    [0,1268,"Checked out"],
+    [1,1270,"Distance"],
+    [1,1272,"Travel time"],
+    [1,1274,"Time at customers"],
+    [1,1276,"Stops / no signal"],
+    [1,1278,"Visits"],
+    [0,1280,"Now"]
+  ],
+  "tableRow15": [
+    [0,1284,"ravi","Ravi Kumar","· Field Sales Engineer","08:47","21.4 km","1 h 40 m","2 h 21 m","var(--muted)","—","3 of 5","pill st-visit","On a visit"],
+    [0,1308,"anil","Akshay","· Field Sales Engineer","08:56","28.9 km","1 h 27 m","2 h 21 m","var(--muted)","—","2 of 4","pill st-travel","Travelling"],
+    [0,1332,"priya","Sneha Verma","· Field Sales Engineer","09:05","15.4 km","1 h 09 m","2 h 45 m","var(--amber)","14 min","3 of 4","pill st-visit","On a visit"],
+    [0,1356,"kiran","Anil","· Site Engineer","07:55","18.3 km","1 h 11 m","2 h 50 m","var(--amber)","22 min","1 of 2","pill st-idle","Unplanned stop"],
+    [0,1380,"suresh","Priya","· Sales Manager · Commercial","09:30","10.6 km","1 h 01 m","1 h 15 m","var(--amber)","1 h 27 m no signal","1 of 4","pill st-off","No signal"],
+    [1,1404],
+    [2,1428]
+  ],
+  "headerCell16": [
+    [0,1460,"Person"],
+    [0,1462,"Customer"],
+    [0,1464,"Arrived"],
+    [0,1466,"Left"],
+    [1,1468,"Time on site"],
+    [1,1470,"Travel to get there"]
+  ],
+  "tableRow17": [
+    [0,1473,"Anil","Krupa Tiffin Centre · Hayathnagar","09:20","12:10","2 h 50 m","28 min · 7.5 km"],
+    [0,1486,"Ravi Kumar","Nilachal Bakery · Vanasthalipuram","09:38","10:21","43 min","24 min · 6.2 km"],
+    [0,1499,"Sneha Verma","Sangam Dhaba · Nagole","09:40","10:32","52 min","33 min · 9.1 km"],
+    [0,1512,"Akshay","Sagar Biryani House · Dilsukhnagar","09:52","10:40","48 min","25 min · 7.8 km"],
+    [0,1525,"Priya","Karachi Bakery · Saroornagar","10:05","11:20","1 h 15 m","33 min · 8.0 km"],
+    [0,1538,"Sneha Verma","Deccan Alloys · Cherlapally","10:51","12:31","1 h 40 m","19 min · 4.2 km"],
+    [0,1551,"Ravi Kumar","City Care Clinic · Nagole","10:58","12:02","1 h 04 m","37 min · 8.9 km"],
+    [1,1564],
+    [2,1577,"Ravi Kumar","Vasavi Ladies Hostel · Kothapet","12:41","34 min · live","39 min · 6.3 km"],
+    [2,1590,"Sneha Verma","Khadyam Tiffins · Uppal","13:02","13 min · live","17 min · 2.1 km + 14 m stop"]
+  ],
+  "buttonItem18": [
+    [0,1697],
+    [1,1699,"checkins","false","","Today's check-ins"],
+    [1,1701,"report","false","","Day report"],
+    [1,1703,"perf","true","on","Daily performance"]
+  ],
+  "buttonItem19": [
+    [0,1717],
+    [1,1719,"yday","Yesterday"],
+    [1,1721,"date","Pick a date"],
+    [1,1723,"week","This week"],
+    [1,1725,"7d","Last 7 days"],
+    [1,1727,"range","Date range"]
+  ],
+  "option20": [
+    [0,1762,"All offices"],
+    [0,1764,"Mansoorabad"],
+    [0,1766,"Pashamylaram site"],
+    [0,1768,"Nashik"]
+  ],
+  "option21": [
+    [0,1786,"Everyone"],
+    [0,1788,"Checked in"],
+    [0,1790,"Needs attention"],
+    [0,1792,"Not in / on leave"]
+  ],
+  "buttonItem22": [
+    [0,1803],
+    [1,1812,"pfk warn","flag","1","Late","Priya"],
+    [1,1819,"pfk bad","away","1","Not checked in","Amit"],
+    [1,1826,"pfk","away","0","On leave","none"],
+    [2,1833],
+    [3,1842],
+    [1,1849,"pfk warn","flag","5","Follow-ups missed","overdue at day end"],
+    [1,1856,"pfk warn","flag","1","GPS gaps","Priya 1 h 27 m"]
+  ],
+  "headerCell23": [
+    [0,1869,"Person"],
+    [0,1871,"Check-in"],
+    [0,1873,"Check-out · hours"],
+    [0,1875,"Visits"],
+    [0,1877,"Leads · follow-ups"],
+    [0,1879,"Tasks"],
+    [0,1881,"Distance"],
+    [0,1883,"GPS · phone"],
+    [0,1885,"Status"]
+  ]
+}

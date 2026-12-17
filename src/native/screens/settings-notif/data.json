@@ -1,0 +1,62 @@
+{
+  "tableRow1": [
+    [0,218],
+    [1,229,"Tasks"],
+    [2,232,"Task assigned to you","The assignee","notif.e.t_assign.App","Task assigned to you by App","notif.e.t_assign.Email","Task assigned to you by Email","notif.e.t_assign.WhatsApp","Task assigned to you by WhatsApp"],
+    [3,248,"Reminder sent by a manager","The person reminded","notif.e.t_remind.App","Reminder sent by a manager by App","notif.e.t_remind.Email","Reminder sent by a manager by Email","notif.e.t_remind.WhatsApp","Reminder sent by a manager by WhatsApp"],
+    [4,264,"Task due today","The assignee","notif.e.t_due.App","Task due today by App","notif.e.t_due.Email","Task due today by Email","notif.e.t_due.WhatsApp","Task due today by WhatsApp"],
+    [2,278,"Task overdue","The assignee and their manager","notif.e.t_over.App","Task overdue by App","notif.e.t_over.Email","Task overdue by Email","notif.e.t_over.WhatsApp","Task overdue by WhatsApp"],
+    [2,294,"@mention in a comment","The person mentioned","notif.e.t_ment.App","@mention in a comment by App","notif.e.t_ment.Email","@mention in a comment by Email","notif.e.t_ment.WhatsApp","@mention in a comment by WhatsApp"],
+    [1,310,"Leads"],
+    [2,313,"Lead assigned to you","The sales engineer","notif.e.l_assign.App","Lead assigned to you by App","notif.e.l_assign.Email","Lead assigned to you by Email","notif.e.l_assign.WhatsApp","Lead assigned to you by WhatsApp"],
+    [3,329,"Follow-up due","The lead owner","notif.e.l_fu.App","Follow-up due by App","notif.e.l_fu.Email","Follow-up due by Email","notif.e.l_fu.WhatsApp","Follow-up due by WhatsApp"],
+    [4,345,"Lead stage changed","The lead owner’s manager","notif.e.l_stage.App","Lead stage changed by App","notif.e.l_stage.Email","Lead stage changed by Email","notif.e.l_stage.WhatsApp","Lead stage changed by WhatsApp"],
+    [1,359,"Leave"],
+    [2,362,"Leave applied","The approver","notif.e.v_apply.App","Leave applied by App","notif.e.v_apply.Email","Leave applied by Email","notif.e.v_apply.WhatsApp","Leave applied by WhatsApp"],
+    [5,378,"Leave approved or rejected","The member","notif.e.v_dec.App","Leave approved or rejected by App","notif.e.v_dec.Email","Leave approved or rejected by Email","notif.e.v_dec.WhatsApp","Leave approved or rejected by WhatsApp"],
+    [2,396,"Appeal against a rejected leave","The approver and admins","notif.e.v_app.App","Appeal against a rejected leave by App","notif.e.v_app.Email","Appeal against a rejected leave by Email","notif.e.v_app.WhatsApp","Appeal against a rejected leave by WhatsApp"],
+    [1,412,"Attendance & field"],
+    [4,415,"Late check-in","The person’s manager","notif.e.a_late.App","Late check-in by App","notif.e.a_late.Email","Late check-in by Email","notif.e.a_late.WhatsApp","Late check-in by WhatsApp"],
+    [3,429,"No location for 30 min while on duty","The person’s manager","notif.e.a_sig.App","No location for 30 min while on duty by App","notif.e.a_sig.Email","No location for 30 min while on duty by Email","notif.e.a_sig.WhatsApp","No location for 30 min while on duty by WhatsApp"],
+    [4,445,"Unplanned stop over 20 min","The person’s manager","notif.e.a_stop.App","Unplanned stop over 20 min by App","notif.e.a_stop.Email","Unplanned stop over 20 min by Email","notif.e.a_stop.WhatsApp","Unplanned stop over 20 min by WhatsApp"],
+    [1,459,"Announcements"],
+    [5,462,"New announcement","Everyone in the audience","notif.e.n_new.App","New announcement by App","notif.e.n_new.Email","New announcement by Email","notif.e.n_new.WhatsApp","New announcement by WhatsApp"],
+    [3,480,"Still unread after 24 h","People who haven’t read it","notif.e.n_unread.App","Still unread after 24 h by App","notif.e.n_unread.Email","Still unread after 24 h by Email","notif.e.n_unread.WhatsApp","Still unread after 24 h by WhatsApp"]
+  ],
+  "rectItem2": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem3": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "tableRow4": [
+    [0,218],
+    [1,229,"Tasks"],
+    [2,232,"Task assigned to you","The assignee","notif.e.t_assign.App","Task assigned to you by App","notif.e.t_assign.Email","Task assigned to you by Email","notif.e.t_assign.WhatsApp","Task assigned to you by WhatsApp"],
+    [3,248,"Reminder sent by a manager","The person reminded","notif.e.t_remind.App","Reminder sent by a manager by App","notif.e.t_remind.Email","Reminder sent by a manager by Email","notif.e.t_remind.WhatsApp","Reminder sent by a manager by WhatsApp"],
+    [4,264,"Task due today","The assignee","notif.e.t_due.App","Task due today by App","notif.e.t_due.Email","Task due today by Email","notif.e.t_due.WhatsApp","Task due today by WhatsApp"],
+    [2,278,"Task overdue","The assignee and their manager","notif.e.t_over.App","Task overdue by App","notif.e.t_over.Email","Task overdue by Email","notif.e.t_over.WhatsApp","Task overdue by WhatsApp"],
+    [2,294,"@mention in a comment","The person mentioned","notif.e.t_ment.App","@mention in a comment by App","notif.e.t_ment.Email","@mention in a comment by Email","notif.e.t_ment.WhatsApp","@mention in a comment by WhatsApp"],
+    [1,310,"Leads"],
+    [2,313,"Lead assigned to you","The sales engineer","notif.e.l_assign.App","Lead assigned to you by App","notif.e.l_assign.Email","Lead assigned to you by Email","notif.e.l_assign.WhatsApp","Lead assigned to you by WhatsApp"],
+    [3,329,"Follow-up due","The lead owner","notif.e.l_fu.App","Follow-up due by App","notif.e.l_fu.Email","Follow-up due by Email","notif.e.l_fu.WhatsApp","Follow-up due by WhatsApp"],
+    [4,345,"Lead stage changed","The lead owner’s manager","notif.e.l_stage.App","Lead stage changed by App","notif.e.l_stage.Email","Lead stage changed by Email","notif.e.l_stage.WhatsApp","Lead stage changed by WhatsApp"],
+    [1,359,"Leave"],
+    [2,362,"Leave applied","The approver","notif.e.v_apply.App","Leave applied by App","notif.e.v_apply.Email","Leave applied by Email","notif.e.v_apply.WhatsApp","Leave applied by WhatsApp"],
+    [5,378,"Leave approved or rejected","The member","notif.e.v_dec.App","Leave approved or rejected by App","notif.e.v_dec.Email","Leave approved or rejected by Email","notif.e.v_dec.WhatsApp","Leave approved or rejected by WhatsApp"],
+    [2,396,"Appeal against a rejected leave","The approver and admins","notif.e.v_app.App","Appeal against a rejected leave by App","notif.e.v_app.Email","Appeal against a rejected leave by Email","notif.e.v_app.WhatsApp","Appeal against a rejected leave by WhatsApp"],
+    [1,412,"Attendance & field"],
+    [4,415,"Late check-in","The person’s manager","notif.e.a_late.App","Late check-in by App","notif.e.a_late.Email","Late check-in by Email","notif.e.a_late.WhatsApp","Late check-in by WhatsApp"],
+    [3,429,"No location for 30 min while on duty","The person’s manager","notif.e.a_sig.App","No location for 30 min while on duty by App","notif.e.a_sig.Email","No location for 30 min while on duty by Email","notif.e.a_sig.WhatsApp","No location for 30 min while on duty by WhatsApp"],
+    [4,445,"Unplanned stop over 20 min","The person’s manager","notif.e.a_stop.App","Unplanned stop over 20 min by App","notif.e.a_stop.Email","Unplanned stop over 20 min by Email","notif.e.a_stop.WhatsApp","Unplanned stop over 20 min by WhatsApp"],
+    [1,459,"Announcements"],
+    [5,462,"New announcement","Everyone in the audience","notif.e.n_new.App","New announcement by App","notif.e.n_new.Email","New announcement by Email","notif.e.n_new.WhatsApp","New announcement by WhatsApp"],
+    [3,480,"Still unread after 24 h","People who haven’t read it","notif.e.n_unread.App","Still unread after 24 h by App","notif.e.n_unread.Email","Still unread after 24 h by Email","notif.e.n_unread.WhatsApp","Still unread after 24 h by WhatsApp"]
+  ]
+}

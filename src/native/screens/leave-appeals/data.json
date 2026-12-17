@@ -1,0 +1,70 @@
+{
+  "option1": [
+    [0,189,"Rajender Reddy"],
+    [0,191,"Naveen Kumar S"],
+    [1,193,"Dhiraj"],
+    [1,195,"Priya"],
+    [0,197,"Sneha Verma"],
+    [1,199,"Akshay"],
+    [0,201,"Ravi Kumar"],
+    [1,203,"Anil"],
+    [0,205,"Swapnil Rawal"],
+    [1,207,"Ravi Teja"],
+    [0,209,"Bijay Nayak"],
+    [0,211,"Amit Patil"]
+  ],
+  "divItem2": [
+    [0,301],
+    [1,313],
+    [2,347],
+    [3,370,"lrow Approved","LV-0396","Naveen Kumar S","#6B5BD6","NK","Naveen Kumar S","4","5","16","16","M4 10h16M9 3v4M15 3v4"," Casual Leave","03 Dec 2026 — 04 Dec 2026","2 working days","Family emergency","ls Approved","Approved"],
+    [4,391],
+    [3,418,"lrow Rejected","LV-0386","Anil","#C2410C","A","Anil","3","7","18","13","M9 7V5h6v2"," Earned Leave","15 Dec 2026 — 19 Dec 2026","5 working days","Visiting native place","ls Rejected","Rejected"],
+    [3,439,"lrow Rejected","LV-0395","Sneha Verma","#3B82F6","SV","Sneha Verma","4","5","16","16","M4 10h16M9 3v4M15 3v4"," Casual Leave","12 Dec 2026","1 working day","Personal work","ls Rejected","Rejected"],
+    [3,460,"lrow Approved","LV-0384","Priya","#2F5D8A","P","Priya","3","7","18","13","M9 7V5h6v2"," Earned Leave","22 Dec 2026 — 23 Dec 2026","2 working days","Family function in Vizag","ls Approved","Approved"],
+    [3,481,"lrow Approved","LV-0381","Akshay","#A855F7","A","Akshay","4","5","16","16","M4 10h16M9 3v4M15 3v4"," Casual Leave","05 Dec 2026","1 working day","Personal work","ls Approved","Approved"],
+    [3,502,"lrow Reapproved","LV-0379","Swapnil Rawal","#2563EB","SR","Swapnil Rawal","4","5","16","16","M4 10h16M9 3v4M15 3v4"," Casual Leave","20 Nov 2026","1 working day","Bank work","ls Reapproved","Re-approved"],
+    [5,523],
+    [3,543,"lrow Approved","LV-0360","Sneha Verma","#3B82F6","SV","Sneha Verma","4","5","16","16","M4 10h16M9 3v4M15 3v4"," Casual Leave","05 Oct 2026","1 working day","Personal work","ls Approved","Approved"]
+  ],
+  "rectItem3": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem4": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "option5": [
+    [0,189,"Rajender Reddy"],
+    [0,191,"Naveen Kumar S"],
+    [1,193,"Dhiraj"],
+    [1,195,"Priya"],
+    [0,197,"Sneha Verma"],
+    [1,199,"Akshay"],
+    [0,201,"Ravi Kumar"],
+    [1,203,"Anil"],
+    [0,205,"Swapnil Rawal"],
+    [1,207,"Ravi Teja"],
+    [0,209,"Bijay Nayak"],
+    [0,211,"Amit Patil"]
+  ],
+  "divItem6": [
+    [0,301],
+    [1,313],
+    [2,347],
+    [3,370,"lrow Approved","LV-0396","Naveen Kumar S","#6B5BD6","NK","Naveen Kumar S","4","5","16","16","M4 10h16M9 3v4M15 3v4"," Casual Leave","03 Dec 2026 — 04 Dec 2026","2 working days","Family emergency","ls Approved","Approved"],
+    [4,391],
+    [3,418,"lrow Rejected","LV-0386","Anil","#C2410C","A","Anil","3","7","18","13","M9 7V5h6v2"," Earned Leave","15 Dec 2026 — 19 Dec 2026","5 working days","Visiting native place","ls Rejected","Rejected"],
+    [3,439,"lrow Rejected","LV-0395","Sneha Verma","#3B82F6","SV","Sneha Verma","4","5","16","16","M4 10h16M9 3v4M15 3v4"," Casual Leave","12 Dec 2026","1 working day","Personal work","ls Rejected","Rejected"],
+    [3,460,"lrow Approved","LV-0384","Priya","#2F5D8A","P","Priya","3","7","18","13","M9 7V5h6v2"," Earned Leave","22 Dec 2026 — 23 Dec 2026","2 working days","Family function in Vizag","ls Approved","Approved"],
+    [3,481,"lrow Approved","LV-0381","Akshay","#A855F7","A","Akshay","4","5","16","16","M4 10h16M9 3v4M15 3v4"," Casual Leave","05 Dec 2026","1 working day","Personal work","ls Approved","Approved"],
+    [3,502,"lrow Reapproved","LV-0379","Swapnil Rawal","#2563EB","SR","Swapnil Rawal","4","5","16","16","M4 10h16M9 3v4M15 3v4"," Casual Leave","20 Nov 2026","1 working day","Bank work","ls Reapproved","Re-approved"],
+    [5,523],
+    [3,543,"lrow Approved","LV-0360","Sneha Verma","#3B82F6","SV","Sneha Verma","4","5","16","16","M4 10h16M9 3v4M15 3v4"," Casual Leave","05 Oct 2026","1 working day","Personal work","ls Approved","Approved"]
+  ]
+}

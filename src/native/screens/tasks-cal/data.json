@@ -1,0 +1,80 @@
+{
+  "rectItem1": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem2": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "option3": [
+    [0,221,"Any time"],
+    [0,223,"Overdue"],
+    [0,225,"Due today"],
+    [0,227,"Due this week"],
+    [0,229,"Next 7 days"],
+    [0,231,"This month"],
+    [0,233,"Custom range"]
+  ],
+  "option4": [
+    [0,239,"Any age"],
+    [0,241,"0 – 7 days"],
+    [0,243,"8 – 15 days"],
+    [0,245,"16 – 30 days"],
+    [1,247]
+  ],
+  "buttonItem5": [
+    [0,264,"Urgent","#B5472B","Urgent"],
+    [0,267,"High","#C9A14A","High"],
+    [0,270,"Medium","#2F5D8A","Medium"],
+    [0,273,"Low","#9AA19C","Low"]
+  ],
+  "divItem6": [
+    [0,293,"Mon"],
+    [0,295,"Tue"],
+    [0,297,"Wed"],
+    [0,299,"Thu"],
+    [0,301,"Fri"],
+    [0,303,"Sat"],
+    [0,305,"Sun"],
+    [1,307],
+    [2,308,"1","v4ce over","TSK-1899","Sri Balaji Family Dhaba – first cylinder delivery · Akshay","Sri Balaji Family Dhaba – first cylinder delivery","v4ce over","TSK-1906","Follow up · Bharat Polymers · Ravi Kumar","Follow up · Bharat Polymers","v4ce over","TSK-1907","Follow up · Cuttack Agro Oils Ltd · Bijay Nayak","Follow up · Cuttack Agro Oils Ltd"],
+    [2,317,"2","v4ce over","TSK-1851","Annapurna Rice Mills – burner trial report · Anil","Annapurna Rice Mills – burner trial report","v4ce over","TSK-1908","Follow up · KNR Constructions Ltd · Sneha Verma","Follow up · KNR Constructions Ltd","v4ce over","TSK-1909","Follow up · Nellore Aqua Feeds Ltd · Naveen Kumar S","Follow up · Nellore Aqua Feeds Ltd"],
+    [3,326,"v4cd today","3","TSK-1866","Site survey – Bharat Polymers, Jeedimetla · Ravi Kumar","Site survey – Bharat Polymers, Jeedimetla","TSK-1910","Follow up · Kakatiya Foods · Ravi Kumar","Follow up · Kakatiya Foods","TSK-1911","Follow up · SLMI Infra Projects Pvt Ltd · Sneha Verma","Follow up · SLMI Infra Projects Pvt Ltd","2026-12-03","+2 more"],
+    [3,337,"v4cd","4","TSK-1873","Send revised quote to MRK Castings · Sneha Verma","Send revised quote to MRK Castings","TSK-1797","Maryadha Ramana – cylinder bank sizing · Naveen Kumar S","Maryadha Ramana – cylinder bank sizing","TSK-1887","Sri Venkateswara Industries – share site photos with design · Anil","Sri Venkateswara Industries – share site photos with design","2026-12-04","+4 more"],
+    [3,348,"v4cd","5","TSK-1903","Sangam Dhaba – commercial LPG pitch · Sneha Verma","Sangam Dhaba – commercial LPG pitch","TSK-1884","Prepare LPG conversion proposal – Deccan Alloys · Sneha Verma","Prepare LPG conversion proposal – Deccan Alloys","TSK-1915","Assign an owner · Raghava Constructions (India) Pvt Ltd · Dhiraj","Assign an owner · Raghava Constructions (India) Pvt Ltd","2026-12-05","+6 more"],
+    [3,359,"v4cd","6","TSK-1881","Collect GST certificate from Kakatiya Foods · Ravi Kumar","Collect GST certificate from Kakatiya Foods","TSK-1858","Hotel Minerva – 47.5 kg cylinder trial follow-up · Akshay","Hotel Minerva – 47.5 kg cylinder trial follow-up","TSK-1920","Follow up · Sri Venkateswara Industries · Anil","Follow up · Sri Venkateswara Industries","2026-12-06","+3 more"],
+    [2,370,"7","v4ce ","TSK-1923","Follow up · Rourkela Steel Re-Rolling Mills Ltd · Bijay Nayak","Follow up · Rourkela Steel Re-Rolling Mills Ltd","v4ce ","TSK-1924","Follow up · Nashik Bio Pharma Ltd · Amit Patil","Follow up · Nashik Bio Pharma Ltd","v4ce ","TSK-1938","Krishna Galvanisers – first call with the plant manager · Bijay Nayak","Krishna Galvanisers – first call with the plant manager"],
+    [3,379,"v4cd","8","TSK-1702","Krupa Tiffin Centre – manifold installation · Naveen Kumar S","Krupa Tiffin Centre – manifold installation","TSK-1925","Follow up · Venus Polymers · Akshay","Follow up · Venus Polymers","TSK-1926","Assign an owner · Ciro Pharma Pvt Ltd · Dhiraj","Assign an owner · Ciro Pharma Pvt Ltd","2026-12-08","+2 more"],
+    [4,390],
+    [5,397,"10","TSK-1904","Khadyam Tiffins – collect KYC documents · Sneha Verma","Khadyam Tiffins – collect KYC documents","TSK-1929","Follow up · Utkal Dairy Cooperative · Bijay Nayak","Follow up · Utkal Dairy Cooperative"],
+    [6,404,"11"],
+    [7,407],
+    [6,412,"13"],
+    [6,415,"14"],
+    [5,418,"15","TSK-1840","Renew PESO licence documents · Swapnil Rawal","Renew PESO licence documents","TSK-1930","Follow up · SAPL Industries · Dhiraj","Follow up · SAPL Industries"],
+    [6,425,"16"],
+    [6,428,"17"],
+    [6,431,"18"],
+    [6,434,"19"],
+    [6,437,"20"],
+    [6,440,"21"],
+    [6,443,"22"],
+    [6,446,"23"],
+    [6,449,"24"],
+    [6,452,"25"],
+    [6,455,"26"],
+    [6,458,"27"],
+    [6,461,"28"],
+    [6,464,"29"],
+    [6,467,"30"],
+    [6,470,"31"],
+    [1,473],
+    [1,474],
+    [1,475]
+  ]
+}

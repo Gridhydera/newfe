@@ -1,0 +1,38 @@
+{
+  "rectItem1": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem2": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "divItem3": [
+    [0,176,"In Trash","6","items"],
+    [1,183],
+    [0,190,"Leads","1","with their follow-up tasks"],
+    [0,197,"Tasks","1","deleted tasks"]
+  ],
+  "buttonItem4": [
+    [0,217,"pc on","All","All · 6"],
+    [0,219,"pc","Lead","Leads · 1"],
+    [0,221,"pc","Task","Tasks · 1"],
+    [0,223,"pc","Vendor","Vendors · 1"],
+    [0,225,"pc","Quote","Quotes · 1"],
+    [0,227,"pc","Item","Items · 1"],
+    [0,229,"pc","Announcement","Announcements · 1"]
+  ],
+  "headerCell5": [
+    [0,235],
+    [1,237,"Deleted item"],
+    [1,239,"Type"],
+    [1,241,"From"],
+    [1,243,"Deleted by"],
+    [1,245,"Days left"],
+    [2,247]
+  ]
+}

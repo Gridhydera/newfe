@@ -1,0 +1,98 @@
+{
+  "rectItem1": [
+    [0,21,"3","3"],
+    [0,22,"14","3"],
+    [0,23,"3","14"],
+    [0,24,"14","14"]
+  ],
+  "pathItem2": [
+    [0,83],
+    [1,84,"7","13","5"],
+    [1,85,"12","9","9"],
+    [1,86,"17","6","12"]
+  ],
+  "option3": [
+    [0,492,"All priorities"],
+    [0,494,"High"],
+    [0,496,"Medium"],
+    [0,498,"Low"],
+    [0,500,"Won"]
+  ],
+  "headerCell4": [
+    [0,557],
+    [1,559,"v12s","Sort by Company","Company"],
+    [1,563,"v12s","Sort by City","City"],
+    [1,567,"v12s","Sort by Plant type","Plant type"],
+    [1,571,"v12s","Sort by Contact","Contact"],
+    [1,575,"v12s","Sort by Fuel","Fuel"],
+    [2,579,"r v12s","Sort by Monthly L","none","Monthly L","4"],
+    [1,585,"r v12s","Sort by Hrs/day","Hrs/day"],
+    [2,589,"r v12s","Sort by LPG kg/mo","none","LPG kg/mo","5"],
+    [1,595,"r v12s","Sort by Saving ₹/mo","Saving ₹/mo"],
+    [2,599,"r sorted v12s","Sort by Score","descending","Score","6"],
+    [1,605,"v12s","Sort by Stage","Stage"],
+    [2,609,"v12s","Sort by Follow-up","none","Follow-up","8"],
+    [1,615,"v12s","Sort by Owner","Owner"],
+    [3,619]
+  ],
+  "option5": [
+    [0,2779,"All stages"],
+    [0,2781,"New"],
+    [0,2783,"Contacted"],
+    [0,2785,"Qualified"],
+    [0,2787,"Site Survey"],
+    [0,2789,"Proposal Sent"],
+    [0,2791,"Negotiation"],
+    [0,2793,"On Hold"],
+    [0,2795,"Won"],
+    [0,2797,"Lost"]
+  ],
+  "option6": [
+    [0,2800,"All priorities"],
+    [0,2802,"High"],
+    [0,2804,"Medium"],
+    [0,2806,"Low"]
+  ],
+  "option7": [
+    [0,2809],
+    [1,2811,"Akshay"],
+    [1,2813,"Amit Patil"],
+    [1,2815,"Anil"],
+    [1,2817,"Bijay Nayak"],
+    [1,2819,"Dhiraj"],
+    [1,2821,"Naveen Kumar S"],
+    [1,2823,"Ravi Kumar"],
+    [1,2825,"Ravi Teja"],
+    [1,2827,"Sneha Verma"]
+  ],
+  "option8": [
+    [0,2851,"All stages"],
+    [0,2853,"New"],
+    [0,2855,"Contacted"],
+    [0,2857,"Qualified"],
+    [0,2859,"Site Survey"],
+    [0,2861,"Proposal Sent"],
+    [0,2863,"Negotiation"],
+    [0,2865,"On Hold"],
+    [0,2867,"Won"],
+    [0,2869,"Lost"]
+  ],
+  "option9": [
+    [0,2872,"All priorities"],
+    [0,2874,"High"],
+    [0,2876,"Medium"],
+    [0,2878,"Low"]
+  ],
+  "option10": [
+    [0,2881],
+    [1,2883,"Akshay"],
+    [1,2885,"Amit Patil"],
+    [1,2887,"Anil"],
+    [1,2889,"Bijay Nayak"],
+    [1,2891,"Dhiraj"],
+    [1,2893,"Naveen Kumar S"],
+    [1,2895,"Ravi Kumar"],
+    [1,2897,"Ravi Teja"],
+    [1,2899,"Sneha Verma"]
+  ]
+}

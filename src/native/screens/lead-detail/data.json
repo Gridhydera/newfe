@@ -1,0 +1,117 @@
+{
+  "rectItem1": [
+    [0,21,"3","3"],
+    [0,22,"14","3"],
+    [0,23,"3","14"],
+    [0,24,"14","14"]
+  ],
+  "pathItem2": [
+    [0,83],
+    [1,84,"7","13","5"],
+    [1,85,"12","9","9"],
+    [1,86,"17","6","12"]
+  ],
+  "divItem3": [
+    [0,271,"tile pos","₹3,22,290","saving / month"],
+    [0,276,"tile pos","₹38.67 L","saving / year"],
+    [0,281,"tile","75,000 kg","LPG / month"],
+    [0,286,"tile","2,134 t","CO₂ avoided / yr"]
+  ],
+  "dtItem4": [
+    [0,299,"Person"],
+    [1,301],
+    [0,305,"Mobile"],
+    [2,307],
+    [0,315,"Email"],
+    [3,317],
+    [0,319,"Office"],
+    [4,321],
+    [0,323,"GSTIN"],
+    [3,325],
+    [0,327,"Owner"],
+    [5,329],
+    [0,331,"Lead source"],
+    [6,333]
+  ],
+  "dtItem5": [
+    [0,341,"Equipment"],
+    [1,343,"Dryer drum burner · 160 TPH batch mix"],
+    [0,345,"Location"],
+    [1,347,"Nalgonda, Telangana"],
+    [0,349,"Plant type"],
+    [1,351,"Asphalt / hot mix plants"],
+    [0,353,"Fuel"],
+    [1,355,"Tyre pyrolysis oil (sold as LDO)"],
+    [0,357,"Consumption"],
+    [1,359,"1,50,000 L/month · 625 L/hr"],
+    [0,361,"Operating"],
+    [2,363],
+    [0,365,"LPG"],
+    [1,367,"75,000 kg/month · 313 kg/hr"],
+    [0,369,"Saving"],
+    [1,371,"₹1,343/hr · 3.4%"]
+  ],
+  "pathItem6": [
+    [0,413,"M60 0 L110 230","8"],
+    [0,414,"M290 0 L250 230","8"],
+    [0,415,"M0 40 L420 60","6"],
+    [0,416,"M0 205 L420 190","6"]
+  ],
+  "dtItem7": [
+    [0,477,"Coordinates"],
+    [1,479],
+    [0,481,"Accuracy"],
+    [2,483,"vmAccT"],
+    [3,485],
+    [2,487,"vmAddr"],
+    [0,489,"From site pin"],
+    [2,491,"vmDist"]
+  ],
+  "option8": [
+    [0,500,"Select a reason…"],
+    [0,502,"Met the customer at another office"],
+    [0,504,"Site gate is on a different road"],
+    [0,506,"GPS drift / weak signal"],
+    [0,508,"Other (write below)"]
+  ],
+  "option9": [
+    [0,597,"Follow up on purchase order"],
+    [0,599,"Customer to revert"],
+    [0,601,"Close lead — not interested"],
+    [0,603,"Other (write below)"]
+  ],
+  "headerCell10": [
+    [0,654,"Visit"],
+    [0,656,"Check-in"],
+    [0,658,"Check-out"],
+    [0,660,"On site · from pin"],
+    [1,662]
+  ],
+  "divItem11": [
+    [0,739,"dot ","Email · incoming"," Spoke / replied — Venu asked for the 19-month FO benchmark as an Excel sheet before the MD review.","01-Dec-2026 11:40 · Sneha"],
+    [1,748,"dot wa","WhatsApp"," sent a WhatsApp to Venu K.: “Sharing the tyre-oil-to-LPG proposal for the Nalgonda plant…” · delivered","28-Nov-2026 17:41 · Sneha"],
+    [0,757,"dot ","Proposal sent"," sent proposal CE/SLMI/LPG/2026-01 (PDF, 17 pages) by email · stage → Proposal Sent","28-Nov-2026 17:38 · Sneha"],
+    [0,766,"dot done","Site survey completed"," completed the site survey — gas-bank location 25 m × 6 m confirmed near dryer; truck access OK; burner: TBR FGR 16 A.C.250 proposed · check-in at site (GPS)","27-Nov-2026 11:20 · Sneha"],
+    [1,775,"dot ","Call"," called · 6 min — consumption confirmed 5 KL/day, 8 hrs; tyre oil at ₹58/L; stage → Qualified","24-Nov-2026 15:05 · Sneha"],
+    [2,784]
+  ],
+  "buttonItem12": [
+    [0,897,"chip on","All","All ","3"],
+    [0,901,"chip","Call","Call ","1"],
+    [0,905,"chip","WhatsApp","WhatsApp ","1"],
+    [0,909,"chip","Email","Email ","1"],
+    [0,913,"chip","Meeting","Meeting ","0"]
+  ],
+  "option13": [
+    [0,963,"Call"],
+    [0,965,"WhatsApp"],
+    [0,967,"Email"],
+    [0,969,"Meeting"]
+  ],
+  "option14": [
+    [0,987,"Spoke / replied"],
+    [0,989,"No answer"],
+    [0,991,"Left a message"],
+    [0,993,"Sent document"]
+  ]
+}

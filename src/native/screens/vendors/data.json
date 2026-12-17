@@ -1,0 +1,79 @@
+{
+  "rectItem1": [
+    [0,20,"3","3"],
+    [0,21,"14","3"],
+    [0,22,"3","14"],
+    [0,23,"14","14"]
+  ],
+  "pathItem2": [
+    [0,82],
+    [1,83,"7","13","5"],
+    [1,84,"12","9","9"],
+    [1,85,"17","6","12"]
+  ],
+  "option3": [
+    [0,217,"All categories (BOQ heads)"],
+    [1,219,"Burner"],
+    [1,221,"Vaporiser"],
+    [0,223,"Cylinder manifold / LOT"],
+    [1,225,"Gas detection"],
+    [1,227,"Fire protection"],
+    [0,229,"Pipeline & fittings"],
+    [0,231,"Valves & instrumentation"],
+    [1,233,"Civil & shed"],
+    [0,235,"Electrical & cabling"],
+    [0,237,"Installation contractor"],
+    [0,239,"Scissor lift / equipment"],
+    [1,241,"Transport"],
+    [1,243,"PESO / consultant"],
+    [1,245,"Other"]
+  ],
+  "option4": [
+    [0,251,"All statuses"],
+    [0,253,"Active"],
+    [0,255,"On Hold"],
+    [0,257,"Blacklisted"]
+  ],
+  "rectItem5": [
+    [0,280,"3","3"],
+    [0,281,"14","3"],
+    [0,282,"3","14"],
+    [0,283,"14","14"]
+  ],
+  "headerCell6": [
+    [0,302,"gs-h","Sort by Item / service5","Item / service","5"],
+    [1,306,"Sort by Category","Category"],
+    [1,308,"Sort by Vendor","Vendor"],
+    [1,310,"Sort by City","City"],
+    [1,312,"Sort by Contact name & no.","Contact name & no."],
+    [1,314,"Sort by Email ID","Email ID"],
+    [1,316,"Sort by Lead time","Lead time"],
+    [1,318,"Sort by Payment terms","Payment terms"],
+    [0,320,"r gs-h","Sort by Item price (₹/unit)8","Item price (₹/unit)","8"],
+    [0,324,"gs-h","Sort by Quotation9","Quotation","9"],
+    [1,328,"Sort by Note about the product","Note about the product"],
+    [1,330,"Sort by Valid till","Valid till"],
+    [0,332,"gs-h","Sort by Status4","Status","4"],
+    [1,336,"Sort by Last PO","Last PO"],
+    [1,338,"Sort by GSTIN","GSTIN"],
+    [2,340]
+  ],
+  "cell7": [
+    [0,345],
+    [1,2333],
+    [2,2365,"input","Vendor name *"],
+    [2,2367,"input","City"],
+    [2,2369,"input","Name · +91"],
+    [2,2371,"input","email"],
+    [2,2373,"input","e.g. 2 wks"],
+    [3,2375],
+    [2,2389,"input mono","Item price ₹ / unit"],
+    [4,2391],
+    [2,2397,"input","Note about the product"],
+    [2,2399,"input mono","dd-mm-yyyy"],
+    [5,2401],
+    [6,2407],
+    [2,2409,"input mono","GSTIN"],
+    [7,2411]
+  ]
+}

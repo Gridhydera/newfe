@@ -1,0 +1,88 @@
+{
+  "spanItem1": [
+    [0,181,"rec","TSK-1873"],
+    [0,183,"pr Urgent","Urgent"],
+    [0,185,"age","6 days old"],
+    [1,187]
+  ],
+  "option2": [
+    [0,194,"To-Do"],
+    [0,196,"This Week"],
+    [0,198,"In Progress"],
+    [0,200,"Done"]
+  ],
+  "option3": [
+    [0,236,"+ Add person"],
+    [0,238,"Naveen Kumar S"],
+    [0,240,"Dhiraj"],
+    [0,242,"Priya"],
+    [0,244,"Akshay"],
+    [0,246,"Ravi Kumar"],
+    [0,248,"Anil"],
+    [0,250,"Swapnil Rawal"],
+    [0,252,"Ravi Teja"],
+    [0,254,"Bijay Nayak"],
+    [0,256,"Amit Patil"]
+  ],
+  "dtItem4": [
+    [0,311,"Assigned to"],
+    [1,313],
+    [0,321,"Created by"],
+    [2,323,"Priya · 27 Nov 2026"],
+    [0,325,"Status"],
+    [2,327,"To-Do"],
+    [0,329,"Customer / lead"],
+    [3,331],
+    [0,334,"Description"],
+    [4,336]
+  ],
+  "rectItem5": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem6": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "spanItem7": [
+    [0,181,"rec","TSK-1873"],
+    [0,183,"pr Urgent","Urgent"],
+    [0,185,"age","6 days old"],
+    [1,187]
+  ],
+  "option8": [
+    [0,194,"To-Do"],
+    [0,196,"This Week"],
+    [0,198,"In Progress"],
+    [0,200,"Done"]
+  ],
+  "option9": [
+    [0,236,"+ Add person"],
+    [0,238,"Naveen Kumar S"],
+    [0,240,"Dhiraj"],
+    [0,242,"Priya"],
+    [0,244,"Akshay"],
+    [0,246,"Ravi Kumar"],
+    [0,248,"Anil"],
+    [0,250,"Swapnil Rawal"],
+    [0,252,"Ravi Teja"],
+    [0,254,"Bijay Nayak"],
+    [0,256,"Amit Patil"]
+  ],
+  "dtItem10": [
+    [0,311,"Assigned to"],
+    [1,313],
+    [0,321,"Created by"],
+    [2,323,"Priya · 27 Nov 2026"],
+    [0,325,"Status"],
+    [2,327,"To-Do"],
+    [0,329,"Customer / lead"],
+    [3,331],
+    [0,334,"Description"],
+    [4,336]
+  ]
+}

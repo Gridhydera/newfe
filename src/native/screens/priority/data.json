@@ -1,0 +1,111 @@
+{
+  "rectItem1": [
+    [0,20,"3","3"],
+    [0,21,"14","3"],
+    [0,22,"3","14"],
+    [0,23,"14","14"]
+  ],
+  "pathItem2": [
+    [0,82],
+    [1,83,"7","13","5"],
+    [1,84,"12","9","9"],
+    [1,85,"17","6","12"]
+  ],
+  "tableRow3": [
+    [0,216,"Volume","30","LPG kg/month: ≥ 75,000 = 30 · ≥ 50,000 = 25 · ≥ 25,000 = 18 · ≥ 10,000 = 10 · any = 4 · unknown = 0"],
+    [1,224,"Customer saving","20","₹/month at current prices: ≥ 5 L = 20 · ≥ 3 L = 16 · ≥ 1.5 L = 12 · ≥ 50 k = 7 · positive = 3 · negative = 0"],
+    [0,232,"Fuel fit","15","Tyre oil 15 · FO 13 · LDO 12 · HSD / SKO 10 · coal / biomass 5 · unknown 3 · already gas 0"],
+    [1,240,"Contact quality","15","Decision-maker 8 / manager or engineer 5 / unknown 2 · +4 mobile on file · +3 email on file"],
+    [0,248,"Stage","20","New 2 · Contacted 5 · Qualified 8 · Site Survey 12 · Proposal Sent 15 · Negotiation 18 · Won 20 · On Hold 3 · Lost 0"]
+  ],
+  "headerCell4": [
+    [0,321,"Sort by Fuel","Fuel"],
+    [0,323,"Sort by Unit","Unit"],
+    [0,325,"Sort by kg LPG / unit","kg LPG / unit"],
+    [0,327,"Sort by Benchmark ₹/unit","Benchmark ₹/unit"],
+    [0,329,"Sort by Adder ₹/unit","Adder ₹/unit"],
+    [0,331,"Sort by CO₂ kg / unit","CO₂ kg / unit"]
+  ],
+  "tableRow5": [
+    [0,335,"Furnace oil (FO)","Liquid","L","0.600","73.30","2","3.100"],
+    [0,352,"LSHS (low-sulphur heavy stock)","Liquid","L","0.642","70.00","2","3.000"],
+    [0,369,"Light diesel oil (LDO)","Liquid","L","0.680","107.00","2","2.676"],
+    [0,386,"HSD / diesel","Liquid","L","0.650","95.65","0","2.676"],
+    [0,403,"SKO / kerosene","Liquid","L","0.650","80.00","0","2.520"],
+    [0,420,"Tyre pyrolysis oil (sold as LDO)","Liquid","L","0.500","58.00","2","2.676"],
+    [0,437,"Plastic pyrolysis oil","Liquid","L","0.587","50.00","2","2.700"],
+    [0,454,"Used / waste lube oil","Liquid","L","0.603","40.00","2","2.900"],
+    [0,471,"Biodiesel (B100)","Liquid","L","0.620","90.00","0","biogenic"],
+    [1,488,"Naphtha","Liquid","L","0.582","75.00","0","2.300"],
+    [0,505,"Spent solvent (co-fired)","Liquid","L","0.471","10.00","0","2.000"],
+    [0,522,"Indian coal (G-grade)","Solid","kg","0.242","9.00","1","1.610"],
+    [0,539,"Imported coal","Solid","kg","0.363","13.00","1","2.370"],
+    [1,556,"Lignite","Solid","kg","0.168","4.00","1","1.270"],
+    [0,573,"Pet coke","Solid","kg","0.522","14.00","1","3.270"],
+    [0,590,"Met / foundry coke","Solid","kg","0.363","35.00","0.5","2.910"],
+    [0,607,"Firewood","Solid","kg","0.154","6.00","0.5","biogenic"],
+    [0,624,"Biomass briquettes / pellets","Solid","kg","0.230","8.00","0.5","biogenic"],
+    [0,641,"Rice husk","Solid","kg","0.179","4.00","0.5","biogenic"],
+    [1,658,"Bagasse","Solid","kg","0.123","2.50","0.5","biogenic"],
+    [0,675,"Saw dust / wood chips","Solid","kg","0.168","4.00","0.5","biogenic"],
+    [0,692,"Groundnut / coconut shell","Solid","kg","0.224","6.00","0.5","biogenic"],
+    [0,709,"Agro-waste (mustard husk, cotton stalk)","Solid","kg","0.196","3.50","0.5","biogenic"],
+    [0,726,"Charcoal","Solid","kg","0.363","30.00","0.5","biogenic"],
+    [0,743,"Cow-dung cake","Solid","kg","0.093","3.00","0.5","biogenic"],
+    [0,760,"RDF / MSW pellets","Solid","kg","0.168","2.00","1","0.900"],
+    [2,777]
+  ],
+  "divItem6": [
+    [0,813,"New"," +2 d"],
+    [0,817,"Contacted"," +3 d"],
+    [0,821,"Qualified"," +7 d"],
+    [0,825,"Site Survey"," +7 d"],
+    [0,829,"Proposal Sent"," +3 d"],
+    [0,833,"Negotiation"," +2 d"],
+    [0,837,"On Hold"," +30 d"]
+  ],
+  "headerCell7": [
+    [0,867,"gs-h","Sort by Cylinder","Cylinder"],
+    [0,869,"r gs-h","Sort by Our price ₹ incl. GST","Our price ₹ incl. GST"],
+    [0,871,"r gs-h","Sort by Our margin ₹ / cylinder","Our margin ₹ / cylinder"],
+    [0,873,"r gs-h","Sort by Leads","Leads"]
+  ],
+  "tableRow8": [
+    [0,876,"17 kg","17 kg","1480","150","0"],
+    [0,886,"19 kg","19 kg","1690","165","13"],
+    [0,896,"21 kg","21 kg","1860","180","0"],
+    [0,906,"33 kg","33 kg","2920","260","0"],
+    [0,916,"35 kg","35 kg","3090","275","0"],
+    [0,926,"47.5 kg","47.5 kg","4190","370","9"]
+  ],
+  "tableRow9": [
+    [0,972,"Customer saving","20","fuel bill today − TEaaS bill, ₹/month: ≥ 5 L = 20 · ≥ 3 L = 16 · ≥ 1.5 L = 12 · ≥ 50 k = 7 · positive = 3 · negative or unknown = 0"],
+    [0,979,"Fuel today","15","Tyre oil 15 · FO / LSHS 13 · LDO 12 · HSD / SKO 10 · coal / biomass 5 · unknown 3 · already gas 0"],
+    [0,986,"Contact quality","15","Decision-maker 8 / manager or engineer 5 / unknown 2 · +4 contact on file · +3 email on file"],
+    [1,993]
+  ],
+  "headerCell10": [
+    [0,1023],
+    [1,1025],
+    [2,1026,"gs-h","Sort by Applies","Applies"],
+    [2,1028,"gs-h","Sort by Month","Month"],
+    [2,1030,"r gs-h","Sort by LPG ₹/kg","LPG ₹/kg"],
+    [2,1032,"r gs-h","Sort by LDO ₹/L","LDO ₹/L"],
+    [2,1034,"r gs-h","Sort by FO ₹/L","FO ₹/L"],
+    [2,1036,"r gs-h","Sort by HSD ₹/L","HSD ₹/L"],
+    [2,1038,"r gs-h","Sort by Tyre oil ₹/L","Tyre oil ₹/L"],
+    [2,1040,"r gs-h","Sort by Coal ₹/kg","Coal ₹/kg"],
+    [2,1042,"r gs-h","Sort by Transport","Transport"],
+    [2,1044,"gs-h","Sort by Why","Why"],
+    [2,1046,"gs-h","Sort by By","By"]
+  ],
+  "tableRow11": [
+    [0,1049],
+    [1,1088],
+    [2,1124,"PB-011","3","PB-011","01-Nov-2026","15-Nov-2026","PB-011","Nov-2026","131.85","109.00","74.40","96.40","59.00","9.20","2.40","2026-11-01 10:10"],
+    [2,1160,"PB-010","4","PB-010","01-Oct-2026","31-Oct-2026","PB-010","Oct-2026","135.10","108.20","73.90","96.10","58.00","9.00","2.36","2026-10-01 09:40"],
+    [2,1196,"PB-009","5","PB-009","01-Sep-2026","30-Sep-2026","PB-009","Sep-2026","133.63","107.00","73.30","95.65","58.00","9.00","2.36","2026-09-01 10:20"],
+    [2,1232,"PB-008","6","PB-008","01-Aug-2026","31-Aug-2026","PB-008","Aug-2026","130.15","105.80","72.00","94.60","57.00","8.80","2.30","2026-08-01 09:50"],
+    [2,1268,"PB-007","7","PB-007","01-Jul-2026","31-Jul-2026","PB-007","Jul-2026","128.40","104.50","71.20","94.10","56.00","8.80","2.30","2026-07-01 10:05"]
+  ]
+}

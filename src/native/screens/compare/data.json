@@ -1,0 +1,111 @@
+{
+  "rectItem1": [
+    [0,20,"3","3"],
+    [0,21,"14","3"],
+    [0,22,"3","14"],
+    [0,23,"14","14"]
+  ],
+  "pathItem2": [
+    [0,82],
+    [1,83,"7","13","5"],
+    [1,84,"12","9","9"],
+    [1,85,"17","6","12"]
+  ],
+  "dtItem3": [
+    [0,216,"GST"],
+    [1,218,"18 % → ₹3,598.59"],
+    [0,220,"vs L1"],
+    [2,222],
+    [0,224,"MOQ"],
+    [1,226,"1"],
+    [0,228,"Lead time"],
+    [1,230,"5 days"],
+    [0,232,"Valid till"],
+    [1,234,"31-Jan-2027"],
+    [0,236,"Terms"],
+    [1,238,"Against PI"],
+    [0,240,"Quoted on"],
+    [1,242,"18-Nov-2026"],
+    [0,244,"Last PO"],
+    [3,246],
+    [0,248,"Document"],
+    [4,250]
+  ],
+  "dtItem4": [
+    [0,284,"GST"],
+    [1,286,"18 % → ₹3,752.40"],
+    [0,288,"vs L1"],
+    [2,290],
+    [0,292,"MOQ"],
+    [1,294,"5"],
+    [0,296,"Lead time"],
+    [1,298,"3 days"],
+    [0,300,"Valid till"],
+    [1,302,"31-Dec-2026"],
+    [0,304,"Terms"],
+    [1,306,"Against PI"],
+    [0,308,"Quoted on"],
+    [1,310,"26-Nov-2026"],
+    [0,312,"Last PO"],
+    [3,314],
+    [0,316,"Document"],
+    [4,318]
+  ],
+  "dtItem5": [
+    [0,352,"GST"],
+    [1,354,"18 % → ₹4,012.00"],
+    [0,356,"vs L1"],
+    [2,358],
+    [0,360,"MOQ"],
+    [1,362,"2"],
+    [0,364,"Lead time"],
+    [1,366,"ex-stock"],
+    [0,368,"Valid till"],
+    [1,370,"15-Jan-2027"],
+    [0,372,"Terms"],
+    [1,374,"15 days"],
+    [0,376,"Quoted on"],
+    [1,378,"22-Nov-2026"],
+    [0,380,"Last PO"],
+    [3,382],
+    [0,384,"Document"],
+    [4,386]
+  ],
+  "dtItem6": [
+    [0,417,"SKU"],
+    [1,419,"FM060000-D20"],
+    [0,421,"HSN"],
+    [1,423,"84213990"],
+    [0,425,"Unit"],
+    [2,427,"No."],
+    [0,429,"Zoho purchase rate"],
+    [2,431,"₹3,049.65 / ₹3,400.00"],
+    [0,433,"Zoho sales rate"],
+    [2,435,"₹3,049.65 / ₹3,400.00"],
+    [0,437,"Used in BOQ line"],
+    [3,439],
+    [0,441,"Linked Zoho IDs"],
+    [4,443]
+  ],
+  "option7": [
+    [0,458,"Select vendor…"],
+    [0,460,"Gas-train dealer – Madas (Mumbai)"],
+    [0,462,"Valves & instrumentation stockist (Secunderabad)"],
+    [0,464,"Pipeline & fittings dealer (Hyderabad)"],
+    [0,466,"Burner & gas-train dealer (Pune)"],
+    [0,468,"Industrial safety supplies (Hyderabad)"]
+  ],
+  "headerCell8": [
+    [0,528],
+    [1,530,"Sort by Qty","Qty"],
+    [1,532,"Sort by Gas-train dealer – Madas (Mumbai)","Gas-train dealer – Madas (Mumbai)"],
+    [1,534,"Sort by Pipeline & fittings dealer (Hyderabad)","Pipeline & fittings dealer (Hyderabad)"],
+    [1,536,"Sort by Valves & instrumentation stockist (Secunderabad)","Valves & instrumentation stockist (Secunderabad)"]
+  ],
+  "cell9": [
+    [0,682],
+    [1,683,"₹5,85,822","6 of 7 lines"],
+    [1,688,"₹7,06,084","7 of 7 lines"],
+    [1,693,"₹6,68,000","6 of 7 lines"]
+  ]
+}

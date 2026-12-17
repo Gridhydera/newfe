@@ -1,0 +1,50 @@
+{
+  "divItem1": [
+    [0,181,"Sent this month","3","announcements"],
+    [0,188,"Read on the app","71%","average"],
+    [0,195,"Scheduled","1","waiting to go out"],
+    [0,202,"Acknowledgements pending","7","people"]
+  ],
+  "buttonItem2": [
+    [0,210,"pc on","all","All"],
+    [0,212,"pc","Sent","Sent"],
+    [0,214,"pc","Scheduled","Scheduled"],
+    [0,216,"pc","Draft","Drafts"]
+  ],
+  "divItem3": [
+    [0,312,"App · read","8 / 12","67%"],
+    [0,320,"Email · opened","6 / 12","50%"],
+    [0,328,"WhatsApp · read","11 / 11","100%"],
+    [1,336]
+  ],
+  "rectItem4": [
+    [0,16,"3","3"],
+    [0,17,"14","3"],
+    [0,18,"3","14"],
+    [0,19,"14","14"]
+  ],
+  "pathItem5": [
+    [0,78],
+    [1,79,"7","13","5"],
+    [1,80,"12","9","9"],
+    [1,81,"17","6","12"]
+  ],
+  "divItem6": [
+    [0,181,"Sent this month","3","announcements"],
+    [0,188,"Read on the app","71%","average"],
+    [0,195,"Scheduled","1","waiting to go out"],
+    [0,202,"Acknowledgements pending","7","people"]
+  ],
+  "buttonItem7": [
+    [0,210,"pc on","all","All"],
+    [0,212,"pc","Sent","Sent"],
+    [0,214,"pc","Scheduled","Scheduled"],
+    [0,216,"pc","Draft","Drafts"]
+  ],
+  "divItem8": [
+    [0,312,"App · read","8 / 12","67%"],
+    [0,320,"Email · opened","6 / 12","50%"],
+    [0,328,"WhatsApp · read","11 / 11","100%"],
+    [1,336]
+  ]
+}
