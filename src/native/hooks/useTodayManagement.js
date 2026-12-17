@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../lib/api'
 
 function unwrap(response) {
@@ -8,18 +8,20 @@ function unwrap(response) {
 
 export function useTodayManagement(screen, routeKey = '') {
   const [data, setData] = useState(null)
+  const dataRef = useRef(null)
+  dataRef.current = data
   const [loading, setLoading] = useState(screen === 'today')
   const [error, setError] = useState('')
   const refresh = useCallback(async () => {
     if (screen !== 'today') return null
-    setLoading(true)
+    if (!dataRef.current) setLoading(true)
     setError('')
     try {
       const result = unwrap(await apiRequest('/today'))
       setData(result || null)
       return result
     } catch (cause) {
-      setData(null)
+      if (!dataRef.current) setData(null)
       setError(cause?.payload?.error?.message || cause?.message || 'Could not load Today data.')
       throw cause
     } finally {
@@ -33,7 +35,7 @@ export function useTodayManagement(screen, routeKey = '') {
       setLoading(false)
       return undefined
     }
-    setLoading(true)
+    if (!dataRef.current) setLoading(true)
     setError('')
     apiRequest('/today')
       .then((response) => {
@@ -41,7 +43,7 @@ export function useTodayManagement(screen, routeKey = '') {
       })
       .catch((cause) => {
         if (!active) return
-        setData(null)
+        if (!dataRef.current) setData(null)
         setError(cause?.payload?.error?.message || cause?.message || 'Could not load Today data.')
       })
       .finally(() => { if (active) setLoading(false) })

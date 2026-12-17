@@ -40,7 +40,6 @@ function makeUiStub() {
   const noop = () => {}
   const list = () => []
   const text = (_k, fallback = '') => fallback
-  const fn = () => null
   return new Proxy(
     {
       className: (_k, cls) => cls,
@@ -59,13 +58,16 @@ function makeUiStub() {
       attrs: () => ({}),
       options: list,
       list,
+      contactFiles: [],
+      visitFiles: [],
+      visitFilePreviews: [],
       dashCharts: { line: { created: '', won: '' }, spark: {} },
       dashboardDateLimits: () => ({ min: '2020-01-01', max: '2030-12-31' }),
     },
     {
       get(target, prop) {
         if (prop in target) return target[prop]
-        return fn
+        return list
       },
     },
   )
@@ -208,4 +210,23 @@ test('FieldActivity sidebar links with data-tab and NEW badge navigate instead o
 
   assert.deepEqual(navigated, ['today', 'dashboard', 'reports'])
   assert.equal(dialogs.length, 0)
+})
+
+test('PersistentSidebar renders all 19 modules, live badge counts, and active state cleanly', () => {
+  const { default: PersistentSidebar, isSidebarItemActive } = loadJsxModule('src/native/PersistentSidebar.jsx', {
+    ...commonMocks,
+    './NativeContext': nativeMock,
+    '../lib/roleAccess': { canAccessModule: () => true, moduleForRoute: () => 'leads' },
+  })
+  assert.equal(isSidebarItemActive('today', 'today'), true)
+  assert.equal(isSidebarItemActive('leads', 'leads-retail'), true)
+  assert.equal(isSidebarItemActive('field-activity', 'field-activity-checkins'), true)
+  assert.equal(isSidebarItemActive('reporting-timings:roles', 'settings-roles'), true)
+  assert.equal(isSidebarItemActive('task-filters:trash', 'tasks-trash'), true)
+
+  const html = renderToStaticMarkup(React.createElement(PersistentSidebar, { name: 'leads-retail' }))
+  assert.match(html, /native-persistent-side/)
+  assert.match(html, /data-v4="leads"[^>]*class="on"/)
+  assert.match(html, /data-v6cnt="task-filters">2</)
+  assert.match(html, /data-v6cnt="leads">1</)
 })

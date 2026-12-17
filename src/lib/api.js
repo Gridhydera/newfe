@@ -97,10 +97,20 @@ export const authApi = {
     setCacheScope(data.user)
     return data.user
   },
-  async me() {
-    const result = await apiRequest('/auth/me')
-    if (result?.data) setCacheScope(result.data)
-    return result?.data
+  async config() {
+    const result = await apiRequest('/auth/config', { csrf: false, onUnauthorized: false })
+    return result?.data || { authMode: 'hybrid', zohoConfigured: false, allowedDomains: ['clearenergy.ai'], webIdleMinutes: 480 }
+  },
+  zohoSignInUrl(returnTo = '/today') {
+    const query = new URLSearchParams({ platform: 'web', returnTo })
+    return apiUrl(`/auth/zoho/start?${query}`)
+  },
+  async me({ bootstrapCsrf = false } = {}) {
+    const result = await apiRequest(bootstrapCsrf ? '/auth/me?bootstrapCsrf=1' : '/auth/me')
+    const data = result?.data
+    if (data?.csrfToken) saveCsrfToken(data.csrfToken)
+    if (data) setCacheScope(data)
+    return data
   },
   async logout() {
     try {

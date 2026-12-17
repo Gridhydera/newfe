@@ -1,0 +1,40 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+
+const root = path.resolve(__dirname, '..')
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8')
+
+test('Phase 5: Login page implements V102 Zoho OAuth UI, refusal messages, and server-controlled authMode', () => {
+  const login = read('src/pages/login.jsx')
+  const authCss = read('src/styles/auth.css')
+  const authGate = read('src/components/AuthGate.jsx')
+  const api = read('src/lib/api.js')
+
+  assert.match(login, /Sign in with Zoho/)
+  assert.match(login, /authMode === 'zoho_only'/)
+  assert.match(login, /case 'not_added':/)
+  assert.match(login, /case 'wrong_domain':/)
+  assert.match(login, /case 'turned_off':/)
+  assert.match(login, /case 'unverified':/)
+  assert.match(login, /case 'idle':/)
+  assert.match(authCss, /@media\(max-width:860px\)/)
+  assert.match(authCss, /@media\(max-width:480px\)/)
+  assert.match(authGate, /bootstrapCsrf/)
+  assert.match(api, /\/auth\/zoho\/start/)
+  assert.match(api, /\/auth\/config/)
+})
+
+test('Phase 5: Admin Sign-in settings panel and Zoho-ready Add people modal are wired', () => {
+  const panel = read('src/native/SignInSettingsPanel.jsx')
+  const settings = read('src/native/screens/SettingsGeneralScreen.jsx')
+  const roleMgmt = read('src/native/RoleManagement.jsx')
+
+  assert.match(panel, /\/settings\/signin/)
+  assert.match(panel, /Allowed email domains/)
+  assert.match(panel, /Web inactivity timeout \(minutes\)/)
+  assert.match(settings, /<SignInSettingsPanel \/>/)
+  assert.match(roleMgmt, /authConfig\?\.authMode === 'zoho_only' \? 'Zoho email · used to sign in' : 'Work email'/)
+  assert.match(roleMgmt, /authConfig\?\.authMode === 'zoho_only' \? \[\] : \[\{ name: 'Initial password'/)
+})

@@ -8,7 +8,7 @@ export function screenFor(target, path = '', view = null) {
       ? 'tasks-new'
       : /\/task\/[^/]+\/edit(?:\?|$)/.test(path)
         ? 'tasks-edit'
-      : /trash/.test(path) || sub === 'trash'
+      : /\/task\/trash(?:\?|$)/.test(path) || sub === 'trash'
         ? 'tasks-trash'
         : /\/task\/[^/]+/.test(path) || sub?.startsWith('task=')
           ? 'tasks-detail'

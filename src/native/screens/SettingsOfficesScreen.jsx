@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { officesApi } from "../../lib/officesApi";
 
-function OfficeEditorRow({ office, peopleCount = 0, onChange, onRemove }) {
+function OfficeEditorRow({ office, peopleCount = 0, onChange, onRemove, ui }) {
   const coords = office.latitude == null && office.longitude == null
     ? ""
     : `${office.latitude ?? ""}, ${office.longitude ?? ""}`;
@@ -39,7 +39,7 @@ function OfficeEditorRow({ office, peopleCount = 0, onChange, onRemove }) {
         <div className="fl">
           <label>People</label>
           <b style={{ padding: "7px 0" }}>
-            {peopleCount} · default timings in <a href="/admin/reporting-timings/offices" className="v4a" onClick={(event) => event.stopPropagation()}>Reporting timings</a>
+            {peopleCount} · default timings in <a href="/admin/reporting-timings/offices" data-v4="reporting-timings:offices" className="v4a" onClick={(event) => { event.preventDefault(); event.stopPropagation(); ui?.activate?.("settings-offices-timings", event) }}>Reporting timings</a>
           </b>
         </div>
         <div className="fl">
@@ -70,18 +70,20 @@ export default function SettingsOfficesScreen({ ui, shell = false }) {
   const [settingsNotice, setSettingsNotice] = useState("");
   const hasSettingsChanges = offices.some((office) => office._dirty) || newOffices.length > 0 || policyDirty;
   const loadSettings = useCallback(async () => {
-    setLoadingSettings(true);
+    setLoadingSettings((prev) => (offices.length ? prev : true));
     setSettingsError("");
     try {
-      const [officeRows, policy] = await Promise.all([
+      const [officeRows, policy, employees] = await Promise.all([
         officesApi.list(),
         officesApi.getFieldPolicy(),
+        officesApi.listEmployees().catch(() => []),
       ]);
-      const counts = await Promise.all(
-        officeRows.map(async (office) => [office.id, await officesApi.peopleCount(office.id)]),
-      );
+      const counts = {};
+      for (const emp of employees) {
+        if (emp.officeId) counts[emp.officeId] = (counts[emp.officeId] || 0) + 1;
+      }
       setOffices(officeRows.map((office) => ({ ...office, _dirty: false })));
-      setPeopleCounts(Object.fromEntries(counts));
+      setPeopleCounts(counts);
       setFieldPolicy({ ...policy, locationIntervalMinutes: Number(policy?.locationIntervalMinutes || 2) });
       setPolicyDirty(false);
     } catch (error) {
@@ -413,6 +415,7 @@ export default function SettingsOfficesScreen({ ui, shell = false }) {
                       peopleCount={peopleCounts[office.id] || 0}
                       onChange={(changes) => updateOffice(office.id, changes)}
                       onRemove={() => removeSavedOffice(office)}
+                      ui={ui}
                     />
                   ))}
                   {newOffices.map((office) => (
@@ -421,6 +424,7 @@ export default function SettingsOfficesScreen({ ui, shell = false }) {
                       office={office}
                       onChange={(changes) => updateOffice(office.id, changes)}
                       onRemove={() => setNewOffices((rows) => rows.filter((row) => row.id !== office.id))}
+                      ui={ui}
                     />
                   ))}
                   {!offices.length && !newOffices.length && <div className="note">No offices have been added.</div>}
@@ -1626,6 +1630,7 @@ export default function SettingsOfficesScreen({ ui, shell = false }) {
                       peopleCount={peopleCounts[office.id] || 0}
                       onChange={(changes) => updateOffice(office.id, changes)}
                       onRemove={() => removeSavedOffice(office)}
+                      ui={ui}
                     />
                   ))}
                   {newOffices.map((office) => (
@@ -1634,6 +1639,7 @@ export default function SettingsOfficesScreen({ ui, shell = false }) {
                       office={office}
                       onChange={(changes) => updateOffice(office.id, changes)}
                       onRemove={() => setNewOffices((rows) => rows.filter((row) => row.id !== office.id))}
+                      ui={ui}
                     />
                   ))}
                   {!offices.length && !newOffices.length && <div className="note">No offices have been added.</div>}

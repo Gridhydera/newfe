@@ -24,6 +24,7 @@ export function useTaskManagement(screen, taskId, actorId, onMutate, actorKey = 
   const needTasks = enabled && screen !== 'tasks-new'
   const needEngagement = ['tasks-list', 'tasks-detail', 'tasks-edit'].includes(screen)
   const [tasks, Tasks] = useState([])
+  const [deletedTasks, DeletedTasks] = useState([])
   const [employees, Employees] = useState([])
   const [priorities, Priorities] = useState([])
   const [statuses, Statuses] = useState([])
@@ -50,10 +51,12 @@ export function useTaskManagement(screen, taskId, actorId, onMutate, actorKey = 
       return tasksRef.current
     }
     const seq = ++reqSeqRef.current
-    Loading(true); ErrorMessage('')
+    if (!tasksRef.current.length) Loading(true)
+    ErrorMessage('')
     try {
-      const [taskRows, employeeRows, priorityRows, statusRows, leadRows, commentRows, reminderRows] = await Promise.all([
+      const [taskRows, deletedTaskRows, employeeRows, priorityRows, statusRows, leadRows, commentRows, reminderRows] = await Promise.all([
         fetchTasks ? loadAll('/tasks?sortBy=dueDate&sortOrder=asc') : Promise.resolve(null),
+        fetchTasks ? loadAll('/trash?kind=tasks').catch(() => []) : Promise.resolve(null),
         fetchCore ? loadAll('/employees').catch(() => []) : Promise.resolve(null),
         fetchCore ? loadAll('/masters/task-priorities').catch(() => []) : Promise.resolve(null),
         fetchCore ? loadAll('/masters/task-statuses').catch(() => []) : Promise.resolve(null),
@@ -63,6 +66,7 @@ export function useTaskManagement(screen, taskId, actorId, onMutate, actorKey = 
       ])
       if (seq !== reqSeqRef.current) return tasksRef.current
       if (taskRows !== null) { tasksRef.current = taskRows; Tasks(taskRows); loadedTasksRef.current = sessionKey }
+      if (deletedTaskRows !== null) DeletedTasks(deletedTaskRows)
       if (employeeRows !== null) Employees(employeeRows)
       if (priorityRows !== null) Priorities(priorityRows)
       if (statusRows !== null) Statuses(statusRows)
@@ -105,7 +109,7 @@ export function useTaskManagement(screen, taskId, actorId, onMutate, actorKey = 
       loadedTasksRef.current = ''
       loadedEngagementRef.current = ''
       tasksRef.current = []
-      Tasks([]); Employees([]); Priorities([]); Statuses([]); Leads([]); Comments([]); Reminders([]); Detail(null); ErrorMessage('')
+      Tasks([]); DeletedTasks([]); Employees([]); Priorities([]); Statuses([]); Leads([]); Comments([]); Reminders([]); Detail(null); ErrorMessage('')
       Loading(false)
       return undefined
     }
@@ -130,19 +134,19 @@ export function useTaskManagement(screen, taskId, actorId, onMutate, actorKey = 
   const update = useCallback(async (id, body) => {
     const task = tasks.find((row) => row.id === id) || detail
     const response = await apiRequest(`/tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: { ...body, version: task?.version } })
-    await refresh(); if (taskId) await loadDetail(taskId).catch(() => {}); onMutate?.(['tasks'])
+    await refresh(); if (taskId) await loadDetail(taskId).catch(() => {}); onMutate?.(['tasks', 'leads'])
     return unwrap(response)
   }, [detail, loadDetail, onMutate, refresh, taskId, tasks])
   const complete = useCallback(async (id) => {
     const task = tasks.find((row) => row.id === id) || detail
     const response = await apiRequest(`/tasks/${encodeURIComponent(id)}/complete`, { method: 'POST', body: { version: task?.version } })
-    await refresh(); if (taskId) await loadDetail(taskId).catch(() => {}); onMutate?.(['tasks'])
+    await refresh(); if (taskId) await loadDetail(taskId).catch(() => {}); onMutate?.(['tasks', 'leads'])
     return unwrap(response)
   }, [detail, loadDetail, onMutate, refresh, taskId, tasks])
   const changeStatus = useCallback(async (id, statusId, versionOverride) => {
     const task = tasks.find((row) => row.id === id) || detail
     const response = await apiRequest(`/tasks/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { statusId, version: versionOverride ?? task?.version } })
-    await refresh(); if (taskId) await loadDetail(taskId).catch(() => {}); onMutate?.(['tasks'])
+    await refresh(); if (taskId) await loadDetail(taskId).catch(() => {}); onMutate?.(['tasks', 'leads'])
     return unwrap(response)
   }, [detail, loadDetail, onMutate, refresh, taskId, tasks])
   const addComment = useCallback(async (id, text, internal = false, parentCommentId) => {
@@ -178,5 +182,11 @@ export function useTaskManagement(screen, taskId, actorId, onMutate, actorKey = 
     return unwrap(response)
   }, [detail, enabled, loadDetail, refresh, taskId, tasks])
 
-  return useMemo(() => ({ tasks, employees, priorities, statuses, leads, comments, reminders, detail, loading, error, refresh, loadDetail, markRead, create, update, complete, changeStatus, addComment, pinComment, toggleCommentReaction, assign, remind }), [tasks, employees, priorities, statuses, leads, comments, reminders, detail, loading, error, refresh, loadDetail, markRead, create, update, complete, changeStatus, addComment, pinComment, toggleCommentReaction, assign, remind])
+  const restoreTask = useCallback(async (id, version) => {
+    const response = await apiRequest(`/trash/${encodeURIComponent(id)}/restore`, { method: 'POST', body: version == null ? {} : { version } })
+    await refresh({ force: true }); onMutate?.(['tasks', 'leads'])
+    return unwrap(response)
+  }, [onMutate, refresh])
+
+  return useMemo(() => ({ tasks, deletedTasks, employees, priorities, statuses, leads, comments, reminders, detail, loading, error, refresh, loadDetail, markRead, create, update, complete, changeStatus, addComment, pinComment, toggleCommentReaction, assign, remind, restoreTask }), [tasks, deletedTasks, employees, priorities, statuses, leads, comments, reminders, detail, loading, error, refresh, loadDetail, markRead, create, update, complete, changeStatus, addComment, pinComment, toggleCommentReaction, assign, remind, restoreTask])
 }

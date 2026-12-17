@@ -1,12 +1,12 @@
-﻿// Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-import { useCallback, useEffect, useState } from 'react'
+// Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../lib/api'
 import { useNative } from '../NativeContext'
 
 export default function MastersScreen({ ui }) {
   const { user, Toast } = useNative()
   const isAdmin = String(user?.roleCode || '').toLowerCase() === 'admin'
-  const [masters, setMasters] = useState({ plants: [], mappings: [], equipment: [], fuels: [], industries: [], fuelGroups: [], units: [] })
+  const [masters, setMasters] = useState({ plants: [], mappings: [], equipment: [], fuels: [], industries: [], fuelGroups: [], units: [], departments: [], designations: [], employmentTypes: [] })
   const [schemas, setSchemas] = useState({})
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
@@ -18,29 +18,39 @@ export default function MastersScreen({ ui }) {
   const [saving, setSaving] = useState(false)
   const [working, setWorking] = useState(false)
   const [equipmentDraft, setEquipmentDraft] = useState({ group: 'Steam, hot water & thermal fluid', name: '', fuel: '', change: '' })
+  const hasLoadedRef = useRef(false)
+  const fetchMasterType = useCallback(async (type) => {
+    const params = new URLSearchParams({ page: '1', pageSize: '200', sortBy: 'sortOrder', sortOrder: 'asc' })
+    const first = await apiRequest(`/masters/${type}?${params}`)
+    const rows = Array.isArray(first?.data) ? [...first.data] : []
+    const total = Number(first?.meta?.total || rows.length)
+    for (let page = 2; rows.length < total; page += 1) {
+      params.set('page', String(page))
+      const result = await apiRequest(`/masters/${type}?${params}`)
+      const nextRows = Array.isArray(result?.data) ? result.data : []
+      if (!nextRows.length) break
+      rows.push(...nextRows)
+    }
+    return rows
+  }, [])
+  const reloadMasterType = useCallback(async (type) => {
+    const typeToKey = { 'plant-types': 'plants', 'plant-equipment-mappings': 'mappings', 'equipment-types': 'equipment', fuels: 'fuels', industries: 'industries', 'fuel-groups': 'fuelGroups', units: 'units', departments: 'departments', designations: 'designations', 'employment-types': 'employmentTypes' }
+    const key = typeToKey[type]
+    if (!key) return
+    const rows = await fetchMasterType(type)
+    setMasters((prev) => ({ ...prev, [key]: rows }))
+  }, [fetchMasterType])
   const loadMasters = useCallback(async () => {
-    setLoading(true); setLoadError('')
-    const types = { plants: 'plant-types', mappings: 'plant-equipment-mappings', equipment: 'equipment-types', fuels: 'fuels', industries: 'industries', fuelGroups: 'fuel-groups', units: 'units' }
+    if (!hasLoadedRef.current) setLoading(true)
+    setLoadError('')
+    const types = { plants: 'plant-types', mappings: 'plant-equipment-mappings', equipment: 'equipment-types', fuels: 'fuels', industries: 'industries', fuelGroups: 'fuel-groups', units: 'units', departments: 'departments', designations: 'designations', employmentTypes: 'employment-types' }
     try {
-      const fetchAll = async (type) => {
-        const params = new URLSearchParams({ page: '1', pageSize: '200', sortBy: 'sortOrder', sortOrder: 'asc' })
-        const first = await apiRequest(`/masters/${type}?${params}`)
-        const rows = Array.isArray(first?.data) ? [...first.data] : []
-        const total = Number(first?.meta?.total || rows.length)
-        for (let page = 2; rows.length < total; page += 1) {
-          params.set('page', String(page))
-          const result = await apiRequest(`/masters/${type}?${params}`)
-          const nextRows = Array.isArray(result?.data) ? result.data : []
-          if (!nextRows.length) break
-          rows.push(...nextRows)
-        }
-        return rows
-      }
-      const [schemaResult, ...results] = await Promise.all([apiRequest('/masters/types'), ...Object.values(types).map(fetchAll)])
+      const [schemaResult, ...results] = await Promise.all([apiRequest('/masters/types'), ...Object.values(types).map(fetchMasterType)])
+      hasLoadedRef.current = true
       setSchemas(schemaResult?.data || {}); setMasters(Object.fromEntries(Object.keys(types).map((key, index) => [key, results[index]])))
     } catch (error) { setLoadError(error?.payload?.error?.message || error?.message || 'Could not load master data.') }
     finally { setLoading(false) }
-  }, [])
+  }, [fetchMasterType])
   useEffect(() => { const timer = window.setTimeout(() => setQuery(search.trim()), 250); return () => window.clearTimeout(timer) }, [search])
   useEffect(() => { loadMasters() }, [loadMasters])
   const byId = (kind, id) => masters[kind]?.find((row) => row.id === id)
@@ -50,7 +60,7 @@ export default function MastersScreen({ ui }) {
   async function setStatus(type, record, active) {
     if (!isAdmin || working) return
     setWorking(true); setLoadError('')
-    try { await apiRequest(`/masters/${type}/${encodeURIComponent(record.id)}/status`, { method: 'PATCH', body: { active, version: record.version } }); await loadMasters() }
+    try { await apiRequest(`/masters/${type}/${encodeURIComponent(record.id)}/status`, { method: 'PATCH', body: { active, version: record.version } }); await reloadMasterType(type) }
     catch (error) { setLoadError(error?.payload?.error?.message || error?.message || 'Could not update this master.') }
     finally { setWorking(false) }
   }
@@ -59,12 +69,12 @@ export default function MastersScreen({ ui }) {
     const next = index + direction; if (next < 0 || next >= rows.length) return
     const ordered = [...rows]; [ordered[index], ordered[next]] = [ordered[next], ordered[index]]
     setWorking(true); setLoadError('')
-    try { await apiRequest(`/masters/${type}/order`, { method: 'PUT', body: { orderedIds: ordered.map((row) => row.id) } }); await loadMasters() }
+    try { await apiRequest(`/masters/${type}/order`, { method: 'PUT', body: { orderedIds: ordered.map((row) => row.id) } }); await reloadMasterType(type) }
     catch (error) { setLoadError(error?.payload?.error?.message || error?.message || 'Could not reorder masters.') }
     finally { setWorking(false) }
   }
   function editRecord(kind, record = null) {
-    const key = { plants: 'plant-types', equipment: 'equipment-types', fuels: 'fuels' }[kind]
+    const key = { plants: 'plant-types', equipment: 'equipment-types', fuels: 'fuels', departments: 'departments', designations: 'designations', employmentTypes: 'employment-types' }[kind]
     const definitions = String(schemas[key] || '').split(',').map((part) => part.trim()).filter(Boolean).map((part) => ({ name: part.replace(/\*$/, ''), required: part.endsWith('*') }))
     const fields = record ? Object.keys(record).filter((field) => !['id','kind','organizationId','createdBy','updatedBy','createdAt','updatedAt','deletedAt','parentId','ownerId','version'].includes(field)) : definitions.map((field) => field.name)
     const initial = record ? Object.fromEntries(fields.map((field) => [field, field === 'specificationFields' ? JSON.stringify(record[field] || {}, null, 2) : record[field]])) : Object.fromEntries(fields.map((field) => [field, field === 'active' ? true : field === 'sortOrder' ? masters[kind].length : field === 'specificationFields' ? '{}' : '']))
@@ -84,7 +94,7 @@ export default function MastersScreen({ ui }) {
         body[field] = value
       }
       await apiRequest(`/masters/${editor.key}${editor.id ? `/${encodeURIComponent(editor.id)}` : ''}`, { method: editor.id ? 'PATCH' : 'POST', body: editor.id ? { ...body, version: editor.version } : body })
-      setEditor(null); await loadMasters(); Toast?.(editor.id ? 'Master updated' : 'Master added')
+      setEditor(null); await reloadMasterType(editor.key); Toast?.(editor.id ? 'Master updated' : 'Master added')
     } catch (error) { setFormError(error?.payload?.error?.message || error?.message || 'Could not save this master.') }
     finally { setSaving(false) }
   }
@@ -96,14 +106,14 @@ export default function MastersScreen({ ui }) {
     const equipmentTypeId = equipment.id
     if (mappingsFor(plant.id).some((row) => row.equipmentTypeId === equipmentTypeId)) { setLoadError('That equipment is already mapped to this plant type.'); return }
     setWorking(true); setLoadError('')
-    try { await apiRequest('/masters/plant-equipment-mappings', { method: 'POST', body: { plantTypeId: plant.id, equipmentTypeId, active: true, sortOrder: mappingsFor(plant.id).length } }); await loadMasters(); formElement.reset() }
+    try { await apiRequest('/masters/plant-equipment-mappings', { method: 'POST', body: { plantTypeId: plant.id, equipmentTypeId, active: true, sortOrder: mappingsFor(plant.id).length } }); await reloadMasterType('plant-equipment-mappings'); formElement.reset() }
     catch (error) { setLoadError(error?.payload?.error?.message || error?.message || 'Could not add mapping.') }
     finally { setWorking(false) }
   }
   async function addEquipment(event) {
     event.preventDefault(); const name = equipmentDraft.name.trim(); if (!name || !isAdmin) return
     setWorking(true); setLoadError('')
-    try { await apiRequest('/masters/equipment-types', { method: 'POST', body: { code: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), name, active: true, sortOrder: masters.equipment.length, specificationFields: { group: equipmentDraft.group, typicalFuel: equipmentDraft.fuel.trim(), gasSideChange: equipmentDraft.change.trim() } } }); setEquipmentDraft((value) => ({ ...value, name: '', fuel: '', change: '' })); await loadMasters() }
+    try { await apiRequest('/masters/equipment-types', { method: 'POST', body: { code: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), name, active: true, sortOrder: masters.equipment.length, specificationFields: { group: equipmentDraft.group, typicalFuel: equipmentDraft.fuel.trim(), gasSideChange: equipmentDraft.change.trim() } } }); setEquipmentDraft((value) => ({ ...value, name: '', fuel: '', change: '' })); await reloadMasterType('equipment-types') }
     catch (error) { setLoadError(error?.payload?.error?.message || error?.message || 'Could not add equipment.') }
     finally { setWorking(false) }
   }
@@ -123,7 +133,32 @@ export default function MastersScreen({ ui }) {
       return [<tr className="egrp" key={`${group}-group`}><td colSpan="4">{group}</td></tr>, ...records.map((record) => <tr key={record.id}><td><b>{record.name}</b></td><td>{record.specificationFields?.typicalFuel || '—'}</td><td>{record.specificationFields?.gasSideChange || '—'}</td><td className="r">{isAdmin && <span className="native-master-actions"><button className="btn sm" onClick={() => editRecord('equipment', record)}>Edit</button><button className="btn sm" disabled={!!query} onClick={() => reorder('equipment-types', masters.equipment, masters.equipment.findIndex((row) => row.id === record.id), -1)}>↑</button><button className="btn sm" disabled={!!query} onClick={() => reorder('equipment-types', masters.equipment, masters.equipment.findIndex((row) => row.id === record.id), 1)}>↓</button><button className="rmx" title="Deactivate this equipment" onClick={() => setStatus('equipment-types', record, false)}>×</button></span>}</td></tr>)]
     })
     if (key === 'masters-2675') { const fuels = masters.fuels.filter((row) => row.active !== false && matches(row)); if (!fuels.length) return <tr><td colSpan="11" className="muted">{query ? 'No fuels match your search.' : 'No fuels are configured.'}</td></tr>; return fuels.map((fuel) => { const index = masters.fuels.findIndex((row) => row.id === fuel.id), group = byId('fuelGroups', fuel.fuelGroupId), unit = byId('units', fuel.unitId); return <tr key={fuel.id}><td><span className={`pill ${group?.code === 'solid' ? 'cold' : 'active'}`}>{group?.name || '—'}</span></td><td><b>{fuel.name}</b></td><td>{unit?.code || unit?.name || '—'}</td><td className="r mono">{fuel.netCalorificValue ?? '—'}</td><td className="r mono">{fuel.density ?? '—'}</td><td className="r mono">{fuel.efficiencyPercent != null ? `${fuel.efficiencyPercent} %` : '—'}</td><td className="r mono">{fuel.lpgConversionFactor ?? '—'}</td><td className="r mono">—</td><td className="r mono">—</td><td className="r mono">{fuel.co2Factor ?? '—'}</td><td className="native-master-actions">— {isAdmin && <><button className="btn sm" onClick={() => editRecord('fuels', fuel)}>Edit</button><button className="btn sm" disabled={!!query} onClick={() => reorder('fuels', masters.fuels, index, -1)}>↑</button><button className="btn sm" disabled={!!query} onClick={() => reorder('fuels', masters.fuels, index, 1)}>↓</button><button className="btn sm" onClick={() => setStatus('fuels', fuel, false)}>Disable</button></>}</td></tr> }) }
-    if (key === 'masters-4018') { const equipmentRows = masters.equipment.filter((row) => row.active !== false); if (!equipmentRows.length) return <tr><td colSpan="2" className="muted">No equipment is configured.</td></tr>; return equipmentRows.map((equipment) => { const names = masters.mappings.filter((mapping) => mapping.active !== false && mapping.equipmentTypeId === equipment.id).map((mapping) => byId('plants', mapping.plantTypeId)?.name).filter(Boolean); return <tr key={equipment.id}><td><span className="chip on">{equipment.name}</span></td><td>{names.join(' · ') || '—'}</td></tr> }) }
+    if (key === 'masters-4018') { const equipmentRows = masters.equipment.filter((row) => row.active !== false && matches(row)); if (!equipmentRows.length) return <tr><td colSpan="2" className="muted">{query ? 'No equipment matches your search.' : 'No equipment is configured.'}</td></tr>; return equipmentRows.map((equipment) => { const names = masters.mappings.filter((mapping) => mapping.active !== false && mapping.equipmentTypeId === equipment.id).map((mapping) => byId('plants', mapping.plantTypeId)?.name).filter(Boolean); return <tr key={equipment.id}><td><span className="chip on">{equipment.name}</span></td><td>{names.join(' · ') || '—'}</td></tr> }) }
+    if (key === 'masters-departments') {
+      const rows = masters.departments.filter((row) => matches(row))
+      if (!rows.length) return <tr><td colSpan="4" className="muted">{query ? 'No departments match your search.' : 'No departments are configured yet.'}</td></tr>
+      return rows.map((row) => {
+        const index = masters.departments.findIndex((item) => item.id === row.id)
+        return <tr key={row.id}><td className="mono">{row.code || '—'}</td><td><b>{row.name}</b></td><td><span className={`pill ${row.active === false ? 'cold' : 'active'}`}>{row.active === false ? 'Inactive' : 'Active'}</span></td><td className="r">{isAdmin && <span className="native-master-actions"><button className="btn sm" onClick={() => editRecord('departments', row)}>Edit</button><button className="btn sm" disabled={!!query} onClick={() => reorder('departments', masters.departments, index, -1)}>↑</button><button className="btn sm" disabled={!!query} onClick={() => reorder('departments', masters.departments, index, 1)}>↓</button><button className="btn sm" onClick={() => setStatus('departments', row, row.active === false)}>{row.active === false ? 'Enable' : 'Disable'}</button></span>}</td></tr>
+      })
+    }
+    if (key === 'masters-designations') {
+      const rows = masters.designations.filter((row) => matches(row))
+      if (!rows.length) return <tr><td colSpan="5" className="muted">{query ? 'No designations match your search.' : 'No designations are configured yet.'}</td></tr>
+      return rows.map((row) => {
+        const index = masters.designations.findIndex((item) => item.id === row.id)
+        const dept = byId('departments', row.departmentId)
+        return <tr key={row.id}><td className="mono">{row.code || '—'}</td><td><b>{row.name}</b></td><td>{dept?.name || 'All / Unassigned'}</td><td><span className={`pill ${row.active === false ? 'cold' : 'active'}`}>{row.active === false ? 'Inactive' : 'Active'}</span></td><td className="r">{isAdmin && <span className="native-master-actions"><button className="btn sm" onClick={() => editRecord('designations', row)}>Edit</button><button className="btn sm" disabled={!!query} onClick={() => reorder('designations', masters.designations, index, -1)}>↑</button><button className="btn sm" disabled={!!query} onClick={() => reorder('designations', masters.designations, index, 1)}>↓</button><button className="btn sm" onClick={() => setStatus('designations', row, row.active === false)}>{row.active === false ? 'Enable' : 'Disable'}</button></span>}</td></tr>
+      })
+    }
+    if (key === 'masters-employment-types') {
+      const rows = masters.employmentTypes.filter((row) => matches(row))
+      if (!rows.length) return <tr><td colSpan="4" className="muted">{query ? 'No employment types match your search.' : 'No employment types are configured yet.'}</td></tr>
+      return rows.map((row) => {
+        const index = masters.employmentTypes.findIndex((item) => item.id === row.id)
+        return <tr key={row.id}><td className="mono">{row.code || '—'}</td><td><b>{row.name}</b></td><td><span className={`pill ${row.active === false ? 'cold' : 'active'}`}>{row.active === false ? 'Inactive' : 'Active'}</span></td><td className="r">{isAdmin && <span className="native-master-actions"><button className="btn sm" onClick={() => editRecord('employmentTypes', row)}>Edit</button><button className="btn sm" disabled={!!query} onClick={() => reorder('employment-types', masters.employmentTypes, index, -1)}>↑</button><button className="btn sm" disabled={!!query} onClick={() => reorder('employment-types', masters.employmentTypes, index, 1)}>↓</button><button className="btn sm" onClick={() => setStatus('employment-types', row, row.active === false)}>{row.active === false ? 'Enable' : 'Disable'}</button></span>}</td></tr>
+      })
+    }
     return null
   }
   return (
@@ -845,7 +880,7 @@ export default function MastersScreen({ ui }) {
                 tabIndex={"0"}
                 title={"Search · ⌘K"}
                 data-native-key="masters-168"
-                onClick={(event) => event.stopPropagation()}
+                onClick={(event) => ui.activate("masters-168", event)}
               >
                 <svg
                   width={"16"}
@@ -1714,12 +1749,70 @@ export default function MastersScreen({ ui }) {
                   )}
                 </div>
               </div>
+              <div className="card v11box" style={{ marginTop: "16px" }} data-native-key="masters-departments-card">
+                <h3 className="v11h" aria-expanded="true" tabIndex="0">
+                  Departments <small>{masters.departments.length} configured</small>
+                  {isAdmin && <button type="button" className="btn sm" style={{ marginLeft: "auto" }} onClick={() => editRecord('departments')}>+ Add department</button>}
+                </h3>
+                <div className="tablewrap" style={{ border: "0" }}>
+                  <table className="v12grpt" style={{ minWidth: "0", fontSize: "12.5px" }}>
+                    <thead>
+                      <tr>
+                        <th style={{ width: "20%" }}>Code</th>
+                        <th>Name</th>
+                        <th style={{ width: "16%" }}>Status</th>
+                        <th className="r" style={{ width: "28%" }}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>{renderMasterRows("masters-departments")}</tbody>
+                  </table>
+                </div>
+              </div>
+              <div className="card v11box" style={{ marginTop: "16px" }} data-native-key="masters-designations-card">
+                <h3 className="v11h" aria-expanded="true" tabIndex="0">
+                  Designations <small>{masters.designations.length} configured</small>
+                  {isAdmin && <button type="button" className="btn sm" style={{ marginLeft: "auto" }} onClick={() => editRecord('designations')}>+ Add designation</button>}
+                </h3>
+                <div className="tablewrap" style={{ border: "0" }}>
+                  <table className="v12grpt" style={{ minWidth: "0", fontSize: "12.5px" }}>
+                    <thead>
+                      <tr>
+                        <th style={{ width: "18%" }}>Code</th>
+                        <th>Name</th>
+                        <th style={{ width: "24%" }}>Department</th>
+                        <th style={{ width: "14%" }}>Status</th>
+                        <th className="r" style={{ width: "28%" }}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>{renderMasterRows("masters-designations")}</tbody>
+                  </table>
+                </div>
+              </div>
+              <div className="card v11box" style={{ marginTop: "16px" }} data-native-key="masters-employment-types-card">
+                <h3 className="v11h" aria-expanded="true" tabIndex="0">
+                  Employment types <small>{masters.employmentTypes.length} configured</small>
+                  {isAdmin && <button type="button" className="btn sm" style={{ marginLeft: "auto" }} onClick={() => editRecord('employmentTypes')}>+ Add employment type</button>}
+                </h3>
+                <div className="tablewrap" style={{ border: "0" }}>
+                  <table className="v12grpt" style={{ minWidth: "0", fontSize: "12.5px" }}>
+                    <thead>
+                      <tr>
+                        <th style={{ width: "20%" }}>Code</th>
+                        <th>Name</th>
+                        <th style={{ width: "16%" }}>Status</th>
+                        <th className="r" style={{ width: "28%" }}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>{renderMasterRows("masters-employment-types")}</tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           </div>
         </div>
         {ui.text("masters-4122", "\n")}
       </section>
-      {editor && <div className="native-master-modal-shade" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setEditor(null) }}><section className="native-master-modal" role="dialog" aria-modal="true" aria-labelledby="masters-editor-title"><header><h2 id="masters-editor-title">{editor.id ? `Edit ${form.name || editor.key}` : `Add ${editor.kind === 'fuels' ? 'fuel' : 'plant type'}`}</h2><button type="button" className="btn" disabled={saving} onClick={() => setEditor(null)}>×</button></header><form onSubmit={saveRecord}><div className="native-master-form-grid">{editor.fields.map((field) => <label key={field}><span>{field.replace(/([a-z])([A-Z])/g, '$1 $2')}{editor.required.includes(field) && <b> *</b>}</span>{field === 'active' || field === 'otherAllowed' ? <input type="checkbox" checked={form[field] === true} onChange={(event) => setForm((current) => ({ ...current, [field]: event.target.checked }))}/> : field === 'specificationFields' ? <textarea className="input" value={form[field] || '{}'} onChange={(event) => setForm((current) => ({ ...current, [field]: event.target.value }))}/> : ['sortOrder','density','netCalorificValue','efficiencyPercent','lpgConversionFactor','co2Factor'].includes(field) ? <input className="input" type="number" value={form[field] ?? ''} onChange={(event) => setForm((current) => ({ ...current, [field]: event.target.value === '' ? '' : Number(event.target.value) }))}/> : ['industryId','fuelGroupId','unitId'].includes(field) ? <select className="select" value={form[field] || ''} onChange={(event) => setForm((current) => ({ ...current, [field]: event.target.value }))}><option value="">Choose {field.replace(/Id$/, '')}</option>{(field === 'industryId' ? masters.industries : field === 'fuelGroupId' ? masters.fuelGroups : masters.units).map((row) => <option key={row.id} value={row.id}>{row.name || row.code}</option>)}</select> : <input className="input" required={editor.required.includes(field)} value={form[field] ?? ''} onChange={(event) => setForm((current) => ({ ...current, [field]: event.target.value }))}/>}</label>)}</div>{formError && <div className="native-error" role="alert">{formError}</div>}<footer><button type="button" className="btn" disabled={saving} onClick={() => setEditor(null)}>Cancel</button><button className="btn primary" disabled={saving}>{saving ? 'Saving…' : editor.id ? 'Save changes' : 'Create'}</button></footer></form></section></div>}
+      {editor && <div className="native-master-modal-shade" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setEditor(null) }}><section className="native-master-modal" role="dialog" aria-modal="true" aria-labelledby="masters-editor-title"><header><h2 id="masters-editor-title">{editor.id ? `Edit ${form.name || editor.key}` : `Add ${{ fuels: 'fuel', departments: 'department', designations: 'designation', employmentTypes: 'employment type' }[editor.kind] || 'plant type'}`}</h2><button type="button" className="btn" disabled={saving} onClick={() => setEditor(null)}>×</button></header><form onSubmit={saveRecord}><div className="native-master-form-grid">{editor.fields.map((field) => <label key={field}><span>{field.replace(/([a-z])([A-Z])/g, '$1 $2')}{editor.required.includes(field) && <b> *</b>}</span>{field === 'active' || field === 'otherAllowed' ? <input type="checkbox" checked={form[field] === true} onChange={(event) => setForm((current) => ({ ...current, [field]: event.target.checked }))}/> : field === 'specificationFields' ? <textarea className="input" value={form[field] || '{}'} onChange={(event) => setForm((current) => ({ ...current, [field]: event.target.value }))}/> : ['sortOrder','density','netCalorificValue','efficiencyPercent','lpgConversionFactor','co2Factor'].includes(field) ? <input className="input" type="number" value={form[field] ?? ''} onChange={(event) => setForm((current) => ({ ...current, [field]: event.target.value === '' ? '' : Number(event.target.value) }))}/> : ['industryId','fuelGroupId','unitId','departmentId'].includes(field) ? <select className="select" value={form[field] || ''} onChange={(event) => setForm((current) => ({ ...current, [field]: event.target.value }))}><option value="">{field === 'departmentId' ? 'All / No department' : `Choose ${field.replace(/Id$/, '')}`}</option>{(field === 'industryId' ? masters.industries : field === 'fuelGroupId' ? masters.fuelGroups : field === 'departmentId' ? masters.departments.filter((row) => row.active !== false || row.id === form[field]) : masters.units).map((row) => <option key={row.id} value={row.id}>{row.name || row.code}</option>)}</select> : <input className="input" required={editor.required.includes(field)} value={form[field] ?? ''} onChange={(event) => setForm((current) => ({ ...current, [field]: event.target.value }))}/>}</label>)}</div>{formError && <div className="native-error" role="alert">{formError}</div>}<footer><button type="button" className="btn" disabled={saving} onClick={() => setEditor(null)}>Cancel</button><button className="btn primary" disabled={saving}>{saving ? 'Saving…' : editor.id ? 'Save changes' : 'Create'}</button></footer></form></section></div>}
     </div>
   );
 }

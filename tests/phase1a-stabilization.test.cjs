@@ -24,7 +24,7 @@ test('useLeadManagement runs list + summary in parallel, tolerates form-options 
   assert.match(src, /Promise\.all\(\[\s*apiRequest\(`\/leads\?\$\{params\}`\)/)
   assert.match(src, /\/leads\/form-options[\s\S]*?\.catch\(\(\)\s*=>\s*null\)/)
   assert.match(src, /loadList\(\{\},\s*\{\s*skipSummary:\s*true\s*\}\)/)
-  assert.match(src, /onMutate\?\.\(\['leads'\]\)/)
+  assert.match(src, /onMutate\?\.\(\['leads'(?:,\s*'tasks')?\]\)/)
 })
 
 test('useScreenUI does not block initial lead list on leadOptions and omits undefined facet IDs', () => {
@@ -36,6 +36,6 @@ test('useScreenUI does not block initial lead list on leadOptions and omits unde
 
 test('useTaskManagement refreshes sidebar task counts on task mutations', () => {
   const src = fs.readFileSync(path.join(root, 'src/native/hooks/useTaskManagement.js'), 'utf8')
-  const matches = src.match(/onMutate\?\.\(\['tasks'\]\)/g) || []
+  const matches = src.match(/onMutate\?\.\(\['tasks'(?:,\s*'leads')?\]\)/g) || []
   assert.ok(matches.length >= 4, 'expected create, update, complete, and changeStatus to trigger onMutate([\'tasks\'])')
 })

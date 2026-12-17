@@ -1,4 +1,5 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
+import SignInSettingsPanel from '../SignInSettingsPanel'
 export default function SettingsGeneralScreen({ ui, shell = false }) {
   if (shell) return (
 <div
@@ -819,6 +820,7 @@ export default function SettingsGeneralScreen({ ui, shell = false }) {
               {ui.text("settings-general-408", "Save changes")}
             </button>
           </div>
+          <SignInSettingsPanel />
         </div>
   );
   return (
@@ -2362,6 +2364,7 @@ export default function SettingsGeneralScreen({ ui, shell = false }) {
               {ui.text("settings-general-408", "Save changes")}
             </button>
           </div>
+          <SignInSettingsPanel />
         </div>
         {ui.text("settings-general-409", "\n")}
       </div>

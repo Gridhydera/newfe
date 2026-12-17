@@ -700,11 +700,8 @@ export default function PriorityScreen({ ui }) {
               </span>
               <div
                 className={ui.className("priority-162", "cmdk")}
-                role={"button"}
-                tabIndex={"0"}
                 title={"Search · ⌘K"}
                 data-native-key="priority-162"
-                onClick={(event) => ui.activate("priority-162", event)}
               >
                 <svg
                   width={"16"}
@@ -720,7 +717,17 @@ export default function PriorityScreen({ ui }) {
                   <circle cx={"11"} cy={"11"} r={"7"} data-native-key="priority-164"></circle>
                   <path d={"M20 20l-3.5-3.5"} data-native-key="priority-165"></path>
                 </svg>
-                {ui.text("priority-166", " Search leads, tasks, vendors… ")}
+                <input
+                  type={"search"}
+                  aria-label={"Search priority parameters"}
+                  placeholder={"Search fuels, cylinders, cadence…"}
+                  value={ui.value("priority-search", "")}
+                  onChange={(event) => ui.change("priority-search", event.target.value, event)}
+                  onKeyDown={(event) => { if (event.key === "Escape") ui.change("priority-search", "", event) }}
+                />
+                {ui.value("priority-search", "") ? (
+                  <button type={"button"} aria-label={"Clear search"} onClick={(event) => ui.change("priority-search", "", event)} style={{ border: 0, background: "transparent", cursor: "pointer", color: "var(--muted)", font: "inherit", padding: "0 4px" }}>×</button>
+                ) : null}
                 <kbd data-native-key="priority-167">{ui.text("priority-168", "⌘K")}</kbd>
               </div>
             </div>
@@ -788,7 +795,6 @@ export default function PriorityScreen({ ui }) {
                       style={{ minWidth: "0" }}
                       data-native-key="priority-204"
                     >
-                      {ui.text("priority-205", "\n        ")}
                       <thead data-native-key="priority-206">
                         <tr
                           data-native-key="priority-207"
@@ -830,7 +836,6 @@ export default function PriorityScreen({ ui }) {
                         {ui.rows(
                           "priority-214",
                           <>
-                            {ui.text("priority-215", "\n        ")}
                             {ui.visible("priority-216") && (
                               <tr
                                 data-native-key="priority-216"
@@ -851,7 +856,6 @@ export default function PriorityScreen({ ui }) {
                                 </td>
                               </tr>
                             )}
-                            {ui.text("priority-223", "\n        ")}
                             {ui.visible("priority-224") && (
                               <tr
                                 data-native-key="priority-224"
@@ -874,7 +878,6 @@ export default function PriorityScreen({ ui }) {
                                 </td>
                               </tr>
                             )}
-                            {ui.text("priority-231", "\n        ")}
                             {ui.visible("priority-232") && (
                               <tr
                                 data-native-key="priority-232"
@@ -895,7 +898,6 @@ export default function PriorityScreen({ ui }) {
                                 </td>
                               </tr>
                             )}
-                            {ui.text("priority-239", "\n        ")}
                             {ui.visible("priority-240") && (
                               <tr
                                 data-native-key="priority-240"
@@ -918,7 +920,6 @@ export default function PriorityScreen({ ui }) {
                                 </td>
                               </tr>
                             )}
-                            {ui.text("priority-247", "\n        ")}
                             {ui.visible("priority-248") && (
                               <tr
                                 data-native-key="priority-248"
@@ -939,7 +940,6 @@ export default function PriorityScreen({ ui }) {
                                 </td>
                               </tr>
                             )}
-                            {ui.text("priority-255", "\n        ")}
                           </>,
                         )}
                       </tbody>
@@ -1159,7 +1159,6 @@ export default function PriorityScreen({ ui }) {
                           {ui.rows(
                             "priority-333",
                             <>
-                              {ui.text("priority-334", "\n        ")}
                               {ui.visible("priority-335") && (
                                 <tr
                                   data-native-key="priority-335"
@@ -2642,7 +2641,6 @@ export default function PriorityScreen({ ui }) {
                                   </td>
                                 </tr>
                               )}
-                              {ui.text("priority-794", "\n        ")}
                             </>,
                           )}
                         </tbody>

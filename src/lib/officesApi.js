@@ -14,6 +14,9 @@ export const officesApi = {
   async list() {
     return listAll('/offices')
   },
+  listEmployees() {
+    return listAll('/employees')
+  },
   async peopleCount(officeId) {
     const employees = await listAll('/employees')
     return employees.filter((row) => row.officeId === officeId).length
