@@ -8,7 +8,7 @@ export default function DivBlock3({ ui }) {
         <div className={ui.className("people-new-189", "v4fg")} data-native-key="people-new-189">
           <div className={ui.className("people-new-190", "fl")} data-native-key="people-new-190">
             <label data-native-key="people-new-191">{ui.text("people-new-192", "Full name")}</label>
-            <input
+            <input disabled={ui.peopleInputsLocked()}
               className={ui.className("people-new-193", "inp")}
               data-ne={"n"}
               placeholder={"e.g. Kiran Rao"}
@@ -16,10 +16,11 @@ export default function DivBlock3({ ui }) {
               value={ui.value("people-new-193", "")}
               onChange={(event) => ui.change("people-new-193", event.target.value, event)}
             />
+            {ui.peopleFieldError("people-new-193")}
           </div>
           <div className={ui.className("people-new-194", "fl")} data-native-key="people-new-194">
             <label data-native-key="people-new-195">{ui.text("people-new-196", "Mobile (WhatsApp)")}</label>
-            <input
+            <input disabled={ui.peopleInputsLocked()}
               className={ui.className("people-new-197", "inp")}
               data-ne={"ph"}
               placeholder={"+91 90000 00000"}
@@ -27,10 +28,11 @@ export default function DivBlock3({ ui }) {
               value={ui.value("people-new-197", "")}
               onChange={(event) => ui.change("people-new-197", event.target.value, event)}
             />
+            {ui.peopleFieldError("people-new-197")}
           </div>
           <div className={ui.className("people-new-198", "fl")} data-native-key="people-new-198">
             <label data-native-key="people-new-199">{ui.text("people-new-200", "Work email")}</label>
-            <input
+            <input disabled={ui.peopleInputsLocked()}
               className={ui.className("people-new-201", "inp")}
               data-ne={"em"}
               placeholder={"name@clearenergy.ai"}
@@ -38,10 +40,11 @@ export default function DivBlock3({ ui }) {
               value={ui.value("people-new-201", "")}
               onChange={(event) => ui.change("people-new-201", event.target.value, event)}
             />
+            {ui.peopleFieldError("people-new-201")}
           </div>
           <div className={ui.className("people-new-202", "fl")} data-native-key="people-new-202">
             <label data-native-key="people-new-203">{ui.text("people-new-204", "Joining date")}</label>
-            <input
+            <input disabled={ui.peopleInputsLocked()}
               className={ui.className("people-new-205", "inp")}
               type={"date"}
               data-ne={"join"}
@@ -49,6 +52,7 @@ export default function DivBlock3({ ui }) {
               value={ui.value("people-new-205", "")}
               onChange={(event) => ui.change("people-new-205", event.target.value, event)}
             />
+            {ui.peopleFieldError("people-new-205")}
           </div>
         </div>
       </section>
@@ -59,17 +63,15 @@ export default function DivBlock3({ ui }) {
         <div className={ui.className("people-new-210", "v4fg")} data-native-key="people-new-210">
           <div className={ui.className("people-new-211", "fl")} data-native-key="people-new-211">
             <label data-native-key="people-new-212">{ui.text("people-new-213", "Title")}</label>
-            <input
-              className={ui.className("people-new-214", "inp")}
-              data-ne={"title"}
-              data-native-key="people-new-214"
-              value={ui.value("people-new-214", "")}
-              onChange={(event) => ui.change("people-new-214", event.target.value, event)}
-            />
+            <select disabled={ui.peopleInputsLocked()} className="sel" data-native-key="people-new-214" value={ui.value("people-new-214", "")} onChange={(event) => ui.change("people-new-214", event.target.value, event)}>
+              <option value="">No designation</option>
+              {ui.peopleOptions("designations").map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+            {ui.peopleFieldError("people-new-214")}
           </div>
           <div className={ui.className("people-new-215", "fl")} data-native-key="people-new-215">
             <label data-native-key="people-new-216">{ui.text("people-new-217", "Role in Grid")}</label>
-            <select
+            <select disabled={ui.peopleInputsLocked()}
               className={ui.className("people-new-218", "sel")}
               data-ne={"r"}
               data-native-key="people-new-218"
@@ -83,10 +85,11 @@ export default function DivBlock3({ ui }) {
                 </option>
               ))}
             </select>
+            {ui.peopleFieldError("people-new-218")}
           </div>
           <div className={ui.className("people-new-225", "fl")} data-native-key="people-new-225">
             <label data-native-key="people-new-226">{ui.text("people-new-227", "Office")}</label>
-            <select
+            <select disabled={ui.peopleInputsLocked()}
               className={ui.className("people-new-228", "sel")}
               data-ne={"o"}
               data-native-key="people-new-228"
@@ -100,20 +103,22 @@ export default function DivBlock3({ ui }) {
                 </option>
               ))}
             </select>
+            {ui.peopleFieldError("people-new-228")}
           </div>
           <div className={ui.className("people-new-235", "fl")} data-native-key="people-new-235">
             <label data-native-key="people-new-236">{ui.text("people-new-237", "Base city")}</label>
-            <input
+            <input disabled={ui.peopleInputsLocked()}
               className={ui.className("people-new-238", "inp")}
               data-ne={"base"}
               data-native-key="people-new-238"
               value={ui.value("people-new-238", "")}
               onChange={(event) => ui.change("people-new-238", event.target.value, event)}
             />
+            {ui.peopleFieldError("people-new-238")}
           </div>
           <div className={ui.className("people-new-239", "fl")} data-native-key="people-new-239">
             <label data-native-key="people-new-240">{ui.text("people-new-241", "Reports to")}</label>
-            <select
+            <select disabled={ui.peopleInputsLocked()}
               className={ui.className("people-new-242", "sel")}
               data-ne={"to"}
               data-native-key="people-new-242"
@@ -121,12 +126,13 @@ export default function DivBlock3({ ui }) {
               onChange={(event) => ui.change("people-new-242", event.target.value, event)}
             >
               <option value="">No manager</option>
-              {ui.peopleOptions("employees").map((option) => (
+              {ui.peopleOptions("managers").map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
               ))}
             </select>
+            {ui.peopleFieldError("people-new-242")}
           </div>
         </div>
       </section>

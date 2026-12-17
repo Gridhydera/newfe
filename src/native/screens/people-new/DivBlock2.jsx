@@ -8,7 +8,7 @@ export default function DivBlock2({ ui }) {
         <div className={ui.className("people-new-256", "v4fg")} data-native-key="people-new-256">
           <div className={ui.className("people-new-257", "fl")} data-native-key="people-new-257">
             <label data-native-key="people-new-258">{ui.text("people-new-259", "Reporting time")}</label>
-            <input
+            <input disabled={ui.peopleInputsLocked()}
               className={ui.className("people-new-260", "inp")}
               type={"time"}
               data-ne={"s"}
@@ -16,10 +16,11 @@ export default function DivBlock2({ ui }) {
               value={ui.value("people-new-260", "09:30")}
               onChange={(event) => ui.change("people-new-260", event.target.value, event)}
             />
+            {ui.peopleFieldError("people-new-260")}
           </div>
           <div className={ui.className("people-new-261", "fl")} data-native-key="people-new-261">
             <label data-native-key="people-new-262">{ui.text("people-new-263", "End time")}</label>
-            <input
+            <input disabled={ui.peopleInputsLocked()}
               className={ui.className("people-new-264", "inp")}
               type={"time"}
               data-ne={"e"}
@@ -27,19 +28,21 @@ export default function DivBlock2({ ui }) {
               value={ui.value("people-new-264", "18:30")}
               onChange={(event) => ui.change("people-new-264", event.target.value, event)}
             />
+            {ui.peopleFieldError("people-new-264")}
           </div>
           <div className={ui.className("people-new-265", "fl")} data-native-key="people-new-265">
             <label data-native-key="people-new-266">{ui.text("people-new-267", "Grace period (min)")}</label>
-            <input
+            <input disabled={ui.peopleInputsLocked()}
               className={ui.className("people-new-268", "inp")}
               type={"number"}
               min={"0"}
-              max={"60"}
+              max={"180"}
               data-ne={"g"}
               data-native-key="people-new-268"
               value={ui.value("people-new-268", "15")}
               onChange={(event) => ui.change("people-new-268", event.target.value, event)}
             />
+            {ui.peopleFieldError("people-new-268")}
           </div>
         </div>
         <div className={ui.className("people-new-269", "note")} data-native-key="people-new-269">
@@ -70,7 +73,7 @@ export default function DivBlock2({ ui }) {
         </div>
       </section>
       <div className={ui.className("people-new-284", "v4mf")} data-native-key="people-new-284">
-        <span className={ui.className("people-new-285", "err")} data-native-key="people-new-285"></span>
+        <span className={ui.className("people-new-285", "err")} role="alert" data-native-key="people-new-285">{ui.peopleFormError()}</span>
         <button
           className={ui.className("people-new-286", "btn")}
           id={"necancel"}
@@ -85,6 +88,7 @@ export default function DivBlock2({ ui }) {
           id={"nesave"}
           type={"button"}
           data-native-key="people-new-288"
+          disabled={ui.peopleSaving()}
           onClick={(event) => ui.activate("people-new-288", event)}
         >
           <svg

@@ -40,19 +40,15 @@ export const renderButtonItem2 = [
       className={ui.className("people-" + row[1], "sel")}
       id={"ppoff"}
       data-native-key={"people-" + row[1]}
-      value={ui.value("people-" + row[1], "All")}
+      value={ui.peopleOfficeValue ? ui.peopleOfficeValue() : ui.value("people-" + row[1], "All")}
       onChange={(event) => ui.change("people-" + row[1], event.target.value, event)}
     >
-      <option data-native-key={"people-" + (row[1] + 1)}>{ui.text("people-" + (row[1] + 2), "All offices")}</option>
-      <option data-native-key={"people-" + (row[1] + 3)}>
-        {ui.text("people-" + (row[1] + 4), "Head office · LB Nagar")}
-      </option>
-      <option data-native-key={"people-" + (row[1] + 5)}>
-        {ui.text("people-" + (row[1] + 6), "Jeedimetla branch")}
-      </option>
-      <option data-native-key={"people-" + (row[1] + 7)}>
-        {ui.text("people-" + (row[1] + 8), "Pashamylaram Site Office")}
-      </option>
+      <option value="All">All offices</option>
+      {ui.peopleOptions("offices").map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
     </select>
   ),
   (ui, row) => (
@@ -114,26 +110,53 @@ export const renderButtonItem2 = [
 
 export const renderTableRow3 = [
   (ui, row) => (
-    <tr key={row[1]} data-native-key={"people-" + row[1]} onClick={(event) => ui.activate("people-" + row[1], event)}>
-      <th data-native-key={"people-" + (row[1] + 1)} onClick={(event) => ui.activate("people-" + (row[1] + 1), event)}>
+    <tr key={row[1]} data-native-key={"people-" + row[1]}>
+      <th
+        className={ui.peopleSortClass ? ui.peopleSortClass("Person") : "sortable"}
+        aria-sort={ui.peopleSortAria ? ui.peopleSortAria("Person") : "none"}
+        data-native-key={"people-" + (row[1] + 1)}
+        onClick={(event) => ui.activate("people-" + (row[1] + 1), event)}
+      >
         {ui.text("people-" + (row[1] + 2), "Person")}
-      </th>
-      <th data-native-key={"people-" + (row[1] + 3)} onClick={(event) => ui.activate("people-" + (row[1] + 3), event)}>
-        {ui.text("people-" + (row[1] + 4), "Role")}
-      </th>
-      <th data-native-key={"people-" + (row[1] + 5)} onClick={(event) => ui.activate("people-" + (row[1] + 5), event)}>
-        {ui.text("people-" + (row[1] + 6), "Office · base")}
-      </th>
-      <th data-native-key={"people-" + (row[1] + 7)} onClick={(event) => ui.activate("people-" + (row[1] + 7), event)}>
-        {ui.text("people-" + (row[1] + 8), "Reports to")}
-      </th>
-      <th data-native-key={"people-" + (row[1] + 9)} onClick={(event) => ui.activate("people-" + (row[1] + 9), event)}>
-        {ui.text("people-" + (row[1] + 10), "Today")}
+        <span className="sort-ind" aria-hidden="true">{ui.peopleSortIndicator ? ui.peopleSortIndicator("Person") : "↕"}</span>
       </th>
       <th
-        data-native-key={"people-" + (row[1] + 11)}
-        onClick={(event) => ui.activate("people-" + (row[1] + 11), event)}
+        className={ui.peopleSortClass ? ui.peopleSortClass("Role") : "sortable"}
+        aria-sort={ui.peopleSortAria ? ui.peopleSortAria("Role") : "none"}
+        data-native-key={"people-" + (row[1] + 3)}
+        onClick={(event) => ui.activate("people-" + (row[1] + 3), event)}
       >
+        {ui.text("people-" + (row[1] + 4), "Role")}
+        <span className="sort-ind" aria-hidden="true">{ui.peopleSortIndicator ? ui.peopleSortIndicator("Role") : "↕"}</span>
+      </th>
+      <th
+        className={ui.peopleSortClass ? ui.peopleSortClass("Office · base") : "sortable"}
+        aria-sort={ui.peopleSortAria ? ui.peopleSortAria("Office · base") : "none"}
+        data-native-key={"people-" + (row[1] + 5)}
+        onClick={(event) => ui.activate("people-" + (row[1] + 5), event)}
+      >
+        {ui.text("people-" + (row[1] + 6), "Office · base")}
+        <span className="sort-ind" aria-hidden="true">{ui.peopleSortIndicator ? ui.peopleSortIndicator("Office · base") : "↕"}</span>
+      </th>
+      <th
+        className={ui.peopleSortClass ? ui.peopleSortClass("Reports to") : "sortable"}
+        aria-sort={ui.peopleSortAria ? ui.peopleSortAria("Reports to") : "none"}
+        data-native-key={"people-" + (row[1] + 7)}
+        onClick={(event) => ui.activate("people-" + (row[1] + 7), event)}
+      >
+        {ui.text("people-" + (row[1] + 8), "Reports to")}
+        <span className="sort-ind" aria-hidden="true">{ui.peopleSortIndicator ? ui.peopleSortIndicator("Reports to") : "↕"}</span>
+      </th>
+      <th
+        className={ui.peopleSortClass ? ui.peopleSortClass("Today") : "sortable"}
+        aria-sort={ui.peopleSortAria ? ui.peopleSortAria("Today") : "none"}
+        data-native-key={"people-" + (row[1] + 9)}
+        onClick={(event) => ui.activate("people-" + (row[1] + 9), event)}
+      >
+        {ui.text("people-" + (row[1] + 10), "Today")}
+        <span className="sort-ind" aria-hidden="true">{ui.peopleSortIndicator ? ui.peopleSortIndicator("Today") : "↕"}</span>
+      </th>
+      <th data-native-key={"people-" + (row[1] + 11)}>
         {ui.text("people-" + (row[1] + 12), "Contact")}
       </th>
     </tr>
@@ -749,7 +772,7 @@ export const renderButtonItem7 = [
       className={ui.className("people-" + row[1], "sel")}
       id={"ppoff"}
       data-native-key={"people-" + row[1]}
-      value={ui.value("people-" + row[1], "All")}
+      value={ui.peopleOfficeValue ? ui.peopleOfficeValue() : ui.value("people-" + row[1], "All")}
       onChange={(event) => ui.change("people-" + row[1], event.target.value, event)}
     >
       <option value="All">All offices</option>
@@ -819,26 +842,53 @@ export const renderButtonItem7 = [
 
 export const renderTableRow8 = [
   (ui, row) => (
-    <tr key={row[1]} data-native-key={"people-" + row[1]} onClick={(event) => ui.activate("people-" + row[1], event)}>
-      <th data-native-key={"people-" + (row[1] + 1)} onClick={(event) => ui.activate("people-" + (row[1] + 1), event)}>
+    <tr key={row[1]} data-native-key={"people-" + row[1]}>
+      <th
+        className={ui.peopleSortClass ? ui.peopleSortClass("Person") : "sortable"}
+        aria-sort={ui.peopleSortAria ? ui.peopleSortAria("Person") : "none"}
+        data-native-key={"people-" + (row[1] + 1)}
+        onClick={(event) => ui.activate("people-" + (row[1] + 1), event)}
+      >
         {ui.text("people-" + (row[1] + 2), "Person")}
-      </th>
-      <th data-native-key={"people-" + (row[1] + 3)} onClick={(event) => ui.activate("people-" + (row[1] + 3), event)}>
-        {ui.text("people-" + (row[1] + 4), "Role")}
-      </th>
-      <th data-native-key={"people-" + (row[1] + 5)} onClick={(event) => ui.activate("people-" + (row[1] + 5), event)}>
-        {ui.text("people-" + (row[1] + 6), "Office · base")}
-      </th>
-      <th data-native-key={"people-" + (row[1] + 7)} onClick={(event) => ui.activate("people-" + (row[1] + 7), event)}>
-        {ui.text("people-" + (row[1] + 8), "Reports to")}
-      </th>
-      <th data-native-key={"people-" + (row[1] + 9)} onClick={(event) => ui.activate("people-" + (row[1] + 9), event)}>
-        {ui.text("people-" + (row[1] + 10), "Today")}
+        <span className="sort-ind" aria-hidden="true">{ui.peopleSortIndicator ? ui.peopleSortIndicator("Person") : "↕"}</span>
       </th>
       <th
-        data-native-key={"people-" + (row[1] + 11)}
-        onClick={(event) => ui.activate("people-" + (row[1] + 11), event)}
+        className={ui.peopleSortClass ? ui.peopleSortClass("Role") : "sortable"}
+        aria-sort={ui.peopleSortAria ? ui.peopleSortAria("Role") : "none"}
+        data-native-key={"people-" + (row[1] + 3)}
+        onClick={(event) => ui.activate("people-" + (row[1] + 3), event)}
       >
+        {ui.text("people-" + (row[1] + 4), "Role")}
+        <span className="sort-ind" aria-hidden="true">{ui.peopleSortIndicator ? ui.peopleSortIndicator("Role") : "↕"}</span>
+      </th>
+      <th
+        className={ui.peopleSortClass ? ui.peopleSortClass("Office · base") : "sortable"}
+        aria-sort={ui.peopleSortAria ? ui.peopleSortAria("Office · base") : "none"}
+        data-native-key={"people-" + (row[1] + 5)}
+        onClick={(event) => ui.activate("people-" + (row[1] + 5), event)}
+      >
+        {ui.text("people-" + (row[1] + 6), "Office · base")}
+        <span className="sort-ind" aria-hidden="true">{ui.peopleSortIndicator ? ui.peopleSortIndicator("Office · base") : "↕"}</span>
+      </th>
+      <th
+        className={ui.peopleSortClass ? ui.peopleSortClass("Reports to") : "sortable"}
+        aria-sort={ui.peopleSortAria ? ui.peopleSortAria("Reports to") : "none"}
+        data-native-key={"people-" + (row[1] + 7)}
+        onClick={(event) => ui.activate("people-" + (row[1] + 7), event)}
+      >
+        {ui.text("people-" + (row[1] + 8), "Reports to")}
+        <span className="sort-ind" aria-hidden="true">{ui.peopleSortIndicator ? ui.peopleSortIndicator("Reports to") : "↕"}</span>
+      </th>
+      <th
+        className={ui.peopleSortClass ? ui.peopleSortClass("Today") : "sortable"}
+        aria-sort={ui.peopleSortAria ? ui.peopleSortAria("Today") : "none"}
+        data-native-key={"people-" + (row[1] + 9)}
+        onClick={(event) => ui.activate("people-" + (row[1] + 9), event)}
+      >
+        {ui.text("people-" + (row[1] + 10), "Today")}
+        <span className="sort-ind" aria-hidden="true">{ui.peopleSortIndicator ? ui.peopleSortIndicator("Today") : "↕"}</span>
+      </th>
+      <th data-native-key={"people-" + (row[1] + 11)}>
         {ui.text("people-" + (row[1] + 12), "Contact")}
       </th>
     </tr>

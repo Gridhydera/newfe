@@ -66,7 +66,7 @@ export default function V4pg2({ ui }) {
         {data.aItem6.map((row) => renderAItem6[row[0]](ui, row))}
       </div>
       <Snav ui={ui} />
-      <div id={"ppbody"} data-native-key="people-244">
+      {ui.peopleWorkspaceContent ? ui.peopleWorkspaceContent() : ui.isPeopleCalendar ? ui.peopleCalendar() : <div id={"ppbody"} data-native-key="people-244">
         <div className={ui.className("people-245", "fbar v4fb")} data-native-key="people-245">
           <label
             className={ui.className("people-246", "pill")}
@@ -91,11 +91,12 @@ export default function V4pg2({ ui }) {
               id={"ppq"}
               placeholder={"Name, title or city"}
               data-native-key="people-250"
-              value={ui.value("people-250", "")}
+              value={ui.peopleSearch ? ui.peopleSearch() : ui.value("people-250", "")}
               onChange={(event) => ui.change("people-250", event.target.value, event)}
             />
           </label>
           {data.buttonItem7.map((row) => renderButtonItem7[row[0]](ui, row))}
+          {ui.peopleActiveKpiChip ? ui.peopleActiveKpiChip() : null}
         </div>
         <div className={ui.className("people-280", "tw")} data-native-key="people-280">
           <table className={ui.className("people-281", "at v4tbl")} data-native-key="people-281">
@@ -104,7 +105,7 @@ export default function V4pg2({ ui }) {
             </tbody>
           </table>
         </div>
-      </div>
+      </div>}
     </div>
   )
 }

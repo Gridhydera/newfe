@@ -19,6 +19,7 @@ const CRUMB_LABELS = {
   'announcements-new': 'New Announcement',
   people: 'People',
   'people-cards': 'People · Cards',
+  'people-cal': 'People · Office Calendar',
   'people-att': 'People · Attendance',
   'people-leave': 'People · Leave',
   'people-org': 'People · Org Chart',

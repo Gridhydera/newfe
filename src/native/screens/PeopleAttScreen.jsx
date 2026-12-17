@@ -88,17 +88,17 @@ export default function PeopleAttScreen({ ui, shell = false }) {
                 type={"date"}
                 className={ui.className("people-att-248", "inp")}
                 id={"ppday"}
-                max={"2026-12-03"}
-                min={"2026-01-01"}
+                max={ui.peopleTodayDate ? ui.peopleTodayDate() : undefined}
+                min={"2020-01-01"}
                 data-native-key="people-att-248"
-                value={ui.value("people-att-248", "2026-12-03")}
+                value={ui.peopleAttendanceDate ? ui.peopleAttendanceDate() : ui.value("people-att-248", "")}
                 onChange={(event) => ui.change("people-att-248", event.target.value, event)}
               />
               <button
                 className={ui.className("people-att-249", "btn sm")}
                 id={"ppnext"}
                 aria-label={"Next day"}
-                disabled={ui.disabled("people-att-249", true)}
+                disabled={ui.peopleNextDayDisabled ? ui.peopleNextDayDisabled() : ui.disabled("people-att-249", true)}
                 type={"button"}
                 data-native-key="people-att-249"
                 onClick={(event) => ui.activate("people-att-249", event)}
@@ -303,10 +303,10 @@ export default function PeopleAttScreen({ ui, shell = false }) {
                   type={"date"}
                   className={ui.className("people-att-248", "inp")}
                   id={"ppday"}
-                  max={"2026-12-03"}
-                  min={"2026-01-01"}
+                  max={ui.peopleToday()}
+
                   data-native-key="people-att-248"
-                  value={ui.value("people-att-248", "2026-12-03")}
+                  value={ui.value("people-att-248", "")}
                   onChange={(event) => ui.change("people-att-248", event.target.value, event)}
                 />
                 <button

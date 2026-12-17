@@ -1,5 +1,9 @@
 import { Children, useEffect, useMemo, useRef, useState } from 'react'
 import seed from '../demo-data.json'
+import PeopleOfficeCalendar from '../screens/PeopleOfficeCalendar'
+import PeopleProfilePage from '../screens/PeopleProfilePage'
+import peopleData from '../lib/peopleData.cjs'
+const { enrichEmployees, filterAndSortEmployees, computePeopleKpis, pendingPeopleLeaves, formatTimeInTimezone } = peopleData
 import { useNative, routeFor } from '../NativeContext'
 import { apiRequest } from '../../lib/api'
 import { apiUrl } from '../../lib/apiUrl'
@@ -79,6 +83,44 @@ export function useScreenUI(screen, metadata, support = {}) {
     fields = metadata?.fields || [],
     module = baseModule(screen),
     values = state.forms[screen] || EMPTY_VALUES
+  const [memberErrors, MemberErrors] = useState({})
+  const [memberSaving, MemberSaving] = useState(false)
+  const memberSavingRef = useRef(false)
+  const memberCreatedRef = useRef(false)
+  const peopleFilters = state.forms['people-shared'] || EMPTY_VALUES
+  const peopleEntries = useMemo(() => enrichEmployees(support.people || {}), [support.people])
+  const peopleRows = filterAndSortEmployees(peopleEntries, { ...peopleFilters, sort: state.sort.people })
+  const peopleKpis = computePeopleKpis(support.people || {})
+  const kpiKeys = ['present', 'checked_in', 'late', 'leave', 'absent', 'leave_requests']
+  const kpiLabels = ['Present', 'Checked in', 'Late today', 'On leave', 'Absent', 'Leave requests']
+  const setPeopleFilter = (key, next) => field('people-shared', key, next)
+  const peopleContacts = (entry) => <span className="v4ct">{[['Call', entry.contact.telHref, 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2z'], ['WhatsApp', entry.contact.whatsappHref, 'M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z'], ['Email', entry.contact.mailtoHref, 'M4 4h16v16H4z M4 4l8 8 8-8']].filter(([, href]) => href).map(([label, href, path]) => <a key={label} href={href} title={`${label} ${entry.fullName}`} aria-label={`${label} ${entry.fullName}`} target={label === 'WhatsApp' ? '_blank' : undefined} rel={label === 'WhatsApp' ? 'noopener noreferrer' : undefined} onClick={(event) => event.stopPropagation()}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={path}/></svg></a>)}</span>
+  const goPeopleView = (name) => {
+    const tab = ({ 'people-cards': 'cards', 'people-att': 'att', 'people-leave': 'leave', 'people-org': 'org', 'people-cal': 'cal' })[name]
+    const query = { ...router.query }; delete query.personId; delete query.new
+    if (tab) query.tab = tab; else delete query.tab
+    View(null)
+    router.push({ pathname: '/people', query }, undefined, { shallow: true, scroll: false })
+  }
+  useEffect(() => {
+    if (['people', 'people-cards'].includes(screen) && peopleFilters.view !== screen) field('people-shared', 'view', screen)
+  }, [screen, peopleFilters.view, field])
+  const calendarMonth = peopleFilters.calendarMonth || support.people?.todayDate?.slice(0, 7) || ''
+  const calendarOffice = peopleFilters.calendarOffice || 'All'
+  const calendarReady = !!support.people && !support.people.loading
+  useEffect(() => {
+    if (screen === 'people-cal' && calendarMonth && calendarReady) support.people.loadCalendar(calendarMonth, calendarOffice)
+  }, [screen, calendarMonth, calendarOffice, calendarReady, support.people?.loadCalendar, support.people?.dataEpoch])
+  function peopleManagerOptions() {
+    return (support.people?.employees || []).filter((employee) => {
+      if (employee.active === false) return false
+      const role = support.people.roles.find((row) => row.id === employee.roleId)
+      if (!role) return true
+      if (String(role.code || role.name).toLowerCase() === 'admin') return true
+      const permissions = support.people.rolePermissions?.[role.id] ?? role.permissions
+      return Array.isArray(permissions) && permissions.some((permission) => ['team', 'all'].includes(permission.scope))
+    }).map((employee) => ({ value: employee.id, label: employee.fullName }))
+  }
   const sharedTaskFilters = state.forms['task-filters-shared'] || EMPTY_VALUES
   const taskToday = useMemo(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()), [])
   const todayValues = useMemo(() => makeTodayValues(support.today?.data, user, support.today?.loading, support.today?.error), [support.today?.data, support.today?.loading, support.today?.error, user?.fullName])
@@ -382,6 +424,10 @@ export function useScreenUI(screen, metadata, support = {}) {
     return () => clearTimeout(timer)
   }, [screen, filters.search, filters.facets, leadLoadList, leadOptions, leadEmployees, leadStates])
   function value(key, fallback) {
+    if (key === 'people-new-205') return values[key] ?? support.people?.todayDate ?? ''
+    if (/^people(?:-cards)?-250$/.test(key)) return peopleFilters.search || ''
+    if (/^people(?:-cards)?-259$/.test(key)) return peopleFilters.officeId || 'All'
+    if (key === 'people-att-248') return support.people?.attendanceDate || support.people?.todayDate || ''
     if (screen === 'priority' && support.priority) return support.priority.value(key, fallback)
     if (screen === 'tasks-new' && key === 'tasks-new-244') {
       const dueDate = String(values[key] ?? fallback ?? '')
@@ -515,6 +561,15 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (option) field(screen, period === 'daily' ? 'lead-daily-unit-id' : 'lead-monthly-unit-id', option.id)
   }
   function change(key, next, event) {
+    if (screen === 'people-new') {
+      if (memberSavingRef.current || memberCreatedRef.current) return
+      MemberErrors((errors) => ({ ...errors, [key]: '', form: '' }))
+    }
+
+    if (/^people(?:-cards)?-250$/.test(key)) { setPeopleFilter('search', next); return }
+    if (/^people(?:-cards)?-259$/.test(key)) { setPeopleFilter('officeId', next); return }
+    if (key === 'people-att-248') { support.people?.loadAttendanceDate(next).catch((error) => Toast(error.message)); return }
+
     if (screen === 'vendors' && key === 'vendors-346') {
       if (next === '+ Create new item…') { openItemForm('quote'); return }
       field(screen, key, next)
@@ -2308,8 +2363,29 @@ export function useScreenUI(screen, metadata, support = {}) {
       View(d.v === 'board' ? 'task-filters' : 'tasks-' + d.v)
       return
     }
+    if (module === 'people' && /^people(?:-cards|-att|-leave|-org)?-(186|191|196|201|206|211)$/.test(key)) {
+      const selected = kpiKeys[['186','191','196','201','206','211'].indexOf(key.split('-').at(-1))]
+      setPeopleFilter('kpiFilter', peopleFilters.kpiFilter === selected ? '' : selected)
+      if (!['people', 'people-cards'].includes(screen)) goPeopleView(peopleFilters.view || 'people')
+      return
+    }
+    if (module === 'people' && ['ppprev', 'ppnext'].includes(id)) {
+      const date = new Date(`${support.people.attendanceDate}T12:00:00Z`)
+      date.setUTCDate(date.getUTCDate() + (id === 'ppprev' ? -1 : 1))
+      const next = date.toISOString().slice(0, 10)
+      if (next <= support.people.todayDate) support.people.loadAttendanceDate(next).catch((error) => Toast(error.message))
+      return
+    }
+    if (module === 'people' && ['ppcsv', 'ppattcsv'].includes(id)) {
+      const records = peopleRows.map((entry) => [entry.fullName, entry.designation, entry.role.name, entry.office.name, entry.baseLocation, entry.managerName, support.people.attendanceDate, entry.attendance.label, entry.attendance.subLabel, entry.contact.phone, entry.contact.email])
+      const csv = [['Name','Designation','Role','Office','Base','Reports to','Date','Attendance','Check in','Phone','Email'], ...records].map((row) => row.map((cell) => '"' + String(cell ?? '').replace(/"/g, '""') + '"').join(',')).join('\r\n')
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
+      const link = document.createElement('a'); link.href = url; link.download = 'people.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
+      return
+    }
     if (d.ppview) {
-      View(d.ppview === 'cards' ? 'people-cards' : 'people')
+      setPeopleFilter('view', d.ppview === 'cards' ? 'people-cards' : 'people')
+      goPeopleView(d.ppview === 'cards' ? 'people-cards' : 'people')
       return
     }
     if (d.v101tab) {
@@ -2324,6 +2400,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       View(d.tab === 'new' ? 'proposal' : 'proposal-' + d.tab)
       return
     }
+    if (d.pprole && module === 'people') { setPeopleFilter('role', d.pprole); return }
     if (d.pprole || d.srf) {
       Filters((v) => ({ ...v, role: d.pprole || d.srf }))
       Active((v) => ({ ...v, [key]: true }))
@@ -2404,32 +2481,51 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (screen === 'people-new' && (id === 'nesave' || /add member/i.test(text))) {
       const people = support.people
       if (!people) { Toast('People service is unavailable.'); return }
+      if (memberSavingRef.current) return
       const fullName = String(value('people-new-193', '')).trim()
-      const workEmail = String(value('people-new-201', '')).trim()
-      const roleId = value('people-new-218', people.roles.find((row) => String(row.code || row.name).toLowerCase() === 'member')?.id || people.roles[0]?.id || '')
-      const officeId = value('people-new-228', people.offices[0]?.id || '')
-      if (!fullName || !workEmail || !roleId || !officeId) {
-        Toast('Enter a name and work email, and select a role and office.')
-        return
-      }
+      const workEmail = String(value('people-new-201', '')).trim().toLowerCase()
+      const phone = String(value('people-new-197', '')).trim()
+      const roleId = value('people-new-218', people.roles.find((row) => row.active !== false && String(row.code || row.name).toLowerCase() === 'member')?.id || people.roles.find((row) => row.active !== false)?.id || '')
+      const officeId = value('people-new-228', people.offices.find((row) => row.active !== false)?.id || '')
+      const joiningDate = value('people-new-205', people.todayDate)
+      const designationId = value('people-new-214', '')
       const reportingManagerId = value('people-new-242', '')
-      const body = {
-        fullName,
-        workEmail,
-        phone: String(value('people-new-197', '')).trim() || undefined,
-        designation: String(value('people-new-214', '')).trim() || undefined,
-        joiningDate: value('people-new-205', '') || undefined,
-        roleId,
-        officeId,
+      const startTime = value('people-new-260', '09:30'), endTime = value('people-new-264', '18:30')
+      const graceMinutes = Number(value('people-new-268', '15'))
+      const errors = {}
+      if (!fullName || fullName.length > 2000) errors['people-new-193'] = 'Enter a full name (up to 2000 characters).'
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(workEmail)) errors['people-new-201'] = 'Enter a valid work email.'
+      if (phone.length > 2000) errors['people-new-197'] = 'Mobile must be at most 2000 characters.'
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(joiningDate) || !Number.isFinite(Date.parse(joiningDate)) || new Date(joiningDate).toISOString().slice(0,10) !== joiningDate) errors['people-new-205'] = 'Select a valid joining date.'
+      if (!people.roles.some((row) => row.id === roleId && row.active !== false)) errors['people-new-218'] = 'Select an active role.'
+      if (!people.offices.some((row) => row.id === officeId && row.active !== false)) errors['people-new-228'] = 'Select an active office.'
+      if (designationId && !people.designations.some((row) => row.id === designationId && row.active !== false)) errors['people-new-214'] = 'Select a configured designation.'
+      if (reportingManagerId && !peopleManagerOptions().some((row) => row.value === reportingManagerId)) errors['people-new-242'] = 'Select an eligible active reporting manager.'
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)) errors['people-new-260'] = 'Select a reporting time.'
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(endTime) || startTime === endTime) errors['people-new-264'] = 'End time must differ from reporting time.'
+      if (!Number.isInteger(graceMinutes) || graceMinutes < 0 || graceMinutes > 180 || value('people-new-268', '15') === '') errors['people-new-268'] = 'Enter a whole number from 0 to 180.'
+      if (Object.keys(errors).length) { MemberErrors(errors); return }
+      const body = { fullName, workEmail, roleId, officeId, joiningDate,
+        phone: phone || undefined, designationId: designationId || undefined,
         baseLocation: String(value('people-new-238', '')).trim() || undefined,
         reportingManagerId: reportingManagerId || undefined,
       }
-      people.create(body).then(() => {
+      memberSavingRef.current = true; MemberSaving(true); MemberErrors({})
+      people.create(body, { startTime, endTime, graceMinutes, effectiveFrom: people.todayDate }).then(() => {
+        memberCreatedRef.current = false
         Toast('Employee added.')
         dispatch({ type: 'reset', screen: 'people-new' })
-        View(null)
-        navigate('/people')
-      }).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not add this employee.'))
+        View(null); navigate('/people')
+      }).catch((cause) => {
+        memberCreatedRef.current = !!cause.employeeCreated
+        const apiError = cause?.payload?.error
+        const fieldKeys = { fullName: '193', workEmail: '201', phone: '197', joiningDate: '205', designationId: '214', roleId: '218', officeId: '228', baseLocation: '238', reportingManagerId: '242', startTime: '260', endTime: '264', graceMinutes: '268' }
+        const next = {}
+        for (const [name, messages] of Object.entries(apiError?.fields?.fieldErrors || {})) next[`people-new-${fieldKeys[name] || '285'}`] = Array.isArray(messages) ? messages.join(' ') : String(messages)
+        next.form = cause.employeeCreated ? `Employee was created, but reporting timing was not saved: ${apiError?.message || cause.message}. Click Add member to retry timing only; employee details are locked.` : apiError?.fields?.formErrors?.join(' ') || apiError?.message || cause.message || 'Could not add employee.'
+        if (/email/i.test(next.form)) next['people-new-201'] = next.form
+        MemberErrors(next)
+      }).finally(() => { memberSavingRef.current = false; MemberSaving(false) })
       return
     }
     if (screen === 'people-detail' && key === 'people-detail-209') {
@@ -2608,12 +2704,12 @@ export function useScreenUI(screen, metadata, support = {}) {
       openGeneric(text.replace(/^[+＋]\s*/, ''))
       return
     }
-    if (d.pptab && ['att', 'org', 'leave'].includes(d.pptab)) {
-      View('people-' + d.pptab)
+    if (d.pptab && ['att', 'org', 'leave', 'cal'].includes(d.pptab)) {
+      goPeopleView('people-' + d.pptab)
       return
     }
     if (d.pptab === 'dir') {
-      View('people')
+      goPeopleView(peopleFilters.view || 'people')
       return
     }
     if (d.pptab || d.ppgo || d.pft) {
@@ -2659,8 +2755,8 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (screen === 'people-att' && key === 'people-att-263' && support.people) {
       const people = support.people
       const children = Children.toArray(fragment?.props?.children)
-      if (people.loading && !people.attendance.length) return <>{children[0]}<tr><td colSpan="7" className="muted">Loading attendance…</td></tr></>
-      const formatTime = (time) => time ? new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'
+      if (people.loading && !people.employees.length) return <>{children[0]}<tr><td colSpan="7" className="muted">Loading attendance…</td></tr></>
+      const formatTime = (time) => formatTimeInTimezone(time, people.timezone) || '—'
       const employees = people.employees.filter((employee) => employee.active !== false)
       if (!employees.length) return <>{children[0]}<tr><td colSpan="7" className="muted">No employees are available.</td></tr></>
       return <>{children[0]}{employees.map((employee) => {
@@ -2680,37 +2776,27 @@ export function useScreenUI(screen, metadata, support = {}) {
         </tr>
       })}</>
     }
-    if (screen === 'people' && key === 'people-282' && support.people) {
-      const children = Children.toArray(fragment?.props?.children)
-      const people = support.people
-      if (people.loading && !people.employees.length) return <>{children[0]}<tr><td colSpan="6" className="muted">Loading people…</td></tr></>
-      const search = String(value('people-250', '')).trim().toLowerCase()
-      const selectedOffice = value('people-259', 'All')
-      const filtered = people.employees.filter((employee) => {
-        const role = people.roles.find((row) => row.id === employee.roleId)
-        const office = people.offices.find((row) => row.id === employee.officeId)
-        const report = people.employees.find((row) => row.id === employee.reportingManagerId)
-        const searchable = [employee.fullName, employee.designation, employee.workEmail, employee.phone, role?.name, role?.code, office?.name, employee.baseLocation, report?.fullName].join(' ').toLowerCase()
-        return (!search || searchable.includes(search)) &&
-          (filters.role === 'All' || String(role?.name || role?.code || employee.roleCode || '').toLowerCase().includes(filters.role.toLowerCase())) &&
-          (selectedOffice === 'All' || employee.officeId === selectedOffice)
-      })
-      if (!filtered.length) return <>{children[0]}<tr><td colSpan="6" className="muted">{people.employees.length ? 'No people match these filters.' : 'No people have been added yet.'}</td></tr></>
-      return <>{children[0]}{filtered.map((employee) => {
-        const role = people.roles.find((row) => row.id === employee.roleId)
-        const office = people.offices.find((row) => row.id === employee.officeId)
-        const manager = people.employees.find((row) => row.id === employee.reportingManagerId)
-        const day = people.attendance.find((row) => row.employeeId === employee.id)
-        const initials = String(employee.fullName || '?').split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
-        const roleName = role?.name || role?.code || employee.roleCode || 'Unassigned'
-        return <tr className="v4row" key={employee.id} onClick={() => navigate(`/people/${encodeURIComponent(employee.id)}`)}>
-          <td><span style={{ display: 'inline-flex', gap: 9, alignItems: 'center' }}><span className="avt" style={{ width: 30, height: 30, fontSize: 11 }}>{initials}</span><span><b>{employee.fullName || 'Unnamed member'}</b><small>{employee.designation || employee.departmentName || ''}</small></span></span></td>
-          <td><span className={`role ${roleName.toLowerCase()}`}>{roleName}</span></td>
-          <td>{office?.name || employee.officeName || '—'}<small>{employee.baseLocation || employee.city || ''}</small></td>
-          <td>{manager?.fullName || '—'}</td>
-          <td><span className={`v4att ${['late', 'absent'].includes(String(day?.status || '').toLowerCase()) || employee.active === false ? 'a' : 'g'}`}>{employee.active === false ? 'Inactive' : day?.status ? day.status[0].toUpperCase() + day.status.slice(1) : '—'}</span><small>{day?.checkInAt ? new Date(day.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</small></td>
-          <td className="v4ct">{employee.phone && <a href={`tel:${employee.phone}`} onClick={(event) => event.stopPropagation()} aria-label={`Call ${employee.fullName}`}>Call</a>}{employee.workEmail && <a href={`mailto:${employee.workEmail}`} onClick={(event) => event.stopPropagation()} aria-label={`Email ${employee.fullName}`}>Email</a>}</td>
-        </tr>
+    if (['people', 'people-cards'].includes(screen) && ['people-282', 'people-cards-280'].includes(key)) {
+      const cards = screen === 'people-cards'
+      if (peopleFilters.kpiFilter === 'leave_requests') {
+        const allowed = new Map(peopleRows.map((entry) => [String(entry.id).trim(), entry]))
+        const requests = pendingPeopleLeaves(support.people || {}).filter((request) => allowed.has(String(request.employeeId).trim()))
+        const content = requests.map((request, index) => {
+          const entry = allowed.get(String(request.employeeId).trim())
+          return <tr key={request.id || index}><td><b>{entry.fullName}</b><small>{entry.designation}</small></td><td>{request.leaveTypeName || 'Leave'}</td><td>{request.fromDate || '—'}</td><td>{request.toDate || '—'}</td><td>{request.status}</td><td>{peopleContacts(entry)}</td></tr>
+        })
+        const requestRows = <>{<tr>{['Person','Leave type','From','To','Status','Contact'].map((title) => <th key={title}>{title}</th>)}</tr>}{content.length ? content : <tr><td colSpan="6" className="muted">No pending leave requests match these filters.</td></tr>}</>
+        return cards ? <div className="tw"><table className="at v4tbl"><tbody>{requestRows}</tbody></table></div> : requestRows
+      }
+      const header = cards ? null : Children.toArray(fragment?.props?.children)[0]
+      const message = support.people?.loading && !peopleEntries.length ? 'Loading people…' : peopleEntries.length ? 'No people match these filters.' : 'No people have been added yet.'
+      if (!peopleRows.length) return cards ? <div className="muted">{message}</div> : <>{header}<tr><td colSpan="6" className="muted">{message}</td></tr></>
+      return <>{header}{peopleRows.map((entry) => {
+        const identity = <><span className="avt" title={entry.fullName} style={{ background: entry.avatarColor, width: 30, height: 30, fontSize: 11 }}>{entry.initials}</span><span className="people-identity"><b>{entry.fullName}</b><small>{entry.designation}</small></span></>
+        const role = <span className={`role ${entry.role.badgeClass}`}>{entry.role.name}</span>
+        const attendance = <><span className={`v4att ${entry.attendance.tone}`}>{entry.attendance.label}</span><small>{entry.attendance.subLabel}</small></>
+        const open = () => navigate(`/people/${encodeURIComponent(entry.id)}`)
+        return cards ? <div className="v4pc" key={entry.id} role="button" tabIndex={0} onClick={open} onKeyDown={(event) => { if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) { event.preventDefault(); open() } }}>{identity}{role}<div className="people-card-office"><span>{entry.office.name}</span><small>{entry.baseLocation}</small></div><small>Reports to {entry.managerName}</small><div className="people-card-attendance">{attendance}</div><div className="people-card-contact">{peopleContacts(entry)}</div></div> : <tr className="v4row" key={entry.id} onClick={open}><td><span style={{display:'inline-flex',gap:9,alignItems:'center'}}>{identity}</span></td><td>{role}</td><td>{entry.office.name}<small>{entry.baseLocation}</small></td><td>{entry.managerName}</td><td>{attendance}</td><td>{peopleContacts(entry)}</td></tr>
       })}</>
     }
     if (screen === 'masters' && key === 'masters-207') {
@@ -3397,7 +3483,37 @@ export function useScreenUI(screen, metadata, support = {}) {
     followUpDateDirty,
     followUpSaving,
     leadOptions: leadOptionRows,
+    peopleDetailPage: () => <PeopleProfilePage selectedTab={router.query.tab || 'over'} onTab={(tab) => router.push({ pathname: router.pathname, query: { ...router.query, tab } }, undefined, { shallow: true, scroll: false })} people={support.people} employeeId={router.query.personId} navigate={navigate} edit={() => activate('people-detail-209')} canEdit={canUseAction(user, 'people', 'write')} roleAction={() => {
+      const employee = support.people?.detail
+      if (!employee || !canUseAction(user, 'people', 'write')) return
+      Dialog({ kind: 'form', title: `Role · ${employee.fullName}`, initialValues: { roleId: employee.roleId }, fields: [{ name: 'Role', key: 'roleId', type: 'select', required: true, options: (support.people.roles || []).filter((role) => role.active !== false).map((role) => ({ value: role.id, label: role.name })) }], onSave: async (input) => { await support.people.update(employee.id, { roleId: input.roleId }) } })
+    }} timingAction={() => {
+      const employee = support.people?.detail
+      const schedule = support.people?.profileData?.timings?.find((row) => row.employeeId === employee?.id)
+      if (!employee || !schedule || !canUseAction(user, 'people', 'write')) { Toast('Reporting timing is unavailable or you do not have permission.'); return }
+      Dialog({ kind: 'form', title: `Reporting timing · ${employee.fullName}`, initialValues: { startTime: schedule.startTime, endTime: schedule.endTime, graceMinutes: schedule.graceMinutes }, fields: [{ name: 'Reporting time', key: 'startTime', type: 'time', required: true }, { name: 'End time', key: 'endTime', type: 'time', required: true }, { name: 'Grace minutes', key: 'graceMinutes', type: 'number', required: true }], onSave: async (input) => {
+        await apiRequest('/reporting-timings', { method: 'PUT', body: { effectiveFrom: support.people.todayDate, updates: [{ employeeId: employee.id, version: schedule.sourceVersion ?? schedule.version ?? 0, changes: { startTime: input.startTime, endTime: input.endTime, graceMinutes: Number(input.graceMinutes) } }] } })
+        await support.people.loadProfileData(employee.id); await support.people.refresh()
+      } })
+    }} />,
+    isPeopleCalendar: screen === 'people-cal',
+    peopleCalendar: () => <PeopleOfficeCalendar people={support.people} month={calendarMonth} officeId={calendarOffice} onMonth={(month) => setPeopleFilter('calendarMonth', month)} onOffice={(id) => setPeopleFilter('calendarOffice', id)} />,
+    peopleOpenLeaveRequests: () => navigate('/leave'),
+    peopleOpenEmployee: (id) => navigate(`/people/${encodeURIComponent(id)}`),
+    peopleAttendanceUpdating: () => !!support.people?.attendanceLoading,
+    peopleToday: () => support.people?.todayDate || '',
+    peopleSearch: () => peopleFilters.search || '',
+    peopleOfficeValue: () => peopleFilters.officeId || 'All',
+    peopleActiveKpiChip: () => <>{screen === 'people-cards' && <select className="sel" aria-label="Sort people" value={state.sort.people?.column || ''} onChange={(event) => dispatch({ type: 'sort', key: 'people', column: event.target.value })}><option value="" disabled>Sort by</option>{['Person','Role','Office · base','Reports to','Today'].map((column) => <option key={column}>{column}</option>)}</select>}{screen === 'people-cards' && state.sort.people && <button type="button" className="chip" aria-label="Reverse sort order" onClick={() => dispatch({ type: 'sort', key: 'people', column: state.sort.people.column })}>{state.sort.people.order === -1 ? '↓' : '↑'}</button>}{peopleFilters.kpiFilter ? <button className="chip on" type="button" onClick={() => setPeopleFilter('kpiFilter', '')}>{kpiLabels[kpiKeys.indexOf(peopleFilters.kpiFilter)]} ×</button> : null}</>,
+    peopleSortClass: () => 'sortable',
+    peopleSortAria: (column) => state.sort.people?.column === column ? state.sort.people.order === -1 ? 'descending' : 'ascending' : 'none',
+    peopleSortIndicator: (column) => state.sort.people?.column === column ? state.sort.people.order === -1 ? '↓' : '↑' : '↕',
+    peopleSaving: () => memberSaving || support.people?.loading || !support.people,
+    peopleInputsLocked: () => memberSaving || memberCreatedRef.current,
+    peopleFormError: () => memberErrors.form || '',
+    peopleFieldError: (key) => memberErrors[key] ? <small className="err" role="alert">{memberErrors[key]}</small> : null,
     peopleOptions: (kind) => {
+      if (kind === 'managers') return peopleManagerOptions()
       const rows = support.people?.[kind] || []
       return rows.filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.name || row.fullName || row.code || '—' }))
     },
@@ -3497,6 +3613,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     visible,
     rows,
     disabled: (key, original) => {
+      if (key === 'people-att-249') return support.people?.attendanceLoading || support.people?.attendanceDate >= support.people?.todayDate
       if (screen === 'lead-form' && ['lead-form-372', 'lead-form-719', 'lead-form-759'].includes(key)) {
         const selected = key === 'lead-form-372' ? value('lead-form-244', '') : key === 'lead-form-719' ? value(value('lead-form-type', 'ind') === 'teaas' ? 'lead-form-555' : 'lead-form-657', '') : 'other'
         return !canUseAction(user, moduleForScreen(screen), 'write') || selected !== 'other'
@@ -3566,8 +3683,22 @@ export function useScreenUI(screen, metadata, support = {}) {
         const withoutSelectedClass = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
         name = isSelected ? `${withoutSelectedClass} on`.trim() : withoutSelectedClass
       }
-      if (screen === 'people' && data.pprole) {
-        const selected = filters.role === data.pprole || (data.pprole === 'All' && filters.role === 'All')
+      if (module === 'people' && /^people(?:-cards|-att|-leave|-org)?-(186|191|196|201|206|211)$/.test(key)) {
+        const index = ['186','191','196','201','206','211'].indexOf(key.split('-').at(-1))
+        name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
+        if (peopleFilters.kpiFilter === kpiKeys[index]) name += ' on'
+      }
+      if (module === 'people' && data.pptab) {
+        name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
+        const selectedTab = ({ people: 'dir', 'people-cards': 'dir', 'people-att': 'att', 'people-leave': 'leave', 'people-org': 'org', 'people-cal': 'cal' })[screen]
+        if (data.pptab === selectedTab) name += ' on'
+      }
+      if (module === 'people' && data.ppview) {
+        name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
+        if (data.ppview === (screen === 'people-cards' ? 'cards' : 'table')) name += ' on'
+      }
+      if (module === 'people' && data.pprole) {
+        const selected = (peopleFilters.role || 'All') === data.pprole
         name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
         if (selected) name = `${name} on`.trim()
       }
@@ -3624,6 +3755,29 @@ export function useScreenUI(screen, metadata, support = {}) {
       )
     },
     text: (key, text) => {
+      if (screen === 'people-new') {
+        if (key === 'people-new-182') return 'Add an employee with their role, office and reporting schedule.'
+        if (key === 'people-new-270') {
+          const [hour, minute] = String(value('people-new-260', '09:30')).split(':').map(Number)
+          const total = (hour * 60 + minute + Number(value('people-new-268', '15'))) % 1440
+          return Number.isFinite(total) ? `Marked late after ${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}.` : 'Select a reporting time and grace period.'
+        }
+        if (key === 'people-new-276') {
+          const policies = support.people?.leavePolicies
+          if (!policies) return 'Leave policy unavailable for your account.'
+          const effective = new Map()
+          for (const policy of policies) if (!policy.effectiveFrom || policy.effectiveFrom <= support.people.todayDate) {
+            const old = effective.get(policy.leaveTypeId)
+            if (!old || String(policy.effectiveFrom || '') > String(old.effectiveFrom || '')) effective.set(policy.leaveTypeId, policy)
+          }
+          return [...effective.values()].map((policy) => `${support.people.leaveTypes.find((type) => type.id === policy.leaveTypeId)?.name || policy.leaveTypeName || 'Leave'}: ${policy.annualEntitlement ?? '—'} days (${policy.accrualMethod || 'configured accrual'})`).join(' · ') || 'No leave policy is configured.'
+        }
+        if (key === 'people-new-283') {
+          const roleId = value('people-new-218', support.people?.roles.find((role) => String(role.code || role.name).toLowerCase() === 'member')?.id || support.people?.roles[0]?.id || '')
+          const permissions = support.people?.rolePermissions?.[roleId] ?? support.people?.roles.find((role) => role.id === roleId)?.permissions
+          return Array.isArray(permissions) ? permissions.map((permission) => `${permission.moduleCode}: ${(permission.actions || []).join(', ')} (${permission.scope})`).join(' · ') || 'No permissions configured for this role.' : 'Role permissions unavailable for your account.'
+        }
+      }
       if (screen === 'today' && Object.prototype.hasOwnProperty.call(todayValues, key)) return todayValues[key]
       const svgBackKeys = new Set(['tasks-new-174', 'people-new-174', 'people-detail-174', 'leave-new-174', 'task-filters-170', 'tasks-list-170', 'tasks-cal-170', 'tasks-tl-170'])
       const textOnlyBackKeys = new Set(['announcements-new-171', 'tasks-detail-171', 'reminders-comments-171'])
@@ -3633,7 +3787,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       }
       if (module === 'people' && support.people) {
         const { employees = [], offices = [], loading } = support.people
-        const formattedToday = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date())
+        const formattedToday = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: support.people.timezone }).format(new Date())
         if (/^people(?:-(?:cards|att|leave|org))?-175$/.test(key)) {
           if (loading && !employees.length) return 'Loading team…'
           const stateCount = new Set([
@@ -3643,28 +3797,15 @@ export function useScreenUI(screen, metadata, support = {}) {
           return `${employees.length} ${employees.length === 1 ? 'person' : 'people'} · ${offices.length} ${offices.length === 1 ? 'office' : 'offices'}${stateCount ? ` in ${stateCount} ${stateCount === 1 ? 'state' : 'states'}` : ''} · ${formattedToday}`
         }
         if (key === 'people-att-252') {
-          return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date())
+          return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', timeZone: support.people.timezone }).format(new Date(`${support.people.attendanceDate}T12:00:00`))
         }
       }
-      if (screen === 'people' && support.people) {
-        const { employees = [], attendance = [], leaveRequests = [], loading } = support.people
-        const statusRows = attendance.map((row) => String(row.status || '').toLowerCase())
-        const pendingLeaves = leaveRequests.filter((row) => ['pending', 'submitted'].includes(String(row.status || '').toLowerCase()))
-        const counts = {
-          'people-189': statusRows.filter((status) => status === 'present').length,
-          'people-194': attendance.filter((row) => row.checkInAt && !row.checkOutAt).length,
-          'people-199': statusRows.filter((status) => status === 'late').length,
-          'people-204': statusRows.filter((status) => status === 'leave').length,
-          'people-209': statusRows.filter((status) => status === 'absent').length,
-          'people-215': pendingLeaves.length,
-        }
-        if (Object.prototype.hasOwnProperty.call(counts, key)) return loading ? '…' : String(counts[key])
-        if (key === 'people-188') return 'Present'
-        if (key === 'people-193') return 'Checked in'
-        if (key === 'people-198') return 'Late today'
-        if (key === 'people-203') return 'On leave'
-        if (key === 'people-208') return 'Not checked in'
-        if (key === 'people-213') return 'Leave requests'
+      if (['people', 'people-cards', 'people-att', 'people-leave', 'people-org', 'people-cal'].includes(screen)) {
+        const suffix = Number(key.split('-').at(-1))
+        const index = [190,195,200,205,210,215].indexOf(suffix)
+        if (index >= 0) return support.people?.loading ? '…' : String(peopleKpis[kpiKeys[index]])
+        const label = [188,193,198,203,208,213].indexOf(suffix)
+        if (label >= 0) return kpiLabels[label]
       }
       if (screen === 'people-detail' && support.people?.detail) {
         const employee = support.people.detail
@@ -3681,7 +3822,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       }
       if (screen === 'people-att' && support.people) {
         const statuses = support.people.attendance.map((row) => String(row.status || '').toLowerCase())
-        if (key === 'people-att-252') return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).format(new Date())
+        if (key === 'people-att-252') return support.people.attendanceDate
         if (key === 'people-att-254') return 'Current attendance records'
         if (key === 'people-att-256') return `Present ${statuses.filter((status) => status === 'present').length} · Late ${statuses.filter((status) => status === 'late').length} · On leave ${statuses.filter((status) => status === 'leave').length} · Absent ${statuses.filter((status) => status === 'absent').length}`
       }

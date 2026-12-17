@@ -1,11 +1,11 @@
 {
   "aItem1": [
-    [0,186,"att","In office","","4"],
-    [1,191,"att","In the field","","6"],
-    [0,196,"att","Late today","a","2"],
-    [0,201,"leave","On leave","b","1"],
-    [1,206,"att","Not checked in","r","1"],
-    [1,211,"leave-appeals","Leave requests","a","2"]
+    [0,186,"att","In office","","—"],
+    [1,191,"att","In the field","","—"],
+    [0,196,"att","Late today","a","—"],
+    [0,201,"leave","On leave","b","—"],
+    [1,206,"att","Not checked in","r","—"],
+    [1,211,"leave-appeals","Leave requests","a","—"]
   ],
   "rectItem2": [
     [0,234,"9","2"],
@@ -47,12 +47,12 @@
     [1,81,"17","6","12"]
   ],
   "aItem7": [
-    [0,186,"att","In office","","4"],
-    [1,191,"att","In the field","","6"],
-    [0,196,"att","Late today","a","2"],
-    [0,201,"leave","On leave","b","1"],
-    [1,206,"att","Not checked in","r","1"],
-    [1,211,"leave-appeals","Leave requests","a","2"]
+    [0,186,"att","In office","","—"],
+    [1,191,"att","In the field","","—"],
+    [0,196,"att","Late today","a","—"],
+    [0,201,"leave","On leave","b","—"],
+    [1,206,"att","Not checked in","r","—"],
+    [1,211,"leave-appeals","Leave requests","a","—"]
   ],
   "rectItem8": [
     [0,234,"9","2"],

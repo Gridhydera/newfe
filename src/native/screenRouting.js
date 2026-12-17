@@ -13,8 +13,18 @@ export function screenFor(target, path = '', view = null) {
         : /\/task\/[^/]+/.test(path) || sub?.startsWith('task=')
           ? 'tasks-detail'
           : 'task-filters'
-  if (base === 'people')
-    return /\/people\/[^/]+/.test(path) || sub?.startsWith('person=') ? 'people-detail' : 'people'
+  if (base === 'people') {
+    if (/\/people\/[^/]+/.test(path) || sub?.startsWith('person=')) return 'people-detail'
+    const query = path.includes('?') ? new URLSearchParams(path.split('?')[1]) : null
+    if (query?.get('new') === '1') return 'people-new'
+    const tab = query?.get('tab')
+    if (tab === 'cal') return 'people-cal'
+    if (tab === 'cards') return 'people-cards'
+    if (tab === 'att') return 'people-att'
+    if (tab === 'leave') return 'people-leave'
+    if (tab === 'org') return 'people-org'
+    return 'people'
+  }
   if (base === 'leave-appeals' && /\/new$/.test(path)) return 'leave-new'
   if (base === 'announcements' && /\/new$/.test(path)) return 'announcements-new'
   return base

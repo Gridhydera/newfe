@@ -91,14 +91,15 @@ export default function V4pg({ ui }) {
               id={"ppq"}
               placeholder={"Name, title or city"}
               data-native-key="people-cards-250"
-              value={ui.value("people-cards-250", "")}
+              value={ui.peopleSearch ? ui.peopleSearch() : ui.value("people-cards-250", "")}
               onChange={(event) => ui.change("people-cards-250", event.target.value, event)}
             />
           </label>
           {data.buttonItem3.map((row) => renderButtonItem3[row[0]](ui, row))}
+          {ui.peopleActiveKpiChip ? ui.peopleActiveKpiChip() : null}
         </div>
         <div className={ui.className("people-cards-280", "v4cards")} data-native-key="people-cards-280">
-          {data.aItem4.map((row) => renderAItem4[row[0]](ui, row))}
+          {ui.rows("people-cards-280", <>{data.aItem4.map((row) => renderAItem4[row[0]](ui, row))}</>)}
         </div>
       </div>
     </div>
