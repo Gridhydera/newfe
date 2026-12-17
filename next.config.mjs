@@ -2,12 +2,10 @@ export default {
   reactStrictMode: false,
   devIndicators: false,
 
-  experimental: {
-    webpackBuildWorker: false,
-    cpus: 1,
-    parallelServerCompiles: false,
-    parallelServerBuildTraces: false,
-  },
+  // The build used to be forced onto a single CPU (experimental.cpus: 1, no build worker,
+  // no parallel compiles). With the screens now much smaller this is no longer needed.
+  // If the server runs out of memory during `npm run build`, add back:
+  //   experimental: { cpus: 2 },
 
   distDir: process.env.NODE_ENV === "development" ? ".next-dev" : ".next",
 
