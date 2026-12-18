@@ -5,11 +5,7 @@ import { setCacheScope } from '../lib/apiCache'
 import { setAuthIdentity } from '../lib/authIdentity'
 import LoginPage from '../pages/login'
 
-function safeNext(value) {
-  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && value != '/login'
-    ? value
-    : '/'
-}
+import { safeNext } from '../lib/authFlow'
 
 export default function AuthGate({ children }) {
   const router = useRouter()
@@ -54,12 +50,6 @@ export default function AuthGate({ children }) {
   useEffect(() => {
     if (!router.isReady || initialCheck.current) return
     initialCheck.current = true
-    if (isLogin && !getCsrfToken() && !router.query.error) {
-      setAuthIdentity(null)
-      setUser(null)
-      setState('signed-out')
-      return undefined
-    }
     let active = true
     const needsCsrf = !getCsrfToken()
     authApi
