@@ -22,7 +22,7 @@ test('Phase 5: Login page implements V102 Zoho OAuth UI, refusal messages, and s
   assert.match(authCss, /@media\(max-width:860px\)/)
   assert.match(authCss, /@media\(max-width:480px\)/)
   assert.match(authGate, /bootstrapCsrf/)
-  assert.match(api, /\/auth\/zoho\/start/)
+  assert.match(api, /\/auth\/zoho\?/)
   assert.match(api, /\/auth\/config/)
 })
 
