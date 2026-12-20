@@ -1349,10 +1349,20 @@ export function useScreenUI(screen, metadata, support = {}) {
   }
   function getCurrentPosition() {
     return new Promise((resolve, reject) => {
-      if (!globalThis.navigator?.geolocation) { reject(new Error('Location is not available in this browser.')); return }
+      if (!globalThis.isSecureContext) { reject(new Error('Location requires a secure HTTPS connection. Open Grid over HTTPS and allow location access for this site.')); return }
+      if (!globalThis.navigator?.geolocation) { reject(new Error('This browser does not provide location services. Try a supported browser with device location enabled.')); return }
       globalThis.navigator.geolocation.getCurrentPosition(
         (position) => resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracyMetres: position.coords.accuracy }),
-        (error) => reject(new Error(error?.message || 'Could not read your location.')),
+        (error) => {
+          const reason = error?.code === 1
+            ? 'Location permission was denied. Allow location for this site in your browser settings, then tap Detect my location again.'
+            : error?.code === 2
+              ? 'Your device could not determine its location. Turn on device location services and try again.'
+              : error?.code === 3
+                ? 'Location detection timed out. Check device location services and try again.'
+                : error?.message || 'Could not read your location.'
+          reject(new Error(reason))
+        },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
       )
     })
@@ -1376,7 +1386,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     date.setUTCDate(date.getUTCDate() + days)
     return date.toISOString().slice(0, 10)
   }
-  async function detectVisitLocation() {
+  async function detectVisitLocation({ checkInWhenInside = false } = {}) {
     if (!canUseAction(user, 'field', 'write')) { Toast('Your role does not allow this action.'); return }
     VisitDetecting(true)
     VisitLocationMessage('')
@@ -1384,6 +1394,10 @@ export function useScreenUI(screen, metadata, support = {}) {
       const position = await getCurrentPosition()
       VisitPosition(position)
       VisitLocationMessage('')
+      const lead = support.lead?.detail
+      const radius = Number(support.lead?.fieldPolicy?.siteRadiusMetres)
+      const hasSitePin = hasCoordinate(lead?.siteLatitude) && hasCoordinate(lead?.siteLongitude)
+      if (checkInWhenInside && hasSitePin && Number.isFinite(radius) && radius > 0 && visitDistanceFromPin(position) <= radius) await checkInLead(position, true)
     } catch (cause) {
       VisitPosition(null)
       VisitLocationMessage(cause?.message || 'Could not read your location.')
@@ -1471,16 +1485,16 @@ export function useScreenUI(screen, metadata, support = {}) {
       Toast(cause?.message || 'Could not start voice recording.')
     }
   }
-  async function checkInLead() {
+  async function checkInLead(positionOverride = null, locationJustDetected = false) {
     const lead = support.lead?.detail
     if (!lead?.id) return
     if (!canUseAction(user, 'field', 'write')) { Toast('Your role does not allow this action.'); return }
     if (!hasCoordinate(lead.siteLatitude) || !hasCoordinate(lead.siteLongitude)) { Toast('Save a site pin in Edit before checking in.'); return }
-    if (!visitPosition) { Toast('Detect your location before checking in.'); return }
-    if (visitSubmitting || visitDetecting) return
+    const position = positionOverride || visitPosition
+    if (!position) { Toast('Detect your location before checking in.'); return }
+    if (visitSubmitting || (visitDetecting && !locationJustDetected)) return
     VisitSubmitting(true)
     try {
-      const position = visitPosition
       try { await support.lead.checkIn({ leadId: lead.id, ...position }) }
       catch (cause) {
         if (!/radius|outside|reason/i.test(cause?.payload?.error?.message || cause?.message || '')) throw cause
@@ -2030,6 +2044,12 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (event) {
       event.preventDefault()
       event.stopPropagation()
+    }
+    if (screen === 'lead-detail' && ['lead-detail-245', 'lead-detail-172', 'lead-detail-522'].includes(key)) {
+      VisitCollapsed(false)
+      requestAnimationFrame(() => document.getElementById('lead-site-visit-live')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+      if (key === 'lead-detail-245' && !visitPosition && !visitDetecting) detectVisitLocation({ checkInWhenInside: true })
+      return
     }
     const collapseHeader = event?.currentTarget?.closest?.('h3')
     if (collapseHeader && /chev|collapse|fold|toggle/i.test(`${e.className || ''} ${e.label || ''}`)) { const headerKey = collapseHeader.dataset.nativeKey; if (headerKey) dispatch({type:'fold',key:headerKey}); return }
