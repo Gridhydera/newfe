@@ -7,7 +7,7 @@ export default function LeadFollowupsScreen({ ui, shell = false }) {
   if (shell)
     return (
       <div className={ui.className("lead-followups-166", "wrap")} id={"view"} data-native-key="lead-followups-166">
-        <div className={ui.className("lead-followups-167", "hd")} data-native-key="lead-followups-167">
+        {!ui.workspaceContentOnly && (<div className={ui.className("lead-followups-167", "hd")} data-native-key="lead-followups-167">
           <div data-native-key="lead-followups-168">
             <h1 data-native-key="lead-followups-169">
               {ui.heading("lead-followups-170", "Leads ")}
@@ -44,7 +44,7 @@ export default function LeadFollowupsScreen({ ui, shell = false }) {
               {ui.text("lead-followups-179", "New lead")}
             </button>
           </div>
-        </div>
+        </div>)}
         <div className={ui.className("lead-followups-180", "kpis dk")} data-native-key="lead-followups-180">
           {data.divItem1.map((row) => renderDivItem1[row[0]](ui, row))}
         </div>

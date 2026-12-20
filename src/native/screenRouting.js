@@ -1,6 +1,7 @@
 export function screenFor(target, path = '', view = null) {
   if (view) return view
   const [base, sub] = String(target || 'today').split(':')
+  if (base === 'leads') return ({ retail:'leads-retail',teaas:'leads-teaas' })[new URLSearchParams(path.split('?')[1] || '').get('segment')] || 'leads'
   if (base === 'overview') return 'today'
   if (base === 'reporting-timings') return 'settings-' + (sub || 'timings')
   if (base === 'task-filters')
@@ -12,7 +13,7 @@ export function screenFor(target, path = '', view = null) {
         ? 'tasks-trash'
         : /\/task\/[^/]+/.test(path) || sub?.startsWith('task=')
           ? 'tasks-detail'
-          : 'task-filters'
+          : ({ list:'tasks-list',cal:'tasks-cal',tl:'tasks-tl',trash:'tasks-trash' })[new URLSearchParams(path.split('?')[1] || '').get('view')] || (new URLSearchParams(path.split('?')[1] || '').get('tab') === 'trash' ? 'tasks-trash' : 'task-filters')
   if (base === 'people') {
     if (/\/people\/[^/]+/.test(path) || sub?.startsWith('person=')) return 'people-detail'
     const query = path.includes('?') ? new URLSearchParams(path.split('?')[1]) : null

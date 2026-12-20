@@ -3,11 +3,11 @@ import DivBlock from "./settings-notif/DivBlock"
 import Side from "./settings-notif/Side"
 import Main from "./settings-notif/Main"
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function SettingsNotifScreen({ ui, shell = false }) {
+export default function SettingsNotifScreen({ ui, shell = false , contentOnly = false }) {
   if (shell)
     return (
       <div className={ui.className("settings-notif-166", "wrap")} id={"view"} data-native-key="settings-notif-166">
-        <div className={ui.className("settings-notif-167", "hd")} data-native-key="settings-notif-167">
+        {!contentOnly && (<div className={ui.className("settings-notif-167", "hd")} data-native-key="settings-notif-167">
           <div data-native-key="settings-notif-168">
             <h1 data-native-key="settings-notif-169">
               {ui.heading("settings-notif-170", "Set")}
@@ -20,8 +20,8 @@ export default function SettingsNotifScreen({ ui, shell = false }) {
               )}
             </div>
           </div>
-        </div>
-        <Snav ui={ui} />
+        </div>)}
+        {!contentOnly && (<Snav ui={ui} />)}
         <DivBlock ui={ui} />
         <div className={ui.className("settings-notif-553", "v4bar")} id={"v4bar"} data-native-key="settings-notif-553">
           <span data-native-key="settings-notif-554">{ui.text("settings-notif-555", "All changes saved")}</span>

@@ -2,11 +2,11 @@ import Snav from "./settings-roles/Snav"
 import Side from "./settings-roles/Side"
 import Main from "./settings-roles/Main"
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function SettingsRolesScreen({ ui, shell = false }) {
+export default function SettingsRolesScreen({ ui, shell = false , contentOnly = false }) {
   if (shell)
     return (
       <div className={ui.className("settings-roles-166", "wrap")} id={"view"} data-native-key="settings-roles-166">
-        <div className={ui.className("settings-roles-167", "hd")} data-native-key="settings-roles-167">
+        {!contentOnly && (<div className={ui.className("settings-roles-167", "hd")} data-native-key="settings-roles-167">
           <div data-native-key="settings-roles-168">
             <h1 data-native-key="settings-roles-169">
               {ui.heading("settings-roles-170", "Set")}
@@ -19,8 +19,8 @@ export default function SettingsRolesScreen({ ui, shell = false }) {
               )}
             </div>
           </div>
-        </div>
-        <Snav ui={ui} />
+        </div>)}
+        {!contentOnly && (<Snav ui={ui} />)}
         <div data-v4set={"roles"} data-native-key="settings-roles-209">
           <div className={ui.className("settings-roles-210", "panel v4p")} data-native-key="settings-roles-210">
             <h3 data-native-key="settings-roles-211" onClick={(event) => ui.fold("settings-roles-211", event)}>

@@ -9,7 +9,7 @@ export default function Content({ ui }) {
   return (
     <div className={ui.className("leads-184", "content")} data-native-key="leads-184">
       {ui.text("leads-185", "\n  ")}
-      <Kpis ui={ui} />
+      {!ui.workspaceContentOnly && <Kpis ui={ui} />}
       {ui.text("leads-241", "\n  ")}
       <div
         className={ui.className("leads-242", "toolbar")}

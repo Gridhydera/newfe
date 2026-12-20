@@ -4,6 +4,9 @@ import { useNativeShell } from './NativeContext'
 const CRUMB_LABELS = {
   today: 'Today',
   dashboard: 'Dashboard',
+  leads: 'Leads · Industrial',
+  'leads-retail': 'Leads · Retail',
+  'leads-teaas': 'Leads · TEaaS',
   'task-filters': 'Tasks',
   'tasks-list': 'Tasks · List',
   'tasks-cal': 'Tasks · Calendar',
@@ -76,7 +79,7 @@ function SharedShell({ name, children }) {
                 <span style={{ opacity: 0.4, marginRight: 8 }}>|</span>
               </>
             ) : null}
-            Workspace › <b>{CRUMB_LABELS[name] || 'Workspace'}</b>
+            {name.startsWith('settings-') || name === 'priority' || name === 'masters' ? 'Administration' : 'Workspace'} › <b>{CRUMB_LABELS[name] || 'Workspace'}</b>
           </div>
           <div className="gsearch" role="button" tabIndex="0" title="Search · ⌘K" onClick={openGlobalSearch} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') openGlobalSearch(e) }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

@@ -1,4 +1,6 @@
 const MAX_CACHE_ENTRIES = 200
+const invalidationListeners = new Set()
+export function subscribeApiInvalidation(listener) { invalidationListeners.add(listener); return () => invalidationListeners.delete(listener) }
 
 const entries = new Map()
 const inflight = new Map()
@@ -38,6 +40,8 @@ export function getCachePolicy(path) {
   if (!clean || clean.startsWith('/auth/')) return null
   if (clean.startsWith('/price-bases') || clean.startsWith('/proposals/')) return null
 
+  if (clean === '/trash') return { ttlMs: 20_000, swr: true }
+  if (clean === '/search') return { ttlMs: 5_000, swr: false }
   if (clean === '/today') return { ttlMs: 20_000, swr: true }
   if (clean === '/dashboard') return { ttlMs: 30_000, swr: true }
   if (clean === '/tasks' || clean === '/tasks/summary' || clean === '/comments' || clean === '/reminders') {
@@ -119,10 +123,13 @@ export function invalidateApiCache(prefixes = []) {
       inflight.delete(key)
     }
   }
+  for (const listener of invalidationListeners) listener(prefixes)
 }
 
 export function invalidationPrefixesForMutation(path) {
   const clean = String(path || '').split('?')[0]
+  if (/^\/tasks\/[^/]+\/read$/.test(clean)) return []
+  if (clean.startsWith('/trash')) return ['/trash', '/tasks', '/leads', '/follow-ups', '/today', '/dashboard', '/employees', '/offices']
   if (
     clean === '/leads/estimate-preview' ||
     clean === '/proposals/calculation-preview' ||
@@ -132,13 +139,13 @@ export function invalidationPrefixesForMutation(path) {
     return []
   }
   if (clean.startsWith('/tasks') || clean.startsWith('/comments') || clean.startsWith('/reminders')) {
-    return ['/tasks', '/leads', '/follow-ups', '/today', '/dashboard', '/comments', '/reminders']
+    return ['/tasks', '/trash', '/leads', '/follow-ups', '/today', '/dashboard', '/comments', '/reminders']
   }
   if (clean.startsWith('/leads') || clean.startsWith('/follow-ups') || clean.startsWith('/visits')) {
     return ['/leads', '/follow-ups', '/tasks', '/visits', '/today', '/dashboard']
   }
   if (clean.startsWith('/masters') || clean.startsWith('/items') || clean.startsWith('/item-requests')) {
-    return ['/masters', '/leads/form-options', '/items', '/item-requests', '/today']
+    return ['/masters', '/leads', '/leads/form-options', '/employees', '/items', '/item-requests', '/today', '/dashboard']
   }
   if (
     clean.startsWith('/roles') ||
@@ -147,7 +154,7 @@ export function invalidationPrefixesForMutation(path) {
     clean.startsWith('/users') ||
     clean.startsWith('/settings')
   ) {
-    return ['/users', '/roles', '/offices', '/employees', '/permissions', '/settings', '/today', '/dashboard']
+    return ['/users', '/roles', '/offices', '/employees', '/permissions', '/settings', '/organisation', '/attendance', '/reporting-timings', '/today', '/dashboard']
   }
   if (clean.startsWith('/leave') || clean.startsWith('/announcements') || clean.startsWith('/inventory') || clean.startsWith('/attendance')) {
     return ['/today', '/dashboard', '/leave', '/announcements', '/inventory', '/attendance']
@@ -162,7 +169,7 @@ export function invalidationPrefixesForMutation(path) {
     return ['/price-bases', '/priority-rules', '/follow-up-rules', '/leads', '/leads/form-options', '/today', '/dashboard']
   }
   if (clean.startsWith('/reporting-timings') || clean.startsWith('/holidays')) {
-    return ['/reporting-timings', '/holidays', '/today', '/dashboard']
+    return ['/reporting-timings', '/holidays', '/attendance', '/employees', '/today', '/dashboard']
   }
   if (clean.startsWith('/notifications')) {
     return ['/notifications', '/today']
@@ -172,8 +179,13 @@ export function invalidationPrefixesForMutation(path) {
 
 export async function cachedGet(path, fetcher, { force = false } = {}) {
   const policy = getCachePolicy(path)
-  if (!policy || cacheScope === 'anon') {
-    return fetcher()
+  if (cacheScope === 'anon') return fetcher()
+  if (!policy) {
+    const key = keyFor(path), prior = inflight.get(key)
+    if (prior) return prior
+    const pending = Promise.resolve().then(fetcher).finally(() => { if (inflight.get(key) === pending) inflight.delete(key) })
+    inflight.set(key, pending)
+    return pending
   }
 
   const key = keyFor(path)

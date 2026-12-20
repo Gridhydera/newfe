@@ -3,11 +3,11 @@ import DivBlock from "./settings-leave/DivBlock"
 import Side from "./settings-leave/Side"
 import Main from "./settings-leave/Main"
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function SettingsLeaveScreen({ ui, shell = false }) {
+export default function SettingsLeaveScreen({ ui, shell = false , contentOnly = false }) {
   if (shell)
     return (
       <div className={ui.className("settings-leave-166", "wrap")} id={"view"} data-native-key="settings-leave-166">
-        <div className={ui.className("settings-leave-167", "hd")} data-native-key="settings-leave-167">
+        {!contentOnly && (<div className={ui.className("settings-leave-167", "hd")} data-native-key="settings-leave-167">
           <div data-native-key="settings-leave-168">
             <h1 data-native-key="settings-leave-169">
               {ui.heading("settings-leave-170", "Set")}
@@ -20,8 +20,8 @@ export default function SettingsLeaveScreen({ ui, shell = false }) {
               )}
             </div>
           </div>
-        </div>
-        <Snav ui={ui} />
+        </div>)}
+        {!contentOnly && (<Snav ui={ui} />)}
         <DivBlock ui={ui} />
         <div className={ui.className("settings-leave-567", "v4bar")} id={"v4bar"} data-native-key="settings-leave-567">
           <span data-native-key="settings-leave-568">{ui.text("settings-leave-569", "All changes saved")}</span>

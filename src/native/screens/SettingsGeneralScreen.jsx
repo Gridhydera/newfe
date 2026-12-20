@@ -1,13 +1,13 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
 import SignInSettingsPanel from '../SignInSettingsPanel'
-export default function SettingsGeneralScreen({ ui, shell = false }) {
+export default function SettingsGeneralScreen({ ui, shell = false , contentOnly = false }) {
   if (shell) return (
 <div
           className={ui.className("settings-general-166", "wrap")}
           id={"view"}
           data-native-key="settings-general-166"
         >
-          <div className={ui.className("settings-general-167", "hd")} data-native-key="settings-general-167">
+          {!contentOnly && (<div className={ui.className("settings-general-167", "hd")} data-native-key="settings-general-167">
             <div data-native-key="settings-general-168">
               <h1 data-native-key="settings-general-169">
                 {ui.heading("settings-general-170", "Set")}
@@ -23,8 +23,8 @@ export default function SettingsGeneralScreen({ ui, shell = false }) {
                 )}
               </div>
             </div>
-          </div>
-          <nav
+          </div>)}
+          {!contentOnly && (<nav
             className={ui.className("settings-general-175", "snav")}
             data-native-key="settings-general-175"
           >
@@ -205,7 +205,7 @@ export default function SettingsGeneralScreen({ ui, shell = false }) {
               </svg>
               {ui.text("settings-general-208", "Offices")}
             </a>
-          </nav>
+          </nav>)}
           <div
             data-v4set={"general"}
             data-native-key="settings-general-209"

@@ -124,7 +124,7 @@ function historyDescription(event, data, user) {
 
 export function useNativeRoles() {
   const data = useUserRoleManagement(),
-    { user, Dialog, Toast } = useNative(),
+    { user, Dialog, Toast, navigate } = useNative(),
     [draft, Draft] = useState({}),
     [newOpen, NewOpen] = useState(false),
     [newName, NewName] = useState(''),
@@ -146,7 +146,7 @@ export function useNativeRoles() {
       }),
     [data.roles],
   )
-  const modules = [...new Set([...(data.catalog.modules || [])])].sort(
+  const modules = [...new Set((data.catalog.modules || []).map((code) => String(code).trim().toLowerCase()))].sort(
     (a, b) => (order.includes(a) ? order.indexOf(a) : 99) - (order.includes(b) ? order.indexOf(b) : 99),
   )
   function updateRole(role, moduleCode, level) {
@@ -323,11 +323,7 @@ export function useNativeRoles() {
               { name: 'Office', key: 'officeId', type: 'select', required: true, options: data.offices.map((office) => ({ value: office.id, label: office.name })) },
               { name: 'Reports to', key: 'reportingManagerId', type: 'select', options: [{ value: '', label: 'No manager' }, ...data.users.filter((person) => {
                 if (!person.employeeId || person.employeeActive === false) return false
-                const role = roles.find((r) => r.id === person.roleId || (r.code || r.name) === person.roleCode)
-                if (!role) return true
-                if (role.code === 'Admin' || role.name === 'Admin') return true
-                const perms = data.permissions[role.id] || role.permissions
-                return !Array.isArray(perms) || perms.some((p) => p.scope === 'team' || p.scope === 'all')
+                return person.employeeActive !== false
               }).map((person) => ({ value: person.employeeId, label: person.fullName }))] },
               { name: 'Department', key: 'departmentId', type: 'select', resets: ['designationId'], options: [{ value: '', label: data.employeeLookups.departments.filter((item) => item.active !== false).length ? 'No department' : 'No department (configure in Masters)' }, ...data.employeeLookups.departments.filter((item) => item.active !== false).map((item) => ({ value: item.id, label: item.name }))] },
               { name: 'Designation', key: 'designationId', type: 'select', options: (values) => [{ value: '', label: data.employeeLookups.designations.filter((item) => item.active !== false).length ? 'No designation' : 'No designation (configure in Masters)' }, ...data.employeeLookups.designations.filter((item) => item.active !== false && (!values.departmentId || !item.departmentId || item.departmentId === values.departmentId)).map((item) => ({ value: item.id, label: item.name }))] },
@@ -398,20 +394,9 @@ export function useNativeRoles() {
                 <span style={{ display: 'inline-flex', gap: 9, alignItems: 'center' }}>
                   <button
                     type="button"
-                    aria-label={'Account actions for ' + row.fullName}
+                    aria-label={'Open profile for ' + row.fullName}
                     style={{ padding: 0, border: 0, background: 'none', cursor: 'pointer' }}
-                    onClick={() =>
-                      Dialog({
-                        kind: 'actions',
-                        title: row.fullName,
-                        actions: [
-                          {
-                            label: row.userId ? 'Revoke sessions' : 'Invite',
-                            run: () => (row.userId ? data.revokeSessions(row) : data.invite(row)),
-                          },
-                        ],
-                      })
-                    }
+                    onClick={() => row.employeeId && navigate(`/people/${encodeURIComponent(row.employeeId)}`)}
                   >
                     <span
                       className="avt"
@@ -434,7 +419,7 @@ export function useNativeRoles() {
                   className="sel"
                   aria-label={'Role for ' + row.fullName}
                   value={roleId}
-                  disabled={!row.userId || self || data.busy}
+                  disabled={!row.employeeId || self || data.busy}
                   onChange={(e) => data.updateAccess(row, { roleId: e.target.value })}
                 >
                   <option value="">Invite first</option>
@@ -450,7 +435,7 @@ export function useNativeRoles() {
                   className="sel"
                   aria-label={'Manager for ' + row.fullName}
                   value={row.reportingManagerId || ''}
-                  disabled={!row.userId || data.busy}
+                  disabled={!row.employeeId || data.busy}
                   onChange={(e) =>
                     data.updateAccess(row, { roleId, reportingManagerId: e.target.value || null })
                   }
@@ -465,7 +450,7 @@ export function useNativeRoles() {
                     ))}
                 </select>
               </td>
-              <td>{row.officeName || row.officeId || '—'}</td>
+              <td>{row.officeName || data.offices.find((office) => office.id === row.officeId)?.name || '—'}</td>
               <td>
                 <button
                   className={'v4sw' + (row.active ? ' on' : '')}
@@ -473,7 +458,7 @@ export function useNativeRoles() {
                   role="switch"
                   aria-checked={!!row.active}
                   aria-label={row.fullName + ' can sign in'}
-                  disabled={!row.userId || self || data.busy}
+                  disabled={!row.employeeId || self || data.busy}
                   onClick={() => data.updateAccess(row, { roleId, active: !row.active })}
                 />
               </td>
