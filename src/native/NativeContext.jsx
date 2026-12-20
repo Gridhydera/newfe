@@ -91,6 +91,20 @@ export function NativeProvider({ user, logout, children }) {
     return () => { current = false }
   }, [user?.id, user?.organizationId])
   useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const refreshLeads = () => {
+      if (document.visibilityState === 'visible') refreshNavCounts(['leads'])
+    }
+    window.addEventListener('focus', refreshLeads)
+    document.addEventListener('visibilitychange', refreshLeads)
+    const timer = window.setInterval(refreshLeads, 60000)
+    return () => {
+      window.removeEventListener('focus', refreshLeads)
+      document.removeEventListener('visibilitychange', refreshLeads)
+      window.clearInterval(timer)
+    }
+  }, [refreshNavCounts])
+  useEffect(() => {
     if (router.asPath?.split('?')[0] === '/lead/new' && !router.query.leadId)
       workspace.dispatch({ type: 'reset', screen: 'lead-form' })
   }, [router.asPath, router.query.leadId, workspace.dispatch])

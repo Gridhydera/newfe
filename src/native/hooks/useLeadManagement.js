@@ -213,8 +213,10 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
   }, [leadId, loadDetail, loadList])
 
   useEffect(() => {
-    if (leadsEpoch > 0) segmentCacheRef.current.clear()
-  }, [leadsEpoch])
+    if (leadsEpoch <= 0) return
+    segmentCacheRef.current.clear()
+    if (['leads', 'leads-retail', 'leads-teaas'].includes(screen)) loadList().catch(() => {})
+  }, [leadsEpoch, screen, loadList])
 
   useEffect(() => {
     if (!screen) {

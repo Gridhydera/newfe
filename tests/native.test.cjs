@@ -38,6 +38,17 @@ test('new lead site pin can be placed from GPS or the map and is saved with the 
  assert.match(grid2,/value=\{ui\.value\("lead-form-396", ""\)\}/)
  assert.match(grid2,/ui\.leadFormSiteMap\(\)/)
 })
+test('lead sidebar and KPI data refresh from live summaries and lead lists',()=>{
+ const context=fs.readFileSync(path.join(root,'src/native/NativeContext.jsx'),'utf8')
+ const leadManagement=fs.readFileSync(path.join(root,'src/native/hooks/useLeadManagement.js'),'utf8')
+ const ui=fs.readFileSync(path.join(root,'src/native/hooks/useScreenUI.jsx'),'utf8')
+ assert.match(context,/apiRequest\('\/leads\/summary'\)/)
+ assert.match(context,/window\.addEventListener\('focus', refreshLeads\)/)
+ assert.match(context,/setInterval\(refreshLeads, 60000\)/)
+ assert.match(leadManagement,/\['leads', 'leads-retail', 'leads-teaas'\]\.includes\(screen\)\) loadList\(\)/)
+ assert.match(ui,/function leadListKpiText/)
+ assert.match(ui,/const rows = leadListRecords\(\)/)
+})
 test('all 25 original modules have dedicated native JSX components',()=>{
  const coverage=JSON.parse(fs.readFileSync(path.join(root,'migration-coverage.json'))).screens
  for(const name of ['announcements','compare','dashboard','field-activity','inventory','items','lead-detail','lead-followups','lead-form','leads','leave-appeals','masters','overview','people','priority','proposal','reminders-comments','reporting-timings','reports','system-activity','task-filters','today','vendor-form','vendor-page','vendors'])assert.ok(coverage[name],name)
