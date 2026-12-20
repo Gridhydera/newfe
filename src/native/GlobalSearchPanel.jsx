@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../lib/api'
+import { useNative } from './NativeContext'
+import { canAccessModule, moduleForRoute } from '../lib/roleAccess'
 
 const KIND_LABELS = {
   leads: 'Lead',
@@ -63,142 +65,39 @@ export function routeForSearchRow(row) {
   return ''
 }
 
+const PAGES = [
+  ['Today','/today','today'],['Dashboard','/dashboard','dashboard'],['Tasks','/task','task-filters'],['Leads','/lead','leads'],['People','/people','people'],['Priority parameters','/admin/priority-parameters','priority'],['Masters','/masters','masters'],['Users & Permissions','/admin/users-permissions','reporting-timings:roles'],['Offices','/admin/offices','reporting-timings:offices'],['Settings','/admin/settings','reporting-timings:general'],
+]
 export default function GlobalSearchPanel({ onNavigate, onClose }) {
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState([])
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-  const seqRef = useRef(0)
-  const inputRef = useRef(null)
-
+  const { user } = useNative()
+  const [query, setQuery] = useState(''), [results, setResults] = useState([]), [loading, setLoading] = useState(false), [error, setError] = useState(''), [total, Total] = useState(null), [selected, Selected] = useState(0)
+  const seqRef = useRef(0), inputRef = useRef(null), listRef = useRef(null)
+  const pages = PAGES.filter(([, , route]) => canAccessModule(user, moduleForRoute(route), 'read'))
+  const items = query.trim() ? results.map((row) => ({ title:titleForRow(row), subtitle:subtitleForRow(row), group:labelForKind(row.kind), target:routeForSearchRow(row), id:`${row.kind}-${row.id}` })).filter((row) => row.target) : pages.map(([title,target]) => ({ title,target,subtitle:'Open page',group:'Pages',id:target }))
+  const open = (item) => { if (item?.target) { onClose?.(); onNavigate?.(item.target) } }
+  useEffect(() => { inputRef.current?.focus() }, [])
+  useEffect(() => { listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({block:'nearest'}) }, [selected])
   useEffect(() => {
-    inputRef.current?.focus()
-  }, [])
-
-  useEffect(() => {
-    const trimmed = query.trim()
-    if (!trimmed) {
-      seqRef.current += 1
-      setResults([])
-      setLoading(false)
-      setError('')
-      return
-    }
-    const seq = ++seqRef.current
+    const seq = ++seqRef.current, trimmed = query.trim()
+    Selected(0); setError('')
+    if (!trimmed) { setResults([]); Total(null); setLoading(false); return }
     setLoading(true)
-    setError('')
-    const timer = window.setTimeout(() => {
-      apiRequest(`/search?q=${encodeURIComponent(trimmed)}&page=1&pageSize=25`)
-        .then((response) => {
-          if (seq !== seqRef.current) return
-          const rows = Array.isArray(response?.data) ? response.data : []
-          setResults(rows)
-        })
-        .catch((cause) => {
-          if (seq !== seqRef.current) return
-          setError(cause?.payload?.error?.message || cause?.message || 'Search failed.')
-          setResults([])
-        })
-        .finally(() => {
-          if (seq === seqRef.current) setLoading(false)
-        })
-    }, 200)
-    return () => window.clearTimeout(timer)
+    const timer = setTimeout(() => apiRequest(`/search?q=${encodeURIComponent(trimmed)}&page=1&pageSize=25`).then((response) => {
+      if (seq !== seqRef.current) return
+      setResults(Array.isArray(response?.data) ? response.data : [])
+      Total(Number.isFinite(Number(response?.meta?.total)) ? Number(response.meta.total) : null)
+    }).catch((cause) => { if (seq === seqRef.current) { setError(cause?.message || 'Search unavailable.'); setResults([]) } }).finally(() => { if (seq === seqRef.current) setLoading(false) }), 200)
+    return () => { clearTimeout(timer); if (seqRef.current === seq) seqRef.current += 1 }
   }, [query])
-
-  return (
-    <div className="native-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <input
-          ref={inputRef}
-          type="search"
-          aria-label="Global CRM search"
-          placeholder="Search tasks, leads, people, vendors, masters…"
-          value={query}
-          autoComplete="off"
-          onChange={(e) => setQuery(e.target.value)}
-          style={{ flex: 1, padding: '8px 10px', borderRadius: 8, border: '1px solid var(--border, #d8d4cb)' }}
-        />
-        {query && (
-          <button
-            type="button"
-            onClick={() => {
-              setQuery('')
-              inputRef.current?.focus()
-            }}
-          >
-            Clear
-          </button>
-        )}
-      </div>
-      {error && (
-        <p className="native-error" role="alert">
-          {error}
-        </p>
-      )}
-      {!query.trim() ? (
-        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-          Type at least 1 character to search across permitted CRM records.
-        </p>
-      ) : loading ? (
-        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-          Searching…
-        </p>
-      ) : !results.length ? (
-        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-          No permitted records match “{query.trim()}”.
-        </p>
-      ) : (
-        <div style={{ maxHeight: 360, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {results.map((row) => {
-            const target = routeForSearchRow(row)
-            const subtitle = subtitleForRow(row)
-            return (
-              <button
-                key={`${row.kind}-${row.id}`}
-                type="button"
-                onClick={() => {
-                  onClose?.()
-                  if (target) onNavigate?.(target)
-                }}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 12,
-                  textAlign: 'left',
-                  padding: '8px 10px',
-                  borderRadius: 8,
-                  border: '1px solid var(--border, #e6e2d8)',
-                  background: '#fff',
-                  cursor: target ? 'pointer' : 'default',
-                }}
-              >
-                <span style={{ minWidth: 0 }}>
-                  <strong style={{ display: 'block', fontSize: 13 }}>{titleForRow(row)}</strong>
-                  {subtitle && (
-                    <span className="muted" style={{ display: 'block', fontSize: 12 }}>
-                      {subtitle}
-                    </span>
-                  )}
-                </span>
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 600,
-                    padding: '2px 8px',
-                    borderRadius: 999,
-                    background: 'var(--cream, #f5f2eb)',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {labelForKind(row.kind)}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
+  return <div className="native-modal-body crm-command-palette" onKeyDown={(event) => {
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose?.() }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); Selected((value) => items.length ? (value + (event.key === 'ArrowDown' ? 1 : items.length-1)) % items.length : 0) }
+    if (event.key === 'Enter' && event.target === inputRef.current) { event.preventDefault(); open(items[selected]) }
+  }}>
+    <input ref={inputRef} type="search" role="combobox" aria-expanded="true" aria-controls="crm-search-results" aria-activedescendant={items[selected] ? `crm-search-${selected}` : undefined} aria-label="Global CRM search" placeholder="Search CRM records or choose a page…" value={query} autoComplete="off" onChange={(event) => setQuery(event.target.value)} />
+    {error && <p role="alert">{error}</p>}
+    <div className="note" role="status">{loading ? 'Searching…' : query.trim() ? total == null ? `${items.length} results displayed` : `${total} authorized results` : 'Jump to a page'}</div>
+    <div id="crm-search-results" role="listbox" ref={listRef} className="crm-command-results">{items.map((item,index) => <div key={item.id}>{(index === 0 || item.group !== items[index-1].group) && <small className="crm-command-category">{item.group}</small>}<button id={`crm-search-${index}`} type="button" role="option" aria-selected={selected === index} onMouseEnter={() => Selected(index)} onClick={() => open(item)}><span><b>{item.title}</b><small>{item.subtitle}</small></span><span>{item.group}</span></button></div>)}{!loading && !items.length && <p className="muted">No authorized results.</p>}</div>
+    <small className="note">↑ ↓ Navigate · Enter Open · Esc Close</small>
+  </div>
 }

@@ -3,7 +3,7 @@ import DivBlock from "./settings-channels/DivBlock"
 import Side from "./settings-channels/Side"
 import Main from "./settings-channels/Main"
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-export default function SettingsChannelsScreen({ ui, shell = false }) {
+export default function SettingsChannelsScreen({ ui, shell = false , contentOnly = false }) {
   if (shell)
     return (
       <div
@@ -11,7 +11,7 @@ export default function SettingsChannelsScreen({ ui, shell = false }) {
         id={"view"}
         data-native-key="settings-channels-166"
       >
-        <div className={ui.className("settings-channels-167", "hd")} data-native-key="settings-channels-167">
+        {!contentOnly && (<div className={ui.className("settings-channels-167", "hd")} data-native-key="settings-channels-167">
           <div data-native-key="settings-channels-168">
             <h1 data-native-key="settings-channels-169">
               {ui.heading("settings-channels-170", "Set")}
@@ -24,8 +24,8 @@ export default function SettingsChannelsScreen({ ui, shell = false }) {
               )}
             </div>
           </div>
-        </div>
-        <Snav ui={ui} />
+        </div>)}
+        {!contentOnly && (<Snav ui={ui} />)}
         <DivBlock ui={ui} />
         <div
           className={ui.className("settings-channels-400", "v4bar")}

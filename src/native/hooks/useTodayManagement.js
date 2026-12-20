@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../lib/api'
+import { useMutationEpoch } from '../../lib/mutationSync'
 
 function unwrap(response) {
   const value = response?.data ?? response
@@ -10,6 +11,7 @@ export function useTodayManagement(screen, routeKey = '') {
   const [data, setData] = useState(null)
   const dataRef = useRef(null)
   dataRef.current = data
+  const mutationEpoch = useMutationEpoch(['/today'])
   const [loading, setLoading] = useState(screen === 'today')
   const [error, setError] = useState('')
   const refresh = useCallback(async () => {
@@ -48,7 +50,7 @@ export function useTodayManagement(screen, routeKey = '') {
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [screen, routeKey])
+  }, [screen, routeKey, mutationEpoch])
 
   return { data, loading, error, refresh }
 }

@@ -1,5 +1,8 @@
 import { Children, useEffect, useMemo, useRef, useState } from 'react'
 import seed from '../demo-data.json'
+import crmRecords from '../lib/crmRecords.cjs'
+import structuredExport from '../lib/structuredExport.cjs'
+import { useMutationEpoch } from '../../lib/mutationSync'
 import PeopleOfficeCalendar from '../screens/PeopleOfficeCalendar'
 import PeopleProfilePage from '../screens/PeopleProfilePage'
 import peopleData from '../lib/peopleData.cjs'
@@ -79,10 +82,22 @@ export function useScreenUI(screen, metadata, support = {}) {
     [fieldActivityError, FieldActivityError] = useState(''),
     [followUpSaving, FollowUpSaving] = useState(false),
     [estimateMessage, EstimateMessage] = useState('Re-calculates as you type. Shown to the sales engineer only; the customer proposal is generated from the Proposal Builder.')
+  useEffect(() => {
+    for (const element of document.querySelectorAll('[data-crm-folded]')) element.removeAttribute('data-crm-folded')
+    for (const [key, folded] of Object.entries(state.folded || {})) {
+      if (!folded) continue
+      const header = document.querySelector(`[data-native-key="${key}"]`)
+      const panel = header?.closest('.v4card,.v11box,.panel,.card')
+      if (panel && panel !== header) panel.setAttribute('data-crm-folded', 'true')
+    }
+  }, [screen, state.folded])
   const entries = metadata?.entries || {},
     fields = metadata?.fields || [],
     module = baseModule(screen),
     values = state.forms[screen] || EMPTY_VALUES
+  const estimateSequence = useRef(0)
+  const dashboardEpoch = useMutationEpoch(['/dashboard'])
+  const taskSubmitLock = useRef(false)
   const [memberErrors, MemberErrors] = useState({})
   const [memberSaving, MemberSaving] = useState(false)
   const memberSavingRef = useRef(false)
@@ -112,14 +127,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (screen === 'people-cal' && calendarMonth && calendarReady) support.people.loadCalendar(calendarMonth, calendarOffice)
   }, [screen, calendarMonth, calendarOffice, calendarReady, support.people?.loadCalendar, support.people?.dataEpoch])
   function peopleManagerOptions() {
-    return (support.people?.employees || []).filter((employee) => {
-      if (employee.active === false) return false
-      const role = support.people.roles.find((row) => row.id === employee.roleId)
-      if (!role) return true
-      if (String(role.code || role.name).toLowerCase() === 'admin') return true
-      const permissions = support.people.rolePermissions?.[role.id] ?? role.permissions
-      return Array.isArray(permissions) && permissions.some((permission) => ['team', 'all'].includes(permission.scope))
-    }).map((employee) => ({ value: employee.id, label: employee.fullName }))
+    return crmRecords.reportingManagers(support.people?.employees || [], support.people?.detail?.id).map((employee) => ({ value: employee.id, label: employee.fullName }))
   }
   const sharedTaskFilters = state.forms['task-filters-shared'] || EMPTY_VALUES
   const taskToday = useMemo(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()), [])
@@ -222,7 +230,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       loading: Boolean(support.task?.loading),
     }
   }, [taskRows, support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.statuses, support.task?.leads, support.task?.loading, taskToday])
-  const taskAssigneeIds = values['task-assignee-ids'] ?? (screen === 'tasks-edit'
+  const taskAssigneeIds = values['task-assignee-ids'] ?? (['tasks-edit', 'tasks-detail'].includes(screen)
     ? support.task?.detail?.assigneeIds || []
     : user?.employeeId ? [user.employeeId] : [])
   const selectedTaskAssignees = (support.task?.employees || []).filter((employee) => taskAssigneeIds.includes(employee.id))
@@ -524,12 +532,11 @@ export function useScreenUI(screen, metadata, support = {}) {
       })
       .catch((cause) => {
         if (!current) return
-        Dashboard(null)
         DashboardError(cause?.payload?.error?.message || cause?.message || 'Could not load dashboard data.')
       })
       .finally(() => { if (current) DashboardLoading(false) })
     return () => { current = false }
-  }, [screen, dashboardRange, dashboardFrom, dashboardTo])
+  }, [screen, dashboardRange, dashboardFrom, dashboardTo, dashboardEpoch])
   function leadConsumptionUnitChoices() {
     const selected = value('lead-form-type', router.query.type || 'ind')
     const fuelCandidate = value(selected === 'teaas' ? 'lead-form-555' : 'lead-form-657', support.lead?.detail ? '' : 'Furnace oil (FO)')
@@ -783,6 +790,8 @@ export function useScreenUI(screen, metadata, support = {}) {
   }
   useEffect(() => {
     if (screen !== 'lead-form' || !support.lead?.previewEstimate) return
+    const request = ++estimateSequence.current
+    const readPreview = (label) => { const info = fields.find((field) => label.test(field.label || '')); return info ? value(info.key, info.initial) : '' }
     const companyName = value('lead-form-237', '').trim()
     const sourceId = leadOptionValue('lead-sources', value('lead-form-212', ''))
     const selected = value('lead-form-type', router.query.type || 'ind')
@@ -837,6 +846,10 @@ export function useScreenUI(screen, metadata, support = {}) {
     const timer = setTimeout(() => {
       support.lead.previewEstimate({
         companyName, sourceId, leadTypeId: leadType.id,
+        phone: readPreview(/phone \/ mobile/i) || undefined,
+        email: readPreview(/^email$/i) || undefined,
+        designation: readPreview(/designation/i) || undefined,
+        stageId: leadOptionValue('lead-stages', value('lead-form-850', '')) || support.lead.detail?.stageId || (leadOptions?.['lead-stages'] || []).find((stage) => stage.code === 'New')?.id,
         plantTypeId: leadOptionValue('plant-types', value('lead-form-244', '')) || undefined,
         fuelId: fuelId || undefined,
         ...(typeCode === 'industrial' ? buildLeadConsumptionFields({ daily: dailyRange, monthly: monthlyRange, dailyUnitId: leadConsumptionUnit('daily'), monthlyUnitId: leadConsumptionUnit('monthly') }) : {}),
@@ -852,14 +865,16 @@ export function useScreenUI(screen, metadata, support = {}) {
         cylinderLines: selected === 'retail' ? values['lead-cylinder-lines'] || support.lead.detail?.cylinderLines || [] : undefined,
         thermalEquipment: selected === 'teaas' ? values['lead-thermal-equipment'] || support.lead.detail?.thermalEquipment || [] : undefined,
       }).then((result) => {
+        if (request !== estimateSequence.current) return
         Estimate(result?.calculation || result)
         EstimateMessage('Estimate calculated from the effective price basis.')
       }).catch((cause) => {
+        if (request !== estimateSequence.current) return
         Estimate(null)
         EstimateMessage(cause?.payload?.error?.message || cause?.message || 'Estimate could not be calculated.')
       })
     }, 450)
-    return () => clearTimeout(timer)
+    return () => { clearTimeout(timer); estimateSequence.current += 1 }
   }, [screen, values, leadOptions, support.lead?.previewEstimate, support.lead?.priceBasis, support.lead?.priceBasisError, router.query.type])
   function checkLeadDuplicate() {
     if (screen !== 'lead-form' || !support.lead) return
@@ -1719,6 +1734,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       return false
     }
     if ((screen === 'tasks-new' || screen === 'tasks-edit') && support.task) {
+      if (taskSubmitLock.current) return false
       const taskTitle = String(value('tasks-new-191', '') || '').trim()
       const priorityName = String(value('tasks-new-232', 'Medium') || '').trim()
       const priority = (support.task.priorities || []).find((row) => row.id === priorityName || row.name?.toLowerCase() === priorityName.toLowerCase() || row.code?.toLowerCase() === priorityName.toLowerCase())
@@ -1743,13 +1759,15 @@ export function useScreenUI(screen, metadata, support = {}) {
       }
       const taskId = support.task.detail?.id || router.query.taskId
       if (editing && !support.task.detail) { Toast('Task details are still loading. Try again shortly.'); return false }
+      taskSubmitLock.current = true
       const request = editing ? support.task.update(taskId, body) : support.task.create(body)
       request
         .then((updated) => editing && selectedTaskStatus.id !== taskStatusRow?.id
           ? support.task.changeStatus(taskId, selectedTaskStatus.id, updated?.version)
           : updated)
-        .then(() => { Toast(editing ? 'Task updated' : 'Task created'); navigate(editing ? `/task/${encodeURIComponent(taskId)}` : '/task') })
+        .then(() => { dispatch({ type: 'reset', screen: editing ? 'tasks-edit' : 'tasks-new' }); Toast(editing ? 'Task updated' : 'Task created'); navigate(editing ? `/task/${encodeURIComponent(taskId)}` : '/task') })
         .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || (editing ? 'Could not update the task.' : 'Could not create task.')))
+        .finally(() => { taskSubmitLock.current = false })
       return true
     }
     if (module === 'leads' && support.lead) {
@@ -1875,17 +1893,36 @@ export function useScreenUI(screen, metadata, support = {}) {
       )
     return true
   }
-  function download() {
-    const rows = Object.values(entries)
-      .filter((e) => e.tag === 'tr' && e.text)
-      .map((e) => [e.text])
-    const csv =
-      '\ufeff' +
-      [['Grid · ' + module], ...rows]
-        .map((row) => row.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(','))
-        .join('\r\n')
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-    Dialog({ kind: 'download', title: 'Download ' + module, url, filename: 'Grid-' + module + '.csv' })
+  function download(context = {}) {
+    if (!canUseAction(user, moduleForScreen(screen), 'export')) { Toast('Export permission is required.'); return }
+    let records = [], filename = `Grid-${module}.csv`
+    if (/estimate/i.test(context.text || '') && support.lead?.detail) {
+      try { records = structuredExport.estimateRows(support.lead.detail, support.lead.related?.estimate) }
+      catch (error) { Toast(error.message); return }
+      filename = `Estimate-${support.lead.detail.code || support.lead.detail.id}.csv`
+    } else if (module === 'leads' && support.lead) {
+      const params = { search: filters.search, ...filters.facets }
+      const wanted = screen === 'leads' ? 'ind' : screen.replace('leads-', '')
+      const type = support.lead.options?.['lead-types']?.find((row) => String(row.code).toLowerCase() === wanted)
+      if (type) params.leadTypeId = type.id
+      support.lead.exportLeads({ format: 'csv', filters: params }).then((result) => {
+        const id = result.resultFileId || result.fileId
+        if (id) Dialog({ kind: 'download', title: 'Download leads', url: apiUrl(`/files/${encodeURIComponent(id)}/download`), filename: 'Grid-Leads.csv' })
+        else Toast('The server returned no export file.')
+      }).catch((error) => Toast(error.message))
+      return
+    } else if (module === 'tasks') {
+      records = taskRows.map((task) => ({ Task:task.code || task.id, Title:task.title, Status:support.task.statuses.find((row) => row.id === task.statusId || row.systemStateCode === task.status)?.name || task.status, Assignees:(task.assigneeIds || []).map((id) => support.task.employees.find((row) => row.id === id)?.fullName || 'Unavailable').join(', '), DueDate:task.dueDate, Lead:support.task.leads.find((row) => row.id === task.leadId)?.companyName || '' }))
+    } else if (screen === 'priority' && support.priority) {
+      records = support.priority.history.flatMap((basis) => (basis.fuelPrices?.length ? basis.fuelPrices : [{}]).map((fuel) => ({ EffectiveFrom:basis.effectiveFrom, EffectiveUntil:basis.effectiveUntil || '', Month:basis.priceMonth, LPGPricePerKg:basis.lpgPricePerKg, Fuel:support.priority.fuels.find((row) => row.id === fuel.fuelId)?.name || '', BenchmarkPrice:fuel.benchmarkPrice, AdderPerUnit:fuel.adderPerUnit, LiquidTransport:basis.liquidTransportPerUnit, MaintenancePercent:basis.maintenancePercent, StandardBoqFunded:basis.standardBoqFunded })))
+      filename = 'Price-Basis-History.csv'
+    } else if (screen === 'dashboard' && dashboard) {
+      records = Object.entries(dashboard.sales || {}).map(([name, value]) => ({ Metric:name, Value:Math.round(Number(value.value ?? value.current ?? 0) * 100) / 100, From:dashboard.period.from, To:dashboard.period.to, Scope:name === 'annualSaving' ? 'Current open pipeline snapshot' : 'Selected sales period' }))
+    } else { Toast('A structured export is not available for this view.'); return }
+    const keys = [...new Set(records.flatMap((row) => Object.keys(row)))]
+    const columns = keys.length ? keys.map((key) => ({key,label:key})) : [{key:'Record',label:'Record'}]
+    const url = URL.createObjectURL(new Blob([structuredExport.csv(columns, records)], { type: 'text/csv;charset=utf-8' }))
+    Dialog({ kind: 'download', title: 'Download ' + module, url, filename })
   }
   function openGeneric(title, kind = 'form', extra = {}) {
     Dialog({ kind, title, ...extra })
@@ -1994,6 +2031,9 @@ export function useScreenUI(screen, metadata, support = {}) {
       event.preventDefault()
       event.stopPropagation()
     }
+    const collapseHeader = event?.currentTarget?.closest?.('h3')
+    if (collapseHeader && /chev|collapse|fold|toggle/i.test(`${e.className || ''} ${e.label || ''}`)) { const headerKey = collapseHeader.dataset.nativeKey; if (headerKey) dispatch({type:'fold',key:headerKey}); return }
+    if (e.tag === 'h3' || d.act === 'fold' || d.act === 'collapse') { dispatch({ type: 'fold', key }); return }
     if (screen === 'today') {
       event?.preventDefault?.()
       if (d.tdqa === 'tdnewtask') { router.push('/task/new?from=today'); return }
@@ -2159,25 +2199,8 @@ export function useScreenUI(screen, metadata, support = {}) {
       addOtherLeadEquipment(event)
       return
     }
-    if (screen === 'dashboard' && key === 'dashboard-197') {
-      if (!canUseAction(user, moduleForScreen(screen), 'export')) {
-        Toast('Your role does not allow exporting dashboard data.')
-        return
-      }
-      const rows = (dashboard?.leadSeries || []).map((item) => [item.label || item.key || '', item.created ?? 0, item.won ?? 0, item.proposals ?? 0, item.saving ?? 0])
-      const csv = [['Period', 'Leads Created', 'Won', 'Proposals Sent', 'Annual Saving'], ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
-      if (typeof document !== 'undefined') {
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url
-        a.download = `dashboard-${dashboardRange || '6'}.csv`
-        a.click()
-        URL.revokeObjectURL(url)
-      }
-      Toast('Dashboard summary downloaded')
-      return
-    }
+    if (screen === 'dashboard' && key === 'dashboard-197') { download({text:'Dashboard CSV'}); return }
+
     if (d.tdjump) {
       event?.preventDefault?.()
       if (typeof document !== 'undefined') {
@@ -2330,9 +2353,12 @@ export function useScreenUI(screen, metadata, support = {}) {
       return
     }
     if (d.st) {
-      navigate('reporting-timings:' + d.st)
+      View(null)
+      const target = d.st === 'general' ? '/admin/settings' : `/admin/reporting-timings/${d.st}`
+      router.push(target, undefined, { scroll:false })
       return
     }
+
     if (d.back || d.lv || /cancel|back to|discard/i.test(text) || /cancel$/.test(id)) {
       dispatch({ type: 'reset', screen })
       View(null)
@@ -2357,12 +2383,13 @@ export function useScreenUI(screen, metadata, support = {}) {
       return
     }
     if (d.v && ['board', 'list', 'cal', 'tl'].includes(d.v)) {
-      if (router.query?.tab === 'trash') {
-        router.push('/task' + (router.query?.from === 'today' ? '?from=today' : ''))
-      }
-      View(d.v === 'board' ? 'task-filters' : 'tasks-' + d.v)
+      View(null)
+      const query = { ...router.query }; delete query.tab; delete query.taskId
+      if (d.v === 'board') delete query.view; else query.view = d.v
+      router.push({ pathname:'/task',query },undefined,{shallow:true,scroll:false})
       return
     }
+
     if (module === 'people' && /^people(?:-cards|-att|-leave|-org)?-(186|191|196|201|206|211)$/.test(key)) {
       const selected = kpiKeys[['186','191','196','201','206','211'].indexOf(key.split('-').at(-1))]
       setPeopleFilter('kpiFilter', peopleFilters.kpiFilter === selected ? '' : selected)
@@ -2378,7 +2405,8 @@ export function useScreenUI(screen, metadata, support = {}) {
     }
     if (module === 'people' && ['ppcsv', 'ppattcsv'].includes(id)) {
       const records = peopleRows.map((entry) => [entry.fullName, entry.designation, entry.role.name, entry.office.name, entry.baseLocation, entry.managerName, support.people.attendanceDate, entry.attendance.label, entry.attendance.subLabel, entry.contact.phone, entry.contact.email])
-      const csv = [['Name','Designation','Role','Office','Base','Reports to','Date','Attendance','Check in','Phone','Email'], ...records].map((row) => row.map((cell) => '"' + String(cell ?? '').replace(/"/g, '""') + '"').join(',')).join('\r\n')
+      const headers = ['Name','Designation','Role','Office','Base','Reports to','Date','Attendance','Check in','Phone','Email']
+      const csv = structuredExport.csv(headers.map((label,index) => ({label,value:(row) => row[index]})), records)
       const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
       const link = document.createElement('a'); link.href = url; link.download = 'people.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
       return
@@ -2413,10 +2441,11 @@ export function useScreenUI(screen, metadata, support = {}) {
       return
     }
     if (d.seg) {
-      Filters((v) => ({ ...v, segment: d.seg }))
-      View(d.seg === 'ind' ? 'leads' : 'leads-' + d.seg)
+      View(null)
+      router.push(d.seg === 'ind' ? '/lead' : `/lead?segment=${d.seg}`, undefined, {scroll:false})
       return
     }
+
     if (screen === 'lead-form' && d.m) {
       field(screen, 'lead-form-type', d.m)
       Active((old) => ({ ...old, leadType: d.m }))
@@ -2569,11 +2598,7 @@ export function useScreenUI(screen, metadata, support = {}) {
           { name: 'Role', key: 'roleId', type: 'select', required: true, options: (people.roles || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.name || row.code })) },
           { name: 'Office', key: 'officeId', type: 'select', required: true, options: (people.offices || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.name })) },
           { name: 'Reports to', key: 'reportingManagerId', type: 'select', options: [{ value: '', label: 'No manager' }, ...(people.employees || []).filter((row) => {
-            if (row.active === false || row.id === employee.id || createsCycle(row.id)) return false
-            const role = (people.roles || []).find((r) => r.id === row.roleId || (r.code || r.name) === row.roleCode)
-            if (!role) return true
-            if (role.code === 'Admin' || role.name === 'Admin') return true
-            return !Array.isArray(role.permissions) || role.permissions.some((p) => p.scope === 'team' || p.scope === 'all')
+            return crmRecords.reportingManagers(people.employees || [], employee.id).some((person) => person.id === row.id)
           }).map((row) => ({ value: row.id, label: row.fullName }))] },
         ],
         onSave: async (input) => {
@@ -2611,7 +2636,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       return
     }
     if (/^(download|export)/i.test(text) || d.act === 'csv') {
-      download()
+      download({ text, id, key })
       return
     }
     if (/print/i.test(text)) {
@@ -3053,7 +3078,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (!taskRows.length) return <tr><td colSpan="10">No follow-ups match these filters.</td></tr>
         return taskRows.map(({ task, lead, dueDate, owner, stage }, index) => {
           const dueStatus = dueDate < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) ? 'overdue' : ''
-          return <tr key={task.id} className="rw" onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td>{index + 1}</td><td><b>{lead.companyName}</b><span className="sub">{lead.code || lead.id} · {lead.city || '—'}</span></td><td>{owner}</td><td>{stage}</td><td>{label('fuels', lead.fuelId)} · {lead.monthlyConsumption || '—'}</td><td className={dueStatus}>{dateFor(dueDate)}</td><td>{dateFor(task.updatedAt || task.createdAt)}</td><td></td><td></td><td><button className="btn sm" onClick={(event) => { event.stopPropagation(); navigate(`/lead/${encodeURIComponent(lead.id)}`) }}>Remind</button></td></tr>
+          return <tr key={task.id} className="rw" onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td>{index + 1}</td><td><b>{lead.companyName}</b><span className="sub">{lead.code || lead.id} · {lead.city || '—'}</span></td><td>{owner}</td><td>{stage}</td><td>{label('fuels', lead.fuelId)} · {crmRecords.monthlyConsumption(lead) ?? '—'}</td><td className={dueStatus}>{dateFor(dueDate)}</td><td>{dateFor(task.updatedAt || task.createdAt)}</td><td></td><td></td><td><button className="btn sm" onClick={(event) => { event.stopPropagation(); navigate(`/lead/${encodeURIComponent(lead.id)}`) }}>Remind</button></td></tr>
         })
       }
       const records = leadListRecords()
@@ -3075,7 +3100,7 @@ export function useScreenUI(screen, metadata, support = {}) {
             <td>{label('plant-types', lead.plantTypeId)}</td>
             <td>{lead.contactName || '—'}<span className="sub">{lead.designation || ''}</span>{contactActions(lead)}</td>
             <td>{label('fuels', lead.fuelId)}</td>
-            <td className="r num">{lead.monthlyConsumption || '—'}</td>
+            <td className="r num">{crmRecords.monthlyConsumption(lead) ?? '—'}</td>
             <td className="r num">{lead.operatingHoursPerDay || '—'}</td>
             <td className="r num">{lead.calculation?.lpgKgPerMonth ?? '—'}</td>
             <td className="r num">{lead.calculation?.monthlySavings ?? '—'}</td>
@@ -3203,7 +3228,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       <div className="tt">{task.title || 'Untitled task'}</div>
       <div className="mod">Modified: {dateLabel(modified)}</div>
       <div className="mt"><span className={`pr ${priorityClass}`}>{priority}</span><span className={`age${age > 30 ? ' old' : ''}`} title={`Created ${dateLabel(taskLocalDate(task.createdAt))}`}>{age} d old</span></div>
-      <div className="ft"><span className={`due${overdue ? ' over' : ''}`}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>{dateLabel(due)}</span><span className="sp" />{comments ? <span className="icc" title="Comments"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>{comments}</span> : null}{reminders ? <span className="icc bl" title="Reminders sent"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/></svg>{reminders}</span> : null}{initials ? <span className="avs" title={employee.fullName}><span className="avt" style={{ background: avatarColor, width: '22px', height: '22px', fontSize: '8px' }}>{initials}</span></span> : null}</div>
+      <div className="ft"><span className={`due${overdue ? ' over' : ''}`}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>{dateLabel(due)}</span><span className="sp" />{comments ? <span className="icc" title="Comments"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>{comments}</span> : null}{reminders ? <span className="icc bl" title="Reminders sent"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/></svg>{reminders}</span> : null}<span className="avs">{(task.assigneeIds || []).map((id) => { const person = support.task.employees.find((row) => row.id === id); return <span className="avt" key={id} title={person?.fullName || 'Unavailable assignee'} style={{ background: peopleData.avatarColorFor(person || {id}), width:'22px',height:'22px',fontSize:'8px' }}>{peopleData.initialsFor(person?.fullName)}</span> })}</span></div>
     </div>
   }
   const dashNumber = (value) => Number(value || 0).toLocaleString('en-IN')
@@ -3498,6 +3523,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     }} />,
     isPeopleCalendar: screen === 'people-cal',
     peopleCalendar: () => <PeopleOfficeCalendar people={support.people} month={calendarMonth} officeId={calendarOffice} onMonth={(month) => setPeopleFilter('calendarMonth', month)} onOffice={(id) => setPeopleFilter('calendarOffice', id)} />,
+    goLeadView: (name) => { View(null); router.push(name === 'lead-followups' ? '/lead/follow-ups' : name === 'leads' ? '/lead' : `/lead?segment=${name.replace('leads-', '')}`, undefined, {scroll:false}) },
     peopleOpenLeaveRequests: () => navigate('/leave'),
     peopleOpenEmployee: (id) => navigate(`/people/${encodeURIComponent(id)}`),
     peopleAttendanceUpdating: () => !!support.people?.attendanceLoading,
@@ -3562,7 +3588,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     taskCommentInitials: (comment) => taskCommentAuthor(comment).split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase(),
     taskCommentDate: formatTaskDateTime,
     taskLoading: () => Boolean(support.task?.loading && !taskDetail),
-    taskCreatorName: () => taskDetail?.createdByName || taskCreator?.fullName || taskDetail?.createdBy || (support.task?.loading ? 'Loading…' : '—'),
+    taskCreatorName: () => taskDetail?.createdByName || taskCreator?.fullName || (taskDetail?.createdBy === user?.id ? user.fullName : '') || (support.task?.loading ? 'Loading…' : '—'),
     taskEmployeeName: (id) => (support.task?.employees || []).find((employee) => employee.id === id)?.fullName || '',
     openTaskLead: () => { if (taskDetailLead?.id) navigate(`/lead/${encodeURIComponent(taskDetailLead.id)}`) },
     taskReminderRecipients: (reminder) => {
@@ -3654,7 +3680,8 @@ export function useScreenUI(screen, metadata, support = {}) {
       Toast('Selected ' + files[0].name)
     },
     fold: (key, event) => {
-      if (event.target.closest('a,button,input,select,textarea')) return
+      event?.preventDefault?.(); event?.stopPropagation?.()
+      if (event?.target?.closest('input,select,textarea')) return
       dispatch({ type: 'fold', key })
     },
     className: (key, name) => {
@@ -3692,6 +3719,14 @@ export function useScreenUI(screen, metadata, support = {}) {
         name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
         const selectedTab = ({ people: 'dir', 'people-cards': 'dir', 'people-att': 'att', 'people-leave': 'leave', 'people-org': 'org', 'people-cal': 'cal' })[screen]
         if (data.pptab === selectedTab) name += ' on'
+      }
+      if (data.st) {
+        name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
+        if (screen === 'settings-' + data.st) name += ' on'
+      }
+      if (module === 'tasks' && data.v) {
+        name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
+        if (data.v === ({ 'task-filters':'board', 'tasks-list':'list', 'tasks-cal':'cal', 'tasks-tl':'tl' })[screen]) name += ' on'
       }
       if (module === 'people' && data.ppview) {
         name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
@@ -4085,6 +4120,14 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (screen === 'lead-detail') {
         const liveKeys = ['lead-detail-164', 'lead-detail-169', 'lead-detail-171', 'lead-detail-173', 'lead-detail-273', 'lead-detail-278', 'lead-detail-283', 'lead-detail-288', 'lead-detail-303', 'lead-detail-304', 'lead-detail-308', 'lead-detail-318', 'lead-detail-322', 'lead-detail-326', 'lead-detail-330', 'lead-detail-334', 'lead-detail-344', 'lead-detail-348', 'lead-detail-352', 'lead-detail-356', 'lead-detail-360', 'lead-detail-364', 'lead-detail-368', 'lead-detail-372', 'lead-detail-379', 'lead-detail-383', 'lead-detail-393', 'lead-detail-451', 'lead-detail-700', 'lead-detail-711', 'lead-detail-715', 'lead-detail-797', 'lead-detail-801', 'lead-detail-824', 'lead-detail-826', 'lead-detail-830', 'lead-detail-834', 'lead-detail-840', 'lead-detail-846', 'lead-detail-852', 'lead-detail-858', 'lead-detail-861', 'lead-detail-870', 'lead-detail-883']
         if (liveKeys.includes(key)) return leadDetailText(key, text)
+      }
+      if (screen === 'lead-form') {
+        if (key === 'lead-form-958') return estimate?.score == null ? '—' : String(estimate.score)
+        if (key === 'lead-form-960') return estimate?.priorityBand ? `${estimate.priorityBand} priority` : 'Score unavailable'
+        if (key === 'lead-form-962') return estimate?.thresholds ? `High ≥ ${estimate.thresholds.high} · Medium ≥ ${estimate.thresholds.medium} · Low below ${estimate.thresholds.medium}` : 'Configured thresholds apply'
+        const breakdown = {970:'volume',976:'savings',982:'fuelFit',988:'contact',994:'stage'}
+        const factor = breakdown[Number(key.split('-').at(-1))]
+        if (factor) return estimate?.parts?.[factor] == null ? '—' : String(estimate.parts[factor])
       }
       if (screen === 'lead-form' && estimate) {
         const number = (value) => Number.isFinite(Number(value)) ? Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 }) : value

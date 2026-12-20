@@ -63,7 +63,7 @@ function makeTodayValues(data, user, loading, error) {
   const itemRequests = data.pendingItemRequests || []
   const inventory = data.inventoryApprovals || []
   const announcements = data.announcements || []
-  const inboxCount = leaveRequests.length + appeals.length + late.length + absent.length + itemRequests.length + inventory.length + Number(data.inboxCount || 0)
+  const inboxCount = leaveRequests.length + appeals.length + late.length + absent.length + itemRequests.length + inventory.length
   const byEmployee = (row) => employeeName(row)
   const dueDetail = (task) => {
     const assigned = (task.assigneeIds || []).map((id) => data.employees?.find((employee) => employee.id === id)?.fullName).filter(Boolean).join(', ')
@@ -86,7 +86,7 @@ function makeTodayValues(data, user, loading, error) {
     'today-199': String(followups.length),
     'today-208': `${attendanceSummary.checkedIn || 0} / ${attendanceSummary.total || 0}`,
     'today-240': `Needs you · ${inboxCount}`,
-    'today-242': `${leaveRequests.length} leave requests · ${appeals.length} appeals · ${late.length} late check-ins · ${itemRequests.length} item requests · ${inventory.length} inventory approvals`,
+    'today-242': `${inboxCount} actionable records; cards show a preview. ${leaveRequests.length} leave requests · ${appeals.length} appeals · ${late.length} late check-ins · ${itemRequests.length} item requests · ${inventory.length} inventory approvals`,
     'today-407': `My tasks due · ${myTasks.length}`,
     'today-414': myTasks.length ? myTasks.slice(0, 3).map((task) => task.title || 'Untitled task').join(' · ') : 'No tasks due.',
     'today-419': `Team tasks overdue · ${dueTasks.filter((task) => task.dueDate < data.date).length}`,
@@ -169,7 +169,7 @@ function makeTodayValues(data, user, loading, error) {
   } else values['today-180'] = 'Office attendance is not linked to this account.'
   const fieldEmployeeIds = new Set((data.activeVisits || []).map((visit) => visit.employeeId))
   const fieldRows = attendanceRows.filter((row) => fieldEmployeeIds.has(row.employee?.id))
-  const officeRows = attendanceRows.filter((row) => row.result?.checkInAt && !fieldEmployeeIds.has(row.employee?.id))
+  const officeRows = attendanceRows.filter((row) => row.result?.checkInAt && !row.result?.checkOutAt && ['present','late'].includes(row.result?.status) && !fieldEmployeeIds.has(row.employee?.id))
   values['today-657'] = String(fieldRows.length)
   values['today-699'] = String(officeRows.length)
   const populatePeople = (rows, slots) => rows.slice(0, slots.length).forEach((row, index) => {

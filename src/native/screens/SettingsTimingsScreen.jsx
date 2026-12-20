@@ -34,7 +34,7 @@ const ADMIN_ITEMS = [
   ['Reporting timings', 'reporting-timings:timings', '◷', 'new'], ['Settings', 'reporting-timings:general', '⚙'], ['Trash', 'task-filters:trash', '♜', 'new'],
 ]
 
-export default function SettingsTimingsScreen({ shell = false }) {
+export default function SettingsTimingsScreen({ shell = false , contentOnly = false }) {
   const { user, navigate, Toast } = useNative()
   const [timings, setTimings] = useState([])
   const [employees, setEmployees] = useState([])
