@@ -25,7 +25,7 @@ const errorMessage = (error) => error?.message || 'Could not load reporting timi
 const NAV_ITEMS = [
   ['Today', 'today', '◷', 'new'], ['Dashboard', 'dashboard', '▦', 'new'], ['Tasks', 'task-filters', '☑', '50'],
   ['Leads', 'leads', '⌁', '26'], ['Vendors', 'vendors', '♧', '8'], ['Inventory', 'inventory', '⬡', 'new'],
-  ['People', 'people', '♙', 'new'], ['Leave', 'leave-appeals', '▣', 'new'], ['Field Activity', 'field-activity', '⌖'],
+  ['People', 'people', '♙'], ['Leave', 'leave-appeals', '▣', 'new'], ['Field Activity', 'field-activity', '⌖'],
   ['Announcements', 'announcements', '◖', 'new'], ['Reports', 'reports', '▥'],
 ]
 const ADMIN_ITEMS = [
