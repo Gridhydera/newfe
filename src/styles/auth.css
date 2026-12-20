@@ -26,3 +26,10 @@
 .grid-auth-loading{display:grid;place-items:center;color:#8A847C;font-size:13px}
 @media(max-width:860px){.grid-v102-signin{grid-template-columns:1fr}.grid-v102-brand{padding:28px 24px}.grid-v102-brand-copy h1{font-size:30px}}
 @media(max-width:480px){.grid-login-card{padding:24px 18px}}
+
+.grid-btn-zoho{display:flex;align-items:center;justify-content:center;gap:12px;min-height:46px}
+.grid-btn-zoho:focus-visible{outline:3px solid #1B5E3F;outline-offset:3px}
+.grid-btn-zoho[aria-busy="true"]{cursor:wait;opacity:.75}
+.grid-zoho-mark{display:inline-flex;gap:2px;flex-shrink:0}
+.grid-zoho-mark i{font:700 10px Inter,system-ui,sans-serif;font-style:normal;display:grid;place-items:center;width:16px;height:18px;border-radius:3px;border:1px solid currentColor;color:#d62e38;background:#fff}
+.grid-zoho-mark i:nth-child(2){color:#309443}.grid-zoho-mark i:nth-child(3){color:#2874c8}.grid-zoho-mark i:nth-child(4){color:#bd9200}

@@ -1,6 +1,9 @@
 import { Suspense, createContext, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import Head from 'next/head'
 import { screens } from './registry'
+import LeadsWorkspace, { LEAD_WORKSPACE_SCREENS, leadWorkspaceMetadata } from './screens/LeadsWorkspace'
+import SettingsWorkspace, { SETTINGS_SCREENS, settingsWorkspaceMetadata } from './screens/SettingsWorkspace'
+import TasksWorkspace, { taskWorkspaceMetadata, TASK_WORKSPACE_SCREENS } from './screens/TasksWorkspace'
 import PeopleWorkspace, { peopleWorkspaceMetadata, PEOPLE_WORKSPACE_SCREENS } from './screens/PeopleWorkspace'
 import { getCacheScope } from '../lib/apiCache'
 import { screenFor } from './screenRouting'
@@ -27,13 +30,13 @@ export function warmScreen(target) {
     screens[s].metadata().then((data) => cache.set(s, data)).catch(() => {})
   }
 }
-function Page({ name, support = {}, shell = false }) {
+function Page({ name, support = {}, shell = false, workspaceChild = false, active = true }) {
   const { router, user, navCounts } = useNative(),
     [metadata, Metadata] = useState(cache.get(name) || null)
   const today = useTodayManagement(name, router.asPath)
   const itemApprovals = useItemApprovalManagement(name, user, today.data)
   const entry = screens[name],
-    ui = useScreenUI(name, PEOPLE_WORKSPACE_SCREENS.has(name) ? peopleWorkspaceMetadata : metadata, { ...support, navCounts, itemApprovals, today })
+    ui = useScreenUI(name, PEOPLE_WORKSPACE_SCREENS.has(name) ? peopleWorkspaceMetadata : TASK_WORKSPACE_SCREENS.has(name) ? taskWorkspaceMetadata : SETTINGS_SCREENS.has(name) && !workspaceChild ? settingsWorkspaceMetadata : LEAD_WORKSPACE_SCREENS.has(name) ? leadWorkspaceMetadata : metadata, { ...support, navCounts, itemApprovals, today })
   useEffect(() => {
     let current = true
     if (cache.has(name)) {
@@ -75,10 +78,10 @@ function Page({ name, support = {}, shell = false }) {
   const Component = entry.Component
   return (
     <>
-      <Head>
+      {active && <Head>
         <title>{name.replace(/-/g, ' ')} · Grid</title>
         <meta name="viewport" content="width=device-width,initial-scale=1" />
-      </Head>
+      </Head>}
       {support.error && (
         <div className="native-roles-error" role="alert">
           {support.error} {support.priority && <button type="button" onClick={support.priority.refresh}>Retry</button>}
@@ -94,9 +97,9 @@ function Page({ name, support = {}, shell = false }) {
           {support.people.error} <button type="button" onClick={() => support.people.refresh().catch(() => {})}>Retry</button>
         </div>
       )}
-      {PEOPLE_WORKSPACE_SCREENS.has(name) ? <PeopleWorkspace ui={ui} name={name} people={support.people} /> : metadata ? (
+      {LEAD_WORKSPACE_SCREENS.has(name) ? <LeadsWorkspace ui={ui} name={name}/> : SETTINGS_SCREENS.has(name) && !workspaceChild ? <SettingsWorkspace ui={ui} name={name} renderContent={(screen, isActive) => screen === 'settings-roles' ? <RolesPage shell workspaceChild active={isActive}/> : <Page name={screen} shell workspaceChild active={isActive}/>} /> : TASK_WORKSPACE_SCREENS.has(name) ? <TasksWorkspace ui={ui} name={name} /> : PEOPLE_WORKSPACE_SCREENS.has(name) ? <PeopleWorkspace ui={ui} name={name} people={support.people} /> : metadata ? (
         <Suspense fallback={<div className="native-loading">Opening your workspace…</div>}>
-          <Component ui={ui} shell={shell} />
+          <Component ui={ui} shell={shell} contentOnly={workspaceChild} />
         </Suspense>
       ) : (
         <div className="native-loading">Opening your workspace…</div>
@@ -104,12 +107,12 @@ function Page({ name, support = {}, shell = false }) {
     </>
   )
 }
-function RolesPage({ shell = false }) {
+function RolesPage({ shell = false, workspaceChild = false, active = true }) {
   const support = useNativeRoles()
-  return <Page name="settings-roles" support={support} shell={shell} />
+  return <Page name="settings-roles" support={support} shell={shell} workspaceChild={workspaceChild} active={active} />
 }
 const LEAD_LIST_SCREENS = new Set(['leads', 'leads-retail', 'leads-teaas'])
-const TASK_VIEW_SCREENS = new Set(['task-filters', 'tasks-list', 'tasks-cal', 'tasks-tl'])
+const TASK_VIEW_SCREENS = TASK_WORKSPACE_SCREENS
 const PEOPLE_VIEW_SCREENS = new Set(['people', 'people-cards', 'people-cal', 'people-att', 'people-leave', 'people-org'])
 function LeadPage({ name }) {
   const { router, dispatch } = useNative()
@@ -171,7 +174,10 @@ export function AppShell({ children }) {
       <div className="native-app-frame">
         <PersistentSidebar name={name} />
         <div className="native-app-content">
-          {useSharedShell ? <SharedShell name={name}>{children}</SharedShell> : children}
+          {useSharedShell ? <SharedShell name={name}>
+            {SETTINGS_SCREENS.has(name) ? <Page key="settings-workspace" name={name} shell/> : LEAD_WORKSPACE_SCREENS.has(name) ? <Page key="leads-workspace" name={name} support={{lead:leadSupport}} shell/> : null}
+            {children}
+          </SharedShell> : children}
         </div>
       </div>
     </ModuleSupportContext.Provider>
@@ -196,6 +202,10 @@ export default function NativeScreen({ target }) {
     <main className="native-loading" role="alert">
       Your role does not allow access to this page. <a href="/">Go to Today</a>
     </main>
+  ) : hasSharedShell && (SETTINGS_SCREENS.has(name) || LEAD_WORKSPACE_SCREENS.has(name)) ? (
+    null
+  ) : SETTINGS_SCREENS.has(name) ? (
+    <Page key="settings-workspace" name={name} shell />
   ) : name === 'settings-roles' ? (
     <RolesPage shell={useSharedShell} />
   ) : name === 'proposal' ? (

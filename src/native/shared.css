@@ -889,3 +889,17 @@
 .native-shared .people-card-attendance{display:flex;flex-direction:column;gap:3px}
 .native-shared .people-card-contact{margin-top:auto;padding-top:5px}
 .native-shared .people-background-status{font-size:11px;color:var(--muted);min-height:16px}
+
+.crm-command-palette{display:flex;flex-direction:column;gap:10px;max-height:75vh;isolation:isolate}
+.crm-command-palette>input{padding:11px 12px;border:1px solid var(--border);border-radius:9px;font:inherit;width:100%}
+.crm-command-results{overflow:auto;max-height:380px}.crm-command-category{display:block;color:var(--muted);padding:12px 5px 5px;text-transform:uppercase;letter-spacing:.04em}
+.crm-command-results button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid transparent;border-radius:8px;background:#fff;padding:10px;color:var(--charcoal);cursor:pointer}
+.crm-command-results button[aria-selected="true"]{background:var(--green-soft);border-color:var(--primary)}
+.crm-command-results button small{display:block;color:var(--muted);margin-top:3px}.crm-command-results button>span:last-child{color:var(--muted);font-size:11px}
+.native-persistent-sidebar .brand,.native-persistent-sidebar .nav-label{height:auto;min-height:0;overflow:visible}
+
+[data-crm-folded="true"]>:not(h3):not(.v4ch):not(.panel-heading):not(.v11h):not(.card-head){display:none!important}
+.settings-workspace .settings-workspace-content[hidden]{display:none!important}
+.settings-workspace-content>.wrap{padding:0;min-height:0}
+.native-leads-content .content{padding:12px 0}
+.native-leads-content .kpis{margin-bottom:14px}

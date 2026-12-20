@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest } from '../../lib/api'
+import { useMutationEpoch } from '../../lib/mutationSync'
 import fieldActivityData from '../lib/fieldActivityData.cjs'
 
 const unwrap = (response) => response?.data ?? response
@@ -205,6 +206,7 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
     }
   }, [actorKey, leadId])
 
+  const mutationEpoch = useMutationEpoch(['/leads', '/masters', '/priority-rules', '/price-bases', '/follow-up-rules'])
   const refresh = useCallback(async () => {
     await loadList()
     if (leadId && leadId !== 'example') await loadDetail(leadId)
@@ -249,6 +251,12 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
     }
   }, [screen, leadId, loadList, loadOptions, loadDetail])
 
+  useEffect(() => {
+    if (!screen || !mutationEpoch) return
+    segmentCacheRef.current.clear()
+    loadOptions().catch(() => {})
+    refresh().catch(() => {})
+  }, [mutationEpoch])
   const call = useCallback(async (path, method, body) => unwrap(await apiRequest(path, { method, ...(body === undefined ? {} : { body }) })), [])
   const save = useCallback(async (body, id = leadId) => {
     const result = await call(`/leads${id && id !== 'example' ? `/${encodeURIComponent(id)}` : ''}`, id && id !== 'example' ? 'PATCH' : 'POST', id && id !== 'example' ? { ...body, version: detail?.version } : body)

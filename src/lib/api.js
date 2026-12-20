@@ -103,7 +103,7 @@ export const authApi = {
   },
   zohoSignInUrl(returnTo = '/today') {
     const query = new URLSearchParams({ platform: 'web', returnTo })
-    return apiUrl(`/auth/zoho/start?${query}`)
+    return apiUrl(`/auth/zoho?${query}`)
   },
   async me({ bootstrapCsrf = false } = {}) {
     const result = await apiRequest(bootstrapCsrf ? '/auth/me?bootstrapCsrf=1' : '/auth/me')

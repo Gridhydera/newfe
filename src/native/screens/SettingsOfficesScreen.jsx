@@ -1,5 +1,6 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import crmRecords from "../lib/crmRecords.cjs";
 import { officesApi } from "../../lib/officesApi";
 
 function OfficeEditorRow({ office, peopleCount = 0, onChange, onRemove, ui }) {
@@ -16,8 +17,9 @@ function OfficeEditorRow({ office, peopleCount = 0, onChange, onRemove, ui }) {
         <rect width="120" height="120" rx="12" fill="#F3EEDF" />
         <path d="M0 70 C30 60 60 85 120 64" stroke="#E5DCC4" strokeWidth="7" fill="none" />
         <path d="M48 0 L60 120" stroke="#E5DCC4" strokeWidth="5" />
-        <circle cx="60" cy="60" r="25" fill="rgba(27,94,63,.12)" stroke="#1B5E3F" strokeDasharray="4 3" />
-        <circle cx="60" cy="60" r="6" fill="#1B5E3F" />
+        <circle cx="60" cy="60" r={Math.max(5, Math.min(48, Number(office.geofenceRadiusMetres || 0) / 500 * 48))} fill="rgba(27,94,63,.12)" stroke="#1B5E3F" strokeDasharray="4 3" />
+        {office.latitude != null && office.longitude != null && <circle cx="60" cy="60" r="6" fill="#1B5E3F" />}
+        <text x="60" y="111" textAnchor="middle" fontSize="7">{office.latitude == null || office.longitude == null ? "No map coordinates" : "Radius schematic · not a map"}</text>
       </svg>
       <div className="v4grid" style={{ flex: "1" }}>
         <div className="fl">
@@ -58,7 +60,8 @@ function OfficeEditorRow({ office, peopleCount = 0, onChange, onRemove, ui }) {
   );
 }
 
-export default function SettingsOfficesScreen({ ui, shell = false }) {
+export default function SettingsOfficesScreen({ ui, shell = false , contentOnly = false }) {
+  const saveLock = useRef(false);
   const [newOffices, setNewOffices] = useState([]);
   const [offices, setOffices] = useState([]);
   const [peopleCounts, setPeopleCounts] = useState({});
@@ -100,35 +103,30 @@ export default function SettingsOfficesScreen({ ui, shell = false }) {
     setNewOffices((rows) => rows.map((office) => office.id === officeId ? { ...office, ...changes } : office));
   }
 
-  async function removeSavedOffice(office) {
-    setSettingsError("");
-    setSettingsNotice("");
-    try {
-      await officesApi.remove(office.id, office.version);
-      setOffices((rows) => rows.filter((row) => row.id !== office.id));
-      setPeopleCounts((counts) => { const next = { ...counts }; delete next[office.id]; return next; });
-      setSettingsNotice("Office removed.");
-    } catch (error) {
-      setSettingsError(error.message || "Could not remove this office.");
-    }
+  function removeSavedOffice(office) {
+    setSettingsError(""); setSettingsNotice("");
+    if (!window.confirm(`Remove ${office.name}? This will only be saved when you select Save changes.`)) return;
+    try { setOffices((rows) => crmRecords.stageOfficeRemoval(rows, office.id, peopleCounts[office.id] || 0)); }
+    catch (error) { setSettingsError(error.message); }
   }
 
   async function saveSettings() {
-    if (savingSettings) return;
-    const missingDetails = [...offices.filter((office) => office._dirty), ...newOffices].find(
+    if (saveLock.current) return;
+    const missingDetails = [...offices.filter((office) => office._dirty && !office._removed), ...newOffices].find(
       (office) => !String(office.name || "").trim() || !String(office.address || "").trim(),
     );
     if (missingDetails) {
       setSettingsError("Enter an office name and address before saving.");
       return;
     }
+    saveLock.current = true;
     setSavingSettings(true);
     setSettingsError("");
     setSettingsNotice("");
     const completedDraftIds = [];
     try {
-      for (const office of offices.filter((row) => row._dirty)) {
-        await officesApi.update({
+      for (const office of offices.filter((row) => row._dirty && !row._removed)) {
+        const saved = await officesApi.update({
           id: office.id,
           version: office.version,
           name: office.name,
@@ -138,6 +136,11 @@ export default function SettingsOfficesScreen({ ui, shell = false }) {
           geofenceRadiusMetres: Number(office.geofenceRadiusMetres),
           allowOutsideCheckIn: !!office.allowOutsideCheckIn,
         });
+        setOffices((rows) => rows.map((row) => row.id === office.id ? { ...saved, _dirty: false } : row));
+      }
+      for (const office of offices.filter((row) => row._removed)) {
+        await officesApi.remove(office.id, office.version);
+        setOffices((rows) => rows.filter((row) => row.id !== office.id));
       }
       for (const office of newOffices) {
         await officesApi.create({
@@ -166,9 +169,9 @@ export default function SettingsOfficesScreen({ ui, shell = false }) {
       if (completedDraftIds.length) {
         setNewOffices((rows) => rows.filter((office) => !completedDraftIds.includes(office.id)));
       }
-      await loadSettings();
       setSettingsError(message);
     } finally {
+      saveLock.current = false;
       setSavingSettings(false);
     }
   }
@@ -179,7 +182,7 @@ export default function SettingsOfficesScreen({ ui, shell = false }) {
           id={"view"}
           data-native-key="settings-offices-166"
         >
-          <div className={ui.className("settings-offices-167", "hd")} data-native-key="settings-offices-167">
+          {!contentOnly && (<div className={ui.className("settings-offices-167", "hd")} data-native-key="settings-offices-167">
             <div data-native-key="settings-offices-168">
               <h1 data-native-key="settings-offices-169">
                 {ui.heading("settings-offices-170", "Set")}
@@ -195,8 +198,8 @@ export default function SettingsOfficesScreen({ ui, shell = false }) {
                 )}
               </div>
             </div>
-          </div>
-          <nav
+          </div>)}
+          {!contentOnly && (<nav
             className={ui.className("settings-offices-175", "snav")}
             data-native-key="settings-offices-175"
           >
@@ -377,7 +380,7 @@ export default function SettingsOfficesScreen({ ui, shell = false }) {
               </svg>
               {ui.text("settings-offices-208", "Offices")}
             </a>
-          </nav>
+          </nav>)}
           <div
             data-v4set={"offices"}
             data-native-key="settings-offices-209"
@@ -408,7 +411,7 @@ export default function SettingsOfficesScreen({ ui, shell = false }) {
                 <div className="native-loading">Loading offices…</div>
               ) : (
                 <>
-                  {offices.map((office) => (
+                  {offices.filter((office) => !office._removed).map((office) => (
                     <OfficeEditorRow
                       key={office.id}
                       office={office}
@@ -1623,7 +1626,7 @@ export default function SettingsOfficesScreen({ ui, shell = false }) {
                 <div className="native-loading">Loading offices…</div>
               ) : (
                 <>
-                  {offices.map((office) => (
+                  {offices.filter((office) => !office._removed).map((office) => (
                     <OfficeEditorRow
                       key={office.id}
                       office={office}

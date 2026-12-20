@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { apiRequest } from '../lib/api'
 import { userRoleApi } from '../lib/userRoleApi'
 
 export function useUserRoleManagement() {
@@ -102,11 +103,9 @@ export function useUserRoleManagement() {
       setError('')
       setNotice('')
       try {
-        await userRoleApi.updateAccess(row.employeeId, {
-          roleId: nextRoleId,
-          version: row.employeeVersion,
-          ...change,
-        })
+        const body = { roleId: nextRoleId, version: row.employeeVersion, ...change }
+        if (row.userId) await userRoleApi.updateAccess(row.employeeId, body)
+        else await apiRequest(`/employees/${encodeURIComponent(row.employeeId)}`, {method:'PATCH',body})
         await Promise.all([refreshUsers(), refreshHistory()])
         setNotice(`${row.fullName}’s access was updated.`)
         return true
