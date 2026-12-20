@@ -45,6 +45,8 @@ const baseModule = (screen) =>
                     .replace(/^vendor$/, 'vendors')
 const initialFilters = { search: '', role: 'All', scope: '', priority: '', segment: 'ind', facets: {} }
 const EMPTY_VALUES = Object.freeze({})
+const googleMapsApiKey = String(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '').trim()
+let googleMapsConfigErrorLogged = false
 export function useScreenUI(screen, metadata, support = {}) {
   const ctx = useNative(),
     { state, dispatch, field, navigate, View, Toast, Dialog, router, user } = ctx
@@ -82,6 +84,12 @@ export function useScreenUI(screen, metadata, support = {}) {
     [fieldActivityError, FieldActivityError] = useState(''),
     [followUpSaving, FollowUpSaving] = useState(false),
     [estimateMessage, EstimateMessage] = useState('Re-calculates as you type. Shown to the sales engineer only; the customer proposal is generated from the Proposal Builder.')
+  useEffect(() => {
+    if (screen === 'lead-detail' && !googleMapsApiKey && !googleMapsConfigErrorLogged) {
+      console.error('[Grid Maps] NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is not configured. Add a Maps Embed API key to newfe/.env.local (or the deployed frontend environment), then restart or redeploy the frontend.')
+      googleMapsConfigErrorLogged = true
+    }
+  }, [screen])
   useEffect(() => {
     for (const element of document.querySelectorAll('[data-crm-folded]')) element.removeAttribute('data-crm-folded')
     for (const [key, folded] of Object.entries(state.folded || {})) {
@@ -1240,16 +1248,20 @@ export function useScreenUI(screen, metadata, support = {}) {
     const latitude = lead?.siteLatitude
     const longitude = lead?.siteLongitude
     const address = lead?.siteAddress || [lead?.city, (support.lead?.states || []).find((row) => row.id === lead?.stateId)?.name].filter(Boolean).join(', ')
-    if (!hasCoordinate(latitude) || !hasCoordinate(longitude)) return <div className="note">No site pin has been saved for this lead yet.{address ? ` Site address: ${address}` : ''}</div>
-    const coordinates = `${Number(latitude).toFixed(5)}, ${Number(longitude).toFixed(5)}`
-    const mapUrl = `https://maps.google.com/maps?q=${encodeURIComponent(`${latitude},${longitude}`)}&z=15&output=embed`
+    const hasSitePin = hasCoordinate(latitude) && hasCoordinate(longitude)
+    const mapLatitude = hasSitePin ? latitude : visitPosition?.latitude
+    const mapLongitude = hasSitePin ? longitude : visitPosition?.longitude
+    if (!hasCoordinate(mapLatitude) || !hasCoordinate(mapLongitude)) return <div className="note">No site pin has been saved for this lead yet. Detect your location to preview the map, then save the site pin.{address ? ` Site address: ${address}` : ''}</div>
+    const coordinates = `${Number(mapLatitude).toFixed(5)}, ${Number(mapLongitude).toFixed(5)}`
+    if (!googleMapsApiKey) return <div className="note" role="status">Google Maps cannot load because the frontend API key is missing. Configure NEXT_PUBLIC_GOOGLE_MAPS_API_KEY and reload this page.</div>
+    const mapUrl = `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(googleMapsApiKey)}&q=${encodeURIComponent(coordinates)}&zoom=15`
     return <div className="vm-location-map">
       <div className="vm-map" style={{ position: 'relative', overflow: 'hidden', borderRadius: 10, minHeight: 190, background: '#EDF2E6' }}>
-        <iframe title={`Map for ${address || 'lead site pin'}`} src={mapUrl} loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" style={{ display: 'block', width: '100%', height: 210, border: 0 }} />
+        <iframe title={`Map for ${address || (hasSitePin ? 'lead site pin' : 'detected location')}`} src={mapUrl} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" style={{ display: 'block', width: '100%', height: 210, border: 0 }} />
         <span className="vm-badge" style={{ position: 'absolute', top: 8, left: 8, background: '#fff', borderRadius: 6, padding: '3px 7px', boxShadow: '0 1px 4px #0002' }}>Google Maps</span>
       </div>
       <div className="vm-meta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
-        <span>Site pin <b className="mono">{coordinates}</b>{address ? <span className="sub">{address}</span> : null}</span>
+        <span>{hasSitePin ? 'Site pin' : 'Detected location · not saved as site pin'} <b className="mono">{coordinates}</b>{address ? <span className="sub">{address}</span> : null}</span>
         <a href={`https://www.google.com/maps?q=${encodeURIComponent(coordinates)}`} target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>
       </div>
     </div>
