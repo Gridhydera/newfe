@@ -1,4 +1,5 @@
 export default function Quick({ ui }) {
+  const visitActionText = ui.text("lead-detail-246", "📍 Check in")
   return (
     <div className={ui.className("lead-detail-214", "quick")} data-native-key="lead-detail-214">
       {ui.text("lead-detail-215", "\n    ")}
@@ -127,12 +128,12 @@ export default function Quick({ ui }) {
       <button
         className={ui.className("lead-detail-245", "btn")}
         id={"qVisit"}
-        style={{ borderColor: "var(--primary)", color: "var(--primary)", fontWeight: "700" }}
+        style={{ borderColor: "var(--primary)", background: visitActionText.includes("Check out") ? "var(--primary)" : undefined, color: visitActionText.includes("Check out") ? "#fff" : "var(--primary)", fontWeight: "700" }}
         type={"button"}
         data-native-key="lead-detail-245"
         onClick={(event) => ui.activate("lead-detail-245", event)}
       >
-        {ui.text("lead-detail-246", "📍 Check in")}
+        {visitActionText}
       </button>
       <span className={ui.className("lead-detail-247", "mk")} hidden={ui.hasLiveLead} data-native-key="lead-detail-247">
         {ui.text("lead-detail-248", "7")}

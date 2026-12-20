@@ -47,6 +47,22 @@ const initialFilters = { search: '', role: 'All', scope: '', priority: '', segme
 const EMPTY_VALUES = Object.freeze({})
 const googleMapsApiKey = String(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '').trim()
 let googleMapsConfigErrorLogged = false
+let googleMapsApiPromise = null
+function loadGoogleMapsApi() {
+  if (!googleMapsApiKey) return Promise.reject(new Error('Google Maps API key is not configured'))
+  if (globalThis.google?.maps) return Promise.resolve(globalThis.google.maps)
+  if (!googleMapsApiPromise) {
+    googleMapsApiPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(googleMapsApiKey)}`
+      script.async = true
+      script.onload = () => globalThis.google?.maps ? resolve(globalThis.google.maps) : reject(new Error('Google Maps loaded without its Maps API'))
+      script.onerror = () => reject(new Error('Google Maps JavaScript API could not load'))
+      document.head.appendChild(script)
+    })
+  }
+  return googleMapsApiPromise
+}
 export function useScreenUI(screen, metadata, support = {}) {
   const ctx = useNative(),
     { state, dispatch, field, navigate, View, Toast, Dialog, router, user } = ctx
@@ -65,7 +81,18 @@ export function useScreenUI(screen, metadata, support = {}) {
     [contactFiles, ContactFiles] = useState([]),
     [contactUploading, ContactUploading] = useState(false),
     [contactSaving, ContactSaving] = useState(false),
+    [leadFormMapOpen, LeadFormMapOpen] = useState(false),
+    [leadFormLocationBusy, LeadFormLocationBusy] = useState(false),
+    [leadFormLocationMessage, LeadFormLocationMessage] = useState(''),
+    [leadFormPinAccuracy, LeadFormPinAccuracy] = useState(null),
+    leadFormMapNode = useRef(null),
+    leadFormMapNodeElement = useRef(null),
+    leadFormMap = useRef(null),
+    leadFormMapLayers = useRef({ marker: null, radius: null, accuracy: null }),
     [visitPosition, VisitPosition] = useState(null),
+    leadSiteMapNode = useRef(null),
+    leadSiteMap = useRef(null),
+    leadSiteMapLayers = useRef({ site: null, current: null, checkout: null, radius: null, accuracy: null }),
     [visitCollapsed, VisitCollapsed] = useState(false),
     [visitLocationMessage, VisitLocationMessage] = useState(''),
     [visitDetecting, VisitDetecting] = useState(false),
@@ -85,11 +112,126 @@ export function useScreenUI(screen, metadata, support = {}) {
     [followUpSaving, FollowUpSaving] = useState(false),
     [estimateMessage, EstimateMessage] = useState('Re-calculates as you type. Shown to the sales engineer only; the customer proposal is generated from the Proposal Builder.')
   useEffect(() => {
-    if (screen === 'lead-detail' && !googleMapsApiKey && !googleMapsConfigErrorLogged) {
-      console.error('[Grid Maps] NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is not configured. Add a Maps Embed API key to newfe/.env.local (or the deployed frontend environment), then restart or redeploy the frontend.')
+    if (['lead-detail', 'lead-form'].includes(screen) && !googleMapsApiKey && !googleMapsConfigErrorLogged) {
+      console.error('[Grid Maps] NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is not configured. Add a Google Maps JavaScript API key to newfe/.env.local (or the deployed frontend environment), then restart or redeploy the frontend.')
       googleMapsConfigErrorLogged = true
     }
   }, [screen])
+  useEffect(() => {
+    if (screen !== 'lead-form' || !leadFormMapOpen || !googleMapsApiKey) return
+    const pin = parseLeadPinCoordinates(value('lead-form-396', ''))
+    let cancelled = false
+    loadGoogleMapsApi().then((maps) => {
+      const node = leadFormMapNode.current
+      if (cancelled || !node) return
+      const center = pin ? { lat: pin.latitude, lng: pin.longitude } : { lat: 20.5937, lng: 78.9629 }
+      if (leadFormMapNodeElement.current !== node) {
+        leadFormMapNodeElement.current = node
+        leadFormMap.current = null
+        leadFormMapLayers.current = { marker: null, radius: null, accuracy: null }
+      }
+      if (!leadFormMap.current) {
+        const map = new maps.Map(node, { center, zoom: pin ? 16 : 5, mapTypeControl: true, streetViewControl: false, fullscreenControl: true })
+        leadFormMap.current = map
+        map.addListener('click', (event) => {
+          const latitude = event.latLng?.lat?.()
+          const longitude = event.latLng?.lng?.()
+          if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return
+          field('lead-form', 'lead-form-396', `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`)
+          LeadFormPinAccuracy(null)
+          LeadFormLocationMessage('Site pin selected from the map. Save the lead to use this pin for check-in.')
+        })
+      }
+      const map = leadFormMap.current
+      const layers = leadFormMapLayers.current
+      if (pin) {
+        const position = { lat: pin.latitude, lng: pin.longitude }
+        if (!layers.marker) {
+          layers.marker = new maps.Marker({ map, position, title: 'Lead site pin', draggable: true })
+          layers.marker.addListener('dragend', (event) => {
+            const latitude = event.latLng?.lat?.()
+            const longitude = event.latLng?.lng?.()
+            if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return
+            field('lead-form', 'lead-form-396', `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`)
+            LeadFormPinAccuracy(null)
+            LeadFormLocationMessage('Site pin moved. Save the lead to use the updated pin for check-in.')
+          })
+        } else { layers.marker.setPosition(position); layers.marker.setMap(map) }
+        if (!layers.radius) layers.radius = new maps.Circle({ map, center: position, radius: Number(support.lead?.fieldPolicy?.siteRadiusMetres) || 200, fillColor: '#1B5E3F', fillOpacity: .1, strokeColor: '#1B5E3F', strokeOpacity: .8, strokeWeight: 1.5, clickable: false })
+        else { layers.radius.setCenter(position); layers.radius.setRadius(Number(support.lead?.fieldPolicy?.siteRadiusMetres) || 200); layers.radius.setMap(map) }
+        if (Number.isFinite(Number(leadFormPinAccuracy)) && Number(leadFormPinAccuracy) > 0) {
+          if (!layers.accuracy) layers.accuracy = new maps.Circle({ map, center: position, radius: Number(leadFormPinAccuracy), fillColor: '#2F5D8A', fillOpacity: .08, strokeColor: '#2F5D8A', strokeOpacity: .45, strokeWeight: 1, clickable: false })
+          else { layers.accuracy.setCenter(position); layers.accuracy.setRadius(Number(leadFormPinAccuracy)); layers.accuracy.setMap(map) }
+        } else layers.accuracy?.setMap(null)
+        map.setCenter(position)
+      } else { layers.marker?.setMap(null); layers.radius?.setMap(null); layers.accuracy?.setMap(null); map.setCenter(center); map.setZoom(5) }
+    }).catch((cause) => {
+      if (!cancelled) {
+        LeadFormLocationMessage(cause?.message || 'Could not load Google Maps for the site pin.')
+        console.error('[Grid Maps] Could not open the lead site pin map. Check that the Maps JavaScript API is enabled and the frontend key allows this domain.', cause?.message || cause)
+      }
+    })
+    return () => { cancelled = true }
+  }, [screen, leadFormMapOpen, values['lead-form-396'], leadFormPinAccuracy, support.lead?.fieldPolicy?.siteRadiusMetres, support.lead?.detail?.siteLatitude, support.lead?.detail?.siteLongitude])
+  useEffect(() => {
+    if (screen !== 'lead-detail') return
+    const lead = support.lead?.detail
+    const hasSite = hasCoordinate(lead?.siteLatitude) && hasCoordinate(lead?.siteLongitude)
+    const visitRows = (support.lead?.related?.visits || []).slice().sort((a, b) => Date.parse(b.checkInAt || b.createdAt || 0) - Date.parse(a.checkInAt || a.createdAt || 0))
+    const activeVisit = visitRows.find((visit) => !visit.checkOutAt && !['completed', 'checked_out', 'closed'].includes(String(visit.status || '').toLowerCase()))
+    const latestVisit = visitRows[0]
+    const sourceVisit = activeVisit || latestVisit
+    const visitIn = sourceVisit && hasCoordinate(sourceVisit.latitude ?? sourceVisit.checkInLatitude) && hasCoordinate(sourceVisit.longitude ?? sourceVisit.checkInLongitude)
+      ? { lat: Number(sourceVisit.latitude ?? sourceVisit.checkInLatitude), lng: Number(sourceVisit.longitude ?? sourceVisit.checkInLongitude), accuracy: Number(sourceVisit.accuracyMetres) }
+      : null
+    const savedCheckout = latestVisit?.checkOutLocation
+    const checkout = hasCoordinate(savedCheckout?.latitude) && hasCoordinate(savedCheckout?.longitude)
+      ? { lat: Number(savedCheckout.latitude), lng: Number(savedCheckout.longitude) }
+      : null
+    const hasDetected = hasCoordinate(visitPosition?.latitude) && hasCoordinate(visitPosition?.longitude)
+    const current = hasDetected ? { lat: Number(visitPosition.latitude), lng: Number(visitPosition.longitude) } : visitIn
+    if ((!hasSite && !current && !checkout) || !googleMapsApiKey) return
+    let cancelled = false
+    loadGoogleMapsApi().then((maps) => {
+      const node = leadSiteMapNode.current
+      if (cancelled || !node) return
+      const site = hasSite ? { lat: Number(lead.siteLatitude), lng: Number(lead.siteLongitude) } : null
+      if (!leadSiteMap.current) leadSiteMap.current = new maps.Map(node, { center: current || checkout || site, zoom: 15, mapTypeControl: false, streetViewControl: false, fullscreenControl: true })
+      const map = leadSiteMap.current
+      const layer = leadSiteMapLayers.current
+      if (site) {
+        if (!layer.site) layer.site = new maps.Marker({ map, position: site, title: 'Saved lead site pin', label: { text: 'S', color: '#fff', fontWeight: '700' }, icon: { path: maps.SymbolPath.CIRCLE, scale: 9, fillColor: '#C8183A', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 }, zIndex: 2 })
+        else { layer.site.setPosition(site); layer.site.setMap(map) }
+        const radius = Number(support.lead?.fieldPolicy?.siteRadiusMetres)
+        if (Number.isFinite(radius) && radius > 0) {
+          if (!layer.radius) layer.radius = new maps.Circle({ map, center: site, radius, fillColor: '#1B5E3F', fillOpacity: .10, strokeColor: '#1B5E3F', strokeOpacity: .8, strokeWeight: 1.5, clickable: false })
+          else { layer.radius.setCenter(site); layer.radius.setRadius(radius); layer.radius.setMap(map) }
+        }
+      } else { layer.site?.setMap(null); layer.radius?.setMap(null) }
+      if (current) {
+        const currentAccuracy = hasDetected ? Number(visitPosition.accuracyMetres) : Number(visitIn?.accuracy)
+        const currentTitle = hasDetected ? 'Current detected location' : activeVisit ? 'Recorded check-in location' : 'Most recent visit location'
+        if (!layer.current) layer.current = new maps.Marker({ map, position: current, title: currentTitle, label: { text: hasDetected ? 'Y' : 'I', color: '#fff', fontWeight: '700' }, icon: { path: maps.SymbolPath.CIRCLE, scale: 8, fillColor: '#2F5D8A', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 }, zIndex: 3 })
+        else { layer.current.setPosition(current); layer.current.setTitle(currentTitle); layer.current.setLabel({ text: hasDetected ? 'Y' : 'I', color: '#fff', fontWeight: '700' }); layer.current.setMap(map) }
+        const accuracy = currentAccuracy
+        if (Number.isFinite(accuracy) && accuracy > 0) {
+          if (!layer.accuracy) layer.accuracy = new maps.Circle({ map, center: current, radius: accuracy, fillColor: '#2F5D8A', fillOpacity: .08, strokeColor: '#2F5D8A', strokeOpacity: .45, strokeWeight: 1, clickable: false })
+          else { layer.accuracy.setCenter(current); layer.accuracy.setRadius(accuracy); layer.accuracy.setMap(map) }
+        } else layer.accuracy?.setMap(null)
+      } else { layer.current?.setMap(null); layer.accuracy?.setMap(null) }
+      if (checkout) {
+        if (!layer.checkout) layer.checkout = new maps.Marker({ map, position: checkout, title: 'Recorded check-out location', label: { text: 'O', color: '#fff', fontWeight: '700' }, icon: { path: maps.SymbolPath.CIRCLE, scale: 8, fillColor: '#B66A00', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 }, zIndex: 4 })
+        else { layer.checkout.setPosition(checkout); layer.checkout.setMap(map) }
+      } else layer.checkout?.setMap(null)
+      const radius = Number(support.lead?.fieldPolicy?.siteRadiusMetres) || 200
+      const visitPointsInsideRadius = [current, checkout].filter(Boolean).every((point) => visitDistanceFromPin({ latitude: point.lat, longitude: point.lng }) <= radius)
+      if (site && current && visitPointsInsideRadius) { map.setCenter(site); map.setZoom(16) }
+      else { const bounds = new maps.LatLngBounds(); [site, current, checkout].filter(Boolean).forEach((point) => bounds.extend(point)); map.fitBounds(bounds, 36) }
+    }).catch((cause) => {
+      if (!cancelled) console.error('[Grid Maps] Could not render the lead site/current location map. Check that the Maps JavaScript API is enabled and the frontend key allows this domain.', cause?.message || cause)
+    })
+    return () => { cancelled = true }
+  }, [screen, support.lead?.detail?.siteLatitude, support.lead?.detail?.siteLongitude, support.lead?.fieldPolicy?.siteRadiusMetres, support.lead?.related?.visits, visitPosition?.latitude, visitPosition?.longitude, visitPosition?.accuracyMetres])
   useEffect(() => {
     for (const element of document.querySelectorAll('[data-crm-folded]')) element.removeAttribute('data-crm-folded')
     for (const [key, folded] of Object.entries(state.folded || {})) {
@@ -1249,19 +1391,26 @@ export function useScreenUI(screen, metadata, support = {}) {
     const longitude = lead?.siteLongitude
     const address = lead?.siteAddress || [lead?.city, (support.lead?.states || []).find((row) => row.id === lead?.stateId)?.name].filter(Boolean).join(', ')
     const hasSitePin = hasCoordinate(latitude) && hasCoordinate(longitude)
-    const mapLatitude = hasSitePin ? latitude : visitPosition?.latitude
-    const mapLongitude = hasSitePin ? longitude : visitPosition?.longitude
+    const visits = (support.lead?.related?.visits || []).slice().sort((a, b) => Date.parse(b.checkInAt || b.createdAt || 0) - Date.parse(a.checkInAt || a.createdAt || 0))
+    const activeVisit = visits.find((visit) => !visit.checkOutAt && !['completed', 'checked_out', 'closed'].includes(String(visit.status || '').toLowerCase()))
+    const latestVisit = visits[0]
+    const recordedPosition = activeVisit
+      ? { latitude: activeVisit.latitude ?? activeVisit.checkInLatitude, longitude: activeVisit.longitude ?? activeVisit.checkInLongitude }
+      : hasCoordinate(latestVisit?.checkOutLocation?.latitude) && hasCoordinate(latestVisit?.checkOutLocation?.longitude)
+        ? { latitude: latestVisit.checkOutLocation.latitude, longitude: latestVisit.checkOutLocation.longitude }
+        : { latitude: latestVisit?.latitude ?? latestVisit?.checkInLatitude, longitude: latestVisit?.longitude ?? latestVisit?.checkInLongitude }
+    const mapLatitude = hasSitePin ? latitude : visitPosition?.latitude ?? recordedPosition.latitude
+    const mapLongitude = hasSitePin ? longitude : visitPosition?.longitude ?? recordedPosition.longitude
     if (!hasCoordinate(mapLatitude) || !hasCoordinate(mapLongitude)) return <div className="note">No site pin has been saved for this lead yet. Detect your location to preview the map, then save the site pin.{address ? ` Site address: ${address}` : ''}</div>
     const coordinates = `${Number(mapLatitude).toFixed(5)}, ${Number(mapLongitude).toFixed(5)}`
     if (!googleMapsApiKey) return <div className="note" role="status">Google Maps cannot load because the frontend API key is missing. Configure NEXT_PUBLIC_GOOGLE_MAPS_API_KEY and reload this page.</div>
-    const mapUrl = `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(googleMapsApiKey)}&q=${encodeURIComponent(coordinates)}&zoom=15`
     return <div className="vm-location-map">
       <div className="vm-map" style={{ position: 'relative', overflow: 'hidden', borderRadius: 10, minHeight: 190, background: '#EDF2E6' }}>
-        <iframe title={`Map for ${address || (hasSitePin ? 'lead site pin' : 'detected location')}`} src={mapUrl} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" style={{ display: 'block', width: '100%', height: 210, border: 0 }} />
+        <div ref={leadSiteMapNode} role="application" aria-label={`Map showing ${hasSitePin ? 'the saved site pin' : 'a visit location'}${visitPosition ? ' and your current location' : visits.length ? ' and recorded visit locations' : ''}`} style={{ display: 'block', width: '100%', height: 210 }} />
         <span className="vm-badge" style={{ position: 'absolute', top: 8, left: 8, background: '#fff', borderRadius: 6, padding: '3px 7px', boxShadow: '0 1px 4px #0002' }}>Google Maps</span>
       </div>
       <div className="vm-meta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
-        <span>{hasSitePin ? 'Site pin' : 'Detected location · not saved as site pin'} <b className="mono">{coordinates}</b>{address ? <span className="sub">{address}</span> : null}</span>
+        <span style={{ display: 'grid', gap: 3 }}><span>{hasSitePin ? 'Site pin' : visitPosition ? 'Detected location · not saved as site pin' : 'Recorded visit location'} <b className="mono">{coordinates}</b>{address ? <span className="sub">{address}</span> : null}</span><small><span style={{ color: '#C8183A' }}>●</span> Site pin {visitPosition ? <><span style={{ color: '#2F5D8A', marginLeft: 8 }}>●</span> Current location</> : visits.length ? <><span style={{ color: '#2F5D8A', marginLeft: 8 }}>●</span> Check-in location</> : null}{latestVisit?.checkOutLocation && hasCoordinate(latestVisit.checkOutLocation.latitude) && hasCoordinate(latestVisit.checkOutLocation.longitude) ? <><span style={{ color: '#B66A00', marginLeft: 8 }}>●</span> Check-out location</> : null}{hasSitePin ? <span style={{ color: '#1B5E3F', marginLeft: 8 }}>◌ {Number(support.lead?.fieldPolicy?.siteRadiusMetres) || 200} m radius</span> : null}</small></span>
         <a href={`https://www.google.com/maps?q=${encodeURIComponent(coordinates)}`} target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>
       </div>
     </div>
@@ -1270,7 +1419,15 @@ export function useScreenUI(screen, metadata, support = {}) {
     const visits = (support.lead?.related?.visits || []).slice().sort((a, b) => Date.parse(b.checkInAt || b.createdAt || 0) - Date.parse(a.checkInAt || a.createdAt || 0))
     const activeVisit = visitCollapsed ? null : visits.find((visit) => !visit.checkOutAt && !['completed', 'checked_out', 'closed'].includes(String(visit.status || '').toLowerCase()))
     const lastVisit = visits[0]
-    const displayedPosition = visitPosition || (activeVisit && hasCoordinate(activeVisit.latitude ?? activeVisit.checkInLatitude) && hasCoordinate(activeVisit.longitude ?? activeVisit.checkInLongitude) ? { latitude: Number(activeVisit.latitude ?? activeVisit.checkInLatitude), longitude: Number(activeVisit.longitude ?? activeVisit.checkInLongitude), accuracyMetres: activeVisit.accuracyMetres } : null)
+    const latestCheckoutLocation = lastVisit?.checkOutLocation
+    const savedVisitPosition = activeVisit && hasCoordinate(activeVisit.latitude ?? activeVisit.checkInLatitude) && hasCoordinate(activeVisit.longitude ?? activeVisit.checkInLongitude)
+      ? { latitude: Number(activeVisit.latitude ?? activeVisit.checkInLatitude), longitude: Number(activeVisit.longitude ?? activeVisit.checkInLongitude), accuracyMetres: activeVisit.accuracyMetres }
+      : hasCoordinate(latestCheckoutLocation?.latitude) && hasCoordinate(latestCheckoutLocation?.longitude)
+        ? { latitude: Number(latestCheckoutLocation.latitude), longitude: Number(latestCheckoutLocation.longitude), accuracyMetres: latestCheckoutLocation.accuracyMetres }
+        : lastVisit && hasCoordinate(lastVisit.latitude ?? lastVisit.checkInLatitude) && hasCoordinate(lastVisit.longitude ?? lastVisit.checkInLongitude)
+          ? { latitude: Number(lastVisit.latitude ?? lastVisit.checkInLatitude), longitude: Number(lastVisit.longitude ?? lastVisit.checkInLongitude), accuracyMetres: lastVisit.accuracyMetres }
+          : null
+    const displayedPosition = visitPosition || savedVisitPosition
     const displayedCoordinates = displayedPosition ? `${Number(displayedPosition.latitude).toFixed(5)}, ${Number(displayedPosition.longitude).toFixed(5)}` : '—'
     const outcomeId = value('lead-detail-live-visit-outcome', activeVisit?.outcomeId || '')
     const achievement = value('lead-detail-live-visit-achievement', activeVisit?.objectiveResult || '')
@@ -1358,6 +1515,35 @@ export function useScreenUI(screen, metadata, support = {}) {
   }
   function hasCoordinate(value) {
     return value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
+  }
+  function parseLeadPinCoordinates(value) {
+    const parts = String(value || '').split(',').map((part) => Number(part.trim()))
+    if (parts.length !== 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1]) || Math.abs(parts[0]) > 90 || Math.abs(parts[1]) > 180) return null
+    return { latitude: parts[0], longitude: parts[1] }
+  }
+  async function useCurrentLocationForLeadPin() {
+    if (!canUseAction(user, 'leads', 'write')) { Toast('Your role does not allow this action.'); return }
+    if (leadFormLocationBusy) return
+    LeadFormLocationBusy(true)
+    LeadFormLocationMessage('')
+    try {
+      const position = await getCurrentPosition()
+      field('lead-form', 'lead-form-396', `${position.latitude.toFixed(6)}, ${position.longitude.toFixed(6)}`)
+      LeadFormPinAccuracy(position.accuracyMetres)
+      LeadFormMapOpen(true)
+      LeadFormLocationMessage('Current location set as the site pin. Save the lead to use it for check-in.')
+    } catch (cause) {
+      LeadFormLocationMessage(cause?.message || 'Could not detect your location.')
+      console.error('[Grid Maps] Could not use the current device location for the lead site pin.', cause?.message || cause)
+    } finally { LeadFormLocationBusy(false) }
+  }
+  function leadFormSiteMapPanel() {
+    if (screen !== 'lead-form' || !leadFormMapOpen) return null
+    return <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
+      {googleMapsApiKey ? <div ref={leadFormMapNode} role="application" aria-label="Lead site pin map; click or drag the marker to set the check-in location" style={{ width: '100%', height: 260, borderRadius: 9, overflow: 'hidden', border: '1px solid var(--border)' }} /> : <div className="note" role="alert">Google Maps cannot open because NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is not configured.</div>}
+      <small className="muted">Click the map or drag the pin to set the customer site. The green circle shows the check-in radius.</small>
+      {leadFormLocationMessage ? <small role="status" className="muted">{leadFormLocationMessage}</small> : null}
+    </div>
   }
   function getCurrentPosition() {
     return new Promise((resolve, reject) => {
@@ -1627,6 +1813,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       case 'lead-detail-169': return `${label('lead-stages', lead.stageId) || '—'} ▾`
       case 'lead-detail-171': return `${priorityValue || '—'}${scoreValue == null ? '' : ` · ${scoreValue}`}`
       case 'lead-detail-173': return `📍 ${support.lead.related?.visits?.length || 0} check-ins`
+      case 'lead-detail-246': return (support.lead.related?.visits || []).some((visit) => !visit.checkOutAt && !['completed', 'checked_out', 'closed'].includes(String(visit.status || '').toLowerCase())) ? '📍 Check out' : '📍 Check in'
       case 'lead-detail-273': return rupees(calculation.monthlySavings)
       case 'lead-detail-278': return calculation.annualSavings == null ? '—' : `₹${(Number(calculation.annualSavings) / 100000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} L`
       case 'lead-detail-283': return calculation.lpgKgPerMonth == null ? '—' : `${number(calculation.lpgKgPerMonth)} kg`
@@ -2057,10 +2244,25 @@ export function useScreenUI(screen, metadata, support = {}) {
       event.preventDefault()
       event.stopPropagation()
     }
+    if (screen === 'lead-form' && key === 'lead-form-397') { useCurrentLocationForLeadPin(); return }
+    if (screen === 'lead-form' && key === 'lead-form-399') {
+      LeadFormMapOpen((open) => !open)
+      LeadFormLocationMessage('')
+      return
+    }
     if (screen === 'lead-detail' && ['lead-detail-245', 'lead-detail-172', 'lead-detail-522'].includes(key)) {
       VisitCollapsed(false)
-      requestAnimationFrame(() => document.getElementById('lead-site-visit-live')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
-      if (key === 'lead-detail-245' && !visitPosition && !visitDetecting) detectVisitLocation({ checkInWhenInside: true })
+      const activeVisit = (support.lead?.related?.visits || []).find((visit) => !visit.checkOutAt && !['completed', 'checked_out', 'closed'].includes(String(visit.status || '').toLowerCase()))
+      requestAnimationFrame(() => {
+        const section = document.getElementById('lead-site-visit-live')
+        section?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        if (key === 'lead-detail-245' && activeVisit) section?.querySelector('select')?.focus({ preventScroll: true })
+      })
+      if (key === 'lead-detail-245' && !activeVisit && !visitDetecting) {
+        const lead = support.lead?.detail
+        if (visitPosition && hasCoordinate(lead?.siteLatitude) && hasCoordinate(lead?.siteLongitude)) checkInLead()
+        else if (!visitPosition) detectVisitLocation({ checkInWhenInside: true })
+      }
       return
     }
     const collapseHeader = event?.currentTarget?.closest?.('h3')
@@ -3594,6 +3796,9 @@ export function useScreenUI(screen, metadata, support = {}) {
     leadComments,
     leadSiteLocation,
     leadVisitPanel,
+    leadFormSiteMap: leadFormSiteMapPanel,
+    leadFormMapOpen,
+    leadFormLocationBusy,
     contactHistory,
     selectContactFiles,
     removeContactFile,
@@ -4150,7 +4355,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       }
       if (screen === 'lead-form' && key === 'lead-form-879') return String(support.lead?.priceBasis?.fuelPrices?.length ?? '—')
       if (screen === 'lead-detail') {
-        const liveKeys = ['lead-detail-164', 'lead-detail-169', 'lead-detail-171', 'lead-detail-173', 'lead-detail-273', 'lead-detail-278', 'lead-detail-283', 'lead-detail-288', 'lead-detail-303', 'lead-detail-304', 'lead-detail-308', 'lead-detail-318', 'lead-detail-322', 'lead-detail-326', 'lead-detail-330', 'lead-detail-334', 'lead-detail-344', 'lead-detail-348', 'lead-detail-352', 'lead-detail-356', 'lead-detail-360', 'lead-detail-364', 'lead-detail-368', 'lead-detail-372', 'lead-detail-379', 'lead-detail-383', 'lead-detail-393', 'lead-detail-451', 'lead-detail-700', 'lead-detail-711', 'lead-detail-715', 'lead-detail-797', 'lead-detail-801', 'lead-detail-824', 'lead-detail-826', 'lead-detail-830', 'lead-detail-834', 'lead-detail-840', 'lead-detail-846', 'lead-detail-852', 'lead-detail-858', 'lead-detail-861', 'lead-detail-870', 'lead-detail-883']
+        const liveKeys = ['lead-detail-164', 'lead-detail-169', 'lead-detail-171', 'lead-detail-173', 'lead-detail-246', 'lead-detail-273', 'lead-detail-278', 'lead-detail-283', 'lead-detail-288', 'lead-detail-303', 'lead-detail-304', 'lead-detail-308', 'lead-detail-318', 'lead-detail-322', 'lead-detail-326', 'lead-detail-330', 'lead-detail-334', 'lead-detail-344', 'lead-detail-348', 'lead-detail-352', 'lead-detail-356', 'lead-detail-360', 'lead-detail-364', 'lead-detail-368', 'lead-detail-372', 'lead-detail-379', 'lead-detail-383', 'lead-detail-393', 'lead-detail-451', 'lead-detail-700', 'lead-detail-711', 'lead-detail-715', 'lead-detail-797', 'lead-detail-801', 'lead-detail-824', 'lead-detail-826', 'lead-detail-830', 'lead-detail-834', 'lead-detail-840', 'lead-detail-846', 'lead-detail-852', 'lead-detail-858', 'lead-detail-861', 'lead-detail-870', 'lead-detail-883']
         if (liveKeys.includes(key)) return leadDetailText(key, text)
       }
       if (screen === 'lead-form') {

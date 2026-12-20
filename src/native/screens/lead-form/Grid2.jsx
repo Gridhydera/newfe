@@ -95,17 +95,18 @@ export default function Grid2({ ui }) {
             id={"siteLL"}
             readOnly={true}
             data-native-key="lead-form-396"
-            value={ui.value("lead-form-396", "16.7488, 77.9855")}
+            value={ui.value("lead-form-396", "")}
             onChange={(event) => ui.change("lead-form-396", event.target.value, event)}
           />
           <button
             type={"button"}
             className={ui.className("lead-form-397", "btn sm")}
             id={"siteUse"}
+            disabled={ui.leadFormLocationBusy}
             data-native-key="lead-form-397"
             onClick={(event) => ui.activate("lead-form-397", event)}
           >
-            {ui.text("lead-form-398", "📍 Use my current location")}
+            {ui.leadFormLocationBusy ? "📍 Finding your location…" : ui.text("lead-form-398", "📍 Use my current location")}
           </button>
           <button
             type={"button"}
@@ -114,11 +115,12 @@ export default function Grid2({ ui }) {
             data-native-key="lead-form-399"
             onClick={(event) => ui.activate("lead-form-399", event)}
           >
-            {ui.text("lead-form-400", "Pin on map")}
+            {ui.leadFormMapOpen ? "Close map" : ui.text("lead-form-400", "Pin on map")}
           </button>
         </div>
+        {ui.leadFormSiteMap()}
         <span className={ui.className("lead-form-401", "hint")} id={"siteHint"} data-native-key="lead-form-401">
-          {ui.text("lead-form-402", "Pin set · visits are checked against this point (200 m radius)")}
+          {ui.value("lead-form-396", "") ? ui.text("lead-form-402", "Pin set · visits are checked against this point (200 m radius)") : "Choose Use my current location or Pin on map to set a check-in location."}
         </span>
       </div>
       {ui.text("lead-form-403", "\n      ")}
