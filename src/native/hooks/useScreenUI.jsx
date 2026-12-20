@@ -225,8 +225,10 @@ export function useScreenUI(screen, metadata, support = {}) {
       } else layer.checkout?.setMap(null)
       const radius = Number(support.lead?.fieldPolicy?.siteRadiusMetres) || 200
       const visitPointsInsideRadius = [current, checkout].filter(Boolean).every((point) => visitDistanceFromPin({ latitude: point.lat, longitude: point.lng }) <= radius)
-      if (site && current && visitPointsInsideRadius) { map.setCenter(site); map.setZoom(16) }
-      else { const bounds = new maps.LatLngBounds(); [site, current, checkout].filter(Boolean).forEach((point) => bounds.extend(point)); map.fitBounds(bounds, 36) }
+      const visiblePoints = [site, current, checkout].filter(Boolean)
+      if (site && current && visitPointsInsideRadius) { map.setCenter(site); map.setZoom(15) }
+      else if (visiblePoints.length === 1) { map.setCenter(visiblePoints[0]); map.setZoom(15) }
+      else { const bounds = new maps.LatLngBounds(); visiblePoints.forEach((point) => bounds.extend(point)); map.fitBounds(bounds, 36) }
     }).catch((cause) => {
       if (!cancelled) console.error('[Grid Maps] Could not render the lead site/current location map. Check that the Maps JavaScript API is enabled and the frontend key allows this domain.', cause?.message || cause)
     })
@@ -1503,7 +1505,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         : <>
           {visitLocationMessage ? <small className="note" role="status">{visitLocationMessage}</small> : null}
           <button type="button" className="btn" aria-busy={visitDetecting} disabled={visitDetecting || visitSubmitting || !canUseAction(user, 'field', 'write')} onClick={detectVisitLocation}>{visitDetecting ? 'Detecting location…' : visitPosition ? '📍 Detect my location again' : '📍 Detect my location'}</button>
-          {hasSitePin ? <button type="button" className="btn primary" disabled={support.lead?.loading || visitDetecting || visitSubmitting || visitPinSaving || !visitPosition || !canUseAction(user, 'field', 'write')} onClick={checkInLead}>{visitSubmitting ? 'Checking in…' : 'Check in'}</button> : <div className="note">
+          {hasSitePin ? <button type="button" className="btn primary" disabled={support.lead?.loading || visitDetecting || visitSubmitting || visitPinSaving || !visitPosition || !canUseAction(user, 'field', 'write')} onClick={() => checkInLead()}>{visitSubmitting ? 'Checking in…' : 'Check in'}</button> : <div className="note">
             Save the customer site pin before checking in.
             {visitPosition ? <button type="button" className="btn sm" disabled={visitPinSaving || visitSubmitting || !canUseAction(user, 'field', 'write')} onClick={saveDetectedSitePin}>{visitPinSaving ? 'Saving site pin…' : 'Use detected location as site pin'}</button> : null}
             <button type="button" className="btn sm" disabled={!canUseAction(user, 'leads', 'write')} onClick={() => navigate(`/lead/${encodeURIComponent(support.lead?.detail?.id || '')}/edit`)}>Edit site pin</button>

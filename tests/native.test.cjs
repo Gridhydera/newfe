@@ -23,6 +23,7 @@ test('lead visit action opens check-in or active check-out and maps saved visit 
  assert.match(ui,/Recorded check-in location/)
  assert.match(ui,/Recorded check-out location/)
  assert.match(ui,/visitDistanceFromPin\(displayedPosition\)/)
+ assert.match(ui,/onClick=\{\(\) => checkInLead\(\)\}/,'the check-in button must not pass its click event as a GPS position')
  assert.match(quick,/visitActionText\.includes\("Check out"\)/)
 })
 test('new lead site pin can be placed from GPS or the map and is saved with the lead',()=>{
