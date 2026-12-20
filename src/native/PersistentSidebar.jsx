@@ -15,6 +15,7 @@ export function isSidebarItemActive(v4, name) {
   if (v4 === 'people') return name === 'people' || name.startsWith('people-')
   if (v4 === 'leave-appeals') return name === 'leave-appeals' || name.startsWith('leave-')
   if (v4 === 'field-activity') return name === 'field-activity' || name.startsWith('field-activity-')
+  if (v4 === 'tracking') return name === 'tracking'
   if (v4 === 'announcements') return name === 'announcements' || name.startsWith('announcements-')
   if (v4 === 'reports') return name === 'reports' || name.startsWith('report-')
   if (v4 === 'reporting-timings:roles') return name === 'settings-roles'
@@ -142,6 +143,10 @@ function PersistentSidebar({ name }) {
             <path d="M12 2a8 8 0 0 0-8 8c0 6 8 12 8 12s8-6 8-12a8 8 0 0 0-8-8z" />
           </svg>
           Field Activity
+        </a>
+        <a {...navLinkProps('tracking')} title="Opens Live Tracking">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 2a8 8 0 0 0-8 8c0 6 8 12 8 12s8-6 8-12a8 8 0 0 0-8-8z"/><circle cx="12" cy="10" r="3"/></svg>
+          Live Tracking
         </a>
         <a {...navLinkProps('announcements')} data-r="ann" title="Opens the Announcements tab">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

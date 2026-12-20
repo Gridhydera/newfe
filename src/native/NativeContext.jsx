@@ -21,6 +21,7 @@ const targets = {
   reports: '/reports',
   masters: '/masters',
   'field-activity': '/activity/field',
+  tracking: '/tracking',
   'system-activity': '/activity/system',
   'task-filters': '/task',
   'reminders-comments': '/reminders',

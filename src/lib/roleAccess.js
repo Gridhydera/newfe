@@ -17,6 +17,7 @@ const screenModules = [
   [/^people($|-)/, 'employees'],
   [/^leave($|-)/, 'leave'],
   [/^field-activity($|-)/, 'field'],
+  [/^tracking$/, 'field'],
   [/^announcements($|-)/, 'announcements'],
   [/^reports?($|-)/, 'reports'],
   [/^priority($|-)/, 'priority-rules'],
