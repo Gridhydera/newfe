@@ -172,7 +172,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       }
     })
     return () => { cancelled = true }
-  }, [screen, leadFormMapOpen, values['lead-form-396'], leadFormPinAccuracy, support.lead?.fieldPolicy?.siteRadiusMetres, support.lead?.detail?.siteLatitude, support.lead?.detail?.siteLongitude])
+  }, [screen, leadFormMapOpen, state.forms?.[screen]?.['lead-form-396'], leadFormPinAccuracy, support.lead?.fieldPolicy?.siteRadiusMetres, support.lead?.detail?.siteLatitude, support.lead?.detail?.siteLongitude])
   useEffect(() => {
     if (screen !== 'lead-detail') return
     const lead = support.lead?.detail
