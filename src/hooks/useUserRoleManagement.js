@@ -105,9 +105,14 @@ export function useUserRoleManagement() {
       try {
         const body = { roleId: nextRoleId, version: row.employeeVersion, ...change }
         if (row.userId) await userRoleApi.updateAccess(row.employeeId, body)
+        else if (change.active === true) await userRoleApi.provisionZoho(row.employeeId)
         else await apiRequest(`/employees/${encodeURIComponent(row.employeeId)}`, {method:'PATCH',body})
         await Promise.all([refreshUsers(), refreshHistory()])
-        setNotice(`${row.fullName}’s access was updated.`)
+        setNotice(
+          !row.userId && change.active === true
+            ? `${row.fullName} is now enabled for Zoho sign-in.`
+            : `${row.fullName}’s access was updated.`,
+        )
         return true
       } catch (cause) {
         setError(cause.message || 'Could not update account access.')

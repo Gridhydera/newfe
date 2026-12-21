@@ -50,6 +50,9 @@ export const userRoleApi = {
   invite: async (employeeId) =>
     (await apiRequest(`/employees/${encodeURIComponent(employeeId)}/invite`, { method: 'POST', body: {} }))
       ?.data,
+  provisionZoho: async (employeeId) =>
+    (await apiRequest(`/employees/${encodeURIComponent(employeeId)}/provision-zoho`, { method: 'POST', body: {} }))
+      ?.data,
   revokeSessions: async (employeeId) =>
     (
       await apiRequest(`/employees/${encodeURIComponent(employeeId)}/revoke-sessions`, {
