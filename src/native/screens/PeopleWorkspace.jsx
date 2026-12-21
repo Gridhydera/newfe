@@ -29,5 +29,5 @@ export default function PeopleWorkspace({ ui, name, people }) {
   }, [name])
   const Content = { people: Table, 'people-cards': Cards, 'people-att': Attendance, 'people-leave': Leaves, 'people-org': Org }[name]
   const stableUI = { ...ui, peopleWorkspaceContent: () => <div ref={outlet} className="people-workspace-content">{Content ? <Content ui={ui} people={people} /> : ui.peopleCalendar()}</div> }
-  return <div className="wrap" id="view"><Frame ui={stableUI} /></div>
+  return <div className="wrap" id="view"><Frame ui={stableUI} />{ui.peopleDeleteDialog ? ui.peopleDeleteDialog() : null}</div>
 }

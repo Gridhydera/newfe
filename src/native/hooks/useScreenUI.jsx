@@ -5,7 +5,10 @@ import structuredExport from '../lib/structuredExport.cjs'
 import { useMutationEpoch } from '../../lib/mutationSync'
 import PeopleOfficeCalendar from '../screens/PeopleOfficeCalendar'
 import PeopleProfilePage from '../screens/PeopleProfilePage'
+import DeletePersonDialog from '../components/DeletePersonDialog'
+import peopleDelete from '../lib/peopleDelete.cjs'
 import peopleData from '../lib/peopleData.cjs'
+const { canDeletePerson } = peopleDelete
 const { enrichEmployees, filterAndSortEmployees, computePeopleKpis, pendingPeopleLeaves, formatTimeInTimezone } = peopleData
 import { useNative, routeFor } from '../NativeContext'
 import { apiRequest } from '../../lib/api'
@@ -254,6 +257,40 @@ export function useScreenUI(screen, metadata, support = {}) {
   const [memberSaving, MemberSaving] = useState(false)
   const memberSavingRef = useRef(false)
   const memberCreatedRef = useRef(false)
+  const [deletePersonTarget, setDeletePersonTarget] = useState(null)
+  const handlePersonDeleted = async (deleted) => {
+    const label = deleted?.fullName || deletePersonTarget?.fullName || 'Person'
+    const wasProfile = screen === 'people-detail'
+    setDeletePersonTarget(null)
+    Toast(`${label} was permanently deleted.`)
+    try {
+      await support.people?.refresh?.()
+      await ctx.refreshNavCounts?.()
+    } catch {}
+    if (wasProfile) navigate('/people')
+  }
+  const renderPeopleDeleteDialog = () => (
+    <DeletePersonDialog
+      person={deletePersonTarget}
+      onClose={() => setDeletePersonTarget(null)}
+      onDeleted={handlePersonDeleted}
+    />
+  )
+  const peopleDeleteButton = (person) =>
+    canDeletePerson(user, person) ? (
+      <button
+        type="button"
+        className="btn sm native-btn-danger-outline"
+        style={{ marginLeft: 6 }}
+        aria-label={`Delete ${person.fullName || person.name || 'person'}`}
+        onClick={(event) => {
+          event.stopPropagation()
+          setDeletePersonTarget(person)
+        }}
+      >
+        Delete
+      </button>
+    ) : null
   const peopleFilters = state.forms['people-shared'] || EMPTY_VALUES
   const peopleEntries = useMemo(() => enrichEmployees(support.people || {}), [support.people])
   const peopleRows = filterAndSortEmployees(peopleEntries, { ...peopleFilters, sort: state.sort.people })
@@ -3062,7 +3099,8 @@ export function useScreenUI(screen, metadata, support = {}) {
         const role = <span className={`role ${entry.role.badgeClass}`}>{entry.role.name}</span>
         const attendance = <><span className={`v4att ${entry.attendance.tone}`}>{entry.attendance.label}</span><small>{entry.attendance.subLabel}</small></>
         const open = () => navigate(`/people/${encodeURIComponent(entry.id)}`)
-        return cards ? <div className="v4pc" key={entry.id} role="button" tabIndex={0} onClick={open} onKeyDown={(event) => { if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) { event.preventDefault(); open() } }}>{identity}{role}<div className="people-card-office"><span>{entry.office.name}</span><small>{entry.baseLocation}</small></div><small>Reports to {entry.managerName}</small><div className="people-card-attendance">{attendance}</div><div className="people-card-contact">{peopleContacts(entry)}</div></div> : <tr className="v4row" key={entry.id} onClick={open}><td><span style={{display:'inline-flex',gap:9,alignItems:'center'}}>{identity}</span></td><td>{role}</td><td>{entry.office.name}<small>{entry.baseLocation}</small></td><td>{entry.managerName}</td><td>{attendance}</td><td>{peopleContacts(entry)}</td></tr>
+        const deleteBtn = peopleDeleteButton(entry.employee)
+        return cards ? <div className="v4pc" key={entry.id} role="button" tabIndex={0} onClick={open} onKeyDown={(event) => { if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) { event.preventDefault(); open() } }}>{identity}{role}<div className="people-card-office"><span>{entry.office.name}</span><small>{entry.baseLocation}</small></div><small>Reports to {entry.managerName}</small><div className="people-card-attendance">{attendance}</div><div className="people-card-contact">{peopleContacts(entry)}{deleteBtn}</div></div> : <tr className="v4row" key={entry.id} onClick={open}><td><span style={{display:'inline-flex',gap:9,alignItems:'center'}}>{identity}</span></td><td>{role}</td><td>{entry.office.name}<small>{entry.baseLocation}</small></td><td>{entry.managerName}</td><td>{attendance}</td><td><span style={{display:'inline-flex',alignItems:'center',gap:4,flexWrap:'nowrap'}}>{peopleContacts(entry)}{deleteBtn}</span></td></tr>
       })}</>
     }
     if (screen === 'masters' && key === 'masters-207') {
@@ -3749,7 +3787,8 @@ export function useScreenUI(screen, metadata, support = {}) {
     followUpDateDirty,
     followUpSaving,
     leadOptions: leadOptionRows,
-    peopleDetailPage: () => <PeopleProfilePage selectedTab={router.query.tab || 'over'} onTab={(tab) => router.push({ pathname: router.pathname, query: { ...router.query, tab } }, undefined, { shallow: true, scroll: false })} people={support.people} employeeId={router.query.personId} navigate={navigate} edit={() => activate('people-detail-209')} canEdit={canUseAction(user, 'people', 'write')} roleAction={() => {
+    peopleDeleteDialog: renderPeopleDeleteDialog,
+    peopleDetailPage: () => <PeopleProfilePage selectedTab={router.query.tab || 'over'} onTab={(tab) => router.push({ pathname: router.pathname, query: { ...router.query, tab } }, undefined, { shallow: true, scroll: false })} people={support.people} employeeId={router.query.personId} navigate={navigate} edit={() => activate('people-detail-209')} canEdit={canUseAction(user, 'people', 'write')} canDelete={canDeletePerson(user, support.people?.detail)} onDelete={() => support.people?.detail && setDeletePersonTarget(support.people.detail)} deleteDialog={renderPeopleDeleteDialog()} roleAction={() => {
       const employee = support.people?.detail
       if (!employee || !canUseAction(user, 'people', 'write')) return
       Dialog({ kind: 'form', title: `Role · ${employee.fullName}`, initialValues: { roleId: employee.roleId }, fields: [{ name: 'Role', key: 'roleId', type: 'select', required: true, options: (support.people.roles || []).filter((role) => role.active !== false).map((role) => ({ value: role.id, label: role.name })) }], onSave: async (input) => { await support.people.update(employee.id, { roleId: input.roleId }) } })
