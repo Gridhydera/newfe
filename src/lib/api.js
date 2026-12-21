@@ -83,23 +83,14 @@ export async function apiRequest(
 }
 
 export const authApi = {
-  async login(email, password) {
-    const result = await apiRequest('/auth/login', {
-      method: 'POST',
-      body: { email, password },
-      csrf: false,
-      onUnauthorized: false,
+  async login() {
+    throw new ApiError('Password sign-in is disabled; use Sign in with Zoho', 403, {
+      error: { message: 'Password sign-in is disabled; use Sign in with Zoho' },
     })
-    const data = result?.data
-    if (!data?.csrfToken || !data?.user)
-      throw new ApiError('The server returned an incomplete login response', 502, result)
-    saveCsrfToken(data.csrfToken)
-    setCacheScope(data.user)
-    return data.user
   },
   async config() {
     const result = await apiRequest('/auth/config', { csrf: false, onUnauthorized: false })
-    return result?.data || { authMode: 'hybrid', zohoConfigured: false, allowedDomains: ['clearenergy.ai'], webIdleMinutes: 480 }
+    return result?.data || { authMode: 'zoho_only', zohoConfigured: false, allowedDomains: ['clearenergy.ai'], webIdleMinutes: 480 }
   },
   zohoSignInUrl(returnTo = '/today') {
     const query = new URLSearchParams({ platform: 'web', returnTo })

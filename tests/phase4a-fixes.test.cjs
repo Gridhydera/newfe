@@ -14,8 +14,8 @@ test('Phase 4A: Add people modal prevents Admin autofill and filters active mana
   assert.match(dialog, /field\.type === 'password' \? 'new-password' : field\.type === 'email' \? 'off' : undefined/)
 
   assert.match(roleMgmt, /key: 'workEmail'.*autoComplete: 'off'/)
-  assert.match(roleMgmt, /key: 'password'.*autoComplete: 'new-password'/)
-  assert.match(roleMgmt, /!person\.employeeId \|\| person\.employeeActive === false/)
+  assert.equal(roleMgmt.includes("key: 'password'"), false)
+  assert.match(roleMgmt, /!person\.employeeId \|\| person\.isUserOnly \|\| person\.employeeActive === false/)
   assert.match(roleMgmt, /data\.employeeLookups\.departments\.filter\(\(item\) => item\.active !== false\)/)
   assert.match(roleMgmt, /data\.employeeLookups\.designations\.filter\(\(item\) => item\.active !== false\)/)
   assert.match(roleMgmt, /data\.employeeLookups\.employmentTypes\.filter\(\(item\) => item\.active !== false\)/)

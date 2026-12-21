@@ -2759,7 +2759,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       const graceMinutes = Number(value('people-new-268', '15'))
       const errors = {}
       if (!fullName || fullName.length > 2000) errors['people-new-193'] = 'Enter a full name (up to 2000 characters).'
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(workEmail)) errors['people-new-201'] = 'Enter a valid work email.'
+      if (!/^[^\s@]+@clearenergy\.ai$/i.test(workEmail)) errors['people-new-201'] = 'Use a valid @clearenergy.ai Zoho email address.'
       if (phone.length > 2000) errors['people-new-197'] = 'Mobile must be at most 2000 characters.'
       if (!/^\d{4}-\d{2}-\d{2}$/.test(joiningDate) || !Number.isFinite(Date.parse(joiningDate)) || new Date(joiningDate).toISOString().slice(0,10) !== joiningDate) errors['people-new-205'] = 'Select a valid joining date.'
       if (!people.roles.some((row) => row.id === roleId && row.active !== false)) errors['people-new-218'] = 'Select an active role.'
@@ -2797,6 +2797,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       const people = support.people
       const employee = people?.detail
       if (!employee?.id) { Toast('Wait for the employee profile to load.'); return }
+      if (employee.isUserOnly) { Toast('Link an employee record before editing employment details.'); return }
       if (!canUseAction(user, 'people', 'write')) { Toast('Your role does not allow employee changes.'); return }
       const createsCycle = (candidateId) => {
         let cursor = (people.employees || []).find((row) => row.id === candidateId)
@@ -2838,8 +2839,11 @@ export function useScreenUI(screen, metadata, support = {}) {
           }).map((row) => ({ value: row.id, label: row.fullName }))] },
         ],
         onSave: async (input) => {
+          const email = String(input.workEmail || '').trim().toLowerCase()
+          if (!/^[^\s@]+@clearenergy\.ai$/.test(email)) throw new Error('Use a valid @clearenergy.ai Zoho email address.')
           await people.update(employee.id, {
             ...input,
+            workEmail: email,
             reportingManagerId: input.reportingManagerId || undefined,
             departmentId: input.departmentId || undefined,
             designationId: input.designationId || undefined,

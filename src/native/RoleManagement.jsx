@@ -132,7 +132,7 @@ export function useNativeRoles() {
     [newError, NewError] = useState(''),
     [creating, Creating] = useState(false),
     [userQuery, UserQuery] = useState(''),
-    [authConfig, AuthConfig] = useState({ authMode: 'hybrid', allowedDomains: ['clearenergy.ai'] })
+    [authConfig, AuthConfig] = useState({ authMode: 'zoho_only', allowedDomains: ['clearenergy.ai'] })
   useEffect(() => {
     let active = true
     authApi.config().then((cfg) => { if (active && cfg) AuthConfig(cfg) }).catch(() => {})
@@ -318,11 +318,11 @@ export function useNativeRoles() {
             fields: [
               { name: 'Employee code', key: 'employeeCode', maxLength: 64 },
               { name: 'Full name', key: 'fullName', required: true, maxLength: 160 },
-              { name: authConfig?.authMode === 'zoho_only' ? 'Zoho email · used to sign in' : 'Work email', key: 'workEmail', type: 'email', required: true, maxLength: 254, autoComplete: 'off' },
+              { name: 'Zoho email · used to sign in', key: 'workEmail', type: 'email', required: true, maxLength: 254, autoComplete: 'off' },
               { name: 'Role', key: 'roleId', type: 'select', required: true, options: roles.map((role) => ({ value: role.id, label: role.name })) },
               { name: 'Office', key: 'officeId', type: 'select', required: true, options: data.offices.map((office) => ({ value: office.id, label: office.name })) },
               { name: 'Reports to', key: 'reportingManagerId', type: 'select', options: [{ value: '', label: 'No manager' }, ...data.users.filter((person) => {
-                if (!person.employeeId || person.employeeActive === false) return false
+                if (!person.employeeId || person.isUserOnly || person.employeeActive === false) return false
                 return person.employeeActive !== false
               }).map((person) => ({ value: person.employeeId, label: person.fullName }))] },
               { name: 'Department', key: 'departmentId', type: 'select', resets: ['designationId'], options: [{ value: '', label: data.employeeLookups.departments.filter((item) => item.active !== false).length ? 'No department' : 'No department (configure in Masters)' }, ...data.employeeLookups.departments.filter((item) => item.active !== false).map((item) => ({ value: item.id, label: item.name }))] },
@@ -332,13 +332,13 @@ export function useNativeRoles() {
               { name: 'Joining date', key: 'joiningDate', type: 'date' },
               { name: 'Base location', key: 'baseLocation' },
               { name: 'Can sign in now', key: 'canSignIn', type: 'checkbox' },
-              ...(authConfig?.authMode === 'zoho_only' ? [] : [{ name: 'Initial password', key: 'password', type: 'password', minLength: 8, maxLength: 128, autoComplete: 'new-password', required: (values) => !!values.canSignIn }]),
             ],
             onSave: (values) => {
               const email = values.workEmail.trim().toLowerCase()
-              const allowed = authConfig?.allowedDomains || []
-              if (values.canSignIn && allowed.length && !allowed.includes(email.split('@')[1])) {
-                throw new Error(`Use their @${allowed[0]} email — allowed domains: ${allowed.join(', ')}`)
+              const allowed = authConfig?.allowedDomains?.length ? authConfig.allowedDomains : ['clearenergy.ai']
+              const parts = email.split('@')
+              if (parts.length !== 2 || !parts[0] || !allowed.includes(parts[1])) {
+                throw new Error(`Use a @${allowed[0]} Zoho email address.`)
               }
               const employee = {
                 employeeCode: values.employeeCode?.trim() || undefined,
@@ -350,7 +350,6 @@ export function useNativeRoles() {
               }
               for (const key of ['reportingManagerId', 'departmentId', 'designationId', 'employmentTypeId', 'phone', 'joiningDate', 'baseLocation'])
                 if (values[key]?.trim()) employee[key] = values[key].trim()
-              if (values.canSignIn && values.password) employee.password = values.password
               return data.createEmployee(employee)
             },
           })

@@ -45,6 +45,9 @@ export default function SignInSettingsPanel() {
         .split(/[\s,]+/)
         .map((d) => d.trim().toLowerCase().replace(/^@/, ''))
         .filter(Boolean)
+      if (!parsedDomains.length || parsedDomains.some((d) => d !== 'clearenergy.ai')) {
+        throw new Error('Only clearenergy.ai accounts are allowed.')
+      }
       const parsedIdle = Number(idleMinutes)
       const res = await apiRequest('/settings/signin', {
         method: 'PUT',

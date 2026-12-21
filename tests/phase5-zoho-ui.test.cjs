@@ -6,14 +6,15 @@ const path = require('node:path')
 const root = path.resolve(__dirname, '..')
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8')
 
-test('Phase 5: Login page implements V102 Zoho OAuth UI, refusal messages, and server-controlled authMode', () => {
+test('Phase 5: Login page implements V102 Zoho-only OAuth UI and refusal messages', () => {
   const login = read('src/pages/login.jsx')
   const authCss = read('src/styles/auth.css')
   const authGate = read('src/components/AuthGate.jsx')
   const api = read('src/lib/api.js')
 
   assert.match(login, /Sign in with Zoho/)
-  assert.match(login, /authMode === 'zoho_only'/)
+  assert.equal(login.includes('type="password"'), false)
+  assert.equal(login.includes('or use workspace credentials'), false)
   assert.match(login, /case 'not_added':/)
   assert.match(login, /case 'wrong_domain':/)
   assert.match(login, /case 'turned_off':/)
@@ -22,19 +23,46 @@ test('Phase 5: Login page implements V102 Zoho OAuth UI, refusal messages, and s
   assert.match(authCss, /@media\(max-width:860px\)/)
   assert.match(authCss, /@media\(max-width:480px\)/)
   assert.match(authGate, /bootstrapCsrf/)
+  assert.equal(authGate.includes('authApi.login'), false)
   assert.match(api, /\/auth\/zoho\?/)
   assert.match(api, /\/auth\/config/)
 })
 
-test('Phase 5: Admin Sign-in settings panel and Zoho-ready Add people modal are wired', () => {
+test('Phase 5: Admin Sign-in settings panel, Zoho-only Add people modal, and user-only Admin visibility work together', () => {
   const panel = read('src/native/SignInSettingsPanel.jsx')
   const settings = read('src/native/screens/SettingsGeneralScreen.jsx')
   const roleMgmt = read('src/native/RoleManagement.jsx')
+  const profile = read('src/native/screens/PeopleProfilePage.jsx')
+  const peopleData = require('../src/native/lib/peopleData.cjs')
+  const crmRecords = require('../src/native/lib/crmRecords.cjs')
 
   assert.match(panel, /\/settings\/signin/)
   assert.match(panel, /Allowed email domains/)
   assert.match(panel, /Web inactivity timeout \(minutes\)/)
+  assert.match(panel, /clearenergy\.ai/)
   assert.match(settings, /<SignInSettingsPanel \/>/)
-  assert.match(roleMgmt, /authConfig\?\.authMode === 'zoho_only' \? 'Zoho email · used to sign in' : 'Work email'/)
-  assert.match(roleMgmt, /authConfig\?\.authMode === 'zoho_only' \? \[\] : \[\{ name: 'Initial password'/)
+  assert.match(roleMgmt, /Zoho email · used to sign in/)
+  assert.equal(roleMgmt.includes('Initial password'), false)
+  assert.match(profile, /isUserOnly/)
+
+  const adminUserOnly = {
+    id: 'u-admin',
+    userId: 'u-admin',
+    employeeId: null,
+    isUserOnly: true,
+    hasEmployeeRecord: false,
+    fullName: 'Grid Administrator',
+    workEmail: 'test@clearenergy.ai',
+    roleCode: 'Admin',
+    roleId: 'r-admin',
+    active: true,
+  }
+  const entries = peopleData.enrichEmployees({
+    employees: [adminUserOnly],
+    roles: [{ id: 'r-admin', code: 'Admin', name: 'Admin' }],
+  })
+  assert.equal(entries.length, 1)
+  assert.equal(entries[0].role.name, 'Admin')
+  assert.equal(peopleData.filterAndSortEmployees(entries, { search: 'test@clearenergy.ai', role: 'Admin' }).length, 1)
+  assert.equal(crmRecords.reportingManagers([adminUserOnly]).length, 0)
 })

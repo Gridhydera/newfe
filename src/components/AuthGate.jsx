@@ -12,7 +12,6 @@ export default function AuthGate({ children }) {
   const [user, setUser] = useState(null)
   const [state, setState] = useState('checking')
   const [error, setError] = useState('')
-  const [submitting, setSubmitting] = useState(false)
   const [authConfig, setAuthConfig] = useState(null)
   const initialCheck = useRef(false)
   const isLogin = router.pathname === '/login'
@@ -91,22 +90,6 @@ export default function AuthGate({ children }) {
     }
   }, [isLogin, router, router.isReady, router.asPath, router.query.next, state])
 
-  const login = async (email, password) => {
-    setSubmitting(true)
-    setError('')
-    try {
-      const signedIn = await authApi.login(email, password)
-      setAuthIdentity(signedIn)
-      setUser(signedIn)
-      setState('signed-in')
-      await router.replace(safeNext(router.query.next))
-    } catch (cause) {
-      setError(cause.message || 'Sign-in failed.')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
   const logout = async () => {
     try {
       await authApi.logout()
@@ -120,7 +103,7 @@ export default function AuthGate({ children }) {
 
   const zohoQuery = isLogin ? { error: router.query.error, email: router.query.email, domain: router.query.domain, next: safeNext(router.query.next) } : null
   if (isLogin && state === 'checking')
-    return <LoginPage error={error} submitting={submitting} checking authConfig={authConfig} zohoQuery={zohoQuery} onSubmit={login} />
+    return <LoginPage error={error} checking authConfig={authConfig} zohoQuery={zohoQuery} />
   if (state === 'checking')
     return (
       <div className="grid-auth-loading" aria-live="polite">
@@ -134,7 +117,7 @@ export default function AuthGate({ children }) {
           Opening Grid…
         </div>
       )
-    return <LoginPage error={error} submitting={submitting} authConfig={authConfig} zohoQuery={zohoQuery} onSubmit={login} />
+    return <LoginPage error={error} authConfig={authConfig} zohoQuery={zohoQuery} />
   }
   if (state !== 'signed-in')
     return (

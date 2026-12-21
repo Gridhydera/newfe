@@ -90,7 +90,7 @@ test('permission labels distinguish explicit grants from defaults and custom per
 test('existing authentication, user-role API client and proxy integration are retained',()=>{
  const api=fs.readFileSync(path.join(root,'src/lib/api.js'),'utf8')
  assert.match(api,/credentials:\s*['"]include['"]/);
- for(const term of ["X-CSRF-Token","/auth/me","/auth/login","/auth/logout"])assert.ok(api.includes(term),term)
+ for(const term of ["X-CSRF-Token","/auth/me","/auth/zoho","/auth/logout"])assert.ok(api.includes(term),term)
  const config=fs.readFileSync(path.join(root,'next.config.mjs'),'utf8');assert.ok(config.includes('GRID_API_ORIGIN'));assert.ok(config.includes('/api/v1/:path*'))
  const roles=fs.readFileSync(path.join(root,'src/lib/userRoleApi.js'),'utf8');assert.ok(roles.includes('/permissions/catalog'));assert.ok(roles.includes('/revoke-sessions'))
 })

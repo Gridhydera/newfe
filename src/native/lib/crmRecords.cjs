@@ -2,7 +2,7 @@ function reportingManagers(employees, employeeId = '') {
   const byId = new Map(employees.map((employee) => [String(employee.id || employee.employeeId), employee]))
   return employees.filter((employee) => {
     const id = String(employee.id || employee.employeeId)
-    if (employee.active === false || employee.employeeActive === false || id === String(employeeId)) return false
+    if (employee.active === false || employee.employeeActive === false || employee.isUserOnly === true || id === String(employeeId)) return false
     let cursor = employee; const seen = new Set()
     while (cursor?.reportingManagerId) {
       const manager = String(cursor.reportingManagerId)

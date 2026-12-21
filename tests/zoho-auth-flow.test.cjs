@@ -16,7 +16,14 @@ function loginModule() {
     presets: [[preset.default || preset, { runtime: 'automatic' }]], plugins: [plugin.default || plugin],
   })
   const module = { exports: {} }
-  const localRequire = (name) => name === 'next/head' ? { __esModule: true, default: () => null } : name === '../lib/api' ? { authApi: { zohoSignInUrl: () => '/api/v1/auth/zoho?returnTo=%2Ftoday' } } : require(name)
+  const localRequire = (name) =>
+    name === 'next/head'
+      ? { __esModule: true, default: () => null }
+      : name === '../lib/api'
+        ? { authApi: { zohoSignInUrl: (next = '/today') => `/api/v1/auth/zoho?returnTo=${encodeURIComponent(next)}` } }
+        : name === '../lib/authFlow'
+          ? { safeNext: (value, fallback = '/today') => (typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && value !== '/login' ? value : fallback) }
+          : require(name)
   vm.runInNewContext('(function(require,module,exports){' + output.code + '\n})', {})(localRequire, module, module.exports)
   return module.exports
 }
@@ -27,30 +34,31 @@ test('Post-login destinations allow only local routes and default to Today', asy
   for (const value of [undefined, '', 'https://attacker.invalid', '//attacker.invalid', '/\\attacker.invalid', '/login?next=/people', '/\n/attacker.invalid', ['//attacker.invalid']]) assert.equal(safeNext(value), '/today')
 })
 
-test('Hybrid login renders V102 Zoho button alongside password login; unavailable mode remains accessible', () => {
+test('Zoho-only login renders V102 Zoho button without password form and preserves safe returnTo', () => {
   const { default: Login } = loginModule()
-  const html = renderToStaticMarkup(React.createElement(Login, { authConfig: { authMode: 'hybrid', zohoConfigured: true, allowedDomains: ['clearenergy.ai'] } }))
+  const html = renderToStaticMarkup(React.createElement(Login, { authConfig: { authMode: 'hybrid', zohoConfigured: true, allowedDomains: ['clearenergy.ai'] }, zohoQuery: { next: '/people' } }))
   assert.match(html, /Sign in with Zoho/)
-  assert.match(html, /\/api\/v1\/auth\/zoho\?returnTo=%2Ftoday/)
-  assert.match(html, /type="password"/)
-  assert.match(html, /autocomplete="username"/i)
+  assert.match(html, /\/api\/v1\/auth\/zoho\?returnTo=%2Fpeople/)
+  assert.equal(html.includes('type="password"'), false)
+  assert.equal(html.includes('or use workspace credentials'), false)
   assert.match(html, /grid-zoho-mark/)
-  const unavailable = renderToStaticMarkup(React.createElement(Login, { authConfig: { authMode: 'hybrid', zohoConfigured: false } }))
+  const unavailable = renderToStaticMarkup(React.createElement(Login, { authConfig: { authMode: 'zoho_only', zohoConfigured: false } }))
   assert.match(unavailable, /aria-disabled="true"/)
-  assert.match(unavailable, /type="password"/)
+  assert.equal(unavailable.includes('type="password"'), false)
+  assert.match(unavailable, /currently unavailable/i)
 })
 
 test('Cancelled, expired, refused and unknown-account login feedback is rendered without unsafe HTML', () => {
   const { default: Login, zohoSignInMessage } = loginModule()
   for (const reason of ['cancelled', 'expired', 'failed', 'not_added', 'turned_off', 'wrong_domain', 'unverified']) {
     assert.ok(zohoSignInMessage(reason, '', 'clearenergy.ai'))
-    const html = renderToStaticMarkup(React.createElement(Login, { authConfig: { authMode: 'hybrid', zohoConfigured: true }, zohoQuery: { error: reason, email: '<script>secret</script>' } }))
+    const html = renderToStaticMarkup(React.createElement(Login, { authConfig: { authMode: 'zoho_only', zohoConfigured: true }, zohoQuery: { error: reason, email: '<script>secret</script>' } }))
     assert.match(html, /role="alert"/)
     assert.equal(html.includes('<script>secret</script>'), false)
   }
 })
 
-test('Existing auth API supports password login, OAuth CSRF bootstrap, session identity and logout without exposing tokens', async (t) => {
+test('Auth API disables password login while keeping OAuth CSRF bootstrap, session identity, and logout intact', async (t) => {
   const originalFetch = global.fetch, originalWindow = global.window
   const storage = new Map(), calls = []
   global.window = { location: { hostname: 'localhost' }, localStorage: { getItem: (key) => storage.get(key) || null, setItem: (key, value) => storage.set(key, value), removeItem: (key) => storage.delete(key) } }
@@ -58,25 +66,23 @@ test('Existing auth API supports password login, OAuth CSRF bootstrap, session i
   const user = { id: 'user-1', organizationId: 'org-1', roleCode: 'Member', modulePermissions: [{ moduleCode: 'people', actions: ['read'], scope: 'own' }] }
   global.fetch = async (url, init) => {
     calls.push({ url: String(url), init })
-    if (String(url).endsWith('/auth/login')) return Response.json({ data: { user, csrfToken: 'csrf-password' } })
     if (String(url).includes('/auth/me')) return Response.json({ data: { ...user, csrfToken: 'csrf-oauth-bootstrap' } })
     if (String(url).endsWith('/auth/logout')) return Response.json({ data: { loggedOut: true } })
     throw new Error('Unexpected request')
   }
   const { authApi, getCsrfToken, saveCsrfToken } = await import('../src/lib/api.js')
   saveCsrfToken(null)
-  assert.equal((await authApi.login('emp@clearenergy.ai', 'password-fixture')).id, user.id)
-  assert.equal(getCsrfToken(), 'csrf-password')
-  saveCsrfToken(null) // OAuth returns with HttpOnly session; JS bootstraps only CSRF.
+  await assert.rejects(() => authApi.login('emp@clearenergy.ai', 'password-fixture'), /zoho/i)
+  assert.equal(calls.length, 0)
   const current = await authApi.me({ bootstrapCsrf: true })
   assert.equal(current.id, user.id)
   assert.deepEqual(current.modulePermissions, user.modulePermissions)
   assert.equal(getCsrfToken(), 'csrf-oauth-bootstrap')
-  assert.match(calls[1].url, /bootstrapCsrf=1/)
+  assert.match(calls[0].url, /bootstrapCsrf=1/)
   assert.ok(calls.every(({ init }) => init.credentials === 'include'))
   assert.match(authApi.zohoSignInUrl(), /\/auth\/zoho\?/)
   await authApi.logout()
-  assert.equal(calls[2].init.headers.get('x-csrf-token'), 'csrf-oauth-bootstrap')
+  assert.equal(calls[1].init.headers.get('x-csrf-token'), 'csrf-oauth-bootstrap')
   assert.equal(getCsrfToken(), null)
   assert.equal(storage.has('grid.csrfToken'), false)
 })
