@@ -46,6 +46,7 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
   const optionsPromiseRef = useRef(null)
   const optionsRef = useRef(null)
   optionsRef.current = options
+  const deletedLeadIdRef = useRef('')
   const activeSessionRef = useRef('')
   activeSessionRef.current = screen ? `${actorKey || 'anon'}|${screen}` : ''
 
@@ -209,7 +210,7 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
   const mutationEpoch = useMutationEpoch(['/leads', '/masters', '/priority-rules', '/price-bases', '/follow-up-rules'])
   const refresh = useCallback(async () => {
     await loadList()
-    if (leadId && leadId !== 'example') await loadDetail(leadId)
+    if (leadId && leadId !== 'example' && String(leadId) !== deletedLeadIdRef.current) await loadDetail(leadId)
   }, [leadId, loadDetail, loadList])
 
   useEffect(() => {
@@ -246,8 +247,9 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
       loadList({}, { skipSummary: true }).catch(() => {})
       apiRequest('/follow-ups?page=1&pageSize=200').then((response) => setFollowUpTasks(asList(unwrap(response)))).catch((cause) => { setError(cause?.payload?.error?.message || cause?.message || 'Could not load follow-ups.') })
     }
-    if (leadId && leadId !== 'example') loadDetail(leadId).catch(() => {})
+    if (leadId && leadId !== 'example' && String(leadId) !== deletedLeadIdRef.current) loadDetail(leadId).catch(() => {})
     else {
+      if (String(leadId) !== deletedLeadIdRef.current) deletedLeadIdRef.current = ''
       setDetail(null)
       setRelated({ estimate: null, score: null, timeline: [], tasks: [], followUps: [], contacts: [], visits: [], notes: [], comments: [] })
     }
@@ -284,7 +286,19 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
   }, [])
   const addNote = useCallback(async (id, text) => { const result = await call('/notes', 'POST', { entityType: 'leads', entityId: id, text, internal: true }); await loadDetail(id); return result }, [call, loadDetail])
   const addComment = useCallback(async (id, text) => { const result = await call('/comments', 'POST', { entityType: 'leads', entityId: id, text, internal: true }); await loadDetail(id); return result }, [call, loadDetail])
-  const remove = useCallback(async (id, version) => { const result = await call(`/leads/${encodeURIComponent(id)}?version=${encodeURIComponent(version)}`, 'DELETE'); segmentCacheRef.current.clear(); await refresh(); onMutate?.(['leads', 'tasks']); return result }, [call, onMutate, refresh])
+  const remove = useCallback(async (id, version) => {
+    const result = await call(`/leads/${encodeURIComponent(id)}?version=${encodeURIComponent(version)}`, 'DELETE')
+    deletedLeadIdRef.current = String(id)
+    segmentCacheRef.current.clear()
+    setLeads((current) => current.filter((row) => String(row.id) !== String(id)))
+    if (String(leadId) === String(id)) {
+      setDetail(null)
+      setRelated({ estimate: null, score: null, timeline: [], tasks: [], followUps: [], contacts: [], visits: [], notes: [], comments: [] })
+    }
+    await loadList().catch(() => {})
+    onMutate?.(['leads', 'tasks'])
+    return result
+  }, [call, leadId, loadList, onMutate])
   const previewEstimate = useCallback((body) => call('/leads/estimate-preview', 'POST', body), [call])
   const loadEffectivePriceBasis = useCallback(async () => {
     const asOfDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())

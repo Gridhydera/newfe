@@ -142,7 +142,7 @@ export function invalidationPrefixesForMutation(path) {
     return ['/tasks', '/trash', '/leads', '/follow-ups', '/today', '/dashboard', '/comments', '/reminders']
   }
   if (clean.startsWith('/leads') || clean.startsWith('/follow-ups') || clean.startsWith('/visits')) {
-    return ['/leads', '/follow-ups', '/tasks', '/visits', '/today', '/dashboard']
+    return ['/leads', '/trash', '/follow-ups', '/tasks', '/visits', '/today', '/dashboard']
   }
   if (clean.startsWith('/masters') || clean.startsWith('/items') || clean.startsWith('/item-requests')) {
     return ['/masters', '/leads', '/leads/form-options', '/employees', '/items', '/item-requests', '/today', '/dashboard']

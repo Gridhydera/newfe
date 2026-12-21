@@ -2412,6 +2412,21 @@ export function useScreenUI(screen, metadata, support = {}) {
       submitTaskComment()
       return
     }
+    if (screen === 'tasks-detail' && (key === 'tasks-detail-206' || id === 'tdel')) {
+      if (!taskDetail?.id || taskDetail.version == null) { Toast('Task details are still loading. Please try again.'); return }
+      if (!canUseAction(user, 'tasks', 'delete')) { Toast('Your role does not allow deleting tasks.'); return }
+      Dialog({
+        kind: 'confirm',
+        title: 'Move task to trash?',
+        message: `Move ${taskDetail.title || taskDetail.code || 'this task'} to Trash?`,
+        onConfirm: async () => {
+          await support.task.remove(taskDetail.id, taskDetail.version)
+          Toast('Task moved to Trash')
+          navigate('/task')
+        },
+      })
+      return
+    }
     if (screen === 'tasks-detail' && key === 'tasks-detail-210') {
       if (!taskDetail?.id) { Toast('Task details are still loading.'); return }
       support.task.remind(taskDetail.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.'))
@@ -2497,7 +2512,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     }
     const requiredAction = /export|download/i.test(`${text} ${id}`)
       ? 'export'
-      : /delete|remove|purge/i.test(`${text} ${id}`)
+      : /\b(delete|remove|purge|trash)\b/i.test(`${text} ${id}`)
         ? 'delete'
         : /approve|reject/i.test(`${text} ${id}`)
           ? 'approve'
@@ -2528,8 +2543,10 @@ export function useScreenUI(screen, metadata, support = {}) {
         field(screen, 'lead-thermal-equipment', [...lines, { equipmentTypeId: selectedId, hoursPerDay: 0, workingDaysPerMonth: 0 }])
         return
       }
-      if (/move to trash|delete lead|remove lead/i.test(`${text} ${id}`) && leadId && leadId !== 'example') {
-        Dialog({ kind: 'confirm', title: 'Move lead to trash?', message: `Move ${lead?.companyName || 'this lead'} to Trash?`, onConfirm: async () => { await support.lead.remove(leadId, lead?.version); Toast('Lead moved to Trash'); navigate('/lead') } })
+      if ((key === 'lead-detail-260' || /move to trash|delete lead|remove lead|^\s*trash\s*$/i.test(`${text} ${id}`)) && leadId && leadId !== 'example') {
+        if (!lead || lead.version == null) { Toast('Lead details are still loading. Please try again.'); return }
+        if (!canUseAction(user, 'leads', 'delete')) { Toast('Your role does not allow deleting leads.'); return }
+        Dialog({ kind: 'confirm', title: 'Move lead to trash?', message: `Move ${lead.companyName || 'this lead'} to Trash?`, onConfirm: async () => { await support.lead.remove(leadId, lead.version); Toast('Lead moved to Trash'); navigate('/lead') } })
         return
       }
       if (key !== 'lead-detail-1007' && /log contact|record a call|record contact/i.test(text) && leadId && leadId !== 'example') {

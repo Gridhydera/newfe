@@ -45,6 +45,7 @@ export function useTaskManagement(screen, taskId, actorId, onMutate, actorKey = 
   const loadedEpoch = useRef(-1)
   const createPending = useRef(null)
   const submissionKey = useRef(null)
+  const deletedTaskIdRef = useRef('')
   const refresh = useCallback(async ({ force = true } = {}) => {
     if (!enabled) return []
     const sessionKey = actorKey || actorId || 'anon'
@@ -125,7 +126,11 @@ export function useTaskManagement(screen, taskId, actorId, onMutate, actorKey = 
   }, [actorKey, enabled, refresh, mutationEpoch])
 
   useEffect(() => {
-    if (!enabled || !taskId || !['tasks-detail', 'tasks-edit'].includes(screen)) return
+    if (!enabled || !taskId || !['tasks-detail', 'tasks-edit'].includes(screen)) {
+      if (!taskId || String(taskId) !== deletedTaskIdRef.current) deletedTaskIdRef.current = ''
+      return
+    }
+    if (String(taskId) === deletedTaskIdRef.current) return
     let active = true
     loadDetail(taskId)
       .then(() => screen === 'tasks-detail' ? markRead(taskId) : null)
@@ -212,11 +217,26 @@ export function useTaskManagement(screen, taskId, actorId, onMutate, actorKey = 
     return unwrap(response)
   }, [detail, enabled, loadDetail, refresh, taskId, tasks])
 
+  const remove = useCallback(async (id, versionOverride) => {
+    const task = tasksRef.current.find((row) => row.id === id) || (detail?.id === id ? detail : null)
+    const version = versionOverride ?? task?.version
+    if (version == null) throw new Error('Task version is unavailable. Reload the task and try again.')
+    const response = await apiRequest(`/tasks/${encodeURIComponent(id)}?version=${encodeURIComponent(version)}`, { method: 'DELETE' })
+    deletedTaskIdRef.current = String(id)
+    tasksRef.current = tasksRef.current.filter((row) => String(row.id) !== String(id))
+    Tasks(tasksRef.current)
+    if (String(taskId) === String(id)) Detail(null)
+    await refresh({ force: true }).catch(() => {})
+    onMutate?.(['tasks', 'leads'])
+    return unwrap(response)
+  }, [detail, onMutate, refresh, taskId])
+
   const restoreTask = useCallback(async (id, version) => {
     const response = await apiRequest(`/trash/${encodeURIComponent(id)}/restore`, { method: 'POST', body: version == null ? {} : { version } })
+    if (String(deletedTaskIdRef.current) === String(id)) deletedTaskIdRef.current = ''
     await refresh({ force: true }); onMutate?.(['tasks', 'leads'])
     return unwrap(response)
   }, [onMutate, refresh])
 
-  return useMemo(() => ({ tasks, deletedTasks, employees, priorities, statuses, leads, comments, reminders, detail, loading, error, refresh, loadDetail, markRead, create, update, complete, changeStatus, addComment, pinComment, toggleCommentReaction, assign, remind, restoreTask }), [tasks, deletedTasks, employees, priorities, statuses, leads, comments, reminders, detail, loading, error, refresh, loadDetail, markRead, create, update, complete, changeStatus, addComment, pinComment, toggleCommentReaction, assign, remind, restoreTask])
+  return useMemo(() => ({ tasks, deletedTasks, employees, priorities, statuses, leads, comments, reminders, detail, loading, error, refresh, loadDetail, markRead, create, update, complete, changeStatus, addComment, pinComment, toggleCommentReaction, assign, remind, remove, restoreTask }), [tasks, deletedTasks, employees, priorities, statuses, leads, comments, reminders, detail, loading, error, refresh, loadDetail, markRead, create, update, complete, changeStatus, addComment, pinComment, toggleCommentReaction, assign, remind, remove, restoreTask])
 }
