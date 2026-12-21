@@ -109,6 +109,9 @@ function resolveAttendanceDisplay(employee, attendanceRow, timezone = 'Asia/Kolk
     return { key: 'inactive', label: 'Inactive', tone: 'm', subLabel: '', checkInAt: null, lateMinutes: 0 }
   }
   if (!attendanceRow || !attendanceRow.status) {
+    if (employee?.isUserOnly === true) {
+      return { key: 'active', label: 'Active', tone: 'g', subLabel: 'Account only', checkInAt: null, lateMinutes: 0 }
+    }
     return { key: 'unknown', label: '—', tone: 'm', subLabel: '', checkInAt: null, lateMinutes: 0 }
   }
   const status = String(attendanceRow.status).toLowerCase()
@@ -165,7 +168,7 @@ function resolveContactLinks(employee) {
   const telHref = digits ? `tel:${rawPhone.startsWith('+') ? '+' : digits.length === 10 ? '+91' : ''}${digits}` : ''
   const waDigits = digits.length >= 10 ? (digits.length === 10 ? `91${digits}` : digits) : ''
   const whatsappHref = waDigits ? `https://wa.me/${waDigits}` : ''
-  const email = String(employee?.workEmail || '').trim()
+  const email = String(employee?.workEmail || employee?.email || '').trim()
   const mailtoHref = email && email.includes('@') ? `mailto:${email}` : ''
   return { phone: rawPhone, telHref, whatsappHref, email, mailtoHref }
 }
@@ -239,6 +242,7 @@ function enrichEmployees({
       designationName,
       employee.city,
       employee.workEmail,
+      employee.email,
       employee.phone,
       employee.baseLocation,
       office.name,

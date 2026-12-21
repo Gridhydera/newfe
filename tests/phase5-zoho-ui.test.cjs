@@ -63,6 +63,23 @@ test('Phase 5: Admin Sign-in settings panel, Zoho-only Add people modal, and use
   })
   assert.equal(entries.length, 1)
   assert.equal(entries[0].role.name, 'Admin')
+  assert.equal(entries[0].contact.email, 'test@clearenergy.ai')
+  assert.equal(entries[0].attendance.label, 'Active')
+  assert.equal(entries[0].attendance.subLabel, 'Account only')
   assert.equal(peopleData.filterAndSortEmployees(entries, { search: 'test@clearenergy.ai', role: 'Admin' }).length, 1)
   assert.equal(crmRecords.reportingManagers([adminUserOnly]).length, 0)
+
+  // People table/card/profile/users UI must surface email text to distinguish Admin rows
+  const ui = read('src/native/hooks/useScreenUI.jsx')
+  assert.match(ui, /entry\.designation \|\| entry\.contact\.email/)
+  assert.match(profile, /contacts\.email/)
+  assert.match(roleMgmt, /row\.email/)
+
+  // Paired employee with only `email` populated (stale/empty `workEmail`) still matches email search
+  const emailOnlyEntry = peopleData.enrichEmployees({
+    employees: [{ id: 'e-1', fullName: 'Administrator', workEmail: '', email: 'test@clearenergy.ai', roleId: 'r-admin', active: true }],
+    roles: [{ id: 'r-admin', code: 'Admin', name: 'Admin' }],
+  })
+  assert.equal(emailOnlyEntry[0].contact.email, 'test@clearenergy.ai')
+  assert.equal(peopleData.filterAndSortEmployees(emailOnlyEntry, { search: 'test@clearenergy.ai' }).length, 1)
 })

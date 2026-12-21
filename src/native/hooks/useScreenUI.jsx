@@ -3057,7 +3057,8 @@ export function useScreenUI(screen, metadata, support = {}) {
       const message = support.people?.loading && !peopleEntries.length ? 'Loading people…' : peopleEntries.length ? 'No people match these filters.' : 'No people have been added yet.'
       if (!peopleRows.length) return cards ? <div className="muted">{message}</div> : <>{header}<tr><td colSpan="6" className="muted">{message}</td></tr></>
       return <>{header}{peopleRows.map((entry) => {
-        const identity = <><span className="avt" title={entry.fullName} style={{ background: entry.avatarColor, width: 30, height: 30, fontSize: 11 }}>{entry.initials}</span><span className="people-identity"><b>{entry.fullName}</b><small>{entry.designation}</small></span></>
+        const subtitle = entry.designation || entry.contact.email || ''
+        const identity = <><span className="avt" title={entry.fullName} style={{ background: entry.avatarColor, width: 30, height: 30, fontSize: 11 }}>{entry.initials}</span><span className="people-identity"><b>{entry.fullName}</b><small>{subtitle}</small></span></>
         const role = <span className={`role ${entry.role.badgeClass}`}>{entry.role.name}</span>
         const attendance = <><span className={`v4att ${entry.attendance.tone}`}>{entry.attendance.label}</span><small>{entry.attendance.subLabel}</small></>
         const open = () => navigate(`/people/${encodeURIComponent(entry.id)}`)

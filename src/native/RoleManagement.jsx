@@ -407,8 +407,7 @@ export function useNativeRoles() {
                   <span>
                     <b>{row.fullName}</b>
                     <small>
-                      {row.employeeCode ? `${row.employeeCode} · ` : ''}{row.designationName || row.roleCode || 'Employee'}
-                      {self ? ' · you' : ''}
+                      {[row.employeeCode, row.designationName || row.roleCode || 'Employee', row.email, self ? 'you' : ''].filter(Boolean).join(' · ')}
                     </small>
                   </span>
                 </span>
