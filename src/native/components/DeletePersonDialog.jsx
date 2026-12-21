@@ -8,6 +8,7 @@ export default function DeletePersonDialog({ person, onClose, onDeleted }) {
   const [check, setCheck] = useState(null)
   const [loading, setLoading] = useState(false)
   const [confirmText, setConfirmText] = useState('')
+  const [forceChecked, setForceChecked] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const submittingRef = useRef(false)
@@ -18,6 +19,7 @@ export default function DeletePersonDialog({ person, onClose, onDeleted }) {
     let active = true
     setCheck(null)
     setConfirmText('')
+    setForceChecked(false)
     setError('')
     setLoading(true)
     apiRequest(`/employees/${encodeURIComponent(targetId)}/delete-check`, { forceCache: true })
@@ -52,11 +54,12 @@ export default function DeletePersonDialog({ person, onClose, onDeleted }) {
   const displayEmail = check?.email || person.workEmail || person.email || 'No email'
   const dependencyItems = formatDependencyItems(check?.dependencies)
   const protectedRow = isProtectedAdmin(person) || Boolean(check?.isProtectedAdmin)
+  const allowForce = Boolean(check && !check.canDelete && check.canForceDelete && !protectedRow)
   const canConfirm = Boolean(
     !loading &&
       !submitting &&
       !protectedRow &&
-      check?.canDelete &&
+      (check?.canDelete || (allowForce && forceChecked)) &&
       confirmText === DELETE_CONFIRMATION_WORD,
   )
 
@@ -71,6 +74,7 @@ export default function DeletePersonDialog({ person, onClose, onDeleted }) {
         method: 'DELETE',
         body: {
           confirm: DELETE_CONFIRMATION_WORD,
+          ...(allowForce && forceChecked ? { force: true } : {}),
           expectedUserId: check.userId,
           expectedEmployeeId: check.employeeId,
         },
@@ -125,14 +129,14 @@ export default function DeletePersonDialog({ person, onClose, onDeleted }) {
           ) : check && !check.canDelete ? (
             <div>
               <p className="native-error" role="alert">
-                <strong>Permanent deletion is blocked.</strong>{' '}
+                <strong>{allowForce ? 'Linked records found.' : 'Permanent deletion is blocked.'}</strong>{' '}
                 {(check.blockers || []).length
                   ? check.blockers.join(' ')
                   : check.reason || 'Dependencies prevent safe removal.'}
               </p>
               {dependencyItems.length > 0 && (
                 <div className="native-dep-section">
-                  <strong>Linked records preventing deletion (preserved intact):</strong>
+                  <strong>Linked records:</strong>
                   <ul className="native-dep-list">
                     {dependencyItems.map((item) => (
                       <li key={item.key}>
@@ -141,6 +145,36 @@ export default function DeletePersonDialog({ person, onClose, onDeleted }) {
                       </li>
                     ))}
                   </ul>
+                </div>
+              )}
+              {allowForce && (
+                <div style={{ marginTop: 14 }}>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={forceChecked}
+                      onChange={(event) => setForceChecked(event.target.checked)}
+                      disabled={submitting}
+                      style={{ marginTop: 2 }}
+                    />
+                    <span>
+                      Force delete this person: remove their personal records (schedule, notifications, reminders, attendance, leave, tracking), clear their direct-report links, and keep shared business &amp; audit history intact.
+                    </span>
+                  </label>
+                  {forceChecked && (
+                    <label htmlFor="delete-person-confirm-input" style={{ marginTop: 12 }}>
+                      Type <strong>{DELETE_CONFIRMATION_WORD}</strong> to confirm permanent deletion
+                      <input
+                        id="delete-person-confirm-input"
+                        type="text"
+                        value={confirmText}
+                        onChange={(event) => setConfirmText(event.target.value)}
+                        placeholder={DELETE_CONFIRMATION_WORD}
+                        autoFocus
+                        disabled={submitting}
+                      />
+                    </label>
+                  )}
                 </div>
               )}
             </div>

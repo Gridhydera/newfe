@@ -44,6 +44,8 @@ test('DeletePersonDialog and People UI wire required warning, DELETE typing, and
   assert.match(dialog, /delete-check/)
   assert.match(dialog, /\/permanent/)
   assert.match(dialog, /confirmText === DELETE_CONFIRMATION_WORD/)
+  assert.match(dialog, /canForceDelete/)
+  assert.match(dialog, /force: true/)
   assert.match(dialog, /submittingRef/)
   assert.match(profile, /canDelete && <button/)
   assert.match(profile, /deleteDialog/)
