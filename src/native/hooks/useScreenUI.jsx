@@ -3806,7 +3806,18 @@ export function useScreenUI(screen, metadata, support = {}) {
     followUpSaving,
     leadOptions: leadOptionRows,
     peopleDeleteDialog: renderPeopleDeleteDialog,
-    peopleDetailPage: () => <PeopleProfilePage selectedTab={router.query.tab || 'over'} onTab={(tab) => router.push({ pathname: router.pathname, query: { ...router.query, tab } }, undefined, { shallow: true, scroll: false })} people={support.people} employeeId={router.query.personId} navigate={navigate} edit={() => activate('people-detail-209')} canEdit={canUseAction(user, 'people', 'write')} canDelete={canDeletePerson(user, support.people?.detail)} onDelete={() => support.people?.detail && setDeletePersonTarget(support.people.detail)} deleteDialog={renderPeopleDeleteDialog()} roleAction={() => {
+    peopleDetailPage: () => <PeopleProfilePage selectedTab={router.query.tab || 'over'} onTab={(tab) => router.push({ pathname: router.pathname, query: { ...router.query, tab } }, undefined, { shallow: true, scroll: false })} people={support.people} employeeId={router.query.personId} navigate={navigate} edit={() => activate('people-detail-209')} canEdit={canUseAction(user, 'people', 'write')} canProvisionZoho={user?.roleCode === 'Admin' && Boolean(support.people?.detail && !support.people.detail.isUserOnly && !support.people.detail.userId && support.people.detail.active !== false)} onProvisionZoho={async () => {
+      const employee = support.people?.detail
+      if (!employee?.id) return
+      try {
+        await apiRequest(`/employees/${encodeURIComponent(employee.id)}/provision-zoho`, { method: 'POST', body: {} })
+        await support.people.loadDetail(employee.id)
+        await support.people.refresh()
+        Toast(`${employee.fullName} is now enabled for Zoho sign-in.`)
+      } catch (cause) {
+        Toast(cause?.payload?.error?.message || cause?.message || 'Could not enable Zoho sign-in.')
+      }
+    }} canDelete={canDeletePerson(user, support.people?.detail)} onDelete={() => support.people?.detail && setDeletePersonTarget(support.people.detail)} deleteDialog={renderPeopleDeleteDialog()} roleAction={() => {
       const employee = support.people?.detail
       if (!employee || !canUseAction(user, 'people', 'write')) return
       Dialog({ kind: 'form', title: `Role · ${employee.fullName}`, initialValues: { roleId: employee.roleId }, fields: [{ name: 'Role', key: 'roleId', type: 'select', required: true, options: (support.people.roles || []).filter((role) => role.active !== false).map((role) => ({ value: role.id, label: role.name })) }], onSave: async (input) => { await support.people.update(employee.id, { roleId: input.roleId }) } })

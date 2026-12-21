@@ -315,6 +315,7 @@ export function useNativeRoles() {
           Dialog({
             kind: 'form',
             title: 'Add people',
+            initialValues: { canSignIn: true },
             fields: [
               { name: 'Employee code', key: 'employeeCode', maxLength: 64 },
               { name: 'Full name', key: 'fullName', required: true, maxLength: 160 },
@@ -335,7 +336,7 @@ export function useNativeRoles() {
             ],
             onSave: (values) => {
               const email = values.workEmail.trim().toLowerCase()
-              const allowed = authConfig?.allowedDomains?.length ? authConfig.allowedDomains : ['clearenergy.ai']
+              const allowed = ['clearenergy.ai']
               const parts = email.split('@')
               if (parts.length !== 2 || !parts[0] || !allowed.includes(parts[1])) {
                 throw new Error(`Use a @${allowed[0]} Zoho email address.`)
@@ -346,7 +347,7 @@ export function useNativeRoles() {
                 workEmail: email,
                 roleId: values.roleId,
                 officeId: values.officeId,
-                canSignIn: !!values.canSignIn,
+                canSignIn: true,
               }
               for (const key of ['reportingManagerId', 'departmentId', 'designationId', 'employmentTypeId', 'phone', 'joiningDate', 'baseLocation'])
                 if (values[key]?.trim()) employee[key] = values[key].trim()
@@ -450,15 +451,27 @@ export function useNativeRoles() {
               </td>
               <td>{row.officeName || data.offices.find((office) => office.id === row.officeId)?.name || '—'}</td>
               <td>
-                <button
-                  className={'v4sw' + (row.active ? ' on' : '')}
-                  type="button"
-                  role="switch"
-                  aria-checked={!!row.active}
-                  aria-label={row.fullName + ' can sign in'}
-                  disabled={!row.employeeId || self || data.busy}
-                  onClick={() => data.updateAccess(row, { roleId, active: !row.active })}
-                />
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <button
+                    className={'v4sw' + (row.active ? ' on' : '')}
+                    type="button"
+                    role="switch"
+                    aria-checked={!!row.active}
+                    aria-label={row.fullName + ' can sign in'}
+                    disabled={!row.employeeId || self || data.busy}
+                    onClick={() => data.updateAccess(row, { roleId, active: !row.active })}
+                  />
+                  {!row.userId && row.employeeId && !row.isUserOnly && row.employeeActive !== false && (
+                    <button
+                      type="button"
+                      className="btn sm"
+                      disabled={data.busy}
+                      onClick={() => data.provisionZoho(row)}
+                    >
+                      Enable Zoho
+                    </button>
+                  )}
+                </div>
               </td>
             </tr>
           )

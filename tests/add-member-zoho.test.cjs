@@ -19,8 +19,15 @@ test('People Add Member automatically enables Zoho sign-in (canSignIn: true) wit
 test('Users & Permissions enables Zoho sign-in via provisionZoho for unprovisioned employees', () => {
   const api = fs.readFileSync(path.join(__dirname, '../src/lib/userRoleApi.js'), 'utf8')
   const hook = fs.readFileSync(path.join(__dirname, '../src/hooks/useUserRoleManagement.js'), 'utf8')
+  const roleMgmt = fs.readFileSync(path.join(__dirname, '../src/native/RoleManagement.jsx'), 'utf8')
+  const profile = fs.readFileSync(path.join(__dirname, '../src/native/screens/PeopleProfilePage.jsx'), 'utf8')
 
   assert.match(api, /provision-zoho/)
   assert.match(hook, /!row\.userId/)
   assert.match(hook, /userRoleApi\.provisionZoho\(row\.employeeId\)/)
+  assert.match(hook, /const provisionZoho = useCallback/)
+  assert.match(roleMgmt, /initialValues:\s*\{\s*canSignIn:\s*true\s*\}/)
+  assert.match(roleMgmt, /canSignIn:\s*true/)
+  assert.match(roleMgmt, /Enable Zoho/)
+  assert.match(profile, /Enable Zoho sign-in/)
 })

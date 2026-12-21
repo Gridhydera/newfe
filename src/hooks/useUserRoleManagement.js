@@ -123,6 +123,31 @@ export function useUserRoleManagement() {
     [refreshHistory, refreshUsers, roles],
   )
 
+  const provisionZoho = useCallback(
+    async (row) => {
+      if (!row?.employeeId) throw new Error('This person does not have an employee record to provision.')
+      setBusy(true)
+      setError('')
+      setNotice('')
+      try {
+        const result = await userRoleApi.provisionZoho(row.employeeId)
+        await Promise.all([refreshUsers(), refreshHistory()])
+        const status = result?.status
+        setNotice(
+          status === 'already_provisioned'
+            ? `${row.fullName} is already enabled for Zoho sign-in.`
+            : `${row.fullName} is now enabled for Zoho sign-in.`,
+        )
+        return result
+      } catch (cause) {
+        setError(cause.message || 'Could not enable Zoho sign-in.')
+      } finally {
+        setBusy(false)
+      }
+    },
+    [refreshHistory, refreshUsers],
+  )
+
   const invite = useCallback(
     async (row) => {
       if (!row.employeeId) throw new Error('This person does not have an employee record to invite.')
@@ -237,6 +262,7 @@ export function useUserRoleManagement() {
     savePermissions,
     updateAccess,
     invite,
+    provisionZoho,
     createEmployee,
     revokeSessions,
     createRole,
