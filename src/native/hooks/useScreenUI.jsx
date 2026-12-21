@@ -2828,11 +2828,12 @@ export function useScreenUI(screen, metadata, support = {}) {
         phone: phone || undefined, designationId: designationId || undefined,
         baseLocation: String(value('people-new-238', '')).trim() || undefined,
         reportingManagerId: reportingManagerId || undefined,
+        canSignIn: true,
       }
       memberSavingRef.current = true; MemberSaving(true); MemberErrors({})
       people.create(body, { startTime, endTime, graceMinutes, effectiveFrom: people.todayDate }).then(() => {
         memberCreatedRef.current = false
-        Toast('Employee added.')
+        Toast(`${fullName} added. Grid access is enabled for Zoho sign-in. No invitation email was sent.`)
         dispatch({ type: 'reset', screen: 'people-new' })
         View(null); navigate('/people')
       }).catch((cause) => {
