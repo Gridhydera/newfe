@@ -77,7 +77,6 @@ function PersistentSidebar({ name }) {
             <path d="M12 6v6l4 2" />
           </svg>
           Today
-          <span className="nw">new</span>
         </a>
         <a {...navLinkProps('dashboard')} data-r="dash" title="Opens the Dashboard tab">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -87,7 +86,6 @@ function PersistentSidebar({ name }) {
             <rect x="14" y="14" width="7" height="7" />
           </svg>
           Dashboard
-          <span className="nw">new</span>
         </a>
         <a {...navLinkProps('task-filters')} data-r="tasks" title="Opens the Tasks tab">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -119,7 +117,6 @@ function PersistentSidebar({ name }) {
             <path d="M3 8l9 5 9-5M12 13v8" />
           </svg>
           Inventory
-          <span className="nw">new</span>
         </a>
         <a {...navLinkProps('people')} data-r="people" title="Opens the People tab">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -127,7 +124,6 @@ function PersistentSidebar({ name }) {
             <path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2" />
           </svg>
           People
-          <span className="nw">new</span>
         </a>
         <a {...navLinkProps('leave-appeals')} data-r="leave" title="Opens the Leave tab">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -135,7 +131,6 @@ function PersistentSidebar({ name }) {
             <path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4" />
           </svg>
           Leave
-          <span className="nw">new</span>
         </a>
         <a {...navLinkProps('field-activity')} data-r="" title="Opens the Field Activity tab">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -153,7 +148,6 @@ function PersistentSidebar({ name }) {
             <path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" />
           </svg>
           Announcements
-          <span className="nw">new</span>
         </a>
         <a {...navLinkProps('reports')} data-r="" title="Opens the Reports tab">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -196,7 +190,6 @@ function PersistentSidebar({ name }) {
             <path d="M3 12h4l3-8 4 16 3-8h4" />
           </svg>
           System activity
-          <span className="nw">new</span>
         </a>
         <a {...navLinkProps('reporting-timings:timings')} data-r="settings" title="Opens the Reporting timings tab">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -204,7 +197,6 @@ function PersistentSidebar({ name }) {
             <path d="M12 9v4l2 2M10 2h4" />
           </svg>
           Reporting timings
-          <span className="nw">new</span>
         </a>
         <a {...navLinkProps('reporting-timings:general')} data-r="settings" title="Opens the Settings tab">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -218,7 +210,6 @@ function PersistentSidebar({ name }) {
             <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" />
           </svg>
           Trash
-          <span className="nw">new</span>
         </a>
       </nav>
       <div className="side-foot" id="sfoot" role="button" tabIndex="0" title="Account · profile, help, sign out" onClick={toggleAccount}>
