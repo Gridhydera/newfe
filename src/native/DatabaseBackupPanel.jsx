@@ -108,9 +108,9 @@ export default function DatabaseBackupPanel() {
     <>
       <div className="v4tg" data-native-key="settings-db-backup-panel">
         <div>
-          <b>Database backup (temporary)</b>
+          <b>Database Backup</b>
           <small>
-            Export a full MySQL <code>.sql</code> snapshot. Admin only; recorded in System Activity.
+            Temporary Admin-only tool to export a full MySQL <code>.sql</code> snapshot. Recorded in System Activity.
           </small>
           {error && (
             <small className="native-error" role="alert" style={{ display: 'block', marginTop: 6 }}>
