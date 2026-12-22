@@ -1,5 +1,6 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
 import SignInSettingsPanel from '../SignInSettingsPanel'
+import DatabaseBackupPanel from '../DatabaseBackupPanel'
 export default function SettingsGeneralScreen({ ui, shell = false , contentOnly = false }) {
   if (shell) return (
 <div
@@ -821,6 +822,7 @@ export default function SettingsGeneralScreen({ ui, shell = false , contentOnly 
             </button>
           </div>
           <SignInSettingsPanel />
+          <DatabaseBackupPanel />
         </div>
   );
   return (
@@ -2365,6 +2367,7 @@ export default function SettingsGeneralScreen({ ui, shell = false , contentOnly 
             </button>
           </div>
           <SignInSettingsPanel />
+          <DatabaseBackupPanel />
         </div>
         {ui.text("settings-general-409", "\n")}
       </div>
