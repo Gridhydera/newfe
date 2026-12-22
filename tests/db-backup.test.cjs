@@ -13,10 +13,10 @@ test('DatabaseBackupPanel enforces Admin gating, feature flag check, explicit co
   assert.match(panel, /confirm:\s*'DOWNLOAD'/)
   assert.match(panel, /X-CSRF-Token/)
   assert.match(panel, /Confirm Database Download/)
-  assert.match(panel, /Download Database/)
+  assert.match(panel, /Download Database \(\.sql\)/)
   assert.match(panel, /URL\.createObjectURL/)
   assert.match(panel, /URL\.revokeObjectURL/)
 
   assert.match(screen, /import DatabaseBackupPanel from '\.\.\/DatabaseBackupPanel'/)
-  assert.match(screen, /<DatabaseBackupPanel \/>/)
+  assert.match(screen, /Data & security[\s\S]*<DatabaseBackupPanel \/>[\s\S]*Change history/)
 })

@@ -727,6 +727,7 @@ export default function SettingsGeneralScreen({ ui, shell = false , contentOnly 
                     onClick={(event) => ui.activate("settings-general-383", event)}
                   ></button>
                 </div>
+                <DatabaseBackupPanel />
               </div>
             </div>
             <div
@@ -822,7 +823,6 @@ export default function SettingsGeneralScreen({ ui, shell = false , contentOnly 
             </button>
           </div>
           <SignInSettingsPanel />
-          <DatabaseBackupPanel />
         </div>
   );
   return (
@@ -2272,6 +2272,7 @@ export default function SettingsGeneralScreen({ ui, shell = false , contentOnly 
                     onClick={(event) => ui.activate("settings-general-383", event)}
                   ></button>
                 </div>
+                <DatabaseBackupPanel />
               </div>
             </div>
             <div
@@ -2367,7 +2368,6 @@ export default function SettingsGeneralScreen({ ui, shell = false , contentOnly 
             </button>
           </div>
           <SignInSettingsPanel />
-          <DatabaseBackupPanel />
         </div>
         {ui.text("settings-general-409", "\n")}
       </div>

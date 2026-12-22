@@ -105,29 +105,28 @@ export default function DatabaseBackupPanel() {
   }
 
   return (
-    <section className="card" style={{ marginTop: 16, padding: 18 }} data-native-key="settings-db-backup-panel">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+    <>
+      <div className="v4tg" data-native-key="settings-db-backup-panel">
         <div>
-          <h3 style={{ margin: '0 0 6px' }}>Database Backup (Temporary)</h3>
-          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-            Export a full MySQL <code>.sql</code> snapshot of the CRM database. Activity is recorded in System Activity.
-          </p>
+          <b>Database backup (temporary)</b>
+          <small>
+            Export a full MySQL <code>.sql</code> snapshot. Admin only; recorded in System Activity.
+          </small>
+          {error && (
+            <small className="native-error" role="alert" style={{ display: 'block', marginTop: 6 }}>
+              {error}
+            </small>
+          )}
+          {notice && (
+            <small style={{ display: 'block', marginTop: 6, color: '#1B5E3F' }} role="status">
+              {notice}
+            </small>
+          )}
         </div>
         <button type="button" className="btn pri sm" onClick={openConfirmation} disabled={downloading}>
-          {downloading ? 'Preparing backup…' : 'Download Database'}
+          {downloading ? 'Preparing backup…' : 'Download Database (.sql)'}
         </button>
       </div>
-
-      {error && (
-        <p className="native-error" role="alert" style={{ marginTop: 10 }}>
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p style={{ marginTop: 10, color: '#1B5E3F', fontSize: 13 }} role="status">
-          {notice}
-        </p>
-      )}
 
       {confirmOpen && (
         <div
@@ -178,6 +177,6 @@ export default function DatabaseBackupPanel() {
           </div>
         </div>
       )}
-    </section>
+    </>
   )
 }
