@@ -7,6 +7,12 @@ import Side from './leave-appeals/Side'
 const { listFromResponse } = fieldActivityData
 const unwrap = (res) => res?.data ?? res
 
+const LEAVE_TYPE_ORDER = ['casual', 'sick', 'earned', 'work from home', 'wfh', 'emergency', 'comp']
+function leaveTypeRank(t) {
+  const label = `${t?.name || ''} ${t?.code || ''}`.toLowerCase()
+  const idx = LEAVE_TYPE_ORDER.findIndex((k) => label.includes(k))
+  return idx === -1 ? 99 : idx
+}
 const CARD_PALETTES = [
   { bg: '#E4EEE9', fg: '#0F4A3A' },
   { bg: '#F8E4DD', fg: '#B5472B' },
@@ -149,7 +155,7 @@ function LeaveWorkspace() {
       ])
       if (seq !== seqRef.current) return
       const empRows = empRes ? listFromResponse(empRes) : []
-      const typeRows = typeRes ? listFromResponse(typeRes) : []
+      const typeRows = (typeRes ? listFromResponse(typeRes) : []).slice().sort((a, b) => leaveTypeRank(a) - leaveTypeRank(b))
       setEmployees(empRows)
       setOffices(offRes ? listFromResponse(offRes) : [])
       setLeaveTypes(typeRows)
@@ -337,11 +343,12 @@ function LeaveWorkspace() {
         body: {
           entityType: 'leave',
           entityId: selectedRequest.id,
-          body: commentText.trim(),
-          internalOnly: canApproveLeave ? commentInternal : false,
+          text: commentText.trim(),
+          internal: canApproveLeave ? Boolean(commentInternal) : false,
         },
       })
       setCommentText('')
+      setCommentInternal(false)
       const res = await apiRequest(`/comments?entityType=leave&entityId=${encodeURIComponent(selectedRequest.id)}`)
       setComments(listFromResponse(res))
     } catch (err) {
@@ -359,7 +366,7 @@ function LeaveWorkspace() {
     if (!compWorkedDate || !compReason.trim()) { setError('Worked date and reason are required.'); return }
     setBusy(true)
     try {
-      await apiRequest('/comp-off/claims', { method: 'POST', body: { workedDate: compWorkedDate, reason: compReason.trim() } })
+      await apiRequest('/comp-off/claims', { method: 'POST', body: { workedDate: compWorkedDate, reason: compReason.trim(), hoursWorked: compCreditDays === '0.5' ? 3 : 6 } })
       setCompReason('')
       setNotice('Comp-off claim submitted.')
       await loadAll()
@@ -497,6 +504,9 @@ function LeaveWorkspace() {
               Manage holidays ({holidays.length})
             </button>
           )}
+          {!isAdmin && canApproveLeave && (
+            <a className="btn" href="/people?tab=cal">Office calendar</a>
+          )}
           <button className="btn pri" id="lvapply" type="button" onClick={() => { setShowApply((v) => !v); setShowHolidays(false) }}>
             + Apply leave
           </button>
@@ -506,6 +516,7 @@ function LeaveWorkspace() {
       {error && <p className="grid-login-error" role="alert" style={{ marginBottom: 10 }}>{error}</p>}
       {notice && <p className="note" role="status" style={{ marginBottom: 10, color: '#15803d' }}>{notice}</p>}
 
+      {activeTab === 'requests' && (
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
         <b style={{ fontSize: 13 }}>Viewing Balance For:</b>
         <select
@@ -524,8 +535,10 @@ function LeaveWorkspace() {
           )}
         </select>
       </div>
+      )}
 
-      <div className="bal">
+      {activeTab === 'requests' && (
+      <div className="bal" style={{ gridTemplateColumns: `repeat(${Math.min(6, Math.max(1, leaveTypes.length))}, minmax(0, 1fr))` }}>
         {loading && !leaveTypes.length ? (
           <div className="balc"><div className="l">Loading leave balances…</div></div>
         ) : !leaveTypes.length ? (
@@ -557,6 +570,7 @@ function LeaveWorkspace() {
           })
         )}
       </div>
+      )}
 
       {showApply && (
         <section className="v4card" style={{ marginTop: 14, marginBottom: 14 }}>
@@ -810,8 +824,8 @@ function LeaveWorkspace() {
                     {comments.map((c) => (
                       <div key={c.id} className="note" style={{ padding: '6px 8px', background: '#f8fafc', borderRadius: 6 }}>
                         <b>{c.authorName || c.createdBy || 'User'}</b> · {c.createdAt ? new Date(c.createdAt).toLocaleString() : ''}
-                        {c.internalOnly ? ' · [Internal]' : ''}
-                        <div>{c.body}</div>
+                        {c.internal ? ' · [Internal]' : ''}
+                        <div>{c.text}</div>
                       </div>
                     ))}
                   </div>
@@ -839,60 +853,130 @@ function LeaveWorkspace() {
         </section>
       )}
 
-      {activeTab === 'balance' && (
+      {activeTab === 'balance' && (() => {
+        const balanceEmps = employees.filter((e) => officeFilter === 'all' || String(e.officeId || '') === officeFilter)
+        const pendingDaysFor = (empId) => enrichedRequests
+          .filter((r) => String(r.employeeId) === String(empId) && ['pending', 'submitted', 'appealed'].includes(normStatus(r.status)))
+          .reduce((sum, r) => sum + Number(r.days || 0), 0)
+        const downloadBalanceCsv = () => {
+          const head = ['Person', ...leaveTypes.map((t) => t.name), 'Pending']
+          const lines = [
+            head.map(csvCell).join(','),
+            ...balanceEmps.map((emp) => {
+              const rows = balancesByEmployee.get(String(emp.id)) || []
+              return [
+                emp.fullName,
+                ...leaveTypes.map((t) => {
+                  const b = rows.find((x) => String(x.leaveTypeId) === String(t.id))
+                  return b ? `${b.remaining} (used ${b.used})` : '0'
+                }),
+                pendingDaysFor(emp.id),
+              ].map(csvCell).join(',')
+            }),
+          ]
+          const url = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }))
+          const a = document.createElement('a'); a.href = url; a.download = 'leave-balances.csv'; a.click(); URL.revokeObjectURL(url)
+        }
+        return (
         <section className="v4card">
-          <div className="v4ch">
-            <h3>Employee leave balances</h3>
-            <select className="inp" value={officeFilter} onChange={(e) => setOfficeFilter(e.target.value)}>
-              <option value="all">All Offices</option>
-              {offices.map((o) => <option key={o.id} value={String(o.id)}>{o.name}</option>)}
-            </select>
+          <div className="v4ch" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <h3>Leave balance · {balanceEmps.length}</h3>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <select className="inp" value={officeFilter} onChange={(e) => setOfficeFilter(e.target.value)}>
+                <option value="all">All Offices</option>
+                {offices.map((o) => <option key={o.id} value={String(o.id)}>{o.name}</option>)}
+              </select>
+              <button type="button" className="btn sm" onClick={downloadBalanceCsv} disabled={!balanceEmps.length}>Download</button>
+            </div>
           </div>
           <div className="tw">
             <table className="at v4tbl">
               <thead>
                 <tr>
-                  <th>Employee</th>
-                  <th>Office</th>
-                  {leaveTypes.map((t) => <th key={t.id}>{t.code || t.name}</th>)}
+                  <th>Person</th>
+                  {leaveTypes.map((t) => <th key={t.id}>{t.name}</th>)}
+                  <th>Pending</th>
                 </tr>
               </thead>
               <tbody>
-                {!employees.length ? (
+                {!balanceEmps.length ? (
                   <tr><td colSpan={leaveTypes.length + 2} className="muted">No employees available.</td></tr>
                 ) : (
-                  employees
-                    .filter((e) => officeFilter === 'all' || String(e.officeId || '') === officeFilter)
-                    .map((emp) => {
-                      const rows = balancesByEmployee.get(String(emp.id)) || []
-                      return (
-                        <tr key={emp.id}>
-                          <td><b>{emp.fullName}</b></td>
-                          <td>{officesById.get(String(emp.officeId || ''))?.name || '—'}</td>
-                          {leaveTypes.map((t) => {
-                            const b = rows.find((x) => String(x.leaveTypeId) === String(t.id))
-                            if (!b) return <td key={t.id}>—</td>
-                            const tot = Number(b.entitlement || 0) + Number(b.carryForward || 0) + Number(b.credit || 0)
-                            return <td key={t.id}>{b.remaining} / {tot} <small className="note">(used {b.used})</small></td>
-                          })}
-                        </tr>
-                      )
-                    })
+                  balanceEmps.map((emp) => {
+                    const rows = balancesByEmployee.get(String(emp.id)) || []
+                    const pending = pendingDaysFor(emp.id)
+                    return (
+                      <tr key={emp.id}>
+                        <td>
+                          <a href={`/people/${encodeURIComponent(emp.id)}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: 'inherit', textDecoration: 'none' }}>
+                            <span className="avt" style={{ background: '#0F4A3A', width: 26, height: 26, fontSize: 10 }}>{initialsOf(emp.fullName)}</span>
+                            <b>{emp.fullName}</b>
+                          </a>
+                        </td>
+                        {leaveTypes.map((t) => {
+                          const b = rows.find((x) => String(x.leaveTypeId) === String(t.id))
+                          if (!b) return <td key={t.id}>—</td>
+                          const tot = Number(b.entitlement || 0) + Number(b.carryForward || 0) + Number(b.credit || 0)
+                          return (
+                            <td key={t.id}>
+                              <b>{b.remaining}</b>
+                              <div className="note">{b.used} / {tot}</div>
+                            </td>
+                          )
+                        })}
+                        <td><b>{pending}</b></td>
+                      </tr>
+                    )
+                  })
                 )}
               </tbody>
             </table>
           </div>
         </section>
-      )}
+        )
+      })()}
 
-      {activeTab === 'reports' && (
+      {activeTab === 'reports' && (() => {
+        const CHART_COLORS = ['#0F4A3A', '#B5472B', '#9A6B12', '#0369A1', '#9D174D', '#5B21B6']
+        const monthTotals = Array.from({ length: 12 }, (_, idx) => {
+          const m = idx + 1
+          const mStr = String(m).padStart(2, '0')
+          const last = new Date(Date.UTC(reportYear, m, 0)).getUTCDate()
+          const mStart = `${reportYear}-${mStr}-01`, mEnd = `${reportYear}-${mStr}-${String(last).padStart(2, '0')}`
+          const byType = {}
+          let total = 0
+          for (const r of enrichedRequests) {
+            if (!['approved', 're-approved'].includes(normStatus(r.status))) continue
+            if (officeFilter !== 'all' && r.officeId !== officeFilter) continue
+            if (r.fromDate > mEnd || r.toDate < mStart) continue
+            const days = m === reportMonth
+              ? (monthlyRows.find((mr) => String(mr.employee.id) === String(r.employeeId))?.byType?.[String(r.leaveTypeId)] ?? 0)
+              : (r.fromDate >= mStart && r.toDate <= mEnd ? Number(r.days || 0) : overlapDaysInMonth(r.fromDate, r.toDate, reportYear, m))
+            if (m !== reportMonth) {
+              const tid = String(r.leaveTypeId)
+              byType[tid] = (byType[tid] || 0) + days
+              total += days
+            }
+          }
+          if (m === reportMonth) {
+            for (const mr of monthlyRows) {
+              for (const t of leaveTypes) {
+                const v = Number(mr.byType?.[String(t.id)] || 0)
+                if (v > 0) { byType[String(t.id)] = (byType[String(t.id)] || 0) + v; total += v }
+              }
+            }
+          }
+          return { m, label: new Date(Date.UTC(reportYear, idx, 1)).toLocaleString('en', { month: 'short' }), byType, total: Math.round(total * 100) / 100 }
+        })
+        const maxTotal = Math.max(1, ...monthTotals.map((x) => x.total))
+        return (
         <section className="v4card">
           <div className="v4ch" style={{ flexWrap: 'wrap', gap: 8 }}>
-            <h3>Monthly leave report</h3>
+            <h3>Monthly leave report · {reportYear}</h3>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <select className="inp" value={reportMonth} onChange={(e) => setReportMonth(Number(e.target.value))}>
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                  <option key={m} value={m}>{new Date(Date.UTC(2026, m - 1, 1)).toLocaleString('en', { month: 'long' })}</option>
+                  <option key={m} value={m}>{new Date(Date.UTC(reportYear, m - 1, 1)).toLocaleString('en', { month: 'long' })}</option>
                 ))}
               </select>
               <input type="number" className="inp" style={{ width: 90 }} value={reportYear} min={2020} max={2035} onChange={(e) => setReportYear(Number(e.target.value))} />
@@ -903,84 +987,179 @@ function LeaveWorkspace() {
               <button type="button" className="btn sm" onClick={downloadMonthlyCsv} disabled={!monthlyRows.length}>Download CSV</button>
             </div>
           </div>
+          <div className="v4mbars">
+            {monthTotals.map((mt) => (
+              <div key={mt.m} className="v4mb2" style={{ cursor: 'pointer' }} onClick={() => setReportMonth(mt.m)}>
+                <div className="v4mstack">
+                  {leaveTypes.map((t, idx) => {
+                    const v = Number(mt.byType[String(t.id)] || 0)
+                    if (!v) return null
+                    return <i key={t.id} title={`${t.name}: ${v}d`} style={{ height: `${Math.round((v / maxTotal) * 100)}%`, background: CHART_COLORS[idx % CHART_COLORS.length] }} />
+                  })}
+                </div>
+                <small>{mt.total || ''}</small>
+                <small style={{ fontWeight: mt.m === reportMonth ? 700 : 400 }}>{mt.label}</small>
+              </div>
+            ))}
+          </div>
+          <div className="v4leg" style={{ marginBottom: 14 }}>
+            {leaveTypes.map((t, idx) => (
+              <span key={t.id}><i style={{ background: CHART_COLORS[idx % CHART_COLORS.length] }} />{t.name}</span>
+            ))}
+          </div>
           <div className="tw">
             <table className="at v4tbl">
               <thead>
                 <tr>
-                  <th>Employee</th>
-                  {leaveTypes.map((t) => <th key={t.id}>{t.code || t.name}</th>)}
-                  <th>Total</th>
+                  <th>Month</th>
+                  {leaveTypes.map((t) => <th key={t.id} style={{ textAlign: 'right' }}>{t.name}</th>)}
+                  <th style={{ textAlign: 'right' }}>Total</th>
                 </tr>
               </thead>
               <tbody>
-                {!monthlyRows.length ? (
-                  <tr><td colSpan={leaveTypes.length + 2} className="muted">No records for this period.</td></tr>
-                ) : (
-                  monthlyRows.map((row) => (
-                    <tr key={row.employee.id}>
-                      <td><b>{row.employee.fullName}</b></td>
-                      {leaveTypes.map((t) => <td key={t.id}>{row.byType[String(t.id)] || 0}</td>)}
-                      <td><b>{row.total}</b></td>
-                    </tr>
-                  ))
-                )}
+                {monthTotals.map((mt) => (
+                  <tr key={mt.m} onClick={() => setReportMonth(mt.m)} style={{ cursor: 'pointer', fontWeight: mt.m === reportMonth ? 600 : 400 }}>
+                    <td>{new Date(Date.UTC(reportYear, mt.m - 1, 1)).toLocaleString('en', { month: 'short' })} {reportYear}</td>
+                    {leaveTypes.map((t) => {
+                      const val = Number(mt.byType[String(t.id)] || 0)
+                      return <td key={t.id} style={{ textAlign: 'right' }}>{val ? val : '—'}</td>
+                    })}
+                    <td style={{ textAlign: 'right' }}><b>{mt.total}</b></td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         </section>
-      )}
+        )
+      })()}
 
-      {activeTab === 'compoff' && (
-        <section className="v4card">
-          <div className="v4ch">
-            <h3>Comp-off claims ({compOffClaims.length})</h3>
+      {activeTab === 'compoff' && (() => {
+        const compType = leaveTypes.find((t) => String(t.code || '').toLowerCase() === 'compoff' || /comp/i.test(String(t.name || '')))
+        const compBal = compType ? selectedBalances.find((b) => String(b.leaveTypeId) === String(compType.id)) : null
+        const earned = Number(compBal?.credit || 0)
+        const used = Number(compBal?.used || 0)
+        const bal = Number(compBal?.remaining || 0)
+        const pendingClaims = compOffClaims.filter((c) => normStatus(c.status) === 'pending')
+        const actorEmp = actorEmployeeId ? employeesById.get(actorEmployeeId) : null
+        const approverName = actorEmp?.reportingManagerId ? (employeesById.get(String(actorEmp.reportingManagerId))?.fullName || 'Manager') : 'Manager / Admin'
+        return (
+        <div>
+          <div className="note" style={{ padding: '10px 14px', background: '#FBF0D6', color: '#78350F', border: '1px solid #F59E0B', borderRadius: 10, marginBottom: 14 }}>
+            <b>How Comp-off works:</b> Work on a weekly off or holiday and claim on the next working day. 4.5 hours or more earns 1 day; less earns 0.5 day. Approved entitlement does not expire.
           </div>
-          {actorEmployeeId && (
-            <form onSubmit={submitCompOff} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'end', marginBottom: 12 }}>
-              <label>
-                <div className="note">Worked date</div>
-                <input type="date" className="inp" value={compWorkedDate} onChange={(e) => setCompWorkedDate(e.target.value)} required />
-              </label>
-              <label style={{ flex: '1 1 220px' }}>
-                <div className="note">Reason</div>
-                <input type="text" className="inp" placeholder="Holiday / weekend work reason" value={compReason} onChange={(e) => setCompReason(e.target.value)} required />
-              </label>
-              <button type="submit" className="btn pri sm" disabled={busy}>Claim Comp-off</button>
-            </form>
+
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
+            <b style={{ fontSize: 13 }}>Viewing comp-off for:</b>
+            <select className="sel" value={selectedEmployeeId} onChange={(e) => setSelectedEmployeeId(e.target.value)} disabled={loading || !employees.length}>
+              {!employees.length ? <option value="">No employees available</option> : employees.map((emp) => (
+                <option key={emp.id} value={String(emp.id)}>{emp.fullName}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="bal" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', marginBottom: 14 }}>
+            <div className="balc"><div className="l">Earned</div><div className="v">{earned} <small>days</small></div><div className="u">approved days</div></div>
+            <div className="balc"><div className="l">Used</div><div className="v">{used} <small>days</small></div><div className="u">taken as leave</div></div>
+            <div className="balc"><div className="l">Balance</div><div className="v">{bal} <small>days left</small></div><div className="u">no expiry</div></div>
+            <div className="balc"><div className="l">Waiting for approval</div><div className="v">{pendingCompOffCount}</div><div className="u">claims for you to decide</div></div>
+          </div>
+
+          {canApproveCompOff && pendingClaims.length > 0 && (
+            <section className="v4card" style={{ marginBottom: 14 }}>
+              <div className="v4ch"><h3>Waiting for your decision · {pendingClaims.length}</h3></div>
+              <div style={{ display: 'grid', gap: 8 }}>
+                {pendingClaims.map((c) => {
+                  const emp = employeesById.get(String(c.employeeId))
+                  return (
+                    <div key={c.id} className="lrow Pending" style={{ cursor: 'default' }}>
+                      <div className="nm">
+                        <span className="avt" style={{ background: '#0F4A3A', width: 34, height: 34, fontSize: 13 }}>{initialsOf(emp?.fullName)}</span>
+                        <div><b>{emp?.fullName || 'Unknown'}</b><small> Comp-off claim</small></div>
+                      </div>
+                      <div className="dt">{c.workedDate || '—'}<small>{c.creditDays || '1'} day credit</small></div>
+                      <div className="why">{c.reason || '—'}</div>
+                      <div className="rt">
+                        <input type="number" step="0.5" min="0.5" max="2" className="inp" style={{ width: 58 }} value={compCreditDays} onChange={(e) => setCompCreditDays(e.target.value)} />
+                        <button type="button" className="btn pri sm" disabled={busy} onClick={() => actOnCompOff(c, 'approve')}>Approve</button>
+                        <button type="button" className="btn sm" disabled={busy} onClick={() => actOnCompOff(c, 'reject')}>Reject</button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
           )}
-          <div className="tw">
-            <table className="at v4tbl">
-              <thead>
-                <tr><th>Employee</th><th>Worked Date</th><th>Reason</th><th>Credit Days</th><th>Status</th><th>Actions</th></tr>
-              </thead>
-              <tbody>
-                {!compOffClaims.length ? (
-                  <tr><td colSpan={6} className="muted">No Comp-off claims found.</td></tr>
-                ) : (
-                  compOffClaims.map((c) => (
-                    <tr key={c.id}>
-                      <td><b>{employeesById.get(String(c.employeeId))?.fullName || 'Unknown'}</b></td>
-                      <td>{c.workedDate || '—'}</td>
-                      <td>{c.reason || '—'}</td>
-                      <td>{c.creditDays ?? '—'}</td>
-                      <td><span className={`ls ${c.status}`}>{c.status}</span></td>
-                      <td>
-                        {canApproveCompOff && normStatus(c.status) === 'pending' ? (
-                          <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
-                            <input type="number" step="0.5" min="0.5" max="2" className="inp" style={{ width: 64 }} value={compCreditDays} onChange={(e) => setCompCreditDays(e.target.value)} />
-                            <button type="button" className="btn pri sm" disabled={busy} onClick={() => actOnCompOff(c, 'approve')}>Approve</button>
-                            <button type="button" className="btn sm" disabled={busy} onClick={() => actOnCompOff(c, 'reject')}>Reject</button>
-                          </span>
-                        ) : '—'}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+
+          <section className="v4card" style={{ marginBottom: 14 }}>
+            <div className="v4ch"><h3>Claim comp-off · for yourself</h3></div>
+            {!actorEmployeeId ? (
+              <p className="muted" style={{ margin: 0 }}>
+                Your account is not linked to an employee profile, so you cannot submit a self-service Comp-off claim.
+              </p>
+            ) : (
+              <form onSubmit={submitCompOff} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, alignItems: 'end' }}>
+                <label>
+                  <div className="note">Day you worked</div>
+                  <input type="date" className="inp" value={compWorkedDate} onChange={(e) => setCompWorkedDate(e.target.value)} required />
+                </label>
+                <label>
+                  <div className="note">Hours worked</div>
+                  <select className="sel" value={compCreditDays} onChange={(e) => setCompCreditDays(e.target.value)}>
+                    <option value="0.5">Less than 4.5 hours (0.5 day)</option>
+                    <option value="1">4.5 hours or more (1 day)</option>
+                  </select>
+                </label>
+                <label style={{ gridColumn: 'span 2' }}>
+                  <div className="note">What you worked on</div>
+                  <input type="text" className="inp" placeholder="Holiday / weekly off work reason" value={compReason} onChange={(e) => setCompReason(e.target.value)} required />
+                </label>
+                <div className="note">Earns: <b>{compCreditDays} day</b> · Approver: <b>{approverName}</b></div>
+                <div><button type="submit" className="btn pri sm" disabled={busy}>Send for approval</button></div>
+              </form>
+            )}
+          </section>
+
+          <section className="v4card">
+            <div className="v4ch"><h3>Claim history</h3></div>
+            <div className="tw">
+              <table className="at v4tbl">
+                <thead>
+                  <tr><th>S.No</th><th>Person</th><th>Day Worked</th><th>Hours</th><th>Earns</th><th>Reason</th><th>Approver</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                  {!compOffClaims.length ? (
+                    <tr><td colSpan={8} className="muted">No Comp-off claims found.</td></tr>
+                  ) : (
+                    compOffClaims.map((c, idx) => {
+                      const emp = employeesById.get(String(c.employeeId))
+                      const mgr = emp?.reportingManagerId ? employeesById.get(String(emp.reportingManagerId)) : null
+                      return (
+                        <tr key={c.id}>
+                          <td>{idx + 1}</td>
+                          <td>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                              <span className="avt" style={{ background: '#0F4A3A', width: 24, height: 24, fontSize: 10 }}>{initialsOf(emp?.fullName)}</span>
+                              <b>{emp?.fullName || 'Unknown'}</b>
+                            </span>
+                          </td>
+                          <td>{c.workedDate || '—'}</td>
+                          <td>{c.hoursWorked != null ? `${c.hoursWorked} h` : '—'}</td>
+                          <td>{c.creditDays != null ? `${c.creditDays} d` : '—'}</td>
+                          <td>{c.reason || '—'}</td>
+                          <td>{mgr?.fullName || c.approvedName || '—'}</td>
+                          <td><span className={`ls ${String(c.status).replace(/^./, (ch) => ch.toUpperCase())}`}>{c.status}</span></td>
+                        </tr>
+                      )
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+        )
+      })()}
     </div>
   )
 }
