@@ -61,15 +61,36 @@ export function usePeopleManagement(screen, personId, actorKey = '', onMutate) {
   }, [requestPeople])
   const [leavePolicies, LeavePolicies] = useState([])
   const [leaveTypes, LeaveTypes] = useState([])
+  const [leaveBalances, LeaveBalances] = useState([])
+  const [leaveBalancesLoading, LeaveBalancesLoading] = useState(false)
   const [rolePermissions, RolePermissions] = useState({})
+  const loadLeaveBalances = useCallback(async () => {
+    if (!enabled) return []
+    LeaveBalancesLoading(true)
+    try {
+      const response = await requestPeople('/leave/balances?scope=all').catch(() => null)
+      const rows = response ? listFromResponse(response) : []
+      LeaveBalances(rows)
+      return rows
+    } finally {
+      LeaveBalancesLoading(false)
+    }
+  }, [enabled, requestPeople])
   useEffect(() => {
-    if (screen !== 'people-new') return
+    if (screen !== 'people-new' && screen !== 'people-leave') return
     let current = true
-    Promise.all([listAll('/settings/leave-policy').catch(() => null), listAll('/masters/leave-types').catch(() => [])]).then(([policies, types]) => {
-      if (current) { LeavePolicies(policies); LeaveTypes(types) }
+    Promise.all([
+      listAll('/settings/leave-policy').catch(() => null),
+      listAll('/masters/leave-types').catch(() => []),
+      screen === 'people-leave' ? loadLeaveBalances().catch(() => []) : Promise.resolve(null),
+    ]).then(([policies, types]) => {
+      if (current) {
+        if (policies) LeavePolicies(policies)
+        LeaveTypes(types)
+      }
     })
     return () => { current = false }
-  }, [screen, listAll])
+  }, [screen, listAll, loadLeaveBalances, cacheEpoch])
   useEffect(() => {
     if (screen !== 'people-new' || !roles.length) return
     let current = true
@@ -324,6 +345,27 @@ export function usePeopleManagement(screen, personId, actorKey = '', onMutate) {
     return result
   }, [listAll, onMutate, refresh])
 
+  const createLeaveRequest = useCallback(async (body) => {
+    const result = unwrap(await apiRequest('/leave/requests', { method: 'POST', body }))
+    await Promise.all([refresh().catch(() => {}), loadLeaveBalances().catch(() => {})])
+    onMutate?.(['people', 'leave', 'attendance'])
+    return result
+  }, [loadLeaveBalances, onMutate, refresh])
+
+  const updateLeaveRequest = useCallback(async (id, body) => {
+    const result = unwrap(await apiRequest(`/leave/requests/${encodeURIComponent(id)}`, { method: 'PATCH', body }))
+    await Promise.all([refresh().catch(() => {}), loadLeaveBalances().catch(() => {})])
+    onMutate?.(['people', 'leave', 'attendance'])
+    return result
+  }, [loadLeaveBalances, onMutate, refresh])
+
+  const actOnLeaveRequest = useCallback(async (id, action, body) => {
+    const result = unwrap(await apiRequest(`/leave/requests/${encodeURIComponent(id)}/${encodeURIComponent(action)}`, { method: 'POST', body }))
+    await Promise.all([refresh().catch(() => {}), loadLeaveBalances().catch(() => {})])
+    onMutate?.(['people', 'leave', 'attendance'])
+    return result
+  }, [loadLeaveBalances, onMutate, refresh])
+
   const update = useCallback(async (id, body) => {
     const employee = detail?.id === id ? detail : employees.find((row) => row.id === id)
     const result = unwrap(await apiRequest(`/employees/${encodeURIComponent(id)}`, {
@@ -374,7 +416,8 @@ export function usePeopleManagement(screen, personId, actorKey = '', onMutate) {
   return useMemo(() => ({
     dataEpoch: cacheEpoch,
     profileData: loadedActorRef.current === actorKey && profileData.scope === actorKey ? profileData : { id: '', loading: true, errors: {} }, loadProfileData,
-    leavePolicies, leaveTypes, rolePermissions,
+    leavePolicies, leaveTypes, leaveBalances, leaveBalancesLoading, loadLeaveBalances, rolePermissions,
+    createLeaveRequest, updateLeaveRequest, actOnLeaveRequest,
     calendar,
     calendarFor: (month, officeId) => snapshots.current.get(`${actorKey}:${getApiCacheEpoch()}:${month}:${officeId}`)?.data || calendar,
     loadCalendar,
@@ -401,7 +444,7 @@ export function usePeopleManagement(screen, personId, actorKey = '', onMutate) {
     create,
     update,
   }), [
-    actorKey, enabled, cacheEpoch, profileData, loadProfileData, leavePolicies, leaveTypes, rolePermissions, calendar, loadCalendar, employees, roles, offices, attendance, timings, leaveRequests,
+    actorKey, enabled, cacheEpoch, profileData, loadProfileData, leavePolicies, leaveTypes, leaveBalances, leaveBalancesLoading, loadLeaveBalances, rolePermissions, createLeaveRequest, updateLeaveRequest, actOnLeaveRequest, calendar, loadCalendar, employees, roles, offices, attendance, timings, leaveRequests,
     departments, designations, employmentTypes, states, timezone, todayDate, attendanceDate,
     detail, loading, attendanceLoading, error, refresh, loadAttendanceDate, loadDetail, create, update,
   ])

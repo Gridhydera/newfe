@@ -154,10 +154,10 @@ export function invalidationPrefixesForMutation(path) {
     clean.startsWith('/users') ||
     clean.startsWith('/settings')
   ) {
-    return ['/users', '/roles', '/offices', '/employees', '/permissions', '/settings', '/organisation', '/attendance', '/reporting-timings', '/today', '/dashboard']
+    return ['/users', '/roles', '/offices', '/employees', '/permissions', '/settings', '/organisation', '/attendance', '/reporting-timings', '/leave', '/today', '/dashboard']
   }
   if (clean.startsWith('/leave') || clean.startsWith('/announcements') || clean.startsWith('/inventory') || clean.startsWith('/attendance')) {
-    return ['/today', '/dashboard', '/leave', '/announcements', '/inventory', '/attendance']
+    return ['/today', '/dashboard', '/leave', '/employees', '/announcements', '/inventory', '/attendance']
   }
   if (clean.startsWith('/vendors') || clean.startsWith('/quotes')) {
     return ['/vendors', '/quotes', '/today', '/dashboard']
@@ -169,7 +169,7 @@ export function invalidationPrefixesForMutation(path) {
     return ['/price-bases', '/priority-rules', '/follow-up-rules', '/leads', '/leads/form-options', '/today', '/dashboard']
   }
   if (clean.startsWith('/reporting-timings') || clean.startsWith('/holidays')) {
-    return ['/reporting-timings', '/holidays', '/attendance', '/employees', '/today', '/dashboard']
+    return ['/reporting-timings', '/holidays', '/attendance', '/employees', '/leave', '/today', '/dashboard']
   }
   if (clean.startsWith('/notifications')) {
     return ['/notifications', '/today']
