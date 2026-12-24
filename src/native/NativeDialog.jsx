@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNative } from './NativeContext'
 import GlobalSearchPanel from './GlobalSearchPanel'
+import VendorImportModal from '../components/VendorImportModal'
+import QuotationPreviewModal from '../components/QuotationPreviewModal'
+import PurchaseOrderModal from '../components/PurchaseOrderModal'
 export default function NativeDialog() {
   const { dialog, Dialog, Toast, dispatch, navigate } = useNative(),
     [values, Values] = useState({}),
@@ -19,6 +22,25 @@ export default function NativeDialog() {
     return () => window.removeEventListener('keydown', key)
   }, [dialog])
   if (!dialog) return null
+  if (dialog.kind === 'vendor-import') {
+    return <VendorImportModal onClose={() => Dialog(null)} onImported={dialog.onImported} />
+  }
+  if (dialog.kind === 'quotation-preview') {
+    return <QuotationPreviewModal quote={dialog.quote} onClose={() => Dialog(null)} onUpload={dialog.onUpload} />
+  }
+  if (dialog.kind === 'purchase-order') {
+    return (
+      <PurchaseOrderModal
+        vendors={dialog.vendors}
+        items={dialog.items}
+        presetVendorId={dialog.presetVendorId}
+        presetItemId={dialog.presetItemId}
+        presetRate={dialog.presetRate}
+        onClose={() => Dialog(null)}
+        onCreated={dialog.onCreated}
+      />
+    )
+  }
   async function submit(e) {
     e.preventDefault()
     Busy(true)

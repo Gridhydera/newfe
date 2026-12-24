@@ -1,3 +1,4 @@
+import DateTimeFilterInput from "../../../components/DateTimeFilterInput"
 import { renderButtonItem3 } from "./rows"
 import data from "./data.json"
 
@@ -45,8 +46,8 @@ export default function Topbar({ ui }) {
       <div className={ui.className("field-activity-perf-201", "hright")} data-native-key="field-activity-perf-201">
         <label className={ui.className("field-activity-perf-202", "v7date")} data-native-key="field-activity-perf-202">
           {ui.text("field-activity-perf-203", "Date ")}
-          <input
-            type={"date"}
+          <DateTimeFilterInput
+            defaultTime={"00:00"}
             id={"v7live"}
             min={ui.fieldActivityDateLimits().min}
             max={ui.fieldActivityDateLimits().max}

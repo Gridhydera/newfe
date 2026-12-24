@@ -1,3 +1,4 @@
+import DateTimeFilterInput from "../../../components/DateTimeFilterInput"
 export default function Topbar({ ui }) {
   return (
     <header className={ui.className("field-activity-report-169", "topbar")} data-native-key="field-activity-report-169">
@@ -83,8 +84,8 @@ export default function Topbar({ ui }) {
           data-native-key="field-activity-report-202"
         >
           {ui.text("field-activity-report-203", "Date ")}
-          <input
-            type={"date"}
+          <DateTimeFilterInput
+            defaultTime={"00:00"}
             id={"v7live"}
             min={ui.fieldActivityDateLimits().min}
             max={ui.fieldActivityDateLimits().max}

@@ -1,3 +1,4 @@
+import DateTimeFilterInput from "../../components/DateTimeFilterInput"
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
 export default function FieldActivityScreen({ ui }) {
   return (
@@ -736,8 +737,8 @@ export default function FieldActivityScreen({ ui }) {
                   data-native-key="field-activity-202"
                 >
                   {ui.text("field-activity-203", "Date ")}
-                  <input
-                    type={"date"}
+                  <DateTimeFilterInput
+                    defaultTime={"00:00"}
                     id={"v7live"}
                     min={ui.fieldActivityDateLimits().min}
                     max={ui.fieldActivityDateLimits().max}
@@ -2280,7 +2281,7 @@ export default function FieldActivityScreen({ ui }) {
                       <span id={"replayLabel"} data-native-key="field-activity-644">
                         {ui.text("field-activity-645", "Replay 08:47 → now")}
                       </span>
-                      <input
+                      <DateTimeFilterInput
                         type={"range"}
                         id={"replay"}
                         min={"0"}
@@ -3114,7 +3115,7 @@ export default function FieldActivityScreen({ ui }) {
                 >
                   {ui.text("field-activity-878", "Date ")}
                   <input
-                    type={"date"}
+                    defaultTime={"23:59"}
                     id={"v7cidate"}
                     min={ui.fieldActivityDateLimits().min}
                     max={ui.fieldActivityDateLimits().max}
@@ -3499,7 +3500,7 @@ export default function FieldActivityScreen({ ui }) {
                   </button>
                 </div>
                 {ui.text("field-activity-979", "\n          ")}
-                <input
+                <DateTimeFilterInput
                   className={ui.className("field-activity-980", "input")}
                   id={"ciSearch"}
                   type={"search"}
@@ -4256,7 +4257,7 @@ export default function FieldActivityScreen({ ui }) {
                 >
                   {ui.text("field-activity-1237", "Date ")}
                   <input
-                    type={"date"}
+                    defaultTime={"00:00"}
                     id={"repDate"}
                     min={ui.fieldActivityDateLimits().min}
                     max={ui.fieldActivityDateLimits().max}
@@ -5771,8 +5772,8 @@ export default function FieldActivityScreen({ ui }) {
                   data-native-key="field-activity-1730"
                 >
                   {ui.text("field-activity-1731", "Date ")}
-                  <input
-                    type={"date"}
+                  <DateTimeFilterInput
+                    defaultTime={"23:59"}
                     id={"pfDate"}
                     min={ui.fieldActivityDateLimits().min}
                     max={ui.fieldActivityDateLimits().max}
@@ -5790,8 +5791,8 @@ export default function FieldActivityScreen({ ui }) {
                 >
                   <label data-native-key="field-activity-1735">
                     {ui.text("field-activity-1736", "From ")}
-                    <input
-                      type={"date"}
+                    <DateTimeFilterInput
+                      defaultTime={"00:00"}
                       id={"pfFrom"}
                       min={ui.fieldActivityDateLimits().min}
                       max={ui.fieldActivityDateLimits().max}
@@ -5802,8 +5803,8 @@ export default function FieldActivityScreen({ ui }) {
                   </label>
                   <label data-native-key="field-activity-1738">
                     {ui.text("field-activity-1739", "To ")}
-                    <input
-                      type={"date"}
+                    <DateTimeFilterInput
+                      defaultTime={"23:59"}
                       id={"pfTo"}
                       min={ui.fieldActivityDateLimits().min}
                       max={ui.fieldActivityDateLimits().max}

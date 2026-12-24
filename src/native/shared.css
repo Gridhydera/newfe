@@ -903,3 +903,15 @@
 .settings-workspace-content>.wrap{padding:0;min-height:0}
 .native-leads-content .content{padding:12px 0}
 .native-leads-content .kpis{margin-bottom:14px}
+
+/* Vendors inline creation row dropdown spacing & arrow alignment */
+[data-native-screen="vendors"] tr.addrow select.select {
+  padding-right: 26px !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  min-height: 32px;
+}
+[data-native-screen="vendors"] tr.addrow input.input {
+  min-height: 32px;
+}

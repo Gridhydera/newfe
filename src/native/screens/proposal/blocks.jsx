@@ -41,7 +41,7 @@ export function renderTrBlock(ui) {
           data-k={"other"}
           placeholder={"Name the equipment"}
           aria-label={"Equipment name 1"}
-          hidden={true}
+          hidden={ui.value("proposal-300", "") !== "Other equipment (type it)"}
           data-native-key="proposal-383"
           value={ui.value("proposal-383", "")}
           onChange={(event) => ui.change("proposal-383", event.target.value, event)}

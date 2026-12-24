@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest } from '../../lib/api'
+import { formatDateTime } from '../../lib/dateTime'
 import { getAuthIdentity } from '../../lib/authIdentity'
 import fieldActivityData from '../lib/fieldActivityData.cjs'
 import Side from './leave-appeals/Side'
@@ -580,7 +581,7 @@ function LeaveWorkspace() {
                   <span className="jd">•</span>
                   <div>
                     <b>Applied</b>
-                    <small>{selectedRequest.employeeName} · {selectedRequest.createdAt ? fmtV101Date(selectedRequest.createdAt) : '—'}</small>
+                    <small>{selectedRequest.employeeName} · {selectedRequest.createdAt ? formatDateTime(selectedRequest.createdAt) : '—'}</small>
                   </div>
                 </div>
                 {journey.map((step, i) => {
@@ -592,7 +593,7 @@ function LeaveWorkspace() {
                       <span className={`jd ${cls}`}>{cls === 'r' ? '✕' : cls === 'p' ? '↻' : '✓'}</span>
                       <div>
                         <b style={{ textTransform: 'capitalize' }}>{label}</b>
-                        <small>{step.byName || (String(step.by) === String(actor?.id) ? actor?.fullName : selectedRequest.approvedName) || 'Reviewer'} · {step.at ? fmtV101Date(step.at) : '—'}</small>
+                        <small>{step.byName || (String(step.by) === String(actor?.id) ? actor?.fullName : selectedRequest.approvedName) || 'Reviewer'} · {step.at ? formatDateTime(step.at) : '—'}</small>
                         {step.reason && <div className="q">{step.reason}</div>}
                       </div>
                     </div>
@@ -606,7 +607,7 @@ function LeaveWorkspace() {
                 <dt>Leave type</dt><dd>{selectedRequest.leaveTypeName}</dd>
                 <dt>Dates</dt><dd>{dateText} · {daysNum} day{daysNum === 1 ? '' : 's'}{selectedRequest.halfDay ? ` (${selectedRequest.halfDaySession === 'second_half' ? 'Second half' : 'First half'})` : ''}</dd>
                 <dt>Reason</dt><dd style={{ fontStyle: 'italic' }}>{selectedRequest.reason || '—'}</dd>
-                <dt>Applied on</dt><dd>{selectedRequest.createdAt ? fmtV101Date(selectedRequest.createdAt) : '—'}</dd>
+                <dt>Applied on</dt><dd>{selectedRequest.createdAt ? formatDateTime(selectedRequest.createdAt) : '—'}</dd>
                 <dt>Approver</dt><dd>{selectedRequest.approvedName || selectedRequest.managerName || '—'}</dd>
               </dl>
               {(canCancelNow || canAppealNow) && (
@@ -639,7 +640,7 @@ function LeaveWorkspace() {
                   const authorRole = empMatch?.roleCode || (String(c.createdBy) === String(actor?.id) ? actor?.roleCode : 'Member')
                   const roleClsC = /admin/i.test(authorRole) ? 'Admin' : /manager/i.test(authorRole) ? 'Manager' : 'Member'
                   const isMine = String(c.createdBy) === String(actor?.id)
-                  const when = c.createdAt ? `${fmtV101Date(c.createdAt)} · ${new Date(c.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''
+                  const when = c.createdAt ? formatDateTime(c.createdAt) : ''
                   const refreshComments = async () => {
                     const res = await apiRequest(`/comments?entityType=leave-requests&entityId=${encodeURIComponent(selectedRequest.id)}`)
                     setComments(listFromResponse(res))
