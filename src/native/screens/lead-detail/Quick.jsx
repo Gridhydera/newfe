@@ -103,7 +103,16 @@ export default function Quick({ ui }) {
         className={ui.className("lead-detail-237", "btn pb-gen")}
         type={"button"}
         data-native-key="lead-detail-237"
-        onClick={(event) => ui.activate("lead-detail-237", event)}
+        onClick={(event) => {
+          event.preventDefault()
+          const match = typeof window !== 'undefined' ? window.location.pathname.match(/^\/lead\/([^/]+)/) : null
+          const leadId = ui.leadId || (match ? decodeURIComponent(match[1]) : '')
+          if (leadId && leadId !== 'new') {
+            window.location.assign(`/lead/${encodeURIComponent(String(leadId))}/proposal/new`)
+            return
+          }
+          ui.activate("lead-detail-237", event)
+        }}
       >
         <svg
           width={"16"}

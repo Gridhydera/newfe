@@ -15,6 +15,7 @@ import { useScreenUI } from './hooks/useScreenUI'
 import { useNativeRoles } from './RoleManagement'
 import { useLeadManagement } from './hooks/useLeadManagement'
 import { useProposalManagement } from './hooks/useProposalManagement'
+import { useVendorManagement } from './hooks/useVendorManagement'
 import { usePriorityManagement } from './hooks/usePriorityManagement'
 import { useTaskManagement } from './hooks/useTaskManagement'
 import { useItemApprovalManagement } from './hooks/useItemApprovalManagement'
@@ -126,8 +127,14 @@ function LeadPage({ name }) {
 }
 function ProposalPage() {
   const support = useProposalManagement('proposal')
-  return <Page name="proposal" support={{ proposalCalculation: support.calculation, proposalFuel: support.selectedFuel, proposalModel: support.model, error: support.error }} />
+  return <Page name="proposal" support={{ proposalCalculation: support.calculation, proposalFuel: support.selectedFuel, proposalModel: support.model, proposalLead: support.lead, proposalLeadId: support.leadId, proposalBoqSummary: support.boqSummary, proposalLogo: support.logoDataUrl, proposalActions: support, error: support.error }} />
 }
+function VendorPage({ name }) {
+  const { router } = useNative()
+  const vendor = useVendorManagement(name, router?.query?.vendorId ? String(router.query.vendorId) : '')
+  return <Page name={name} support={{ vendor, error: vendor.error }} />
+}
+const VENDOR_SCREENS = new Set(['vendors', 'vendor-form', 'vendor-page', 'items', 'compare'])
 function PriorityPage({ shell = false }) {
   const { refreshNavCounts } = useNative()
   const priority = usePriorityManagement(refreshNavCounts)
@@ -210,6 +217,8 @@ export default function NativeScreen({ target }) {
     <RolesPage shell={useSharedShell} />
   ) : name === 'proposal' ? (
     <ProposalPage key={name} />
+  ) : VENDOR_SCREENS.has(name) ? (
+    <VendorPage key={name + String(ctx.router.query.vendorId || '')} name={name} />
   ) : name === 'priority' ? (
     <PriorityPage key={name} shell={useSharedShell} />
   ) : LEAD_SCREENS.has(name) ? (

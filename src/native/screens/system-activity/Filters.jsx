@@ -1,3 +1,4 @@
+import DateTimeFilterInput from "../../../components/DateTimeFilterInput"
 import { renderButtonItem4, renderOption5, renderOption6, renderOption7, renderOption8 } from "./rows"
 import data from "./data.json"
 
@@ -7,8 +8,8 @@ export default function Filters({ ui }) {
       {ui.text("system-activity-285", "\n        ")}
       <div className={ui.className("system-activity-286", "fl")} data-native-key="system-activity-286">
         <label data-native-key="system-activity-287">{ui.text("system-activity-288", "Date")}</label>
-        <input
-          type={"date"}
+        <DateTimeFilterInput
+          defaultTime={"00:00"}
           id={"fdate"}
           data-native-key="system-activity-289"
           value={ui.value("system-activity-289", "2026-12-03")}

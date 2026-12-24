@@ -1,3 +1,4 @@
+import DateTimeFilterInput from "../../../components/DateTimeFilterInput"
 import { renderOption4, renderOption5, renderOption6 } from "./rows"
 import data from "./data.json"
 
@@ -31,8 +32,8 @@ export default function RcFilters({ ui }) {
       >
         <label data-native-key="report-17-372">
           {ui.text("report-17-373", "From")}
-          <input
-            type={"date"}
+          <DateTimeFilterInput
+            defaultTime={"00:00"}
             className={ui.className("report-17-374", "select")}
             id={"rptFrom"}
             min={"2026-06-01"}
@@ -44,8 +45,8 @@ export default function RcFilters({ ui }) {
         </label>
         <label data-native-key="report-17-375">
           {ui.text("report-17-376", "To")}
-          <input
-            type={"date"}
+          <DateTimeFilterInput
+            defaultTime={"23:59"}
             className={ui.className("report-17-377", "select")}
             id={"rptTo"}
             min={"2026-06-01"}

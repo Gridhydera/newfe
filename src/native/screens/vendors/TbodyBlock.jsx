@@ -27,7 +27,6 @@ export default function TbodyBlock({ ui }) {
             <tr
               className={ui.className("vendors-344", "addrow")}
               data-native-key="vendors-344"
-              onClick={(event) => ui.activate("vendors-344", event)}
             >
               {data.cell7.map((row) => renderCell7[row[0]](ui, row))}
             </tr>
@@ -37,7 +36,6 @@ export default function TbodyBlock({ ui }) {
             <tr
               className={ui.className("vendors-2415", "grouprow")}
               data-native-key="vendors-2415"
-              onClick={(event) => ui.activate("vendors-2415", event)}
             >
               <td data-native-key="vendors-2416">
                 <b data-native-key="vendors-2417">
@@ -105,7 +103,6 @@ export default function TbodyBlock({ ui }) {
             <tr
               className={ui.className("vendors-2616", "grouprow")}
               data-native-key="vendors-2616"
-              onClick={(event) => ui.activate("vendors-2616", event)}
             >
               <td data-native-key="vendors-2617">
                 <b data-native-key="vendors-2618">{ui.text("vendors-2619", '1" ASA300 Fire Safe Ball Valve')}</b>

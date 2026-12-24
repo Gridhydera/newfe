@@ -1,3 +1,4 @@
+import DateTimeFilterInput from "../../../components/DateTimeFilterInput"
 import Card from "./Card"
 import { renderButtonItem18, renderOption19, renderOption20, renderButtonItem21 } from "./rows"
 import data from "./data.json"
@@ -25,8 +26,8 @@ export default function Content4({ ui }) {
           data-native-key="field-activity-report-1730"
         >
           {ui.text("field-activity-report-1731", "Date ")}
-          <input
-            type={"date"}
+          <DateTimeFilterInput
+            defaultTime={"00:00"}
             id={"pfDate"}
             min={ui.fieldActivityDateLimits().min}
             max={ui.fieldActivityDateLimits().max}
@@ -44,8 +45,8 @@ export default function Content4({ ui }) {
         >
           <label data-native-key="field-activity-report-1735">
             {ui.text("field-activity-report-1736", "From ")}
-            <input
-              type={"date"}
+            <DateTimeFilterInput
+              defaultTime={"23:59"}
               id={"pfFrom"}
               min={ui.fieldActivityDateLimits().min}
               max={ui.fieldActivityDateLimits().max}
@@ -56,8 +57,8 @@ export default function Content4({ ui }) {
           </label>
           <label data-native-key="field-activity-report-1738">
             {ui.text("field-activity-report-1739", "To ")}
-            <input
-              type={"date"}
+            <DateTimeFilterInput
+              defaultTime={"23:59"}
               id={"pfTo"}
               min={ui.fieldActivityDateLimits().min}
               max={ui.fieldActivityDateLimits().max}

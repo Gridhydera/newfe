@@ -131,17 +131,18 @@ export default function ProposalScreen({ ui }) {
               id={"view-new"}
               role={"tabpanel"}
               data-native-key="proposal-79"
-              onClick={(event) => ui.activate("proposal-79", event)}
             >
               {ui.text("proposal-80", "\n        ")}
               <div
                 className={ui.className("proposal-81", "callout info")}
                 id={"leadBar"}
-                hidden={true}
+                hidden={!ui.proposalLead}
                 style={{ marginBottom: "14px" }}
                 data-native-key="proposal-81"
               >
-                <span id={"leadBarText"} data-native-key="proposal-82"></span>
+                <span id={"leadBarText"} data-native-key="proposal-82">
+                  {ui.text("proposal-82", "")}
+                </span>
                 <button
                   className={ui.className("proposal-83", "btn small")}
                   id={"leadBarClose"}
@@ -156,6 +157,7 @@ export default function ProposalScreen({ ui }) {
               <div
                 className={ui.className("proposal-86", "callout")}
                 id={"exampleBar"}
+                hidden={Boolean(ui.proposalLeadId)}
                 style={{ marginBottom: "14px" }}
                 data-native-key="proposal-86"
               >
@@ -371,7 +373,6 @@ export default function ProposalScreen({ ui }) {
               role={"tabpanel"}
               hidden={true}
               data-native-key="proposal-1097"
-              onClick={(event) => ui.activate("proposal-1097", event)}
             >
               {ui.text("proposal-1098", "\n        ")}
               <div

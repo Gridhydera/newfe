@@ -104,7 +104,13 @@ export default function Form({ ui }) {
           style={{ width: "auto" }}
           data-native-key="proposal-969"
           value={ui.value("proposal-969", "")}
-          onChange={(event) => ui.change("proposal-969", event.target.value, event)}
+          onChange={(event) => {
+            const val = event.target.value
+            ui.change("proposal-969", val, event)
+            if (val && !/Load an example/i.test(val)) {
+              ui.proposalActions?.loadExample?.(val)
+            }
+          }}
         >
           <option data-native-key="proposal-970">{ui.text("proposal-971", "Load an example…")}</option>
           <option data-native-key="proposal-972">{ui.text("proposal-973", "KNR Constructions (LDO)")}</option>
