@@ -533,10 +533,9 @@ export function renderSub2(ui) {
 export function renderSelHidden(ui) {
   return (
     <tr
-      className={ui.className("vendors-2641", "sub sel hidden")}
+      className={ui.className("vendors-2641", ui.value("vendors-group-g2", false) ? "sub sel" : "sub sel hidden")}
       data-g={"g2"}
       data-native-key="vendors-2641"
-      onClick={(event) => ui.activate("vendors-2641", event)}
     >
       <td data-native-key="vendors-2642">
         <span className={ui.className("vendors-2643", "muted")} data-native-key="vendors-2643">
@@ -714,10 +713,9 @@ export function renderSelHidden(ui) {
 export function renderHidden(ui) {
   return (
     <tr
-      className={ui.className("vendors-2701", "sub hidden")}
+      className={ui.className("vendors-2701", ui.value("vendors-group-g2", false) ? "sub" : "sub hidden")}
       data-g={"g2"}
       data-native-key="vendors-2701"
-      onClick={(event) => ui.activate("vendors-2701", event)}
     >
       <td data-native-key="vendors-2702">
         <span className={ui.className("vendors-2703", "muted")} data-native-key="vendors-2703">

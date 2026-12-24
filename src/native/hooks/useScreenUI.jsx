@@ -1,4 +1,5 @@
 import { Children, useEffect, useMemo, useRef, useState } from 'react'
+import { formatDateOnly, formatDateTime } from '../../lib/dateTime'
 import seed from '../demo-data.json'
 import crmRecords from '../lib/crmRecords.cjs'
 import structuredExport from '../lib/structuredExport.cjs'
@@ -1462,7 +1463,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     const iconFor = (channel) => ({ Call: '📞', WhatsApp: '💬', Email: '✉️', Meeting: '👥' })[channel] || '•'
     const dateFor = (log) => {
       const timestamp = log.contactedAt || log.createdAt
-      return timestamp ? new Date(timestamp).toLocaleString() : '—'
+      return timestamp ? formatDateTime(timestamp) : '—'
     }
     return <>
       <div className="v7chips">
@@ -1555,7 +1556,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (!notes.length) return <div className="note">No notes recorded for this lead.</div>
     return notes.map((note) => {
       const author = note.ownerName || employees.find((employee) => employee.id === note.ownerId || employee.id === note.createdBy)?.fullName || 'Team member'
-      const date = note.createdAt ? new Date(note.createdAt).toLocaleString() : ''
+      const date = note.createdAt ? formatDateTime(note.createdAt) : ''
       return <div className="n" key={note.id}><small><b>{author}</b>{date ? ` · ${date}` : ''}{note.isLeadRemarks ? ' · lead remarks' : ''}</small>{note.text || '—'}</div>
     })
   }
@@ -1566,7 +1567,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (!comments.length) return <div className="note">No comments yet. Start the conversation below.</div>
     return comments.map((comment) => {
       const author = comment.ownerName || employees.find((employee) => employee.id === comment.ownerId || employee.id === comment.createdBy)?.fullName || 'Team member'
-      return <div className="n" key={comment.id}><small><b>{author}</b>{comment.createdAt ? ` · ${new Date(comment.createdAt).toLocaleString()}` : ''}</small>{comment.text || '—'}</div>
+      return <div className="n" key={comment.id}><small><b>{author}</b>{comment.createdAt ? ` · ${formatDateTime(comment.createdAt)}` : ''}</small>{comment.text || '—'}</div>
     })
   }
   function leadSiteLocation() {
@@ -1632,7 +1633,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     const isInsideRadius = distance != null && hasRadius ? distance <= radius : null
     const siteAddress = support.lead?.detail?.siteAddress || [support.lead?.detail?.city, (support.lead?.states || []).find((row) => row.id === support.lead?.detail?.stateId)?.name].filter(Boolean).join(', ')
     return <div className="vm-side" style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-      <div className="vm-state">{support.lead?.visitError ? support.lead.visitError : activeVisit ? `Checked in · ${activeVisit.checkInAt ? new Date(activeVisit.checkInAt).toLocaleString() : 'time unavailable'}` : lastVisit ? `Last visit · ${lastVisit.checkInAt ? new Date(lastVisit.checkInAt).toLocaleString() : 'time unavailable'}` : 'Not checked in'}</div>
+      <div className="vm-state">{support.lead?.visitError ? support.lead.visitError : activeVisit ? `Checked in · ${activeVisit.checkInAt ? formatDateTime(activeVisit.checkInAt) : 'time unavailable'}` : lastVisit ? `Last visit · ${lastVisit.checkInAt ? formatDateTime(lastVisit.checkInAt) : 'time unavailable'}` : 'Not checked in'}</div>
       {support.lead?.visitError ? <button type="button" className="btn sm" onClick={() => support.lead.loadDetail(support.lead.detail?.id).catch(() => {})}>Retry loading visits</button> : null}
       {displayedPosition && !support.lead?.visitError ? <div className="vm-meta" style={{ display: 'grid', gap: 7, padding: 10, border: '1px solid var(--border)', borderRadius: 9, background: '#fff' }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}><span className="muted">Coordinates</span><span className="mono">{displayedCoordinates}</span></div>
@@ -2036,7 +2037,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       case 'lead-detail-826': return priorityValue || '—'
       case 'lead-detail-830': return isThermalLead ? 'Heat load' : 'Volume'
       case 'lead-detail-870': return String(noteCount)
-      case 'lead-detail-883': return latestNote ? `Last note ${latestNote.createdAt ? new Date(latestNote.createdAt).toLocaleString() : ''} · ${(support.lead.employees || []).find((employee) => employee.id === latestNote.ownerId)?.fullName || 'Team member'}` : lead.notes?.trim() ? 'Lead remarks saved' : 'No notes yet'
+      case 'lead-detail-883': return latestNote ? `Last note ${latestNote.createdAt ? formatDateTime(latestNote.createdAt) : ''} · ${(support.lead.employees || []).find((employee) => employee.id === latestNote.ownerId)?.fullName || 'Team member'}` : lead.notes?.trim() ? 'Lead remarks saved' : 'No notes yet'
       case 'lead-detail-797': return `${commentCount} comments · same thread as Lead follow-ups`
       case 'lead-detail-801': return commentCount ? '' : 'No comments yet. Start the conversation below.'
       case 'lead-detail-383': return support.lead.visitError ? 'Check-in count unavailable' : `${support.lead.related?.visits?.length || 0} check-ins on this lead`
@@ -3175,6 +3176,584 @@ export function useScreenUI(screen, metadata, support = {}) {
       router.push('/task?tab=trash' + (router.query?.from === 'today' ? '&from=today' : ''))
       return
     }
+    if (['vendors', 'vendor-form', 'vendor-page', 'items', 'compare'].includes(screen) && support.vendor) {
+      const vSup = support.vendor
+      const masters = vSup.masters || {}
+      // Prevent bubbling from form controls or generic table rows from triggering vendor-detail navigation
+      const rawTag = String(event?.target?.tagName || '').toLowerCase()
+      const currTag = String(event?.currentTarget?.tagName || '').toLowerCase()
+      if (['input', 'select', 'textarea', 'option'].includes(rawTag) && currTag !== 'button') {
+        return
+      }
+      if (screen === 'vendors' && (key === 'vendors-2424' || key === 'vendors-2625' || /vendors?\s*—\s*compare/i.test(text))) {
+        event?.stopPropagation?.()
+        const isG2 = key === 'vendors-2625' || /2 vendors/i.test(text)
+        const gKey = isG2 ? 'vendors-group-g2' : 'vendors-group-g1'
+        const defaultOpen = !isG2
+        const isCurrentlyOpen = state.forms.vendors?.[gKey] !== undefined ? Boolean(state.forms.vendors[gKey]) : defaultOpen
+        const nextOpen = !isCurrentlyOpen
+        dispatch({ type: 'field', screen: 'vendors', key: gKey, value: nextOpen })
+        const childKeys = isG2
+          ? ['vendors-2641', 'vendors-2701']
+          : ['vendors-2440', 'vendors-2500', 'vendors-2558']
+        for (const ck of childKeys) {
+          dispatch({ type: nextOpen ? 'recover' : 'remove', key: ck })
+        }
+        return
+      }
+      if (screen === 'vendors' && currTag === 'tr') {
+        return
+      }
+      const openAddItemDialog = () => {
+        Dialog({
+          kind: 'form',
+          title: 'Add Item to Master',
+          submitLabel: 'Save item',
+          fields: [
+            { name: 'Item name', key: 'name', type: 'text', required: true },
+            { name: 'SKU', key: 'sku', type: 'text' },
+            { name: 'HSN', key: 'hsn', type: 'text' },
+            {
+              name: 'Category',
+              key: 'categoryId',
+              type: 'select',
+              required: true,
+              options: (masters.itemCategories || []).map((c) => ({ value: c.id, label: c.name })),
+            },
+            {
+              name: 'Unit',
+              key: 'unitId',
+              type: 'select',
+              required: true,
+              options: (masters.units || []).map((u) => ({ value: u.id, label: u.name || u.code })),
+            },
+          ],
+          onSave: async (input) => {
+            await apiRequest('/items', { method: 'POST', body: input })
+            vSup.refresh()
+            Toast(`Item "${input.name}" added to master.`)
+          },
+        })
+      }
+      const openAddQuoteDialog = (presetVendorId = '') => {
+        Dialog({
+          kind: 'form',
+          title: 'Add Vendor Quotation',
+          submitLabel: 'Save quote',
+          fields: [
+            ...(!presetVendorId
+              ? [{
+                  name: 'Vendor',
+                  key: 'vendorId',
+                  type: 'select',
+                  required: true,
+                  options: (vSup.vendors || []).filter((v) => String(v.status || 'Active').toLowerCase() !== 'blacklisted').map((v) => ({ value: v.id, label: v.name })),
+                }]
+              : []),
+            {
+              name: 'Item',
+              key: 'itemId',
+              type: 'select',
+              required: true,
+              options: (vSup.items || []).slice(0, 200).map((it) => ({ value: it.id, label: it.name })),
+            },
+            { name: 'Unit price (₹)', key: 'unitPrice', type: 'number', required: true },
+            { name: 'Lead time (days)', key: 'leadTimeDays', type: 'number', value: '5' },
+            { name: 'Valid till', key: 'validUntil', type: 'date' },
+          ],
+          onSave: async (input) => {
+            const vid = presetVendorId || input.vendorId
+            const pickedItem = (vSup.items || []).find((it) => it.id === input.itemId)
+            await vSup.addQuote(vid, {
+              itemId: input.itemId,
+              unitId: pickedItem?.unitId || masters.units?.[0]?.id,
+              unitPrice: String(input.unitPrice),
+              leadTimeDays: String(input.leadTimeDays || '5'),
+              ...(input.validUntil ? { validUntil: input.validUntil } : {}),
+            })
+            Toast('Quotation saved.')
+          },
+        })
+      }
+      const openRaisePoDialog = (presetVendorId = '', presetItemId = '', presetRate = '') => {
+        Dialog({
+          kind: 'purchase-order',
+          vendors: vSup.vendors || [],
+          items: vSup.items || [],
+          presetVendorId,
+          presetItemId,
+          presetRate,
+          onCreated: (po) => {
+            vSup.refresh()
+            Toast(`Purchase Order ${po?.code || ''} created with linked delivery task.`)
+          },
+        })
+      }
+      const openUploadVendorDocDialog = (vid) => {
+        if (!vid) return
+        Dialog({
+          kind: 'form',
+          title: 'Upload Vendor Document',
+          submitLabel: 'Save document',
+          fields: [
+            {
+              name: 'Document type',
+              key: 'documentTypeId',
+              type: 'select',
+              required: true,
+              options: (masters.documentTypes || []).map((dt) => ({ value: dt.id, label: `${dt.name}${dt.mandatory ? ' (Mandatory)' : ''}` })),
+            },
+            { name: 'Issued on', key: 'issuedOn', type: 'date' },
+            { name: 'Expires on (optional · auto-reminds 30 days prior)', key: 'expiresOn', type: 'date' },
+          ],
+          onSave: async (input) => {
+            const fd = new FormData()
+            fd.append('file', new Blob([`Vendor document metadata for ${vid}`], { type: 'text/plain' }), 'vendor-doc-record.txt')
+            fd.append('purpose', 'vendor-document')
+            const up = await apiRequest('/files', { method: 'POST', body: fd })
+            const fileId = up?.data?.id || up?.id
+            await apiRequest(`/vendors/${encodeURIComponent(vid)}/documents`, {
+              method: 'POST',
+              body: {
+                fileId,
+                documentTypeId: input.documentTypeId,
+                ...(input.issuedOn ? { issuedOn: input.issuedOn } : {}),
+                ...(input.expiresOn ? { expiresOn: input.expiresOn } : {}),
+              },
+            })
+            vSup.refresh()
+            Toast('Vendor document saved.')
+          },
+        })
+      }
+      const openStatusDialog = (vid, currentVersion = 1) => {
+        if (!vid) return
+        Dialog({
+          kind: 'form',
+          title: 'Update Vendor Status',
+          submitLabel: 'Update status',
+          fields: [
+            {
+              name: 'Status',
+              key: 'statusId',
+              type: 'select',
+              required: true,
+              options: [
+                { value: 'Active', label: 'Active' },
+                { value: 'On Hold', label: 'On Hold' },
+                { value: 'Blacklisted', label: 'Blacklisted (Admin only · reason required)' },
+              ],
+            },
+            { name: 'Reason (required for Blacklisted)', key: 'reason', type: 'text' },
+          ],
+          onSave: async (input) => {
+            await apiRequest(`/vendors/${encodeURIComponent(vid)}/status`, {
+              method: 'PATCH',
+              body: { statusId: input.statusId, reason: input.reason || undefined, version: currentVersion },
+            })
+            vSup.refresh()
+            Toast(`Vendor status updated to ${input.statusId}.`)
+          },
+        })
+      }
+
+      if (screen === 'vendors' && (key === 'vendors-260' || /items with 2\+ quotes/i.test(text))) {
+        const nextMulti = !Boolean(state.forms.vendors?.['vendors-multi-only'])
+        dispatch({ type: 'field', screen: 'vendors', key: 'vendors-multi-only', value: nextMulti })
+        const singleRowKeys = ['vendors-2759', 'vendors-2815', 'vendors-2871', 'vendors-2925', 'vendors-2981', 'vendors-3035']
+        for (const rk of singleRowKeys) {
+          dispatch({ type: nextMulti ? 'remove' : 'recover', key: rk })
+        }
+        Toast(nextMulti ? 'Showing items with 2+ vendor quotes only.' : 'Showing all vendor quotations.')
+        return
+      }
+      if (/upload quotation/i.test(text)) {
+        if (typeof document !== 'undefined') {
+          const picker = document.createElement('input')
+          picker.type = 'file'
+          picker.accept = '.pdf,.png,.jpg,.jpeg,.webp'
+          picker.onchange = async () => {
+            const picked = picker.files?.[0]
+            if (!picked) return
+            if (picked.size > 10 * 1024 * 1024) {
+              Toast('Quotation file must be 10 MB or smaller.')
+              return
+            }
+            try {
+              const fd = new FormData()
+              fd.append('file', picked)
+              fd.append('purpose', 'quotation')
+              const upRes = await apiRequest('/files', { method: 'POST', body: fd })
+              const uploaded = upRes?.data ?? upRes
+              if (uploaded?.id) {
+                dispatch({ type: 'field', screen: 'vendors', key: 'vendors-inline-quote-file-id', value: uploaded.id })
+                dispatch({ type: 'field', screen: 'vendors', key: 'vendors-inline-quote-file-name', value: picked.name })
+                Toast(`Uploaded quotation "${picked.name}".`)
+              }
+            } catch (cause) {
+              Toast(cause?.payload?.error?.message || cause?.message || 'Could not upload quotation file.')
+            }
+          }
+          picker.click()
+        }
+        return
+      }
+      if (/\.pdf$|whatsapp quote/i.test(text.trim())) {
+        const fname = text.trim()
+        const matchedQ = (vSup.allQuotes || []).find(
+          (q) => q.quotationFile && fname.toLowerCase().includes(String(q.quotationFile).toLowerCase()),
+        )
+        const triggerUpload = () => {
+          if (typeof document === 'undefined') return
+          const picker = document.createElement('input')
+          picker.type = 'file'
+          picker.accept = '.pdf,.png,.jpg,.jpeg,.webp'
+          picker.onchange = async () => {
+            const picked = picker.files?.[0]
+            if (!picked) return
+            try {
+              const fd = new FormData()
+              fd.append('file', picked)
+              fd.append('purpose', 'quotation')
+              const upRes = await apiRequest('/files', { method: 'POST', body: fd })
+              const uploaded = upRes?.data ?? upRes
+              if (uploaded?.id) {
+                Toast(`Uploaded attachment "${picked.name}".`)
+                vSup.refresh()
+                Dialog(null)
+              }
+            } catch (cause) {
+              Toast(cause?.payload?.error?.message || cause?.message || 'Upload failed.')
+            }
+          }
+          picker.click()
+        }
+        Dialog({
+          kind: 'quotation-preview',
+          quote: {
+            file: fname,
+            vendor: matchedQ?.vendor?.name || 'Supplier',
+            item: matchedQ?.itemName || 'Item',
+            price: matchedQ?.unitPrice ?? '',
+            gst: 18,
+            unit: 'No.',
+            terms: matchedQ?.paymentTerms || matchedQ?.vendor?.paymentTerms || 'Against PI',
+            lead: matchedQ?.leadTimeDays ? `${matchedQ.leadTimeDays} days` : 'ex-stock',
+            valid: matchedQ?.validLabel || matchedQ?.validUntil || '30 days',
+            note: matchedQ?.productNote || '',
+            gstin: matchedQ?.vendor?.gstin || '',
+            fileId: matchedQ?.fileId || '',
+          },
+          onUpload: triggerUpload,
+        })
+        return
+      }
+      if (screen === 'vendors' && (key === 'vendors-2412' || key === 'vendors-2411' || (/^save$/i.test(text.trim()) && event?.currentTarget?.closest?.('tr.addrow')))) {
+        const f = state.forms.vendors || {}
+        const vendorName = String(f['vendors-2366'] || '').trim()
+        const itemLabel = String(f['vendors-346'] || '').trim()
+        const catLabel = String(f['vendors-2334'] || '').trim()
+        const city = String(f['vendors-2368'] || '').trim()
+        const contact = String(f['vendors-2370'] || '').trim()
+        const email = String(f['vendors-2372'] || '').trim()
+        const leadTime = String(f['vendors-2374'] || '5 days').trim()
+        const payTerms = String(f['vendors-2376'] || 'Against PI').trim()
+        const priceRaw = String(f['vendors-2390'] || '').trim()
+        const note = String(f['vendors-2398'] || '').trim()
+        const validRaw = String(f['vendors-2400'] || '').trim()
+        const gstin = String(f['vendors-2410'] || '').trim()
+
+        if (!vendorName) {
+          Toast('Enter a vendor name in the inline row before saving.')
+          return
+        }
+        if (priceRaw && (!Number.isFinite(Number(priceRaw)) || Number(priceRaw) <= 0)) {
+          Toast('Enter a valid positive item price.')
+          return
+        }
+        const catRow = (masters.vendorCategories || []).find((c) => c.name === catLabel) || masters.vendorCategories?.[0]
+        const matchedItem = (vSup.items || []).find((i) => i.name.toLowerCase() === itemLabel.toLowerCase()) || vSup.items?.[0]
+        vSup.createVendor({
+          name: vendorName,
+          city,
+          ...(contact ? { contactName: contact } : {}),
+          ...(email ? { email } : {}),
+          ...(gstin ? { gstin } : {}),
+          vendorTypeId: masters.vendorTypes?.[0]?.id,
+          categoryIds: catRow ? [catRow.id] : [],
+          stateId: masters.states?.[0]?.id,
+        })
+          .then(async (created) => {
+            if (created?.id && matchedItem?.id && priceRaw) {
+              await vSup.addQuote(created.id, {
+                itemId: matchedItem.id,
+                unitId: matchedItem.unitId || masters.units?.[0]?.id,
+                unitPrice: String(Number(priceRaw)),
+                leadTimeDays: leadTime,
+                ...(payTerms ? { paymentTerms: payTerms } : {}),
+                ...(note ? { productNote: note } : {}),
+                ...(validRaw && /^\d{4}-\d{2}-\d{2}$/.test(validRaw) ? { validUntil: validRaw } : {}),
+              })
+            }
+            for (const clearKey of ['vendors-2366', 'vendors-2368', 'vendors-2370', 'vendors-2372', 'vendors-2374', 'vendors-2390', 'vendors-2398', 'vendors-2400', 'vendors-2410', 'vendors-inline-quote-file-id', 'vendors-inline-quote-file-name']) {
+              dispatch({ type: 'field', screen: 'vendors', key: clearKey, value: '' })
+            }
+            Toast(`Vendor "${vendorName}" saved.`)
+          })
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not save inline vendor.'))
+        return
+      }
+      if (key === 'vendors-289' || /^add vendor$/i.test(text.trim())) {
+        router.push('/vendor/new')
+        return
+      }
+      if (key === 'vendors-278' || /items & quotes/i.test(text)) {
+        router.push('/item')
+        return
+      }
+      if (/open full comparison/i.test(text)) {
+        router.push('/vendor/compare')
+        return
+      }
+      if (/back to vendors/i.test(text)) {
+        router.push('/vendor')
+        return
+      }
+      if (key === 'vendors-273' || /download csv/i.test(text)) {
+        vSup.exportVendors('csv')
+          .then(() => Toast('Vendors CSV downloaded.'))
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not export vendors CSV.'))
+        return
+      }
+      if (key === 'vendors-287' || /category \/ item/i.test(text)) {
+        openAddItemDialog()
+        return
+      }
+      if (/add vendor quote|add quote/i.test(text)) {
+        openAddQuoteDialog(screen === 'vendor-page' ? String(router.query.vendorId || '') : '')
+        return
+      }
+      if (/raise po/i.test(text)) {
+        openRaisePoDialog(screen === 'vendor-page' ? String(router.query.vendorId || '') : '')
+        return
+      }
+      if (/download comparative/i.test(text)) {
+        const ids = [...new Set((vSup.allQuotes || []).map((q) => q.itemId).filter(Boolean))]
+        if (!ids.length) {
+          Toast('No quoted items available for comparison.')
+          return
+        }
+        vSup.exportComparison(ids, 'xlsx')
+          .then(() => Toast('Comparative statement Excel downloaded.'))
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not export comparison.'))
+        return
+      }
+      if (key === 'vendors-268' || /import vendor list/i.test(text)) {
+        Dialog({
+          kind: 'vendor-import',
+          onImported: (job) => {
+            vSup.refresh()
+            const count = Array.isArray(job?.results) ? job.results.filter((r) => !r.skipped).length : 0
+            Toast(`Vendor import completed (${count} added).`)
+          },
+        })
+        return
+      }
+      if (screen === 'items' && /sync from zoho/i.test(text)) {
+        Dialog({
+          kind: 'notice',
+          title: 'Zoho Books / Inventory Sync',
+          message: `Zoho Books/Inventory live sync requires Zoho API credentials to be configured in Settings → Integrations. Your local item master currently holds ${vSup.itemsTotal || vSup.items?.length || 0} items.`,
+        })
+        return
+      }
+      if (screen === 'items' && /^new item$/i.test(text.trim())) {
+        openAddItemDialog()
+        return
+      }
+      if (screen === 'items' && /category\s*\/\s*sub-?category/i.test(text)) {
+        Dialog({
+          kind: 'form',
+          title: 'Add Item Category / Sub-category',
+          submitLabel: 'Save',
+          fields: [
+            {
+              name: 'Parent category (leave blank to create a top-level category)',
+              key: 'categoryId',
+              type: 'select',
+              options: [{ value: '', label: '— Create new top-level category —' }, ...(masters.itemCategories || []).map((c) => ({ value: c.id, label: c.name }))],
+            },
+            { name: 'Category or sub-category name', key: 'name', type: 'text', required: true },
+          ],
+          onSave: async (input) => {
+            if (input.categoryId) {
+              await apiRequest('/masters/item-subcategories', { method: 'POST', body: { name: input.name, categoryId: input.categoryId, active: true } })
+              Toast(`Sub-category "${input.name}" added.`)
+            } else {
+              await apiRequest('/masters/item-categories', { method: 'POST', body: { name: input.name, active: true } })
+              Toast(`Category "${input.name}" added.`)
+            }
+            vSup.refresh()
+          },
+        })
+        return
+      }
+      if (screen === 'items' && /^download$/i.test(text.trim())) {
+        const catMap = new Map((masters.itemCategories || []).map((c) => [c.id, c.name]))
+        const subMap = new Map((masters.itemSubcategories || []).map((s) => [s.id, s.name]))
+        const unitMap = new Map((masters.units || []).map((u) => [u.id, u.name || u.code]))
+        const header = ['Item Name', 'SKU', 'HSN', 'Category', 'Sub-category', 'Unit', 'Purchase Rate', 'Sales Rate']
+        const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+        const lines = [
+          header.map(esc).join(','),
+          ...(vSup.items || []).map((it) =>
+            [it.name, it.sku || '', it.hsn || '', catMap.get(it.categoryId) || '', subMap.get(it.subcategoryId) || '', unitMap.get(it.unitId) || '', it.purchaseRate ?? '', it.salesRate ?? ''].map(esc).join(','),
+          ),
+        ]
+        const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'Grid_Items_Master.csv'
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 4000)
+        Toast(`Downloaded ${vSup.items?.length || 0} items.`)
+        return
+      }
+      if (screen === 'vendor-form' && /^cancel$/i.test(text.trim())) {
+        router.push('/vendor')
+        return
+      }
+      if (screen === 'vendor-form' && /save vendor/i.test(text)) {
+        const formVals = state.forms['vendor-form'] || {}
+        const name = String(Object.values(formVals).find((v) => typeof v === 'string' && v.trim().length > 1) || '').trim()
+        if (!name) {
+          Toast('Enter a vendor name before saving.')
+          return
+        }
+        vSup.createVendor({
+          name,
+          vendorTypeId: masters.vendorTypes?.[0]?.id,
+          categoryIds: masters.vendorCategories?.[0]?.id ? [masters.vendorCategories[0].id] : [],
+          stateId: masters.states?.[0]?.id,
+        })
+          .then(() => {
+            Toast(`Vendor "${name}" saved.`)
+            router.push('/vendor')
+          })
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not save vendor.'))
+        return
+      }
+      if (screen === 'vendor-page' && (key === 'vendor-page-207' || /upload document/i.test(text))) {
+        openUploadVendorDocDialog(String(router.query.vendorId || vSup.detail?.id || ''))
+        return
+      }
+      if (screen === 'vendor-page' && (key === 'vendor-page-217' || /put on hold|blacklist|status/i.test(text))) {
+        openStatusDialog(String(router.query.vendorId || vSup.detail?.id || ''), Number(vSup.detail?.version) || 1)
+        return
+      }
+      if (screen === 'vendor-page' && /^edit$/i.test(text.trim()) && router.query.vendorId) {
+        router.push(`/vendor/${encodeURIComponent(String(router.query.vendorId))}/edit`)
+        return
+      }
+      if (screen === 'vendors' && text) {
+        const matchedVendor = (vSup.vendors || []).find((v) => v.name && text.trim() === v.name.trim())
+        if (matchedVendor) {
+          router.push(`/vendor/${encodeURIComponent(matchedVendor.id)}`)
+          return
+        }
+      }
+    }
+    if (screen === 'proposal' && support.proposalActions) {
+      const pa = support.proposalActions
+      if (id === 'logoRemove' || key === 'proposal-149') {
+        pa.removeLogo()
+        Toast('Customer logo removed.')
+        return
+      }
+      if (id === 'clearForm' || key === 'proposal-89') {
+        pa.startBlank()
+        Toast('Proposal form cleared.')
+        return
+      }
+      if (id === 'szUse' || key === 'proposal-592') {
+        const applied = pa.applySizing()
+        Toast(applied ? 'Applied calculated sizing numbers.' : 'Enter consumption first to calculate sizing.')
+        return
+      }
+      if (id === 'boqAdd' || key === 'proposal-920') {
+        const added = pa.addBoqItem('Equipment / scope item', '1', '', '18%')
+        Toast(added ? 'Added BOQ line.' : 'All 16 BOQ lines are in use.')
+        return
+      }
+      if (id === 'boqReset' || key === 'proposal-924') {
+        pa.resetBoqStandard()
+        Toast('BOQ reset to standard LPG installation list.')
+        return
+      }
+      if (id === 'boqPick' || key === 'proposal-922') {
+        apiRequest('/masters/items?page=1&pageSize=100')
+          .then((res) => {
+            const items = Array.isArray(res?.data?.items) ? res.data.items : Array.isArray(res?.data) ? res.data : []
+            if (!items.length) {
+              Toast('No items found in Items master.')
+              return
+            }
+            Dialog({
+              kind: 'form',
+              title: 'Add from Items master',
+              submitLabel: 'Add to BOQ',
+              fields: [
+                {
+                  name: 'Item',
+                  key: 'itemId',
+                  type: 'select',
+                  required: true,
+                  options: items.map((it) => ({ value: it.id, label: `${it.name}${it.sku ? ` (${it.sku})` : ''}` })),
+                },
+                { name: 'Quantity', key: 'qty', type: 'text', value: '1', required: true },
+                { name: 'Amount ₹ (before GST)', key: 'amount', type: 'number', value: '' },
+              ],
+              onSave: async (input) => {
+                const picked = items.find((it) => String(it.id) === String(input.itemId))
+                if (!picked) return
+                const amt = input.amount !== '' && input.amount != null ? input.amount : (picked.standardCost ?? picked.rate ?? '')
+                const gst = picked.gstRate != null ? `${picked.gstRate}%` : '18%'
+                pa.addBoqItem(picked.name, input.qty || '1', amt, gst)
+                Toast(`Added ${picked.name} to BOQ.`)
+              },
+            })
+          })
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not load Items master.'))
+        return
+      }
+      if (id === 'eqAdd' || key === 'proposal-401') {
+        dispatch({ type: 'recover', key: 'proposal-298' })
+        Toast('Equipment row ready.')
+        return
+      }
+      if (id === 'saveProposal' || key === 'proposal-966') {
+        pa.saveProposal()
+          .then(() => Toast('Proposal saved.'))
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not save proposal.'))
+        return
+      }
+      if (['genPdf', 'genDocx', 'genXlsx', 'genZip'].includes(id) || ['proposal-1079', 'proposal-1076', 'proposal-1082', 'proposal-1073'].includes(key)) {
+        const format = (id === 'genDocx' || key === 'proposal-1076') ? 'docx'
+          : (id === 'genXlsx' || key === 'proposal-1082') ? 'xlsx'
+          : (id === 'genZip' || key === 'proposal-1073') ? 'zip'
+          : 'pdf'
+        pa.downloadProposalDoc(format)
+          .then((job) => {
+            if (job?.resultFileId || job?.fileId) Toast(`Generated ${format.toUpperCase()} document.`)
+            else Toast(`Document job queued (${format.toUpperCase()}).`)
+          })
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || `Could not generate ${format.toUpperCase()} document.`))
+        return
+      }
+    }
     if (id === 'genZip' || (/\.zip|word|pdf|excel/i.test(text) && !/csv/i.test(text))) {
       Dialog({
         kind: 'unported',
@@ -3400,7 +3979,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (!pending.length) return <tr><td colSpan="8" className="muted">No item requests are waiting for review.</td></tr>
       const byId = (rows, id) => (rows || []).find((row) => row.id === id)
       const money = (value) => value == null || value === '' ? '—' : `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-      const dateLabel = (value) => value ? new Date(value).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
+      const dateLabel = (value) => value ? formatDateTime(value) : '—'
       return pending.map((request) => {
         const category = byId(approval?.categories, request.categoryId)?.name || '—'
         const subcategory = byId(approval?.subcategories, request.subcategoryId)?.name || '—'
@@ -3619,7 +4198,7 @@ export function useScreenUI(screen, metadata, support = {}) {
           <td className="r mono">{findFuel(data,(v)=>/Indian coal/i.test(v))}</td>
           <td className="r mono">{data.liquidTransportPerUnit??'—'}</td>
           <td className="v7pbwhy">{data.reason||'—'}</td>
-          <td className="nowrap">{record.createdBy||'—'}<small className="muted" style={{display:'block'}}>{record.createdAt?new Date(record.createdAt).toLocaleString():''}</small></td>
+          <td className="nowrap">{record.createdBy||'—'}<small className="muted" style={{display:'block'}}>{record.createdAt?formatDateTime(record.createdAt):''}</small></td>
         </tr>
       })
     }
@@ -3831,7 +4410,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         {added.map((r) => (
           <div className="tc" key={r.id} role="button" tabIndex={0} onClick={() => navigate('/task/' + r.id)}>
             <div className="tt">{r.name}</div>
-            <div className="mod">Modified: {new Date(r.createdAt).toLocaleDateString('en-GB')}</div>
+            <div className="mod">Modified: {formatDateTime(r.createdAt)}</div>
             <div className="mt">
               <span className="pr Medium">{r.values.Priority || 'Medium'}</span>
             </div>
@@ -4362,7 +4941,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       return events.map((event) => <div className="tl" key={event.id}>
         <div className={`dot ${['visit', 'contact'].includes(event.type) ? 'task' : event.type === 'note' || event.type === 'comment' ? 'note' : ''}`} />
         <div><div className="t"><b>{event.title}</b>{event.description ? ` — ${event.description}` : ''}</div>
-          <div className="m">{new Date(event.at).toLocaleString()} · {event.actorName}</div>
+          <div className="m">{formatDateTime(event.at)} · {event.actorName}</div>
         </div>
       </div>)
     },
@@ -5007,6 +5586,19 @@ export function useScreenUI(screen, metadata, support = {}) {
           if (ruleForStage) return ` +${ruleForStage.intervalDays} d`
         }
       }
+      if (screen === 'vendors' && support.vendor?.kpis) {
+        const k = support.vendor.kpis
+        if (key === 'vendors-176') return String(k.totalVendors)
+        if (key === 'vendors-180') return `${k.activeVendors} active · ${k.blacklistedVendors} blacklisted`
+        if (key === 'vendors-184') return `${k.boqHeadsCovered} / 13`
+        if (key === 'vendors-194') return String(k.multiQuoteItems)
+        if (key === 'vendors-204') return String(k.posThisMonth)
+        if (key === 'vendors-208') return k.posThisMonth ? `${k.posThisMonth} purchase order${k.posThisMonth === 1 ? '' : 's'} recorded` : 'No POs recorded this month'
+        if (key === 'vendors-263') return String(k.multiQuoteItems)
+        if (key === 'vendors-266') return `${k.totalQuotes} quotation${k.totalQuotes === 1 ? '' : 's'} · ${k.totalVendors} vendor${k.totalVendors === 1 ? '' : 's'}`
+        if (key === 'vendors-2426') return state.forms.vendors?.['vendors-group-g1'] === false ? '▶' : '▼'
+        if (key === 'vendors-2627') return state.forms.vendors?.['vendors-group-g2'] === true ? '▼' : '▶'
+      }
       if (screen === 'proposal' && Number.isInteger(support.proposalCalculation?.historicalPeriodsAvailable)) {
         const count = support.proposalCalculation.historicalPeriodsAvailable
         const periodLabel = `${count} historical period${count === 1 ? '' : 's'}`
@@ -5016,11 +5608,59 @@ export function useScreenUI(screen, metadata, support = {}) {
       }
       if (screen === 'proposal') {
         const result = support.proposalCalculation
+        const sizing = result?.sizing
+        const boqSummary = support.proposalBoqSummary
+        const lead = support.proposalLead
         const money = (value) => value == null || !Number.isFinite(Number(value)) ? '—' : `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
+        const money2 = (value) => value == null || !Number.isFinite(Number(value)) ? '₹0.00' : `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
         const metric = (value, suffix = '') => value == null || !Number.isFinite(Number(value)) ? '—' : `${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 1 })}${suffix}`
         const savings = result?.savingsComparison
+        if (key === 'proposal-82' && lead) {
+          return `Loaded from lead ${lead.code || lead.id} · ${lead.companyName || lead.customerName || ''}`
+        }
+        // Derived operation line
+        const dailyNum = Number(value('proposal-445', ''))
+        const monthlyNum = Number(value('proposal-450', ''))
+        const hoursNum = Number(value('proposal-440', ''))
+        const lph = Number.isFinite(dailyNum) && dailyNum > 0 && Number.isFinite(hoursNum) && hoursNum > 0 ? dailyNum / hoursNum : null
+        const daysMo = Number.isFinite(dailyNum) && dailyNum > 0 && Number.isFinite(monthlyNum) && monthlyNum > 0 ? Math.round(monthlyNum / dailyNum) : null
+        const factor = sizing?.factor ?? (support.proposalFuel?.lpgConversionFactor ? Number(support.proposalFuel.lpgConversionFactor) : null)
+        const kgph = sizing?.kgph ?? (lph != null && factor != null ? lph * factor : null)
+        if (key === 'proposal-455') return lph != null ? metric(lph) : '—'
+        if (key === 'proposal-458') return daysMo != null ? String(daysMo) : '—'
+        if (key === 'proposal-461') return kgph != null ? metric(kgph) : '—'
+        if (key === 'proposal-462') return factor != null ? ` kg/hr at ${factor} kg per litre` : ' kg/hr'
+        // Installation sizing section
+        if (key === 'proposal-583') {
+          return sizing
+            ? `Blank uses the sizing below: ${sizing.cylinders} cylinders in ${sizing.manifolds} manifolds and ${sizing.vaporisers} vaporisers.`
+            : 'Enter consumption above to calculate installation sizing.'
+        }
+        if (key === 'proposal-591') {
+          return sizing
+            ? `From the consumption entered: ${metric(sizing.kgph)} kg/hr of LPG over ${sizing.hrs} hours a day (${metric(sizing.dailyKg)} kg/day).`
+            : 'Enter operating hours and consumption to calculate sizing.'
+        }
+        if (key === 'proposal-599') return sizing ? (sizing.capTph ? `${sizing.capTph} TPH` : `${metric(sizing.dailyKg)} kg/day`) : '—'
+        if (key === 'proposal-604') return sizing ? `${metric(sizing.kgph)} kg/hr` : '—'
+        if (key === 'proposal-609') return sizing ? String(sizing.manifolds) : '—'
+        if (key === 'proposal-614') return sizing ? String(sizing.cylinders) : '—'
+        if (key === 'proposal-616') return sizing ? `cylinders · ${Number(sizing.storageKg).toLocaleString('en-IN')} kg storage` : 'cylinders'
+        if (key === 'proposal-619') return sizing ? String(sizing.vaporisers) : '—'
+        if (key === 'proposal-621') return sizing ? `vaporisers · ${sizing.vapCap} kg/hr capacity` : 'vaporisers'
+        if (key === 'proposal-624') return sizing?.footprintText || '—'
+        if (key === 'proposal-629') return sizing?.areaText || '—'
+        if (key === 'proposal-634') return sizing ? `${metric(sizing.daysStorage)} days` : '—'
+        // Dynamic BOQ totals
+        const boqSub = result?.boq?.subTotal ?? boqSummary?.subTotal ?? 0
+        const boqGst = result?.boq?.gst ?? boqSummary?.gstTotal ?? 0
+        const boqGrand = result?.boq?.total ?? boqSummary?.total ?? 0
+        if (key === 'proposal-929') return `Sub total ${money2(boqSub)} · GST ${money2(boqGst)} · `
+        if (key === 'proposal-931') return `Total ${money2(boqGrand)}`
+        if (key === 'proposal-932') return boqGrand > 0 ? ` (₹${(boqGrand / 100000).toFixed(2)} lakh)` : ''
+        // Proposal summary panel
         if (key === 'proposal-987') return result ? 'Calculation ready' : 'Enter proposal inputs'
-        if (key === 'proposal-991') return result ? `${support.proposalFuel?.name || 'Selected fuel'} → LPG · effective price basis` : 'Enter a company, fuel and consumption to calculate this proposal.'
+        if (key === 'proposal-991') return result ? `${support.proposalFuel?.name || 'Selected fuel'} → LPG · ${support.proposalModel === 'epc' ? 'EPC' : 'zero capex'} · ${savings?.start || ''} to ${savings?.end || ''}` : 'Enter a company, fuel and consumption to calculate this proposal.'
         if (['proposal-996', 'proposal-1001', 'proposal-1006', 'proposal-1011', 'proposal-1016', 'proposal-1021', 'proposal-1026', 'proposal-1031', 'proposal-1036'].includes(key)) {
           if (!result) return '—'
           if (key === 'proposal-996') return money(savings?.avg)
@@ -5028,17 +5668,17 @@ export function useScreenUI(screen, metadata, support = {}) {
           if (key === 'proposal-1006') return money(savings?.annual)
           if (key === 'proposal-1011') return metric(result.co2AvoidedTonnesPerYear, ' t')
           if (key === 'proposal-1016') return money(savings?.total)
-          if (key === 'proposal-1021') return money(result.boq?.total)
-          if (key === 'proposal-1026') return metric(result.sizing?.kgph, ' kg/hr')
+          if (key === 'proposal-1021') return boqGrand > 0 ? money(boqGrand) : '—'
+          if (key === 'proposal-1026') return metric(sizing?.kgph, ' kg/hr')
           if (key === 'proposal-1031') return `${metric(result.manifolds)} × 2`
-          if (key === 'proposal-1036') return result.sizing?.L && result.sizing?.W ? `${metric(result.sizing.L)} m × ${metric(result.sizing.W)} m` : '—'
+          if (key === 'proposal-1036') return sizing?.areaText || '—'
         }
         if (key === 'proposal-1033' && result) return `${metric(result.manifolds)} manifolds · ${metric(result.cylinders)} cylinders · ${metric(result.vaporisers)} vaporisers`
         if (key === 'proposal-1023' && result) {
           if (support.proposalModel !== 'epc') return 'Clear Energy funded · zero capex model'
           return result.paybackMonths == null ? 'Payback unavailable until BOQ prices are entered' : `${metric(result.paybackMonths, ' months')} EPC payback`
         }
-        if (key === 'proposal-1028' && result) return `LPG draw vs ${metric(result.vapCap, ' kg/hr')} vaporiser capacity`
+        if (key === 'proposal-1028' && result) return `LPG draw vs ${metric(sizing?.vapCap, ' kg/hr')} vaporiser capacity`
         if (key === 'proposal-1063') return result?.savingsComparison?.start || '—'
         if (key === 'proposal-1065') return result?.savingsComparison?.end || '—'
       }
@@ -5138,6 +5778,11 @@ export function useScreenUI(screen, metadata, support = {}) {
     savePriority: support.priority?.save,
     dashboardFilterOptions: dashboard?.filterOptions || { offices: [], owners: [], states: [], leadTypes: [] },
     proposalCalculation: support.proposalCalculation || null,
+    proposalLead: support.proposalLead || null,
+    proposalLeadId: support.proposalLeadId || '',
+    proposalLogo: support.proposalLogo || '',
+    proposalActions: support.proposalActions || null,
+    vendorSupport: support.vendor || null,
     proposalRows: () => support.proposalCalculation?.savingsComparison?.rows || [],
     itemApprovals: support.itemApprovals,
     itemApprovalQuoteItems: () => {
@@ -5153,7 +5798,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (!mine.length) return <p className="muted" style={{ margin: '6px 0 0' }}>Nothing submitted yet. Items you create go to Admin for approval, then join this list for everyone.</p>
       const statusLabel = { pending: 'Pending approval', approved: 'Approved', rejected: 'Rejected' }
       const statusClass = { pending: 'pill hold v10st', approved: 'pill active v10st', rejected: 'pill v10rej v10st' }
-      const dateLabel = (value) => value ? new Date(value).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
+      const dateLabel = (value) => value ? formatDateTime(value) : '—'
       return mine.map((row) => {
         const status = requestStatus(row)
         const category = (approval?.categories || []).find((entry) => entry.id === row.categoryId)?.name || '—'
@@ -5172,7 +5817,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         const category = (approval?.categories || []).find((entry) => entry.id === row.categoryId)?.name || '—'
         const subcategory = (approval?.subcategories || []).find((entry) => entry.id === row.subcategoryId)?.name || '—'
         const decisionName = row.decisionByName || (approval?.employees || []).find((entry) => entry.id === row.decisionBy)?.fullName || (row.decisionBy === user?.id ? user?.fullName : '') || 'Admin'
-        const dateLabel = (value) => value ? new Date(value).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'
+        const dateLabel = (value) => value ? formatDateTime(value) : '—'
         return <div className="v10row" key={row.id}><div><b>{row.name}</b><small>{row.code || row.id} · by {row.submittedByName || 'Team member'} · {category} › {subcategory}</small><small className={status === 'rejected' ? 'v10why' : ''}>{status === 'approved' ? 'Approved' : 'Rejected'} by {decisionName} · {dateLabel(row.decisionAt)}{row.reason ? ` · ${row.reason}` : ''}{row.changedFields?.length ? ` · changed: ${row.changedFields.join('; ')}` : ''}</small></div><div><span className={status === 'approved' ? 'pill active v10st' : 'pill v10rej v10st'}>{status === 'approved' ? 'Approved' : 'Rejected'}</span></div></div>
       })
     },

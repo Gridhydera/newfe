@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { apiRequest } from '../../lib/api'
+import { formatDateTime } from '../../lib/dateTime'
 import { useNative } from '../NativeContext'
 
 const DAYS = [['M', 1], ['T', 2], ['W', 3], ['T', 4], ['F', 5], ['S', 6], ['S', 0]]
@@ -274,7 +275,7 @@ export default function SettingsTimingsScreen({ shell = false , contentOnly = fa
             </section>
           </div>
 
-          <section className="panel history"><h3>Change history</h3>{historyLoading ? <p className="muted">Loading audit history…</p> : !history.length ? <p className="muted">No timing changes have been recorded.</p> : history.map((entry) => <div className="hi" key={entry.id}><span className="bi">◷</span><div><b>{entry.changes?.actorName || 'Administrator'}</b> changed <b>{entry.changes?.employeeName || 'an employee'}</b> · {describeChanges(entry.changes)}<small>{new Date(entry.createdAt).toLocaleString()} · applies from {entry.changes?.effectiveFrom || '—'}</small></div></div>)}</section>
+          <section className="panel history"><h3>Change history</h3>{historyLoading ? <p className="muted">Loading audit history…</p> : !history.length ? <p className="muted">No timing changes have been recorded.</p> : history.map((entry) => <div className="hi" key={entry.id}><span className="bi">◷</span><div><b>{entry.changes?.actorName || 'Administrator'}</b> changed <b>{entry.changes?.employeeName || 'an employee'}</b> · {describeChanges(entry.changes)}<small>{formatDateTime(entry.createdAt)} · applies from {entry.changes?.effectiveFrom || '—'}</small></div></div>)}</section>
           <div className="v4bar"><span>All changes saved</span><div className="spacer" /><button className="btn sm" type="button" disabled>Discard</button><button className="btn pri sm" type="button" disabled>Save changes</button></div>
     </div>
   )

@@ -1,3 +1,5 @@
+import DateTimeFilterInput from "../../../components/DateTimeFilterInput"
+
 export default function Filters({ ui }) {
   const opts = ui.sysActivityModel?.filterOptions || { actors: [], modules: [], actions: [], offices: [] }
 
@@ -5,8 +7,8 @@ export default function Filters({ ui }) {
     <div className={ui.className("system-activity-284", "filters")} data-native-key="system-activity-284">
       <div className={ui.className("system-activity-286", "fl")} data-native-key="system-activity-286">
         <label data-native-key="system-activity-287">{ui.text("system-activity-288", "Date")}</label>
-        <input
-          type={"date"}
+        <DateTimeFilterInput
+          defaultTime={"00:00"}
           id={"fdate"}
           data-native-key="system-activity-289"
           value={ui.value("system-activity-289", "")}

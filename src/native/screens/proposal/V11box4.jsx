@@ -30,7 +30,10 @@ export default function V11box4({ ui }) {
               name={"model"}
               data-native-key="proposal-479"
               checked={ui.checked("proposal-479", true)}
-              onChange={(event) => ui.change("proposal-479", event.target.checked, event)}
+              onChange={(event) => {
+                ui.change("proposal-479", true, event)
+                ui.change("proposal-485", false, event)
+              }}
             />
             {ui.text("proposal-480", "Zero capex ")}
             <small data-native-key="proposal-481">
@@ -44,7 +47,10 @@ export default function V11box4({ ui }) {
               name={"model"}
               data-native-key="proposal-485"
               checked={ui.checked("proposal-485", false)}
-              onChange={(event) => ui.change("proposal-485", event.target.checked, event)}
+              onChange={(event) => {
+                ui.change("proposal-485", true, event)
+                ui.change("proposal-479", false, event)
+              }}
             />
             {ui.text("proposal-486", "Customer pays ")}
             <small data-native-key="proposal-487">{ui.text("proposal-488", "EPC project price")}</small>
@@ -111,7 +117,7 @@ export default function V11box4({ ui }) {
         {ui.text("proposal-512", "\n              ")}
       </div>
       {ui.text("proposal-513", "\n              ")}
-      <div className={ui.className("proposal-514", "row")} id={"epcWrap"} hidden={true} data-native-key="proposal-514">
+      <div className={ui.className("proposal-514", "row")} id={"epcWrap"} hidden={!ui.checked("proposal-485", false)} data-native-key="proposal-514">
         {ui.text("proposal-515", "\n                ")}
         <label className={ui.className("proposal-516", "f span2")} data-native-key="proposal-516">
           <span data-native-key="proposal-517">

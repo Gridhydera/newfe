@@ -43,7 +43,7 @@ export default function V11box2({ ui }) {
         <label
           className={ui.className("proposal-218", "f")}
           id={"industryOtherWrap"}
-          hidden={true}
+          hidden={ui.value("proposal-170", "") !== "Other industry (type it)"}
           data-native-key="proposal-218"
         >
           <span data-native-key="proposal-219">
@@ -91,7 +91,10 @@ export default function V11box2({ ui }) {
               data-native-key="proposal-246"
               checked={ui.checked("proposal-246", false)}
               onChange={(event) => {
-                ui.change("proposal-246", event.target.checked, event)
+                ui.change("proposal-246", true, event)
+                ui.change("proposal-252", false, event)
+                ui.change("proposal-258", false, event)
+                ui.change("proposal-264", false, event)
                 ui.change("proposal-selected-fuel-code", "FO", event)
               }}
             />
@@ -106,7 +109,10 @@ export default function V11box2({ ui }) {
               data-native-key="proposal-252"
               checked={ui.checked("proposal-252", false)}
               onChange={(event) => {
-                ui.change("proposal-252", event.target.checked, event)
+                ui.change("proposal-246", false, event)
+                ui.change("proposal-252", true, event)
+                ui.change("proposal-258", false, event)
+                ui.change("proposal-264", false, event)
                 ui.change("proposal-selected-fuel-code", "LDO", event)
               }}
             />
@@ -121,7 +127,10 @@ export default function V11box2({ ui }) {
               data-native-key="proposal-258"
               checked={ui.checked("proposal-258", false)}
               onChange={(event) => {
-                ui.change("proposal-258", event.target.checked, event)
+                ui.change("proposal-246", false, event)
+                ui.change("proposal-252", false, event)
+                ui.change("proposal-258", true, event)
+                ui.change("proposal-264", false, event)
                 ui.change("proposal-selected-fuel-code", "HSD", event)
               }}
             />
@@ -136,7 +145,10 @@ export default function V11box2({ ui }) {
               data-native-key="proposal-264"
               checked={ui.checked("proposal-264", false)}
               onChange={(event) => {
-                ui.change("proposal-264", event.target.checked, event)
+                ui.change("proposal-246", false, event)
+                ui.change("proposal-252", false, event)
+                ui.change("proposal-258", false, event)
+                ui.change("proposal-264", true, event)
                 ui.change("proposal-selected-fuel-code", "TYRE", event)
               }}
             />

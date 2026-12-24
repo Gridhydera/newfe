@@ -86,7 +86,11 @@ export default function V11box({ ui }) {
           <div className={ui.className("proposal-138", "logo-drop")} data-native-key="proposal-138">
             {ui.text("proposal-139", "\n                    ")}
             <div className={ui.className("proposal-140", "logo-box")} id={"logoBox"} data-native-key="proposal-140">
-              <em data-native-key="proposal-141">{ui.text("proposal-142", "No logo")}</em>
+              {ui.proposalLogo ? (
+                <img src={ui.proposalLogo} alt="Customer logo" style={{ maxHeight: "40px", maxWidth: "120px", objectFit: "contain" }} />
+              ) : (
+                <em data-native-key="proposal-141">{ui.text("proposal-142", "No logo")}</em>
+              )}
             </div>
             {ui.text("proposal-143", "\n                    ")}
             <label
@@ -94,7 +98,7 @@ export default function V11box({ ui }) {
               htmlFor={"logoFile"}
               data-native-key="proposal-144"
             >
-              {ui.text("proposal-145", "Upload logo")}
+              {ui.proposalLogo ? "Replace logo" : ui.text("proposal-145", "Upload logo")}
             </label>
             {ui.text("proposal-146", "\n                    ")}
             <input
@@ -103,14 +107,17 @@ export default function V11box({ ui }) {
               accept={"image/png,image/jpeg,image/webp"}
               hidden={true}
               data-native-key="proposal-147"
-              onChange={(event) => ui.file("proposal-147", event.target.files)}
+              onChange={(event) => {
+                ui.proposalActions?.uploadLogo?.(event.target.files?.[0] || null)
+                event.target.value = ""
+              }}
             />
             {ui.text("proposal-148", "\n                    ")}
             <button
               className={ui.className("proposal-149", "btn small ghost")}
               type={"button"}
               id={"logoRemove"}
-              hidden={true}
+              hidden={!ui.proposalLogo}
               data-native-key="proposal-149"
               onClick={(event) => ui.activate("proposal-149", event)}
             >

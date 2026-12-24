@@ -1,3 +1,4 @@
+import DateTimeFilterInput from "../../components/DateTimeFilterInput"
 import Side from "./dashboard/Side"
 import V4kp4V4ops from "./dashboard/V4kp4V4ops"
 import V4grid2Wide from "./dashboard/V4grid2Wide"
@@ -161,8 +162,8 @@ function DashboardContent({ ui }) {
               hidden={ui.hidden("dashboard-192", true)}
               data-native-key="dashboard-192"
             >
-              <input
-                type={"date"}
+              <DateTimeFilterInput
+                defaultTime={"00:00"}
                 className={ui.className("dashboard-193", "inp")}
                 id={"dbf"}
                 min={ui.dashboardDateLimits().min}
@@ -171,8 +172,8 @@ function DashboardContent({ ui }) {
                 value={ui.value("dashboard-193", "2026-11-01")}
                 onChange={(event) => ui.change("dashboard-193", event.target.value, event)}
               />
-              <input
-                type={"date"}
+              <DateTimeFilterInput
+                defaultTime={"23:59"}
                 className={ui.className("dashboard-194", "inp")}
                 id={"dbt"}
                 min={ui.dashboardDateLimits().min}
