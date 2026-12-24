@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { subscribeApiInvalidation } from './apiCache'
+import { subscribeApiInvalidation } from './apiCache.js'
 
 export function useMutationEpoch(prefixes) {
   const [epoch, setEpoch] = useState(0)

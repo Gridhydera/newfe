@@ -2,6 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { pathToFileURL } = require('node:url')
 
 const root = path.resolve(__dirname, '..')
 
@@ -10,7 +11,7 @@ test('Phase 3: Priority parameters preserve basis during refresh, invalidate lea
   assert.match(hook, /if \(!basisRef\.current\) setLoading\(true\)/)
   assert.match(hook, /onMutate\?\.\(\['leads'\]\)/)
 
-  const mod = await import(path.join(root, 'src/lib/apiCache.js'))
+  const mod = await import(pathToFileURL(path.join(root, 'src/lib/apiCache.js')).href)
   const prefixes = mod.invalidationPrefixesForMutation('/price-bases/pb1/recalculate')
   assert.ok(prefixes.includes('/leads'))
   assert.ok(prefixes.includes('/leads/form-options'))

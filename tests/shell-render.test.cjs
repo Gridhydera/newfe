@@ -9,31 +9,63 @@ const swc = require('next/dist/build/swc')
 
 const root = path.resolve(__dirname, '..')
 
+function resolveLocalFile(baseDir, request) {
+  const raw = request.startsWith('@/')
+    ? path.join(root, 'src', request.slice(2))
+    : path.resolve(baseDir, request)
+  const candidates = [
+    raw,
+    `${raw}.jsx`,
+    `${raw}.js`,
+    `${raw}.cjs`,
+    `${raw}.json`,
+    path.join(raw, 'index.jsx'),
+    path.join(raw, 'index.js'),
+  ]
+  return candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isFile()) || null
+}
+
 function loadJsxModule(relPath, mocks = {}) {
-  const fullPath = path.join(root, relPath)
-  const source = fs.readFileSync(fullPath, 'utf8')
-  const { code } = swc.transformSync(source, {
-    filename: fullPath,
-    jsc: {
-      parser: { syntax: 'ecmascript', jsx: true },
-      transform: { react: { runtime: 'automatic' } },
-    },
-    module: { type: 'commonjs' },
-  })
-  const mod = new Module(fullPath)
-  mod.filename = fullPath
-  mod.paths = Module._nodeModulePaths(path.dirname(fullPath))
+  const cache = new Map()
+  const compileAndLoad = (fullPath) => {
+    if (cache.has(fullPath)) return cache.get(fullPath).exports
+    if (fullPath.endsWith('.json')) {
+      const data = JSON.parse(fs.readFileSync(fullPath, 'utf8'))
+      cache.set(fullPath, { exports: data })
+      return data
+    }
+    const source = fs.readFileSync(fullPath, 'utf8')
+    const { code } = swc.transformSync(source, {
+      filename: fullPath,
+      jsc: {
+        parser: { syntax: 'ecmascript', jsx: true },
+        transform: { react: { runtime: 'automatic' } },
+      },
+      module: { type: 'commonjs' },
+    })
+    const mod = new Module(fullPath)
+    mod.filename = fullPath
+    mod.paths = Module._nodeModulePaths(path.dirname(fullPath))
+    cache.set(fullPath, mod)
+    mod._compile(code, fullPath)
+    return mod.exports
+  }
+
   const origLoad = Module._load
   Module._load = function (request, parent, isMain) {
     if (Object.prototype.hasOwnProperty.call(mocks, request)) return mocks[request]
+    if (request.startsWith('.') || request.startsWith('@/')) {
+      const baseDir = parent && parent.filename ? path.dirname(parent.filename) : path.dirname(path.join(root, relPath))
+      const resolved = resolveLocalFile(baseDir, request)
+      if (resolved) return compileAndLoad(resolved)
+    }
     return origLoad.apply(this, arguments)
   }
   try {
-    mod._compile(code, fullPath)
+    return compileAndLoad(path.join(root, relPath))
   } finally {
     Module._load = origLoad
   }
-  return mod.exports
 }
 
 function makeUiStub() {

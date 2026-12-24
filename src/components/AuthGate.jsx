@@ -49,6 +49,10 @@ export default function AuthGate({ children }) {
   useEffect(() => {
     if (!router.isReady || initialCheck.current) return
     initialCheck.current = true
+    if (isLogin && !getCsrfToken()) {
+      setState('signed-out')
+      return undefined
+    }
     let active = true
     const needsCsrf = !getCsrfToken()
     authApi

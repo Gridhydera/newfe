@@ -14,7 +14,7 @@ test('Phase 2: Cross-module mutations trigger leadsEpoch invalidation of Leads s
   assert.match(screen, /ctx\.leadsEpoch/)
 
   const leadHook = fs.readFileSync(path.join(root, 'src/native/hooks/useLeadManagement.js'), 'utf8')
-  assert.match(leadHook, /if \(leadsEpoch > 0\) segmentCacheRef\.current\.clear\(\)/)
+  assert.match(leadHook, /if \(leadsEpoch <= 0\) return\s*segmentCacheRef\.current\.clear\(\)/)
 })
 
 test('Phase 2: Tasks Board column collapse hides column cards via state.folded[headerKey]', () => {

@@ -19,6 +19,15 @@ export function buildApiUrl(path = '', base = GRID_API_BASE_URL) {
   return withoutRepeatedPrefixes ? `${apiBase}/${withoutRepeatedPrefixes}` : apiBase
 }
 
+export function socketOrigin() {
+  const configured = process.env.NEXT_PUBLIC_SOCKET_URL || GRID_API_BASE_URL
+  try {
+    return new URL(configured).origin
+  } catch {
+    return typeof window !== 'undefined' ? window.location.origin : 'http://localhost:4000'
+  }
+}
+
 export function apiUrl(path = '') {
   // Keep browser auth cookies first-party on local and temporary hosted origins.
   // The canonical production site can call the API directly.

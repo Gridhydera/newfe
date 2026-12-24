@@ -22,6 +22,7 @@ export default function Content4({ ui }) {
         <label
           className={ui.className("field-activity-perf-1730", "pff")}
           id={"pfDay"}
+          hidden={["week", "7d", "range"].includes(ui.fieldPerfPreset)}
           data-native-key="field-activity-perf-1730"
         >
           {ui.text("field-activity-perf-1731", "Date ")}
@@ -39,7 +40,7 @@ export default function Content4({ ui }) {
         <span
           className={ui.className("field-activity-perf-1734", "pff")}
           id={"pfRange"}
-          hidden={true}
+          hidden={!["week", "7d", "range"].includes(ui.fieldPerfPreset)}
           data-native-key="field-activity-perf-1734"
         >
           <label data-native-key="field-activity-perf-1735">
@@ -117,7 +118,10 @@ export default function Content4({ ui }) {
             value={ui.value("field-activity-perf-1761", "")}
             onChange={(event) => ui.change("field-activity-perf-1761", event.target.value, event)}
           >
-            {data.option20.map((row) => renderOption20[row[0]](ui, row))}
+            <option value="">All offices</option>
+            {(ui.fieldActivityFilterOptions?.offices || []).map((o) => (
+              <option key={o.id} value={o.id}>{o.name || o.code || o.id}</option>
+            ))}
           </select>
         </label>
         {ui.text("field-activity-perf-1770", "\n        ")}
@@ -160,6 +164,13 @@ export default function Content4({ ui }) {
           className={ui.className("field-activity-perf-1795", "pfgrow")}
           data-native-key="field-activity-perf-1795"
         ></span>
+        <button
+          type="button"
+          className="btn sm"
+          onClick={() => ui.download?.({ text: "Export CSV", act: "csv" })}
+        >
+          Export CSV
+        </button>
         <span
           className={ui.className("field-activity-perf-1796", "pfmut")}
           id={"pfScope"}

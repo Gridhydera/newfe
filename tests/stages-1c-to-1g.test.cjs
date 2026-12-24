@@ -2,6 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
+const { pathToFileURL } = require('node:url')
 
 const root = path.resolve(__dirname, '..')
 
@@ -93,7 +94,7 @@ test('PersistentSidebar destructures router for prefetch and LeadsScreen does no
 })
 
 test('apiCache excludes inventory and item-requests and bounds stale SWR age', async () => {
-  const mod = await import(path.join(root, 'src/lib/apiCache.js'))
+  const mod = await import(pathToFileURL(path.join(root, 'src/lib/apiCache.js')).href)
   assert.equal(mod.getCachePolicy('/inventory/stock'), null)
   assert.equal(mod.getCachePolicy('/inventory/summary'), null)
   assert.equal(mod.getCachePolicy('/item-requests'), null)
@@ -114,7 +115,7 @@ test('Tasks List count keys tasks-list-281 and tasks-list-282 use live taskRows 
 })
 
 test('One Data Store V6: apiCache invalidates bidirectionally between tasks, leads, and follow-ups', async () => {
-  const mod = await import(path.join(root, 'src/lib/apiCache.js'))
+  const mod = await import(pathToFileURL(path.join(root, 'src/lib/apiCache.js')).href)
   const taskInvalidations = mod.invalidationPrefixesForMutation('/tasks/t1/complete')
   assert.ok(taskInvalidations.includes('/leads'), 'task mutation should invalidate /leads')
   assert.ok(taskInvalidations.includes('/follow-ups'), 'task mutation should invalidate /follow-ups')

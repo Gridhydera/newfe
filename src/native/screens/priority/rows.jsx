@@ -195,12 +195,31 @@ export const renderTableRow5 = [
 ]
 
 export const renderDivItem6 = [
-  (ui, row) => (
-    <div key={row[1]} data-native-key={"priority-" + row[1]}>
-      <b data-native-key={"priority-" + (row[1] + 1)}>{ui.text("priority-" + (row[1] + 2), row[2])}</b>
-      {ui.text("priority-" + (row[1] + 3), row[3])}
-    </div>
-  ),
+  (ui, row) => {
+    const key = "priority-" + (row[1] + 3)
+    const defaultDays = String(row[3] || "").replace(/[^\d]/g, "")
+    return (
+      <div key={row[1]} data-native-key={"priority-" + row[1]}>
+        <b data-native-key={"priority-" + (row[1] + 1)}>{ui.text("priority-" + (row[1] + 2), row[2])}</b>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+          <span>+</span>
+          <input
+            type={"number"}
+            min={"0"}
+            step={"1"}
+            className={ui.className(key, "input mono")}
+            style={{ width: "64px", padding: "3px 6px" }}
+            aria-label={`${row[2]} follow-up cadence days`}
+            data-native-key={key}
+            disabled={ui.disabled(key, false)}
+            value={ui.value(key, defaultDays)}
+            onChange={(event) => ui.change(key, event.target.value, event)}
+          />
+          <span>d</span>
+        </span>
+      </div>
+    )
+  },
 ]
 
 export const renderHeaderCell7 = [

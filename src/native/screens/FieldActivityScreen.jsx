@@ -1,4 +1,6 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
+import FieldActivityLiveMap from "../components/FieldActivityLiveMap";
+
 export default function FieldActivityScreen({ ui }) {
   return (
     <div className="native-document native-field" data-native-screen="field-activity">
@@ -1079,7 +1081,7 @@ export default function FieldActivityScreen({ ui }) {
                   </span>
                 </span>
                 <button
-                  className={ui.className("field-activity-305", "chip on")}
+                  className={ui.className("field-activity-305", ui.fieldChipFilter === "all" ? "chip on" : "chip")}
                   data-filter={"all"}
                   aria-pressed={"true"}
                   type={"button"}
@@ -1095,7 +1097,7 @@ export default function FieldActivityScreen({ ui }) {
                   </span>
                 </button>
                 <button
-                  className={ui.className("field-activity-309", "chip ")}
+                  className={ui.className("field-activity-309", ui.fieldChipFilter === "visit" ? "chip on" : "chip")}
                   data-filter={"visit"}
                   aria-pressed={"false"}
                   type={"button"}
@@ -1111,7 +1113,7 @@ export default function FieldActivityScreen({ ui }) {
                   </span>
                 </button>
                 <button
-                  className={ui.className("field-activity-313", "chip ")}
+                  className={ui.className("field-activity-313", ui.fieldChipFilter === "travel" ? "chip on" : "chip")}
                   data-filter={"travel"}
                   aria-pressed={"false"}
                   type={"button"}
@@ -1127,7 +1129,7 @@ export default function FieldActivityScreen({ ui }) {
                   </span>
                 </button>
                 <button
-                  className={ui.className("field-activity-317", "chip ")}
+                  className={ui.className("field-activity-317", ui.fieldChipFilter === "flag" ? "chip on" : "chip")}
                   data-filter={"flag"}
                   aria-pressed={"false"}
                   type={"button"}
@@ -1142,6 +1144,50 @@ export default function FieldActivityScreen({ ui }) {
                     {ui.text("field-activity-320", "2")}
                   </span>
                 </button>
+                <div style={{ marginLeft: "auto", display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                  <input
+                    type="search"
+                    placeholder="Search employee..."
+                    aria-label="Search employee"
+                    value={ui.value("field-activity-live-search", "")}
+                    onChange={(e) => ui.change("field-activity-live-search", e.target.value, e)}
+                    style={{ height: "30px", padding: "0 10px", borderRadius: "6px", border: "1px solid var(--border)", fontSize: "12px" }}
+                  />
+                  <select
+                    aria-label="Filter by office"
+                    value={ui.value("field-activity-1761", "")}
+                    onChange={(e) => ui.change("field-activity-1761", e.target.value, e)}
+                    style={{ height: "30px", padding: "0 8px", borderRadius: "6px", border: "1px solid var(--border)", fontSize: "12px", background: "#fff" }}
+                  >
+                    <option value="">All offices</option>
+                    {(ui.fieldActivityFilterOptions?.offices || []).map((o) => (
+                      <option key={o.id} value={o.id}>{o.name || o.code || o.id}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Filter by manager"
+                    value={ui.value("field-activity-1773", "")}
+                    onChange={(e) => ui.change("field-activity-1773", e.target.value, e)}
+                    style={{ height: "30px", padding: "0 8px", borderRadius: "6px", border: "1px solid var(--border)", fontSize: "12px", background: "#fff" }}
+                  >
+                    <option value="">All managers</option>
+                    {(ui.fieldActivityFilterOptions?.managers || []).map((m) => (
+                      <option key={m.id} value={m.id}>{m.name}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Filter by tracking status"
+                    value={ui.value("field-activity-1785", "")}
+                    onChange={(e) => ui.change("field-activity-1785", e.target.value, e)}
+                    style={{ height: "30px", padding: "0 8px", borderRadius: "6px", border: "1px solid var(--border)", fontSize: "12px", background: "#fff" }}
+                  >
+                    <option value="">All statuses</option>
+                    <option value="live">Live</option>
+                    <option value="stationary">Stationary</option>
+                    <option value="stale">Stale</option>
+                    <option value="offline">Offline</option>
+                  </select>
+                </div>
               </div>
               {ui.text("field-activity-321", "\n        ")}
               <section
@@ -1150,336 +1196,35 @@ export default function FieldActivityScreen({ ui }) {
                 aria-label={"Field team"}
                 data-native-key="field-activity-322"
               >
-                <button
-                  className={ui.className("field-activity-323", "pcard on")}
-                  data-id={"ravi"}
-                  aria-pressed={"true"}
-                  type={"button"}
-                  data-native-key="field-activity-323"
-                  onClick={(event) => ui.activate("field-activity-323", event)}
-                >
-                  {ui.text("field-activity-324", "\n    ")}
-                  <span
-                    className={ui.className("field-activity-325", "top")}
-                    data-native-key="field-activity-325"
+                {(ui.fieldActivityLiveMapProps?.loading && !(ui.fieldActivityCards || []).length) ? (
+                  <div style={{ padding: "14px", fontSize: "13px", color: "var(--muted)" }}>Loading field team…</div>
+                ) : !(ui.fieldActivityCards || []).length ? (
+                  <div style={{ padding: "14px", fontSize: "13px", color: "var(--muted)" }}>No field team members match the current filters.</div>
+                ) : (ui.fieldActivityCards || []).map((card) => (
+                  <button
+                    key={card.employeeId}
+                    className={card.selected ? "pcard on" : "pcard"}
+                    data-id={card.employeeId}
+                    aria-pressed={card.selected ? "true" : "false"}
+                    type="button"
+                    onClick={() => ui.selectFieldEmployee?.(card.employeeId)}
                   >
-                    <span
-                      className={ui.className("field-activity-326", "av st-visit")}
-                      data-native-key="field-activity-326"
-                    >
-                      {ui.text("field-activity-327", "RK")}
-                    </span>
-                    <span style={{ minWidth: "0", flex: "1" }} data-native-key="field-activity-328">
-                      <span
-                        className={ui.className("field-activity-329", "pname")}
-                        data-native-key="field-activity-329"
-                      >
-                        {ui.text("field-activity-330", "Ravi Kumar")}
-                      </span>
-                      <span
-                        className={ui.className("field-activity-331", "prole")}
-                        data-native-key="field-activity-331"
-                      >
-                        {ui.text("field-activity-332", "Field Sales Engineer")}
+                    <span className="top">
+                      <span className={`av ${card.pillClass}`}>{card.initials}</span>
+                      <span style={{ minWidth: "0", flex: "1" }}>
+                        <span className="pname">{card.name}</span>
+                        <span className="prole">{card.role}</span>
                       </span>
                     </span>
-                  </span>
-                  {ui.text("field-activity-333", "\n    ")}
-                  <span
-                    className={ui.className("field-activity-334", "pill st-visit")}
-                    data-native-key="field-activity-334"
-                  >
-                    {ui.text("field-activity-335", "On a visit")}
-                  </span>
-                  <span
-                    className={ui.className("field-activity-336", "pwhere")}
-                    data-native-key="field-activity-336"
-                  >
-                    {ui.text("field-activity-337", "Vasavi Ladies Hostel · Kothapet")}
-                  </span>
-                  <span
-                    className={ui.className("field-activity-338", "psince")}
-                    data-native-key="field-activity-338"
-                  >
-                    {ui.text("field-activity-339", "Since 12:41 · 34 min on site")}
-                  </span>
-                  {ui.text("field-activity-340", "\n    ")}
-                  <span
-                    className={ui.className("field-activity-341", "pfoot")}
-                    data-native-key="field-activity-341"
-                  >
-                    <span data-native-key="field-activity-342">
-                      {ui.text("field-activity-343", "21.4 km")}
+                    <span className={`pill ${card.pillClass}`}>{card.status}</span>
+                    <span className="pwhere">{card.where}</span>
+                    <span className="psince">{card.since}</span>
+                    <span className="pfoot">
+                      <span>{card.distance}</span>
+                      <span>{card.visitsLabel}</span>
                     </span>
-                    <span data-native-key="field-activity-344">
-                      {ui.text("field-activity-345", "Visits 3 of 5")}
-                    </span>
-                  </span>
-                </button>
-                <button
-                  className={ui.className("field-activity-346", "pcard ")}
-                  data-id={"anil"}
-                  aria-pressed={"false"}
-                  type={"button"}
-                  data-native-key="field-activity-346"
-                  onClick={(event) => ui.activate("field-activity-346", event)}
-                >
-                  {ui.text("field-activity-347", "\n    ")}
-                  <span
-                    className={ui.className("field-activity-348", "top")}
-                    data-native-key="field-activity-348"
-                  >
-                    <span
-                      className={ui.className("field-activity-349", "av st-travel")}
-                      data-native-key="field-activity-349"
-                    >
-                      {ui.text("field-activity-350", "AK")}
-                    </span>
-                    <span style={{ minWidth: "0", flex: "1" }} data-native-key="field-activity-351">
-                      <span
-                        className={ui.className("field-activity-352", "pname")}
-                        data-native-key="field-activity-352"
-                      >
-                        {ui.text("field-activity-353", "Akshay")}
-                      </span>
-                      <span
-                        className={ui.className("field-activity-354", "prole")}
-                        data-native-key="field-activity-354"
-                      >
-                        {ui.text("field-activity-355", "Field Sales Engineer")}
-                      </span>
-                    </span>
-                  </span>
-                  {ui.text("field-activity-356", "\n    ")}
-                  <span
-                    className={ui.className("field-activity-357", "pill st-travel")}
-                    data-native-key="field-activity-357"
-                  >
-                    {ui.text("field-activity-358", "Travelling")}
-                  </span>
-                  <span
-                    className={ui.className("field-activity-359", "pwhere")}
-                    data-native-key="field-activity-359"
-                  >
-                    {ui.text("field-activity-360", "On NH 65 towards Hayathnagar")}
-                  </span>
-                  <span
-                    className={ui.className("field-activity-361", "psince")}
-                    data-native-key="field-activity-361"
-                  >
-                    {ui.text("field-activity-362", "Moving · 34 km/h · 24 min")}
-                  </span>
-                  {ui.text("field-activity-363", "\n    ")}
-                  <span
-                    className={ui.className("field-activity-364", "pfoot")}
-                    data-native-key="field-activity-364"
-                  >
-                    <span data-native-key="field-activity-365">
-                      {ui.text("field-activity-366", "28.9 km")}
-                    </span>
-                    <span data-native-key="field-activity-367">
-                      {ui.text("field-activity-368", "Visits 2 of 4")}
-                    </span>
-                  </span>
-                </button>
-                <button
-                  className={ui.className("field-activity-369", "pcard ")}
-                  data-id={"priya"}
-                  aria-pressed={"false"}
-                  type={"button"}
-                  data-native-key="field-activity-369"
-                  onClick={(event) => ui.activate("field-activity-369", event)}
-                >
-                  {ui.text("field-activity-370", "\n    ")}
-                  <span
-                    className={ui.className("field-activity-371", "top")}
-                    data-native-key="field-activity-371"
-                  >
-                    <span
-                      className={ui.className("field-activity-372", "av st-visit")}
-                      data-native-key="field-activity-372"
-                    >
-                      {ui.text("field-activity-373", "SV")}
-                    </span>
-                    <span style={{ minWidth: "0", flex: "1" }} data-native-key="field-activity-374">
-                      <span
-                        className={ui.className("field-activity-375", "pname")}
-                        data-native-key="field-activity-375"
-                      >
-                        {ui.text("field-activity-376", "Sneha Verma")}
-                      </span>
-                      <span
-                        className={ui.className("field-activity-377", "prole")}
-                        data-native-key="field-activity-377"
-                      >
-                        {ui.text("field-activity-378", "Field Sales Engineer")}
-                      </span>
-                    </span>
-                  </span>
-                  {ui.text("field-activity-379", "\n    ")}
-                  <span
-                    className={ui.className("field-activity-380", "pill st-visit")}
-                    data-native-key="field-activity-380"
-                  >
-                    {ui.text("field-activity-381", "On a visit")}
-                  </span>
-                  <span
-                    className={ui.className("field-activity-382", "pwhere")}
-                    data-native-key="field-activity-382"
-                  >
-                    {ui.text("field-activity-383", "Khadyam Tiffins · Uppal")}
-                  </span>
-                  <span
-                    className={ui.className("field-activity-384", "psince")}
-                    data-native-key="field-activity-384"
-                  >
-                    {ui.text("field-activity-385", "Since 13:02 · 13 min on site")}
-                  </span>
-                  {ui.text("field-activity-386", "\n    ")}
-                  <span
-                    className={ui.className("field-activity-387", "pfoot")}
-                    data-native-key="field-activity-387"
-                  >
-                    <span data-native-key="field-activity-388">
-                      {ui.text("field-activity-389", "15.4 km")}
-                    </span>
-                    <span data-native-key="field-activity-390">
-                      {ui.text("field-activity-391", "Visits 3 of 4")}
-                    </span>
-                  </span>
-                </button>
-                <button
-                  className={ui.className("field-activity-392", "pcard ")}
-                  data-id={"kiran"}
-                  aria-pressed={"false"}
-                  type={"button"}
-                  data-native-key="field-activity-392"
-                  onClick={(event) => ui.activate("field-activity-392", event)}
-                >
-                  {ui.text("field-activity-393", "\n    ")}
-                  <span
-                    className={ui.className("field-activity-394", "top")}
-                    data-native-key="field-activity-394"
-                  >
-                    <span
-                      className={ui.className("field-activity-395", "av st-idle")}
-                      data-native-key="field-activity-395"
-                    >
-                      {ui.text("field-activity-396", "AN")}
-                    </span>
-                    <span style={{ minWidth: "0", flex: "1" }} data-native-key="field-activity-397">
-                      <span
-                        className={ui.className("field-activity-398", "pname")}
-                        data-native-key="field-activity-398"
-                      >
-                        {ui.text("field-activity-399", "Anil")}
-                      </span>
-                      <span
-                        className={ui.className("field-activity-400", "prole")}
-                        data-native-key="field-activity-400"
-                      >
-                        {ui.text("field-activity-401", "Site Engineer")}
-                      </span>
-                    </span>
-                  </span>
-                  {ui.text("field-activity-402", "\n    ")}
-                  <span
-                    className={ui.className("field-activity-403", "pill st-idle")}
-                    data-native-key="field-activity-403"
-                  >
-                    {ui.text("field-activity-404", "Unplanned stop")}
-                  </span>
-                  <span
-                    className={ui.className("field-activity-405", "pwhere")}
-                    data-native-key="field-activity-405"
-                  >
-                    {ui.text("field-activity-406", "B.N. Reddy Nagar · no customer nearby")}
-                  </span>
-                  <span
-                    className={ui.className("field-activity-407", "psince")}
-                    data-native-key="field-activity-407"
-                  >
-                    {ui.text("field-activity-408", "Stopped for 22 min")}
-                  </span>
-                  {ui.text("field-activity-409", "\n    ")}
-                  <span
-                    className={ui.className("field-activity-410", "pfoot")}
-                    data-native-key="field-activity-410"
-                  >
-                    <span data-native-key="field-activity-411">
-                      {ui.text("field-activity-412", "18.3 km")}
-                    </span>
-                    <span data-native-key="field-activity-413">
-                      {ui.text("field-activity-414", "Visits 1 of 2")}
-                    </span>
-                  </span>
-                </button>
-                <button
-                  className={ui.className("field-activity-415", "pcard ")}
-                  data-id={"suresh"}
-                  aria-pressed={"false"}
-                  type={"button"}
-                  data-native-key="field-activity-415"
-                  onClick={(event) => ui.activate("field-activity-415", event)}
-                >
-                  {ui.text("field-activity-416", "\n    ")}
-                  <span
-                    className={ui.className("field-activity-417", "top")}
-                    data-native-key="field-activity-417"
-                  >
-                    <span
-                      className={ui.className("field-activity-418", "av st-off")}
-                      data-native-key="field-activity-418"
-                    >
-                      {ui.text("field-activity-419", "PR")}
-                    </span>
-                    <span style={{ minWidth: "0", flex: "1" }} data-native-key="field-activity-420">
-                      <span
-                        className={ui.className("field-activity-421", "pname")}
-                        data-native-key="field-activity-421"
-                      >
-                        {ui.text("field-activity-422", "Priya")}
-                      </span>
-                      <span
-                        className={ui.className("field-activity-423", "prole")}
-                        data-native-key="field-activity-423"
-                      >
-                        {ui.text("field-activity-424", "Sales Manager · Commercial")}
-                      </span>
-                    </span>
-                  </span>
-                  {ui.text("field-activity-425", "\n    ")}
-                  <span
-                    className={ui.className("field-activity-426", "pill st-off")}
-                    data-native-key="field-activity-426"
-                  >
-                    {ui.text("field-activity-427", "No signal")}
-                  </span>
-                  <span
-                    className={ui.className("field-activity-428", "pwhere")}
-                    data-native-key="field-activity-428"
-                  >
-                    {ui.text("field-activity-429", "Last seen near Saroornagar")}
-                  </span>
-                  <span
-                    className={ui.className("field-activity-430", "psince")}
-                    data-native-key="field-activity-430"
-                  >
-                    {ui.text("field-activity-431", "No location since 11:48 · 1 h 27 m")}
-                  </span>
-                  {ui.text("field-activity-432", "\n    ")}
-                  <span
-                    className={ui.className("field-activity-433", "pfoot")}
-                    data-native-key="field-activity-433"
-                  >
-                    <span data-native-key="field-activity-434">
-                      {ui.text("field-activity-435", "10.6 km")}
-                    </span>
-                    <span data-native-key="field-activity-436">
-                      {ui.text("field-activity-437", "Visits 1 of 4")}
-                    </span>
-                  </span>
-                </button>
+                  </button>
+                ))}
               </section>
               {ui.text("field-activity-438", "\n        ")}
               <div
@@ -1604,608 +1349,7 @@ export default function FieldActivityScreen({ ui }) {
                     id={"map"}
                     data-native-key="field-activity-481"
                   >
-                    {ui.text("field-activity-482", "\n              ")}
-                    <div
-                      className={ui.className("field-activity-483", "map-inner")}
-                      id={"mapInner"}
-                      data-native-key="field-activity-483"
-                    >
-                      <div id={"mapSvg"} data-native-key="field-activity-484">
-                        <svg
-                          viewBox={"0 0 1000 640"}
-                          aria-hidden={"true"}
-                          style={{
-                            position: "absolute",
-                            inset: "0",
-                            width: "100%",
-                            height: "100%",
-                            display: "block",
-                          }}
-                          data-native-key="field-activity-485"
-                        >
-                          {ui.text("field-activity-486", "\n  ")}
-                          <rect
-                            width={"1000"}
-                            height={"640"}
-                            fill={"#F3EEE2"}
-                            data-native-key="field-activity-487"
-                          ></rect>
-                          {ui.text("field-activity-488", "\n  ")}
-                          <rect
-                            x={"760"}
-                            y={"190"}
-                            width={"150"}
-                            height={"90"}
-                            rx={"14"}
-                            fill={"#E3ECDC"}
-                            data-native-key="field-activity-489"
-                          ></rect>
-                          <rect
-                            x={"60"}
-                            y={"360"}
-                            width={"100"}
-                            height={"70"}
-                            rx={"12"}
-                            fill={"#E3ECDC"}
-                            data-native-key="field-activity-490"
-                          ></rect>
-                          <rect
-                            x={"760"}
-                            y={"470"}
-                            width={"120"}
-                            height={"70"}
-                            rx={"12"}
-                            fill={"#E3ECDC"}
-                            data-native-key="field-activity-491"
-                          ></rect>
-                          {ui.text("field-activity-492", "\n  ")}
-                          <ellipse
-                            cx={"300"}
-                            cy={"575"}
-                            rx={"78"}
-                            ry={"36"}
-                            fill={"#D5E5EC"}
-                            data-native-key="field-activity-493"
-                          ></ellipse>
-                          {ui.text("field-activity-494", "\n  ")}
-                          <path
-                            d={"M0 150 C 160 118, 300 196, 460 152 S 760 108, 1000 138"}
-                            fill={"none"}
-                            stroke={"#D5E5EC"}
-                            strokeWidth={"22"}
-                            strokeLinecap={"round"}
-                            data-native-key="field-activity-495"
-                          ></path>
-                          {ui.text("field-activity-496", "\n  ")}
-                          <g
-                            fill={"none"}
-                            strokeLinecap={"round"}
-                            strokeLinejoin={"round"}
-                            data-native-key="field-activity-497"
-                          >
-                            <path
-                              d={"M180 300 L180 640"}
-                              stroke={"#E2D9C6"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-498"
-                            ></path>
-                            <path
-                              d={"M330 290 L330 170"}
-                              stroke={"#E2D9C6"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-499"
-                            ></path>
-                            <path
-                              d={"M330 290 L300 400 L250 470"}
-                              stroke={"#E2D9C6"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-500"
-                            ></path>
-                            <path
-                              d={"M700 420 L720 640"}
-                              stroke={"#E2D9C6"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-501"
-                            ></path>
-                            <path
-                              d={"M900 380 L900 180"}
-                              stroke={"#E2D9C6"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-502"
-                            ></path>
-                            <path
-                              d={"M80 205 L330 232 L470 222"}
-                              stroke={"#E2D9C6"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-503"
-                            ></path>
-                            <path
-                              d={"M690 330 L820 330 L900 300"}
-                              stroke={"#E2D9C6"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-504"
-                            ></path>
-                            <path
-                              d={"M40 600 L250 470"}
-                              stroke={"#E2D9C6"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-505"
-                            ></path>
-                            <path
-                              d={"M760 520 L1000 520"}
-                              stroke={"#E2D9C6"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-506"
-                            ></path>
-                            <path
-                              d={"M620 560 L840 560"}
-                              stroke={"#E2D9C6"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-507"
-                            ></path>
-                            <path
-                              d={"M560 95 L300 62 L0 80"}
-                              stroke={"#E2D9C6"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-508"
-                            ></path>
-                            <path
-                              d={"M560 95 L603 82 L650 70 L1000 40"}
-                              stroke={"#E2D9C6"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-509"
-                            ></path>
-                            <path
-                              d={"M180 300 L180 640"}
-                              stroke={"#fff"}
-                              strokeWidth={"6"}
-                              data-native-key="field-activity-510"
-                            ></path>
-                            <path
-                              d={"M330 290 L330 170"}
-                              stroke={"#fff"}
-                              strokeWidth={"6"}
-                              data-native-key="field-activity-511"
-                            ></path>
-                            <path
-                              d={"M330 290 L300 400 L250 470"}
-                              stroke={"#fff"}
-                              strokeWidth={"6"}
-                              data-native-key="field-activity-512"
-                            ></path>
-                            <path
-                              d={"M700 420 L720 640"}
-                              stroke={"#fff"}
-                              strokeWidth={"6"}
-                              data-native-key="field-activity-513"
-                            ></path>
-                            <path
-                              d={"M900 380 L900 180"}
-                              stroke={"#fff"}
-                              strokeWidth={"6"}
-                              data-native-key="field-activity-514"
-                            ></path>
-                            <path
-                              d={"M80 205 L330 232 L470 222"}
-                              stroke={"#fff"}
-                              strokeWidth={"6"}
-                              data-native-key="field-activity-515"
-                            ></path>
-                            <path
-                              d={"M690 330 L820 330 L900 300"}
-                              stroke={"#fff"}
-                              strokeWidth={"6"}
-                              data-native-key="field-activity-516"
-                            ></path>
-                            <path
-                              d={"M40 600 L250 470"}
-                              stroke={"#fff"}
-                              strokeWidth={"6"}
-                              data-native-key="field-activity-517"
-                            ></path>
-                            <path
-                              d={"M760 520 L1000 520"}
-                              stroke={"#fff"}
-                              strokeWidth={"6"}
-                              data-native-key="field-activity-518"
-                            ></path>
-                            <path
-                              d={"M620 560 L840 560"}
-                              stroke={"#fff"}
-                              strokeWidth={"6"}
-                              data-native-key="field-activity-519"
-                            ></path>
-                            <path
-                              d={"M560 95 L300 62 L0 80"}
-                              stroke={"#fff"}
-                              strokeWidth={"6"}
-                              data-native-key="field-activity-520"
-                            ></path>
-                            <path
-                              d={"M560 95 L603 82 L650 70 L1000 40"}
-                              stroke={"#fff"}
-                              strokeWidth={"6"}
-                              data-native-key="field-activity-521"
-                            ></path>
-                            <path
-                              d={"M560 0 L560 200 L520 280 L470 350 L430 520 L400 640"}
-                              stroke={"#DCD1BA"}
-                              strokeWidth={"13"}
-                              data-native-key="field-activity-522"
-                            ></path>
-                            <path
-                              d={"M470 355 L380 430 L250 470 L100 520 L0 540"}
-                              stroke={"#DCD1BA"}
-                              strokeWidth={"13"}
-                              data-native-key="field-activity-523"
-                            ></path>
-                            <path
-                              d={"M470 350 L560 430 L700 420"}
-                              stroke={"#DCD1BA"}
-                              strokeWidth={"13"}
-                              data-native-key="field-activity-524"
-                            ></path>
-                            <path
-                              d={"M560 430 L620 560 L660 640"}
-                              stroke={"#DCD1BA"}
-                              strokeWidth={"13"}
-                              data-native-key="field-activity-525"
-                            ></path>
-                            <path
-                              d={"M560 200 L680 300 L690 330 L700 420"}
-                              stroke={"#DCD1BA"}
-                              strokeWidth={"13"}
-                              data-native-key="field-activity-526"
-                            ></path>
-                            <path
-                              d={"M560 0 L560 200 L520 280 L470 350 L430 520 L400 640"}
-                              stroke={"#fff"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-527"
-                            ></path>
-                            <path
-                              d={"M470 355 L380 430 L250 470 L100 520 L0 540"}
-                              stroke={"#fff"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-528"
-                            ></path>
-                            <path
-                              d={"M470 350 L560 430 L700 420"}
-                              stroke={"#fff"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-529"
-                            ></path>
-                            <path
-                              d={"M560 430 L620 560 L660 640"}
-                              stroke={"#fff"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-530"
-                            ></path>
-                            <path
-                              d={"M560 200 L680 300 L690 330 L700 420"}
-                              stroke={"#fff"}
-                              strokeWidth={"9"}
-                              data-native-key="field-activity-531"
-                            ></path>
-                            {ui.text("field-activity-532", "\n  ")}
-                            <path
-                              d={"M0 300 L180 300 L330 290 L470 350 L700 410 L820 395 L900 380 L1000 370"}
-                              stroke={"#E2CB8A"}
-                              strokeWidth={"18"}
-                              data-native-key="field-activity-533"
-                            ></path>
-                            <path
-                              d={"M0 300 L180 300 L330 290 L470 350 L700 410 L820 395 L900 380 L1000 370"}
-                              stroke={"#F8E8B8"}
-                              strokeWidth={"12"}
-                              data-native-key="field-activity-534"
-                            ></path>
-                          </g>
-                          {ui.text("field-activity-535", "\n  ")}
-                          <polyline
-                            id={"mBase"}
-                            fill={"none"}
-                            stroke={"#fff"}
-                            strokeWidth={"11"}
-                            strokeLinecap={"round"}
-                            strokeLinejoin={"round"}
-                            points={"560,430 700,420 690,330 680,300 560,200 520,280 470,350 400,320 330,290"}
-                            data-native-key="field-activity-536"
-                          ></polyline>
-                          {ui.text("field-activity-537", "\n  ")}
-                          <polyline
-                            id={"mGhost"}
-                            fill={"none"}
-                            stroke={"#A9C7B8"}
-                            strokeWidth={"5"}
-                            strokeLinecap={"round"}
-                            strokeLinejoin={"round"}
-                            points={""}
-                            data-native-key="field-activity-538"
-                          ></polyline>
-                          {ui.text("field-activity-539", "\n  ")}
-                          <polyline
-                            id={"mProg"}
-                            fill={"none"}
-                            stroke={"#1B5E3F"}
-                            strokeWidth={"5"}
-                            strokeLinecap={"round"}
-                            strokeLinejoin={"round"}
-                            points={"560,430 700,420 690,330 680,300 560,200 520,280 470,350 400,320 330,290"}
-                            data-native-key="field-activity-540"
-                          ></polyline>
-                          {ui.text("field-activity-541", "\n  ")}
-                          <g
-                            fontFamily={"Inter, sans-serif"}
-                            fontSize={"12"}
-                            fontWeight={"600"}
-                            letterSpacing={"1.6"}
-                            fill={"#6B655D"}
-                            textAnchor={"middle"}
-                            data-native-key="field-activity-542"
-                          >
-                            <text x={"450"} y={"52"} data-native-key="field-activity-543">
-                              {ui.text("field-activity-544", "UPPAL")}
-                            </text>
-                            <text x={"628"} y={"196"} data-native-key="field-activity-545">
-                              {ui.text("field-activity-546", "NAGOLE")}
-                            </text>
-                            <text x={"118"} y={"282"} data-native-key="field-activity-547">
-                              {ui.text("field-activity-548", "DILSUKHNAGAR")}
-                            </text>
-                            <text x={"356"} y={"332"} data-native-key="field-activity-549">
-                              {ui.text("field-activity-550", "KOTHAPET")}
-                            </text>
-                            <text x={"508"} y={"388"} data-native-key="field-activity-551">
-                              {ui.text("field-activity-552", "L.B. NAGAR")}
-                            </text>
-                            <text x={"560"} y={"476"} data-native-key="field-activity-553">
-                              {ui.text("field-activity-554", "MANSOORABAD")}
-                            </text>
-                            <text x={"792"} y={"452"} data-native-key="field-activity-555">
-                              {ui.text("field-activity-556", "VANASTHALIPURAM")}
-                            </text>
-                            <text x={"905"} y={"352"} data-native-key="field-activity-557">
-                              {ui.text("field-activity-558", "HAYATHNAGAR")}
-                            </text>
-                            <text x={"168"} y={"455"} data-native-key="field-activity-559">
-                              {ui.text("field-activity-560", "SAROORNAGAR")}
-                            </text>
-                            <text x={"700"} y={"605"} data-native-key="field-activity-561">
-                              {ui.text("field-activity-562", "B.N. REDDY NAGAR")}
-                            </text>
-                          </g>
-                          {ui.text("field-activity-563", "\n  ")}
-                          <g
-                            fontFamily={"Inter, sans-serif"}
-                            fontSize={"11"}
-                            fontStyle={"italic"}
-                            fill={"#46687A"}
-                            textAnchor={"middle"}
-                            data-native-key="field-activity-564"
-                          >
-                            <text x={"250"} y={"140"} data-native-key="field-activity-565">
-                              {ui.text("field-activity-566", "Musi River")}
-                            </text>
-                            <text x={"300"} y={"580"} data-native-key="field-activity-567">
-                              {ui.text("field-activity-568", "Saroornagar Lake")}
-                            </text>
-                          </g>
-                          {ui.text("field-activity-569", "\n  ")}
-                          <text
-                            x={"612"}
-                            y={"372"}
-                            fontFamily={"Inter, sans-serif"}
-                            fontSize={"11"}
-                            fontWeight={"700"}
-                            fill={"#7A5F14"}
-                            textAnchor={"middle"}
-                            data-native-key="field-activity-570"
-                          >
-                            {ui.text("field-activity-571", "NH 65")}
-                          </text>
-                          {ui.text("field-activity-572", "\n  ")}
-                          <g id={"mDot"} style={{ display: "none" }} data-native-key="field-activity-573">
-                            <circle
-                              r={"16"}
-                              fill={"rgba(27,94,63,.18)"}
-                              data-native-key="field-activity-574"
-                            ></circle>
-                            <circle
-                              r={"9"}
-                              fill={"#1B5E3F"}
-                              stroke={"#fff"}
-                              strokeWidth={"3"}
-                              data-native-key="field-activity-575"
-                            ></circle>
-                          </g>
-                          {ui.text("field-activity-576", "\n")}
-                        </svg>
-                      </div>
-                      <div
-                        className={ui.className("field-activity-577", "ov")}
-                        id={"overlays"}
-                        data-native-key="field-activity-577"
-                      >
-                        <div
-                          className={ui.className("field-activity-578", "office")}
-                          title={"Clear Energy offices · Mansoorabad, Bengaluru, Bhubaneswar"}
-                          data-native-key="field-activity-578"
-                        >
-                          <svg
-                            width={"15"}
-                            height={"15"}
-                            viewBox={"0 0 24 24"}
-                            fill={"none"}
-                            stroke={"#C9A14A"}
-                            strokeWidth={"2"}
-                            strokeLinecap={"round"}
-                            strokeLinejoin={"round"}
-                            data-native-key="field-activity-579"
-                          >
-                            <path
-                              d={"M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"}
-                              data-native-key="field-activity-580"
-                            ></path>
-                          </svg>
-                        </div>
-                        <div
-                          className={ui.className("field-activity-581", "fence")}
-                          style={{ left: "70%", top: "65.625%" }}
-                          data-native-key="field-activity-581"
-                        ></div>
-                        <div
-                          className={ui.className("field-activity-582", "stopno ")}
-                          style={{ left: "70%", top: "65.625%" }}
-                          title={"Nilachal Bakery · Vanasthalipuram"}
-                          data-native-key="field-activity-582"
-                        >
-                          {ui.text("field-activity-583", "1")}
-                        </div>
-                        <div
-                          className={ui.className("field-activity-584", "fence")}
-                          style={{ left: "56%", top: "31.250%" }}
-                          data-native-key="field-activity-584"
-                        ></div>
-                        <div
-                          className={ui.className("field-activity-585", "stopno ")}
-                          style={{ left: "56%", top: "31.250%" }}
-                          title={"City Care Clinic · Nagole"}
-                          data-native-key="field-activity-585"
-                        >
-                          {ui.text("field-activity-586", "2")}
-                        </div>
-                        <div
-                          className={ui.className("field-activity-587", "fence")}
-                          style={{ left: "33%", top: "45.313%" }}
-                          data-native-key="field-activity-587"
-                        ></div>
-                        <div
-                          className={ui.className("field-activity-588", "stopno ")}
-                          style={{ left: "33%", top: "45.313%" }}
-                          title={"Vasavi Ladies Hostel · Kothapet"}
-                          data-native-key="field-activity-588"
-                        >
-                          {ui.text("field-activity-589", "3")}
-                        </div>
-                        <button
-                          className={ui.className("field-activity-590", ui.fieldActivityMapPin(0)?.className || "pin st-off")}
-                          data-id={ui.fieldActivityMapPin(0)?.id || ""}
-                          style={ui.fieldActivityMapPin(0)?.style || { display: "none" }}
-                          aria-label={ui.fieldActivityMapPin(0)?.ariaLabel || "No permitted live location"}
-                          type={"button"}
-                          data-native-key="field-activity-590"
-                          onClick={(event) => ui.activate("field-activity-590", event)}
-                        >
-                          <span data-native-key="field-activity-591">
-                            {ui.text("field-activity-592", "RK")}
-                          </span>
-                        </button>
-                        <button
-                          className={ui.className("field-activity-593", ui.fieldActivityMapPin(1)?.className || "pin st-off")}
-                          data-id={ui.fieldActivityMapPin(1)?.id || ""}
-                          style={ui.fieldActivityMapPin(1)?.style || { display: "none" }}
-                          aria-label={ui.fieldActivityMapPin(1)?.ariaLabel || "No permitted live location"}
-                          type={"button"}
-                          data-native-key="field-activity-593"
-                          onClick={(event) => ui.activate("field-activity-593", event)}
-                        >
-                          <span data-native-key="field-activity-594">
-                            {ui.text("field-activity-595", "AK")}
-                          </span>
-                        </button>
-                        <button
-                          className={ui.className("field-activity-596", ui.fieldActivityMapPin(2)?.className || "pin st-off")}
-                          data-id={ui.fieldActivityMapPin(2)?.id || ""}
-                          style={ui.fieldActivityMapPin(2)?.style || { display: "none" }}
-                          aria-label={ui.fieldActivityMapPin(2)?.ariaLabel || "No permitted live location"}
-                          type={"button"}
-                          data-native-key="field-activity-596"
-                          onClick={(event) => ui.activate("field-activity-596", event)}
-                        >
-                          <span data-native-key="field-activity-597">
-                            {ui.text("field-activity-598", "SV")}
-                          </span>
-                        </button>
-                        <button
-                          className={ui.className("field-activity-599", ui.fieldActivityMapPin(3)?.className || "pin st-off")}
-                          data-id={ui.fieldActivityMapPin(3)?.id || ""}
-                          style={ui.fieldActivityMapPin(3)?.style || { display: "none" }}
-                          aria-label={ui.fieldActivityMapPin(3)?.ariaLabel || "No permitted live location"}
-                          type={"button"}
-                          data-native-key="field-activity-599"
-                          onClick={(event) => ui.activate("field-activity-599", event)}
-                        >
-                          <span data-native-key="field-activity-600">
-                            {ui.text("field-activity-601", "AN")}
-                          </span>
-                        </button>
-                        <button
-                          className={ui.className("field-activity-602", ui.fieldActivityMapPin(4)?.className || "pin st-off")}
-                          data-id={ui.fieldActivityMapPin(4)?.id || ""}
-                          style={ui.fieldActivityMapPin(4)?.style || { display: "none" }}
-                          aria-label={ui.fieldActivityMapPin(4)?.ariaLabel || "No permitted live location"}
-                          type={"button"}
-                          data-native-key="field-activity-602"
-                          onClick={(event) => ui.activate("field-activity-602", event)}
-                        >
-                          <span data-native-key="field-activity-603">
-                            {ui.text("field-activity-604", "PR")}
-                          </span>
-                        </button>
-                        <div
-                          className={ui.className("field-activity-605", "plabel")}
-                          style={{
-                            left: "33%",
-                            top: "45.313%",
-                            transformOrigin: "50% 0",
-                            transform: "translate(-50%, 0) scale(var(--inv)) translate(0, 26px)",
-                          }}
-                          data-native-key="field-activity-605"
-                        >
-                          {ui.text("field-activity-606", "Ravi Kumar ")}
-                          <small data-native-key="field-activity-607">
-                            {ui.text("field-activity-608", "· 34 min on site")}
-                          </small>
-                        </div>
-                        <div
-                          className={ui.className("field-activity-609", "stoplbl")}
-                          style={{ left: "70%", top: "65.625%" }}
-                          data-native-key="field-activity-609"
-                        >
-                          <b data-native-key="field-activity-610">
-                            {ui.text("field-activity-611", "Nilachal Bakery")}
-                          </b>
-                          <span data-native-key="field-activity-612">
-                            {ui.text("field-activity-613", "43 min")}
-                          </span>
-                        </div>
-                        <div
-                          className={ui.className("field-activity-614", "stoplbl")}
-                          style={{ left: "56%", top: "31.250%" }}
-                          data-native-key="field-activity-614"
-                        >
-                          <b data-native-key="field-activity-615">
-                            {ui.text("field-activity-616", "City Care Clinic")}
-                          </b>
-                          <span data-native-key="field-activity-617">
-                            {ui.text("field-activity-618", "1 h 04 m")}
-                          </span>
-                        </div>
-                        <div
-                          className={ui.className("field-activity-619", "stoplbl up")}
-                          style={{ left: "33%", top: "45.313%" }}
-                          data-native-key="field-activity-619"
-                        >
-                          <b data-native-key="field-activity-620">
-                            {ui.text("field-activity-621", "Vasavi Ladies Hostel")}
-                          </b>
-                          <span data-native-key="field-activity-622">
-                            {ui.text("field-activity-623", "34 min · on site now")}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
+                    <FieldActivityLiveMap {...(ui.fieldActivityLiveMapProps || {})} />
                     {ui.text("field-activity-624", "\n              ")}
                     <div
                       className={ui.className("field-activity-625", "replaytime")}

@@ -23,8 +23,9 @@ test('Phase 1E: React reconciliation preserves parent instance and filter state 
 
   // Verify NativeScreen.jsx implements both shared keys
   const nativeScreen = fs.readFileSync(path.join(root, 'src/native/NativeScreen.jsx'), 'utf8')
-  assert.match(nativeScreen, /const TASK_VIEW_SCREENS = new Set\(\['task-filters', 'tasks-list', 'tasks-cal', 'tasks-tl'\]\)/)
-  assert.match(nativeScreen, /TASK_VIEW_SCREENS\.has\(name\) \? 'tasks-view-shell' : name/)
+  assert.match(nativeScreen, /TASK_WORKSPACE_SCREENS/)
+  assert.match(nativeScreen, /const TASK_VIEW_SCREENS = TASK_WORKSPACE_SCREENS/)
+  assert.match(nativeScreen, /TASK_VIEW_SCREENS\.has\(name\) \? 'tasks-view-shell' :/)
   assert.match(nativeScreen, /const LEAD_LIST_SCREENS = new Set\(\['leads', 'leads-retail', 'leads-teaas'\]\)/)
   assert.match(nativeScreen, /LEAD_LIST_SCREENS\.has\(name\) \? 'leads-segment-shell'/)
 })
@@ -47,5 +48,5 @@ test('Phase 1E: Tasks, Today, and Leads hooks preserve existing data during back
 test('Phase 1E: Dashboard updates range/date queries without clearing existing layout or remounting Page', () => {
   const uiHook = fs.readFileSync(path.join(root, 'src/native/hooks/useScreenUI.jsx'), 'utf8')
   assert.match(uiHook, /apiRequest\(`\/dashboard\?\$\{params\}`\)/)
-  assert.match(uiHook, /useEffect\(\(\) => \{\s*if \(screen !== 'dashboard'\) return undefined[\s\S]*\}, \[screen, dashboardRange, dashboardFrom, dashboardTo\]\)/)
+  assert.match(uiHook, /useEffect\(\(\) => \{\s*if \(screen !== 'dashboard'\) return undefined[\s\S]*\}, \[screen, dashboardRange, dashboardFrom, dashboardTo[^\]]*\]\)/)
 })

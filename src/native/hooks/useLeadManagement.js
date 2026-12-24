@@ -245,7 +245,21 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
     loadOptions().catch(() => {})
     if (screen === 'lead-followups') {
       loadList({}, { skipSummary: true }).catch(() => {})
-      apiRequest('/follow-ups?page=1&pageSize=200').then((response) => setFollowUpTasks(asList(unwrap(response)))).catch((cause) => { setError(cause?.payload?.error?.message || cause?.message || 'Could not load follow-ups.') })
+      ;(async () => {
+      try {
+        const allRows = []
+        for (let page = 1; page <= 50; page += 1) {
+          const response = await apiRequest(`/follow-ups?overdueOnly=false&page=${page}&pageSize=200`)
+          const chunk = asList(unwrap(response))
+          allRows.push(...chunk)
+          const total = Number(response?.meta?.total ?? allRows.length)
+          if (!chunk.length || allRows.length >= total) break
+        }
+        setFollowUpTasks(allRows)
+      } catch (cause) {
+        setError(cause?.payload?.error?.message || cause?.message || 'Could not load follow-ups.')
+      }
+    })()
     }
     if (leadId && leadId !== 'example' && String(leadId) !== deletedLeadIdRef.current) loadDetail(leadId).catch(() => {})
     else {
@@ -271,7 +285,7 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
   const changeStage = useCallback(async (id, stageId, version, reason) => { const result = await call(`/leads/${encodeURIComponent(id)}/stage`, 'PATCH', { stageId, version, ...(reason ? { reason } : {}) }); segmentCacheRef.current.clear(); await refresh(); onMutate?.(['leads', 'tasks']); return result }, [call, onMutate, refresh])
   const changeOwner = useCallback(async (id, ownerId, version) => { const result = await call(`/leads/${encodeURIComponent(id)}/owner`, 'PATCH', { ownerId: ownerId || null, version }); segmentCacheRef.current.clear(); await refresh(); onMutate?.(['leads', 'tasks']); return result }, [call, onMutate, refresh])
   const changeFollowUp = useCallback(async (id, body) => { const result = await call(`/leads/${encodeURIComponent(id)}/follow-up`, 'PATCH', body); segmentCacheRef.current.clear(); await refresh(); onMutate?.(['leads', 'tasks']); return result }, [call, onMutate, refresh])
-  const logFollowUp = useCallback(async (id, body) => { const result = await call(`/leads/${encodeURIComponent(id)}/follow-ups`, 'POST', body); segmentCacheRef.current.clear(); await loadDetail(id); onMutate?.(['leads', 'tasks']); return result }, [call, loadDetail, onMutate])
+  const logFollowUp = useCallback(async (id, body) => { const result = await call(`/leads/${encodeURIComponent(id)}/follow-ups`, 'POST', body); segmentCacheRef.current.clear(); await loadDetail(id); onMutate?.(['leads', 'tasks', 'today', 'follow-ups']); return result }, [call, loadDetail, onMutate])
   const logContact = useCallback(async (id, body) => { const result = await call(`/leads/${encodeURIComponent(id)}/contact-logs`, 'POST', body); await loadDetail(id).catch(() => {}); return result }, [call, loadDetail])
   const uploadContactAttachment = useCallback(async (id, file) => {
     const body = new FormData()
@@ -317,10 +331,10 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
     if (screen === 'lead-form') loadEffectivePriceBasis()
   }, [screen, loadEffectivePriceBasis])
   const getDuplicate = useCallback(async (companyName, excludeLeadId) => { const query = new URLSearchParams({ companyName, ...(excludeLeadId ? { excludeLeadId } : {}) }); return unwrap(await apiRequest(`/leads/check-duplicate?${query}`)) }, [])
-  const changeSiteLocation = useCallback(async (id, body) => { const result = await call(`/leads/${encodeURIComponent(id)}/site-location`, 'PUT', body); segmentCacheRef.current.clear(); await refresh(); return result }, [call, refresh])
-  const checkIn = useCallback(async (body) => { const result = await call('/visits/check-in', 'POST', body); await loadDetail(body.leadId); return result }, [call, loadDetail])
-  const checkOut = useCallback(async (visitId, body, id = leadId) => { const result = await call(`/visits/${encodeURIComponent(visitId)}/check-out`, 'POST', body); await loadDetail(id); return result }, [call, leadId, loadDetail])
-  const saveVisitOutcome = useCallback((visitId, body) => call(`/visits/${encodeURIComponent(visitId)}/outcome`, 'PATCH', body), [call])
+  const changeSiteLocation = useCallback(async (id, body) => { const result = await call(`/leads/${encodeURIComponent(id)}/site-location`, 'PUT', body); segmentCacheRef.current.clear(); await refresh(); onMutate?.(['leads', 'field', 'visits']); return result }, [call, onMutate, refresh])
+  const checkIn = useCallback(async (body) => { const result = await call('/visits/check-in', 'POST', body); await loadDetail(body.leadId); onMutate?.(['leads', 'field', 'visits']); return result }, [call, loadDetail, onMutate])
+  const checkOut = useCallback(async (visitId, body, id = leadId) => { const result = await call(`/visits/${encodeURIComponent(visitId)}/check-out`, 'POST', body); await loadDetail(id); onMutate?.(['leads', 'field', 'visits']); return result }, [call, leadId, loadDetail, onMutate])
+  const saveVisitOutcome = useCallback(async (visitId, body) => { const result = await call(`/visits/${encodeURIComponent(visitId)}/outcome`, 'PATCH', body); onMutate?.(['leads', 'field', 'visits']); return result }, [call, onMutate])
   const uploadVisitAttachment = useCallback(async (visitId, file, purpose) => {
     const body = new FormData()
     body.append('file', file)

@@ -12,11 +12,20 @@ const { canDeletePerson } = peopleDelete
 const { enrichEmployees, filterAndSortEmployees, computePeopleKpis, pendingPeopleLeaves, formatTimeInTimezone } = peopleData
 import { useNative, routeFor } from '../NativeContext'
 import { apiRequest } from '../../lib/api'
-import { apiUrl } from '../../lib/apiUrl'
+import { io } from 'socket.io-client'
+import { apiUrl, socketOrigin } from '../../lib/apiUrl'
 import { canAccessModule, canUseAction, moduleForRoute, moduleForScreen } from '../../lib/roleAccess'
-import { buildLeadConsumptionFields, parseLeadConsumption, parseLeadConsumptionRange } from '../lib/leadCalculationPayload'
+import { buildLeadConsumptionFields, buildTeaasEstimateDisplay, decodeTeaasProposedFuels, parseLeadConsumption, parseLeadConsumptionRange, resolveTeaasProposedFuelIds, teaasCalculationMetrics } from '../lib/leadCalculationPayload'
+import { FOLLOW_UP_CADENCE_KEYS, buildFollowUpReminderPayload, resolveFollowUpActivityCounts } from '../lib/followUpHelpers'
+import { cylinderInputKey, findPriorityRuleBySegment, formatPriorityRubricRows, fuelInputKey } from '../lib/priorityHelpers'
+import { buildDashboardQueryParams } from '../lib/dashboardHelpers'
+import { buildOrgTree, summarizeOrgChart } from '../lib/orgChartHelpers'
 import fieldActivityData from '../lib/fieldActivityData.cjs'
-const { listFromResponse, normalizeContactChannel, contactChannelCount, filterContactHistory, filterFieldEmployees, visitDurationLabel, projectFieldMapLocations } = fieldActivityData
+const { listFromResponse, normalizeContactChannel, contactChannelCount, filterContactHistory, filterFieldEmployees, visitDurationLabel, projectFieldMapLocations, mergeLiveLocations, computeFieldKpis, formatWithinRadiusLabel, buildCheckinsModel, buildDayReportFlags, resolvePerfDateRange, buildPerformanceRows, buildFieldExportPayload, findActiveVisit, resolveVisitCheckoutFields } = fieldActivityData
+import systemActivityData from '../lib/systemActivityData.cjs'
+const { canViewSystemActivity, normalizeActivityEvent, filterActivityEvents, buildActivitySummary } = systemActivityData
+import trackingData from '../lib/trackingData.cjs'
+const { applyLocation } = trackingData
 import taskManagementData from '../lib/taskManagementData.cjs'
 const { localDate: taskLocalDate, taskAgeDays, taskPriority, taskStatus, filterTasks, taskBoardColumn } = taskManagementData
 import itemApprovalData from '../lib/itemApprovals.cjs'
@@ -112,6 +121,29 @@ export function useScreenUI(screen, metadata, support = {}) {
     [fieldActivity, FieldActivity] = useState(null),
     [fieldActivityLoading, FieldActivityLoading] = useState(screen.startsWith('field-activity')),
     [fieldActivityError, FieldActivityError] = useState(''),
+    [selectedFieldEmployeeId, SelectedFieldEmployeeId] = useState(''),
+    [fieldRouteData, FieldRouteData] = useState(null),
+    [fieldChipFilter, FieldChipFilter] = useState('all'),
+    [fieldSocketState, FieldSocketState] = useState('Connecting'),
+    [fieldMapZoom, FieldMapZoom] = useState(0),
+    [fieldUpdatedAt, FieldUpdatedAt] = useState(null),
+    [fieldRoutesByEmployee, FieldRoutesByEmployee] = useState({}),
+    [fieldCheckinsChip, FieldCheckinsChip] = useState('all'),
+    [fieldRemindBusyId, FieldRemindBusyId] = useState(''),
+    [followUpRemindBusyId, FollowUpRemindBusyId] = useState(''),
+    [followUpRemindSent, FollowUpRemindSent] = useState({}),
+    [fieldActionNotice, FieldActionNotice] = useState(''),
+    [fieldRefreshEpoch, FieldRefreshEpoch] = useState(0),
+    [fieldPerfPreset, FieldPerfPreset] = useState('today'),
+    fieldExportingRef = useRef(false),
+    visitSubmittingRef = useRef(false),
+    fieldMutationEpoch = useMutationEpoch(['field', 'visits', '/field', '/visits']),
+    [sysActivity, SysActivity] = useState(null),
+    [sysActivityLoading, SysActivityLoading] = useState(screen === 'system-activity'),
+    [sysActivityError, SysActivityError] = useState(''),
+    [sysActivityPageSize, SysActivityPageSize] = useState(25),
+    [sysActivitySort, SysActivitySort] = useState('desc'),
+    [sysActivityRefresh, SysActivityRefresh] = useState(0),
     [followUpSaving, FollowUpSaving] = useState(false),
     [estimateMessage, EstimateMessage] = useState('Re-calculates as you type. Shown to the sales engineer only; the customer proposal is generated from the Proposal Builder.')
   useEffect(() => {
@@ -251,7 +283,23 @@ export function useScreenUI(screen, metadata, support = {}) {
     module = baseModule(screen),
     values = state.forms[screen] || EMPTY_VALUES
   const estimateSequence = useRef(0)
-  const dashboardEpoch = useMutationEpoch(['/dashboard'])
+  const dashboardRequestSeqRef = useRef(0)
+  const dashboardEpoch = useMutationEpoch(['/dashboard', '/leads', '/tasks', '/visits', '/follow-ups', '/proposals'])
+  const orgEpoch = useMutationEpoch(['/employees', '/offices', '/organisation/chart'])
+  const [orgChart, OrgChart] = useState([])
+  const [orgChartLoading, OrgChartLoading] = useState(false)
+  const [orgChartError, OrgChartError] = useState('')
+  useEffect(() => {
+    if (screen !== 'people-org') return undefined
+    let active = true
+    OrgChartLoading(true)
+    OrgChartError('')
+    apiRequest('/organisation/chart')
+      .then((res) => { if (active) OrgChart(Array.isArray(res?.data ?? res) ? (res?.data ?? res) : []) })
+      .catch((cause) => { if (active) OrgChartError(cause?.payload?.error?.message || cause?.message || 'Could not load organisation chart.') })
+      .finally(() => { if (active) OrgChartLoading(false) })
+    return () => { active = false }
+  }, [screen, orgEpoch])
   const taskSubmitLock = useRef(false)
   const [memberErrors, MemberErrors] = useState({})
   const [memberSaving, MemberSaving] = useState(false)
@@ -370,55 +418,6 @@ export function useScreenUI(screen, metadata, support = {}) {
     const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first)
     return { monthLabel, cells, filteredCount: calendarRows.length, totalCount: (support.task?.tasks || []).length, loading: Boolean(support.task?.loading), today: taskToday }
   }, [support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.statuses, support.task?.leads, support.task?.loading, taskCalendarMonth, taskFilterValue, filters.search, taskDateMode, taskDateRange, taskAgeRange, taskMemberId, taskPriorityFilter, taskToday, sharedTaskFilters.customFrom, sharedTaskFilters.customTo])
-  const taskTimelineModel = useMemo(() => {
-    const rows = taskRows.map((task) => {
-      const created = taskLocalDate(task.createdAt)
-      const due = taskLocalDate(task.dueDate)
-      const startDate = created || due
-      const endDate = due || created
-      const lead = (support.task?.leads || []).find((row) => row.id === task.leadId)
-      const assigneeNames = (task.assigneeIds || []).map((id) => support.task?.employees?.find((employee) => employee.id === id)?.fullName).filter(Boolean).join(', ')
-      const status = taskStatus(task, support.task?.statuses || [])
-      return { ...task, startDate, endDate, displayTitle: [task.title || task.code || 'Task', lead?.companyName].filter(Boolean).join(' · '), assigneeNames, priority: taskPriority(task, support.task?.priorities || []), done: ['done', 'complete', 'completed', 'closed'].includes(status) }
-    }).filter((task) => task.startDate && task.endDate)
-    const dateValue = (date) => Date.parse(`${date}T00:00:00Z`)
-    const validDates = rows.flatMap((task) => [task.startDate, task.endDate]).filter(Boolean)
-    const today = taskToday
-    if (!validDates.length) validDates.push(today)
-    const minDate = new Date(Math.min(...validDates.map(dateValue)))
-    const maxDate = new Date(Math.max(...validDates.map(dateValue)))
-    const start = Date.UTC(minDate.getUTCFullYear(), minDate.getUTCMonth(), 1)
-    const end = Date.UTC(maxDate.getUTCFullYear(), maxDate.getUTCMonth() + 1, 0)
-    const span = Math.max(1, end - start)
-    const position = (date) => Math.max(0, Math.min(100, ((dateValue(date) - start) / span) * 100))
-    const ticks = []
-    for (let year = minDate.getUTCFullYear(), month = minDate.getUTCMonth(); Date.UTC(year, month, 1) <= end; month += 1) {
-      const cursor = new Date(Date.UTC(year, month, 1))
-      for (const day of [1, 15]) {
-        cursor.setUTCDate(day)
-        if (cursor.getTime() > end) continue
-        const date = cursor.toISOString().slice(0, 10)
-        ticks.push({ date, label: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(cursor), left: position(date) })
-      }
-      const next = new Date(Date.UTC(year, month + 1, 1))
-      year = next.getUTCFullYear()
-      month = next.getUTCMonth() - 1
-    }
-    const monthLabel = (date) => new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
-    return {
-      rows: rows.map((task) => {
-        const left = position(task.startDate)
-        const right = position(task.endDate)
-        return { ...task, left, width: Math.max(0.6, right - left), overdue: !task.done && task.endDate < today }
-      }),
-      ticks,
-      todayLeft: today >= new Date(start).toISOString().slice(0, 10) && today <= new Date(end).toISOString().slice(0, 10) ? position(today) : null,
-      rangeLabel: `${monthLabel(new Date(start).toISOString().slice(0, 10))} – ${monthLabel(new Date(end).toISOString().slice(0, 10))}`,
-      filteredCount: taskRows.length,
-      totalCount: (support.task?.tasks || []).length,
-      loading: Boolean(support.task?.loading),
-    }
-  }, [taskRows, support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.statuses, support.task?.leads, support.task?.loading, taskToday])
   const taskAssigneeIds = values['task-assignee-ids'] ?? (['tasks-edit', 'tasks-detail'].includes(screen)
     ? support.task?.detail?.assigneeIds || []
     : user?.employeeId ? [user.employeeId] : [])
@@ -440,19 +439,23 @@ export function useScreenUI(screen, metadata, support = {}) {
     router.query.leadId || router.query.vendorId || router.query.personId || router.query.taskId
   const visitRecords = support.lead?.related?.visits || []
 
-  const fieldDateKey = screen === 'field-activity' ? 'field-activity-204' : screen === 'field-activity-checkins' || screen === 'field-activity-report' ? 'field-activity-879' : 'field-activity-1732'
+  const fv = (suffix, fallback = '') => values[`${screen}-${suffix}`] ?? values[`field-activity-${suffix}`] ?? fallback
+  const fieldDateKey = screen === 'field-activity' ? 'field-activity-204' : screen === 'field-activity-checkins' ? 'field-activity-checkins-879' : screen === 'field-activity-report' ? 'field-activity-report-1238' : 'field-activity-perf-1732'
   const fieldToday = taskToday
-  const fieldDate = values[fieldDateKey] || fieldToday
-  const fieldFromDate = screen === 'field-activity-perf' ? values['field-activity-1737'] || fieldDate : fieldDate
-  const fieldToDate = screen === 'field-activity-perf' ? values['field-activity-1740'] || fieldDate : fieldDate
-  const fieldEmployeeSelection = values['field-activity-1773'] || ''
-  const fieldEmployeeId = ''
+  const fieldDate = values[fieldDateKey] || fv('204') || fv('879') || fv('1238') || fv('1732') || fieldToday
+  const perfRange = screen === 'field-activity-perf'
+    ? resolvePerfDateRange(fieldPerfPreset, fieldToday, { date: fieldDate, fromDate: fv('1737'), toDate: fv('1740') })
+    : { fromDate: fieldDate, toDate: fieldDate }
+  const fieldFromDate = perfRange.fromDate
+  const fieldToDate = perfRange.toDate
+  const fieldEmployeeSelection = fv('1773') || ''
+  const fieldEmployeeId = /^[0-9a-f-]{36}$/i.test(fv('live-employee')) ? fv('live-employee') : /^[0-9a-f-]{36}$/i.test(fv('report-employee')) ? fv('report-employee') : ''
   const fieldManagerId = /^[0-9a-f-]{36}$/i.test(fieldEmployeeSelection) ? fieldEmployeeSelection : ''
-  const fieldOfficeSelection = values['field-activity-1761'] || ''
+  const fieldOfficeSelection = fv('1761') || ''
   const fieldOfficeId = /^[0-9a-f-]{36}$/i.test(fieldOfficeSelection) ? fieldOfficeSelection : ''
-  const fieldStatus = values['field-activity-1785'] || ''
-  const fieldSearch = values[screen === 'field-activity-checkins' ? 'field-activity-980' : 'field-activity-1757'] || ''
-  const activeLeadVisit = visitRecords.find((visit) => !visit.checkOutAt && !['completed', 'checked_out', 'closed'].includes(String(visit.status || '').toLowerCase()))
+  const fieldStatus = fv('1785') || ''
+  const fieldSearch = screen === 'field-activity-checkins' ? fv('980') : screen === 'field-activity' ? fv('live-search') : fv('1757')
+  const activeLeadVisit = findActiveVisit(visitRecords)
   const visitPhotoInputRef = useRef(null)
   const visitRecorderRef = useRef(null)
   const visitFilePreviews = useMemo(() => visitFiles.map((file) => ({ file, url: typeof URL !== 'undefined' && URL.createObjectURL ? URL.createObjectURL(file) : '' })), [visitFiles])
@@ -501,6 +504,10 @@ export function useScreenUI(screen, metadata, support = {}) {
   }, [activeLeadVisit?.id, activeLeadVisit?.checkInAt])
   useEffect(() => {
     if (!screen.startsWith('field-activity')) return undefined
+    if (screen === 'field-activity-perf' && fieldFromDate > fieldToDate) {
+      FieldActivityError('From date must be on or before To date.')
+      return undefined
+    }
     let current = true
     let timer
     const load = async () => {
@@ -519,27 +526,55 @@ export function useScreenUI(screen, metadata, support = {}) {
         const locationQuery = new URLSearchParams()
         if (fieldEmployeeId) locationQuery.set('employeeId', fieldEmployeeId)
         if (fieldOfficeId) locationQuery.set('officeId', fieldOfficeId)
-        const [summaryResponse, managerSummaryResponse, visitsResponse, liveResponse, leadResponse] = await Promise.all([
+        const [summaryResponse, managerSummaryResponse, visitsResponse, fieldLiveResponse, trackingLiveResponse, leadResponse, officesResponse, attendanceResponse, attendanceSummaryResponse, fieldPolicyResponse] = await Promise.all([
           apiRequest(`/field/${screen === 'field-activity-perf' ? 'performance' : 'day-report'}?${summaryParams.toString()}`),
           fieldManagerId
             ? apiRequest(`/field/${screen === 'field-activity-perf' ? 'performance' : 'day-report'}?${managerParams.toString()}`)
             : Promise.resolve(null),
           apiRequest(`/visits?page=1&pageSize=200&fromDate=${encodeURIComponent(fieldFromDate)}&toDate=${encodeURIComponent(fieldToDate)}${fieldEmployeeId ? `&employeeId=${encodeURIComponent(fieldEmployeeId)}` : ''}`),
-          apiRequest(`/field/live?${locationQuery.toString()}`),
+          apiRequest(`/field/live?${locationQuery.toString()}`).catch(() => null),
+          apiRequest(`/tracking/live?${locationQuery.toString()}`).catch(() => null),
           apiRequest('/leads?page=1&pageSize=200').catch(() => null),
+          apiRequest('/offices').catch(() => null),
+          screen === 'field-activity-checkins' ? apiRequest(`/attendance?date=${encodeURIComponent(fieldDate)}`).catch(() => null) : Promise.resolve(null),
+          screen === 'field-activity-checkins' ? apiRequest(`/attendance/summary?date=${encodeURIComponent(fieldDate)}`).catch(() => null) : Promise.resolve(null),
+          apiRequest('/settings/field-policy').catch(() => null),
         ])
         const summary = listFromResponse(summaryResponse)
         const visits = listFromResponse(visitsResponse)
-        const locations = listFromResponse(liveResponse)
+        const fieldLive = listFromResponse(fieldLiveResponse)
+        const trackingLive = listFromResponse(trackingLiveResponse)
         const leads = listFromResponse(leadResponse)
+        const offices = listFromResponse(officesResponse)
+        const attendance = listFromResponse(attendanceResponse)
+        const attendanceSummary = attendanceSummaryResponse?.data || attendanceSummaryResponse || null
+        const fieldPolicy = fieldPolicyResponse?.data || fieldPolicyResponse || null
         const managerSummary = managerSummaryResponse ? listFromResponse(managerSummaryResponse) : summary
         const managers = [...new Map(managerSummary.filter((row) => row.managerId && row.managerName).map((row) => [row.managerId, { id: row.managerId, name: row.managerName }])).values()].sort((a, b) => a.name.localeCompare(b.name))
         const permittedEmployeeIds = new Set(summary.map((row) => row.employeeId))
         const visibleVisits = fieldManagerId ? visits.filter((visit) => permittedEmployeeIds.has(visit.employeeId)) : visits
-        const visibleLocations = fieldManagerId ? locations.filter((location) => permittedEmployeeIds.has(location.employeeId)) : locations
+        const visibleLocations = mergeLiveLocations(trackingLive, fieldLive, permittedEmployeeIds.size ? permittedEmployeeIds : null)
         if (current) {
-          FieldActivity({ summaries: Array.isArray(summary) ? summary : [], visits: Array.isArray(visibleVisits) ? visibleVisits : [], locations: Array.isArray(visibleLocations) ? visibleLocations : [], leads: Array.isArray(leads) ? leads : [], managers })
+          FieldActivity({ summaries: Array.isArray(summary) ? summary : [], visits: Array.isArray(visibleVisits) ? visibleVisits : [], locations: visibleLocations, leads: Array.isArray(leads) ? leads : [], offices: Array.isArray(offices) ? offices : [], attendance: Array.isArray(attendance) ? attendance : [], attendanceSummary, fieldPolicy, managers })
+          FieldUpdatedAt(Date.now())
           FieldActivityError('')
+          SelectedFieldEmployeeId((prev) => {
+            if (prev && permittedEmployeeIds.has(prev)) return prev
+            return summary[0]?.employeeId || visibleLocations[0]?.employeeId || ''
+          })
+          if (screen === 'field-activity-report' && summary.length) {
+            Promise.all(
+              summary.map((row) =>
+                apiRequest(`/field/routes/${encodeURIComponent(row.employeeId)}?fromDate=${encodeURIComponent(fieldDate)}&toDate=${encodeURIComponent(fieldDate)}`)
+                  .then((res) => [row.employeeId, res?.data || res || null])
+                  .catch(() => [row.employeeId, null]),
+              ),
+            ).then((entries) => {
+              if (current) FieldRoutesByEmployee(Object.fromEntries(entries.filter(([, val]) => val)))
+            })
+          } else if (screen === 'field-activity-report') {
+            FieldRoutesByEmployee({})
+          }
         }
       } catch (cause) {
         if (current) {
@@ -552,8 +587,98 @@ export function useScreenUI(screen, metadata, support = {}) {
     }
     load()
     timer = setInterval(load, 60000)
-    return () => { current = false; if (timer) clearInterval(timer) }
-  }, [screen, fieldFromDate, fieldToDate, fieldEmployeeId, fieldManagerId, fieldOfficeId])
+    let socket = null
+    if (screen === 'field-activity' && typeof window !== 'undefined') {
+      socket = io(`${socketOrigin()}/tracking`, { withCredentials: true, reconnection: true })
+      socket.on('connect', () => { if (current) { FieldSocketState('Connected'); load() } })
+      socket.on('disconnect', () => { if (current) FieldSocketState('Reconnecting') })
+      socket.on('connect_error', () => { if (current) FieldSocketState('Reconnecting') })
+      socket.on('tracking:error', () => { if (current) FieldSocketState('Offline') })
+      socket.on('tracking:location', (point) => {
+        if (!current) return
+        FieldActivity((prev) => {
+          if (!prev) return prev
+          const permitted = new Set((prev.summaries || []).map((s) => s.employeeId))
+          if (permitted.size && !permitted.has(point?.employeeId)) return prev
+          const exists = (prev.locations || []).some((l) => l.employeeId === point?.employeeId)
+          const nextLocations = exists
+            ? applyLocation(prev.locations, point)
+            : mergeLiveLocations([point], prev.locations, permitted.size ? permitted : null)
+          return { ...prev, locations: nextLocations }
+        })
+        FieldUpdatedAt(Date.now())
+      })
+      socket.on('tracking:status', (update) => {
+        if (!current || !update?.employeeId) return
+        FieldActivity((prev) => prev ? {
+          ...prev,
+          locations: (prev.locations || []).map((row) => row.employeeId === update.employeeId ? { ...row, status: update.status } : row),
+        } : prev)
+      })
+    }
+    return () => { current = false; if (timer) clearInterval(timer); if (socket) socket.disconnect() }
+  }, [screen, fieldFromDate, fieldToDate, fieldEmployeeId, fieldManagerId, fieldOfficeId, fieldDate, fieldRefreshEpoch, fieldMutationEpoch])
+  useEffect(() => {
+    if (screen !== 'system-activity') return undefined
+    if (!canViewSystemActivity(user)) {
+      SysActivity(null)
+      SysActivityError('System activity audit logs require Admin or activity approval permission.')
+      SysActivityLoading(false)
+      return undefined
+    }
+    let current = true
+    SysActivityLoading(true)
+    const params = new URLSearchParams({ page: '1', pageSize: '200', sortOrder: sysActivitySort })
+    const actDate = values['system-activity-289'] || ''
+    const actActor = values['system-activity-308'] || ''
+    const actModule = values['system-activity-331'] || ''
+    const actAction = values['system-activity-358'] || ''
+    const actOffice = values['system-activity-office'] || ''
+    const actSearch = values['system-activity-188'] || ''
+    if (actDate) { params.set('fromDate', actDate); params.set('toDate', actDate) }
+    if (actActor && actActor !== 'All') params.set('actorId', actActor)
+    if (actModule && actModule !== 'All') params.set('moduleCode', actModule)
+    if (actAction && actAction !== 'All') params.set('actionCode', actAction)
+    if (actOffice && actOffice !== 'All') params.set('officeId', actOffice)
+    if (actSearch) params.set('search', actSearch)
+    Promise.all([
+      apiRequest(`/activity?${params.toString()}`),
+      apiRequest('/employees?page=1&pageSize=200').catch(() => null),
+      apiRequest('/offices').catch(() => null),
+    ])
+      .then(([actRes, empRes, offRes]) => {
+        if (!current) return
+        const rawEvents = listFromResponse(actRes)
+        const employees = listFromResponse(empRes)
+        const offices = listFromResponse(offRes)
+        const employeesById = new Map(employees.map((e) => [e.id, e]))
+        const officesById = new Map(offices.map((o) => [o.id, o]))
+        const events = rawEvents.map((ev) => normalizeActivityEvent(ev, { employeesById, officesById }))
+        const total = Number(actRes?.meta?.total ?? actRes?.data?.meta?.total ?? events.length)
+        SysActivity({ events, employees, offices, total })
+        SysActivityError('')
+      })
+      .catch((cause) => {
+        if (!current) return
+        SysActivity(null)
+        SysActivityError(cause?.payload?.error?.message || cause?.message || 'Could not load system activity logs.')
+      })
+      .finally(() => {
+        if (current) SysActivityLoading(false)
+      })
+    return () => { current = false }
+  }, [screen, user?.id, user?.roleCode, sysActivitySort, sysActivityRefresh, values['system-activity-289'], values['system-activity-308'], values['system-activity-331'], values['system-activity-358'], values['system-activity-office'], values['system-activity-188']])
+  useEffect(() => {
+    if (screen !== 'field-activity' || !selectedFieldEmployeeId) {
+      FieldRouteData(null)
+      return undefined
+    }
+    let active = true
+    apiRequest(`/field/routes/${encodeURIComponent(selectedFieldEmployeeId)}?fromDate=${encodeURIComponent(fieldDate)}&toDate=${encodeURIComponent(fieldDate)}`)
+      .then((res) => { if (active) FieldRouteData(res?.data || res || null) })
+      .catch(() => { if (active) FieldRouteData(null) })
+    return () => { active = false }
+  }, [screen, selectedFieldEmployeeId, fieldDate])
   useEffect(() => () => {
     const session = visitRecorderRef.current
     if (session?.recorder) {
@@ -705,27 +830,44 @@ export function useScreenUI(screen, metadata, support = {}) {
   const dashboardRange = ({ Today: 'today', Yesterday: 'yesterday', 'Last week': 'lastweek', 'Last 3 months': '3', 'Last 6 months': '6', 'Last 12 months': '12', 'Custom dates…': 'custom' })[dashboardRangeValue] || dashboardRangeValue
   const dashboardFrom = value('dashboard-193', '')
   const dashboardTo = value('dashboard-194', '')
+  const dashboardOfficeId = value('dashboard-office', '')
+  const dashboardOwnerId = value('dashboard-owner', '')
+  const dashboardStateId = value('dashboard-state', '')
+  const dashboardLeadTypeId = value('dashboard-lead-type', '')
   useEffect(() => {
     if (screen !== 'dashboard') return undefined
-    const params = new URLSearchParams({ range: String(dashboardRange || '6') })
-    if (dashboardRange === 'custom') {
-      if (dashboardFrom) params.set('fromDate', dashboardFrom)
-      if (dashboardTo) params.set('toDate', dashboardTo)
-    }
+    const params = buildDashboardQueryParams({
+      range: dashboardRange || '6',
+      fromDate: dashboardFrom,
+      toDate: dashboardTo,
+      officeId: dashboardOfficeId,
+      ownerId: dashboardOwnerId,
+      stateId: dashboardStateId,
+      leadTypeId: dashboardLeadTypeId,
+    })
     let current = true
+    const seq = ++dashboardRequestSeqRef.current
     DashboardLoading(true)
     DashboardError('')
     apiRequest(`/dashboard?${params}`)
       .then((response) => {
-        if (current) Dashboard(response?.data ?? response)
+        if (current && seq === dashboardRequestSeqRef.current) Dashboard(response?.data ?? response)
       })
       .catch((cause) => {
-        if (!current) return
+        if (!current || seq !== dashboardRequestSeqRef.current) return
         DashboardError(cause?.payload?.error?.message || cause?.message || 'Could not load dashboard data.')
       })
-      .finally(() => { if (current) DashboardLoading(false) })
+      .finally(() => { if (current && seq === dashboardRequestSeqRef.current) DashboardLoading(false) })
     return () => { current = false }
-  }, [screen, dashboardRange, dashboardFrom, dashboardTo, dashboardEpoch])
+  }, [screen, dashboardRange, dashboardFrom, dashboardTo, dashboardOfficeId, dashboardOwnerId, dashboardStateId, dashboardLeadTypeId, dashboardEpoch])
+  function leadFormChecked(key, defaultValue) {
+    if (values[key] !== undefined) return !!values[key]
+    if (screen === 'lead-form' && support.lead?.detail?.proposedFuelIds && ['lead-form-519', 'lead-form-522'].includes(key)) {
+      const decoded = decodeTeaasProposedFuels(leadOptions?.fuels, support.lead.detail.proposedFuelIds)
+      return key === 'lead-form-519' ? decoded.gasChecked : decoded.biomassChecked
+    }
+    return !!defaultValue
+  }
   function leadConsumptionUnitChoices() {
     const selected = value('lead-form-type', router.query.type || 'ind')
     const fuelCandidate = value(selected === 'teaas' ? 'lead-form-555' : 'lead-form-657', support.lead?.detail ? '' : 'Furnace oil (FO)')
@@ -1050,6 +1192,9 @@ export function useScreenUI(screen, metadata, support = {}) {
         workingDaysPerMonth: value('lead-form-829', '') || undefined,
         steamTariff: value('lead-form-632', '') || undefined,
         heatTariff: value('lead-form-636', '') || undefined,
+        proposedFuelIds: selected === 'teaas' ? resolveTeaasProposedFuelIds(leadOptions?.fuels, { gasChecked: leadFormChecked('lead-form-519', true), biomassChecked: leadFormChecked('lead-form-522', false) }) : undefined,
+        biomassTypeId: selected === 'teaas' ? (leadOptionValue('biomass-types', value('lead-form-527', '')) || undefined) : undefined,
+        tenureYears: selected === 'teaas' ? (String(value('lead-form-543', '') || '').match(/\d+/)?.[0] || undefined) : undefined,
         retailBusinessTypeId: leadOptionValue('retail-business-types', value('lead-form-453', '')) || undefined,
         cylinderLines: selected === 'retail' ? values['lead-cylinder-lines'] || support.lead.detail?.cylinderLines || [] : undefined,
         thermalEquipment: selected === 'teaas' ? values['lead-thermal-equipment'] || support.lead.detail?.thermalEquipment || [] : undefined,
@@ -1135,9 +1280,9 @@ export function useScreenUI(screen, metadata, support = {}) {
     const countHigh = rows.filter((lead) => String(lead.priorityBand || '').toLowerCase() === 'high').length
     const countWon = wonRows.length
     const retailCylinders = (lead) => (lead.cylinderLines || []).reduce((total, line) => total + (Number(line.quantityPerMonth ?? line.quantity ?? 0) || 0), 0)
-    const teaasHeat = (lead) => Number(lead.calculation?.heatKcalPerHour ?? lead.heatKcalPerHour ?? 0) || 0
-    const teaasBilling = (lead) => Number(lead.calculation?.monthlyBilling ?? lead.calculation?.monthlyRevenue ?? lead.monthlyBilling ?? 0) || 0
-    const teaasSavings = (lead) => Number(lead.calculation?.monthlySavings ?? lead.monthlySavings ?? 0) || 0
+    const teaasHeat = (lead) => teaasCalculationMetrics(lead).heatKcalPerHour
+    const teaasBilling = (lead) => teaasCalculationMetrics(lead).monthlyBill
+    const teaasSavings = (lead) => teaasCalculationMetrics(lead).monthlySavings
     switch (key) {
       case 'leads-190': return number(openRows.length)
       case 'leads-195': return `${number(rows.length)} total · ${number(countWon)} won`
@@ -1151,7 +1296,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         return tons(pipelineKg)
       case 'leads-223':
         if (screen === 'leads-retail') return money(sum(openRows, (lead) => Number(lead.calculation?.annualRevenue ?? lead.annualRevenue ?? 0) / 12))
-        if (screen === 'leads-teaas') return `${number(sum(openRows, (lead) => Number(lead.calculation?.steamKgPerHour ?? lead.steamKgPerHour ?? 0)) / 1000, 1)} TPH steam`
+        if (screen === 'leads-teaas') return `${number(sum(openRows, (lead) => teaasCalculationMetrics(lead).steamKgPerHour) / 1000, 1)} TPH steam`
         return `≈ ${number(pipelineKg / 1000 / 30 / 0.425)} × 425 kg cylinders a day`
       case 'leads-227':
         if (screen === 'leads-retail') return number(sum(wonRows, retailCylinders))
@@ -1726,10 +1871,12 @@ export function useScreenUI(screen, metadata, support = {}) {
     const lead = support.lead?.detail
     if (!lead?.id) return
     if (!canUseAction(user, 'field', 'write')) { Toast('Your role does not allow this action.'); return }
+    if (activeLeadVisit) { Toast('You already have an active visit for this site.'); return }
     if (!hasCoordinate(lead.siteLatitude) || !hasCoordinate(lead.siteLongitude)) { Toast('Save a site pin in Edit before checking in.'); return }
     const position = positionOverride || visitPosition
     if (!position) { Toast('Detect your location before checking in.'); return }
-    if (visitSubmitting || (visitDetecting && !locationJustDetected)) return
+    if (visitSubmittingRef.current || visitSubmitting || (visitDetecting && !locationJustDetected)) return
+    visitSubmittingRef.current = true
     VisitSubmitting(true)
     try {
       try { await support.lead.checkIn({ leadId: lead.id, ...position }) }
@@ -1742,26 +1889,29 @@ export function useScreenUI(screen, metadata, support = {}) {
       VisitPosition(null)
       VisitCollapsed(false)
       VisitLocationMessage('')
+      FieldRefreshEpoch((n) => n + 1)
       Toast('Checked in at site')
     } catch (cause) { Toast(cause?.payload?.error?.message || cause?.message || 'Could not check in.') }
-    finally { VisitSubmitting(false) }
+    finally { visitSubmittingRef.current = false; VisitSubmitting(false) }
   }
   async function checkOutLead(visit) {
     if (!visit?.id) return
-    if (visitSubmitting || visitDetecting) return
+    if (visit.checkOutAt || String(visit.status || '').toLowerCase() === 'completed') { Toast('This visit is already checked out.'); return }
+    if (visitSubmittingRef.current || visitSubmitting || visitDetecting) return
     try {
-      const outcomeId = value('lead-detail-live-visit-outcome', '')
-      const achievement = value('lead-detail-live-visit-achievement', visit.objectiveResult || '')
-      const nextStepTypeId = value('lead-detail-live-visit-next', '')
-      const nextStepText = String(value('lead-detail-live-visit-next-text', '')).trim()
-      const notes = String(value('lead-detail-live-visit-notes', visit.notes || '')).trim()
       const currentStage = (support.lead?.options?.['lead-stages'] || []).find((row) => row.id === support.lead?.detail?.stageId)
       const suggestedDays = Number(currentStage?.followUpDays)
       const suggestedFollowUp = Number.isInteger(suggestedDays) && suggestedDays >= 0 ? dateAfterDays(suggestedDays) : ''
-      const followUpDate = String(value('lead-detail-live-visit-follow-up', visit.followUpDate || support.lead?.detail?.followUpDate || suggestedFollowUp)).trim()
+      const { outcomeId, achievement, nextStepTypeId, nextStepText, notes, followUpDate } = resolveVisitCheckoutFields(
+        visit,
+        values,
+        support.lead?.detail?.followUpDate || '',
+        suggestedFollowUp,
+      )
       if (!outcomeId || !achievement || (!nextStepTypeId && !nextStepText)) { Toast('Choose an outcome, whether the objective was met, and the next step before checking out.'); return }
       if (visitRecording) { Toast('Stop the voice recording before checking out.'); return }
       if (!canUseAction(user, 'field', 'write')) { Toast('Your role does not allow this action.'); return }
+      visitSubmittingRef.current = true
       VisitSubmitting(true)
       VisitUploading(visitFiles.length > 0)
       const uploadedFiles = []
@@ -1802,8 +1952,9 @@ export function useScreenUI(screen, metadata, support = {}) {
       field(screen, 'lead-detail-live-visit-follow-up', '')
       field(screen, 'lead-detail-live-visit-notes', '')
       Toast('Checked out')
+      FieldRefreshEpoch((n) => n + 1)
     } catch (cause) { Toast(cause?.payload?.error?.message || cause?.message || 'Could not check out.') }
-    finally { VisitSubmitting(false); VisitUploading(false) }
+    finally { visitSubmittingRef.current = false; VisitSubmitting(false); VisitUploading(false) }
   }
   function leadContactLink(kind) {
     const lead = support.lead?.detail
@@ -1865,14 +2016,22 @@ export function useScreenUI(screen, metadata, support = {}) {
       case 'lead-detail-326': return lead.gstin || '—'
       case 'lead-detail-330': return ownerName || 'Unassigned'
       case 'lead-detail-334': return source || '—'
-      case 'lead-detail-344': return equipment || '—'
+      case 'lead-detail-344': return isThermalLead ? ((lead.thermalEquipment || []).map((line) => label('equipment-types', line.equipmentTypeId)).filter(Boolean).join(' · ') || '—') : (equipment || '—')
       case 'lead-detail-348': return location || '—'
       case 'lead-detail-352': return label('plant-types', lead.plantTypeId) || lead.otherPlantType || '—'
       case 'lead-detail-356': return fuelName || '—'
-      case 'lead-detail-360': return monthlyConsumption ? `${number(monthlyConsumption)} ${monthlyUnit}/month${liquidPerHour == null ? '' : ` · ${number(liquidPerHour, 1)} ${calculation.fuelUnitCode || monthlyUnit}/hr`}` : lead.dailyConsumption ? `${number(lead.dailyConsumption, 2)}${lead.dailyConsumptionMax && lead.dailyConsumptionMax !== lead.dailyConsumption ? `–${number(lead.dailyConsumptionMax, 2)}` : ''} ${dailyUnit}/day` : '—'
-      case 'lead-detail-364': return lead.operatingHoursPerDay ? `${number(lead.operatingHoursPerDay)} hrs/day` : '—'
-      case 'lead-detail-368': return calculation.lpgKgPerMonth == null ? '—' : `${number(calculation.lpgKgPerMonth)} kg/month${lpgPerHour == null ? '' : ` · ${number(lpgPerHour, 1)} kg/hr`}`
-      case 'lead-detail-372': return `${calculation.hourlySavings == null ? '—' : `${rupees(calculation.hourlySavings)}/hr`}${calculation.savingPercent == null ? '' : ` · ${number(calculation.savingPercent, 1)}%`}`
+      case 'lead-detail-360': return isThermalLead
+        ? (calculation.heatKcalPerHour != null ? `${number(calculation.heatKcalPerHour)} kcal/hr${calculation.steamKgPerHour ? ` · ${(Number(calculation.steamKgPerHour) / 1000).toFixed(2)} TPH` : ''}` : '—')
+        : (monthlyConsumption ? `${number(monthlyConsumption)} ${monthlyUnit}/month${liquidPerHour == null ? '' : ` · ${number(liquidPerHour, 1)} ${calculation.fuelUnitCode || monthlyUnit}/hr`}` : lead.dailyConsumption ? `${number(lead.dailyConsumption, 2)}${lead.dailyConsumptionMax && lead.dailyConsumptionMax !== lead.dailyConsumption ? `–${number(lead.dailyConsumptionMax, 2)}` : ''} ${dailyUnit}/day` : '—')
+      case 'lead-detail-364': return isThermalLead
+        ? ([lead.steamTariff ? `Steam ₹${lead.steamTariff}/t` : null, lead.heatTariff ? `Heat ₹${lead.heatTariff}/Mcal` : null].filter(Boolean).join(' · ') || '—')
+        : (lead.operatingHoursPerDay ? `${number(lead.operatingHoursPerDay)} hrs/day` : '—')
+      case 'lead-detail-368': return isThermalLead
+        ? (calculation.monthlyBill == null ? '—' : `${rupees(calculation.monthlyBill)}/month`)
+        : (calculation.lpgKgPerMonth == null ? '—' : `${number(calculation.lpgKgPerMonth)} kg/month${lpgPerHour == null ? '' : ` · ${number(lpgPerHour, 1)} kg/hr`}`)
+      case 'lead-detail-372': return isThermalLead
+        ? (calculation.monthlySavings == null ? '—' : `${rupees(calculation.monthlySavings)}/month`)
+        : `${calculation.hourlySavings == null ? '—' : `${rupees(calculation.hourlySavings)}/hr`}${calculation.savingPercent == null ? '' : ` · ${number(calculation.savingPercent, 1)}%`}`
       case 'lead-detail-824': return scoreValue == null ? '—' : String(scoreValue)
       case 'lead-detail-826': return priorityValue || '—'
       case 'lead-detail-830': return isThermalLead ? 'Heat load' : 'Volume'
@@ -2075,7 +2234,8 @@ export function useScreenUI(screen, metadata, support = {}) {
         consumptionNotes: read('', /notes.*fuel.*consumption/i) || undefined,
         notes: read('', /notes \/ remarks/i) || undefined,
         retailBusinessTypeId: optionId('retail-business-types', read('v12biz', /business type/i)) || undefined,
-        biomassTypeId: optionId('biomass-types', read('v12biot', /biomass type/i)) || undefined,
+        biomassTypeId: segmentSelection === 'teaas' && leadFormChecked('lead-form-522', false) ? (optionId('biomass-types', read('v12biot', /biomass type/i)) || undefined) : undefined,
+        proposedFuelIds: segmentSelection === 'teaas' ? resolveTeaasProposedFuelIds(leadOptions?.fuels, { gasChecked: leadFormChecked('lead-form-519', true), biomassChecked: leadFormChecked('lead-form-522', false) }) : undefined,
         otherFuel: read('', /other.*name of the fuel/i) || undefined,
         tenureYears: String(read('v12ten', /contract tenure/i) || '').match(/\d+/)?.[0] || undefined,
         steamTariff: read('v12tst', /tariff.*tonne/i) || undefined,
@@ -2170,6 +2330,58 @@ export function useScreenUI(screen, metadata, support = {}) {
       filename = 'Price-Basis-History.csv'
     } else if (screen === 'dashboard' && dashboard) {
       records = Object.entries(dashboard.sales || {}).map(([name, value]) => ({ Metric:name, Value:Math.round(Number(value.value ?? value.current ?? 0) * 100) / 100, From:dashboard.period.from, To:dashboard.period.to, Scope:name === 'annualSaving' ? 'Current open pipeline snapshot' : 'Selected sales period' }))
+    } else if (screen === 'system-activity') {
+      if (!canViewSystemActivity(user)) { Toast('System activity export requires Admin or activity approval permission.'); return }
+      const rawFormat = /pdf/i.test(context.text || '') ? 'pdf' : /excel|xlsx/i.test(context.text || '') ? 'xlsx' : 'csv'
+      const exportFilters = {}
+      const actDate = values['system-activity-289'] || ''
+      const actActor = values['system-activity-308'] || ''
+      const actModule = values['system-activity-331'] || ''
+      const actAction = values['system-activity-358'] || ''
+      const actOffice = values['system-activity-office'] || ''
+      const actSearch = values['system-activity-188'] || ''
+      if (actDate) { exportFilters.fromDate = actDate; exportFilters.toDate = actDate }
+      if (actActor && actActor !== 'All') exportFilters.actorId = actActor
+      if (actModule && actModule !== 'All') exportFilters.moduleCode = actModule
+      if (actAction && actAction !== 'All') exportFilters.actionCode = actAction
+      if (actOffice && actOffice !== 'All') exportFilters.officeId = actOffice
+      if (actSearch) exportFilters.search = actSearch
+      apiRequest('/activity/export', { method: 'POST', body: { format: rawFormat, filters: exportFilters, sortOrder: sysActivitySort } })
+        .then((res) => {
+          const data = res?.data || res || {}
+          const fileId = data.resultFileId || data.fileId
+          if (fileId) Dialog({ kind: 'download', title: 'Download system activity', url: apiUrl(`/files/${encodeURIComponent(fileId)}/download`), filename: `Grid-Activity.${rawFormat}` })
+          else Toast('The server returned no export file.')
+        })
+        .catch((err) => Toast(err?.payload?.error?.message || err?.message || 'Could not export activity logs.'))
+      return
+    } else if (screen.startsWith('field-activity')) {
+      if (fieldExportingRef.current) { Toast('An export is already in progress.'); return }
+      const { payload, filename, error } = buildFieldExportPayload({
+        screen,
+        text: context.text || '',
+        format: context.format || '',
+        fromDate: fieldFromDate,
+        toDate: fieldToDate,
+        employeeId: fieldEmployeeId,
+        officeId: fieldOfficeId,
+        managerId: fieldManagerId,
+      })
+      if (error) { Toast(error); return }
+      fieldExportingRef.current = true
+      apiRequest('/field/export', { method: 'POST', body: payload })
+        .then((res) => {
+          const data = res?.data || res || {}
+          const fileId = data.resultFileId || data.fileId
+          if (fileId) {
+            Dialog({ kind: 'download', title: `Download ${payload.reportType}`, url: apiUrl(`/files/${encodeURIComponent(fileId)}/download`), filename })
+          } else {
+            Toast('The server returned no export file.')
+          }
+        })
+        .catch((err) => Toast(err?.payload?.error?.message || err?.message || 'Could not export field activity report.'))
+        .finally(() => { fieldExportingRef.current = false })
+      return
     } else { Toast('A structured export is not available for this view.'); return }
     const keys = [...new Set(records.flatMap((row) => Object.keys(row)))]
     const columns = keys.length ? keys.map((key) => ({key,label:key})) : [{key:'Record',label:'Record'}]
@@ -2454,21 +2666,27 @@ export function useScreenUI(screen, metadata, support = {}) {
       return
     }
     if (screen === 'dashboard' && key === 'dashboard-195') {
-      const params = new URLSearchParams({ range: String(dashboardRange || '6') })
-      if (dashboardRange === 'custom') {
-        if (dashboardFrom) params.set('fromDate', dashboardFrom)
-        if (dashboardTo) params.set('toDate', dashboardTo)
-      }
+      const params = buildDashboardQueryParams({
+        range: dashboardRange || '6',
+        fromDate: dashboardFrom,
+        toDate: dashboardTo,
+        officeId: dashboardOfficeId,
+        ownerId: dashboardOwnerId,
+        stateId: dashboardStateId,
+        leadTypeId: dashboardLeadTypeId,
+      })
+      const seq = ++dashboardRequestSeqRef.current
       DashboardLoading(true)
       apiRequest(`/dashboard?${params}`)
-        .then((response) => Dashboard(response?.data ?? response))
-        .catch((cause) => { DashboardError(cause?.payload?.error?.message || cause?.message || 'Could not load dashboard data.') })
-        .finally(() => DashboardLoading(false))
+        .then((response) => { if (seq === dashboardRequestSeqRef.current) Dashboard(response?.data ?? response) })
+        .catch((cause) => { if (seq === dashboardRequestSeqRef.current) DashboardError(cause?.payload?.error?.message || cause?.message || 'Could not load dashboard data.') })
+        .finally(() => { if (seq === dashboardRequestSeqRef.current) DashboardLoading(false) })
       return
     }
     if (screen === 'priority' && support.priority) {
       if (key === 'priority-844') { support.priority.save(); return }
       if (key === 'priority-846') { support.priority.reset(); return }
+      if (key === 'priority-1305') { support.priority.startNewRecord?.(); return }
       if (/^priority-\d+$/.test(key) && (key === 'priority-1053' || key === 'priority-1092' || key === 'priority-1128' || key === 'priority-1164' || key === 'priority-1200' || key === 'priority-1236' || key === 'priority-1272')) {
         Toast('Historical price records load from the API. Edit a record from its details after opening it.'); return
       }
@@ -2713,6 +2931,41 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (d.view && ['live', 'checkins', 'report', 'perf'].includes(d.view)) {
       View(d.view === 'live' ? 'field-activity' : 'field-activity-' + d.view)
       return
+    }
+    if (screen === 'system-activity') {
+      if (key === 'system-activity-402') {
+        field('system-activity', 'system-activity-188', '')
+        field('system-activity', 'system-activity-289', '')
+        field('system-activity', 'system-activity-308', 'All')
+        field('system-activity', 'system-activity-331', 'All')
+        field('system-activity', 'system-activity-358', 'All')
+        field('system-activity', 'system-activity-office', 'All')
+        SysActivityPageSize(25)
+        return
+      }
+      if (key === 'system-activity-716') {
+        SysActivityPageSize((n) => n + 25)
+        return
+      }
+    }
+    if (screen === 'field-activity-perf' && d.p && ['today', 'yday', 'date', 'week', '7d', 'range'].includes(d.p)) {
+      FieldPerfPreset(d.p)
+      const next = resolvePerfDateRange(d.p, fieldToday, { date: fieldDate, fromDate: fv('1737'), toDate: fv('1740') })
+      field('field-activity-perf', 'field-activity-perf-1737', next.fromDate)
+      field('field-activity-perf', 'field-activity-perf-1740', next.toDate)
+      return
+    }
+    if (screen === 'field-activity') {
+      if (d.filter && ['all', 'visit', 'travel', 'flag'].includes(d.filter)) {
+        FieldChipFilter(d.filter)
+        return
+      }
+      if (key === 'field-activity-629') { FieldMapZoom((z) => z + 1); return }
+      if (key === 'field-activity-631') { FieldMapZoom((z) => z - 1); return }
+      if (d.id && (fieldActivity?.summaries || []).some((s) => s.employeeId === d.id)) {
+        SelectedFieldEmployeeId(d.id)
+        return
+      }
     }
     if (d.tab && module === 'proposal') {
       View(d.tab === 'new' ? 'proposal' : 'proposal-' + d.tab)
@@ -3072,6 +3325,25 @@ export function useScreenUI(screen, metadata, support = {}) {
     return true
   }
   function rows(key, fragment) {
+    if (screen === 'people-org' && key === 'people-org-250') {
+      if (orgChartLoading && !orgChart.length) return <li className="muted">Loading organisation chart…</li>
+      if (orgChartError) return <li className="native-error">{orgChartError}</li>
+      const tree = buildOrgTree(orgChart)
+      if (!tree.length) return <li className="muted">No reporting hierarchy records available.</li>
+      const renderNode = (node) => (
+        <li key={node.id}>
+          <a href={`/people/${encodeURIComponent(node.id)}`} className="v4on" onClick={(event) => { event.preventDefault(); navigate(`/people/${encodeURIComponent(node.id)}`) }}>
+            <span className="avt" title={node.name} style={{ background: peopleData.avatarColorFor({ id: node.id, fullName: node.name }), width: '30px', height: '30px', fontSize: '11px' }}>{peopleData.initialsFor(node.name)}</span>
+            <span>
+              <b>{node.name}</b>
+              <small>{[node.designation || node.roleCode, node.officeName].filter(Boolean).join(' · ') || 'Team member'}</small>
+            </span>
+          </a>
+          {node.children?.length ? <ul>{node.children.map(renderNode)}</ul> : null}
+        </li>
+      )
+      return tree.map(renderNode)
+    }
     if (screen === 'people-att' && key === 'people-att-263' && support.people) {
       const people = support.people
       const children = Children.toArray(fragment?.props?.children)
@@ -3212,40 +3484,55 @@ export function useScreenUI(screen, metadata, support = {}) {
       const duration = visitDurationLabel
       const emptyRows = (colSpan) => <tr key={`${key}-empty`}><td colSpan={colSpan}>{fieldActivityLoading ? 'Loading field activity…' : fieldActivityError ? fieldActivityError : 'No field activity recorded for this date.'}</td></tr>
       if (suffix === '1283') {
-        if (fieldActivityLoading && !summaries.length) return emptyRows(10)
+        if (fieldActivityLoading && !summaries.length) return emptyRows(9)
         const matching = filterFieldEmployees(summaries, { search: fieldSearch, status: fieldStatus, employeeSelection: fieldEmployeeSelection, employeeSelectionMatches })
         return matching.length ? matching.map((row) => {
-          const point = locations.filter((location) => location.employeeId === row.employeeId).sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))[0] || row.points?.at(-1)
+          const route = fieldRoutesByEmployee[row.employeeId]
+          const point = locations.filter((location) => location.employeeId === row.employeeId).sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))[0] || route?.points?.at(-1) || row.points?.at(-1)
           const activeVisit = row.visitRecords?.find((visit) => !visit.checkOutAt)
           const attendance = row.attendance || {}
           const current = activeVisit ? 'At customer' : row.missingSignal ? 'No recent GPS' : attendance.status || 'No check-in'
+          const distKm = route?.recordedDistanceKm ?? row.recordedDistanceKm ?? 0
+          const travelMins = route?.travelMinutes != null ? `${Math.round(Number(route.travelMinutes))} m` : '—'
+          const stopsCount = route?.stops?.length ?? row.unplannedStops?.length ?? 0
           return <tr key={row.employeeId}>
             <th scope="row" style={{ fontWeight: 600 }}>{row.name}<span style={{ fontWeight: 400, color: 'var(--muted)' }}> · {row.roleName || 'Employee'}</span></th>
             <td>{time(attendance.checkInAt)}</td><td>{time(attendance.checkOutAt)}</td>
-            <td className="r">{Number(row.recordedDistanceKm || 0).toFixed(1)} km</td><td className="r">—</td>
+            <td className="r">{Number(distKm).toFixed(1)} km</td><td className="r">{travelMins}</td>
             <td className="r">{Math.round(Number(row.minutesAtCustomers || 0))} m</td>
-            <td className="r">{Number(row.unplannedStops?.length || 0)}{row.missingSignal ? ' / no signal' : ''}</td>
+            <td className="r">{Number(stopsCount)}{row.missingSignal ? ' / no signal' : ''}</td>
             <td className="r">{row.visits}</td><td>{point ? time(point.timestamp) : current}</td>
           </tr>
-        }) : emptyRows(10)
+        }) : emptyRows(9)
       }
       if (suffix === '1472') {
         if (fieldActivityLoading && !visits.length) return emptyRows(6)
-        const selectedVisits = visits.filter((visit) => !employeeSelectionMatches || employeeName(visit) === fieldEmployeeSelection || visit.employeeId === fieldEmployeeId)
+        const radiusMetres = Number(fieldActivity?.fieldPolicy?.siteRadiusMetres || 200)
+        const selectedVisits = visits.filter((visit) => (!employeeSelectionMatches || employeeName(visit) === fieldEmployeeSelection || visit.employeeId === fieldEmployeeId) && (!fieldSearch || `${employeeName(visit)} ${leadName(visit.leadId)}`.toLowerCase().includes(fieldSearch.toLowerCase())))
         return selectedVisits.length ? selectedVisits.map((visit) => <tr key={visit.id}>
           <td style={{ fontWeight: 600 }}>{employeeName(visit)}</td><td>{leadName(visit.leadId)}</td>
-          <td>{time(visit.checkInAt)}</td><td>{time(visit.checkOutAt)}</td><td className="r" style={{ fontWeight: 600, color: 'var(--primary)' }}>{duration(visit)}</td><td className="r">—</td>
+          <td>{time(visit.checkInAt)}</td><td>{time(visit.checkOutAt)}</td><td className="r" style={{ fontWeight: 600, color: 'var(--primary)' }}>{duration(visit)}</td><td className="r">{formatWithinRadiusLabel(visit, radiusMetres)}</td>
         </tr>) : emptyRows(6)
       }
       if (suffix === '1887') {
         if (fieldActivityLoading && !summaries.length) return emptyRows(9)
-        return summaries.length ? summaries.map((row) => {
+        const radiusMetres = Number(fieldActivity?.fieldPolicy?.siteRadiusMetres || 200)
+        const perfRows = buildPerformanceRows({
+          summaries,
+          visits,
+          siteRadiusMetres: radiusMetres,
+          search: fieldSearch,
+          status: fieldStatus,
+          employeeSelection: fieldEmployeeSelection,
+          employeeSelectionMatches,
+        })
+        return perfRows.length ? perfRows.map((row) => {
           const attendance = row.attendance || {}
           const hours = attendance.checkInAt && attendance.checkOutAt ? Math.max(0, (Date.parse(attendance.checkOutAt) - Date.parse(attendance.checkInAt)) / 3600000) : null
           return <tr key={row.employeeId} className="pfr">
             <th scope="row">{row.name}</th><td>{time(attendance.checkInAt)}</td><td>{hours == null ? '—' : `${time(attendance.checkOutAt)} · ${hours.toFixed(1)} h`}</td>
-            <td>{row.visits}</td><td>—</td><td>—</td><td>{Number(row.recordedDistanceKm || 0).toFixed(1)} km</td>
-            <td>{row.points?.length ? 'GPS recorded' : 'No GPS samples'}</td><td>{row.attendance?.status || (row.visits ? 'Visit recorded' : 'No activity')}</td>
+            <td>{row.completedVisits} of {row.totalVisits}</td><td>{row.onSiteRadiusLabel}</td><td>{row.leadsFollowUpsLabel}</td><td>{row.distanceKm.toFixed(1)} km · {row.minutesAtCustomers} m</td>
+            <td>{row.points?.length ? 'GPS recorded' : 'No GPS samples'}</td><td>{row.attendance?.status || (row.totalVisits ? 'Visit recorded' : 'No activity')}</td>
           </tr>
         }) : emptyRows(9)
       }
@@ -3267,11 +3554,42 @@ export function useScreenUI(screen, metadata, support = {}) {
         }) : [<tr key="dashboard-team-empty"><td colSpan="7" className="muted">No sales activity in this period.</td></tr>]),
       ]
     }
-    if (screen === 'priority' && key === 'priority-333' && support.priority?.matchesRow) {
-      const q = String(support.priority?.values?.['priority-search'] || '').trim()
-      if (q) {
-        const anyFuel = Array.from({ length: 27 }, (_, i) => `priority-${335 + i * 17}`).some((k) => support.priority.matchesRow(k))
-        if (!anyFuel) return <tr><td colSpan={6} className="muted">No priority parameters match &ldquo;{q}&rdquo;.</td></tr>
+    if (screen === 'priority' && key === 'priority-333' && support.priority?.fuels?.length) {
+      const q = String(support.priority?.values?.['priority-search'] || '').trim().toLowerCase()
+      const filteredFuels = support.priority.fuels.filter((fuel) => !q || `${fuel.name || ''} ${fuel.code || ''}`.toLowerCase().includes(q))
+      if (!filteredFuels.length) return <tr><td colSpan={6} className="muted">No priority parameters match &ldquo;{q}&rdquo;.</td></tr>
+      const canWrite = canUseAction(user, 'priority-rules', 'write')
+      return filteredFuels.map((fuel) => {
+        const pKey = fuelInputKey(fuel.id, 'price')
+        const aKey = fuelInputKey(fuel.id, 'adder')
+        return <tr key={fuel.id}>
+          <td><b>{fuel.name}</b><span className="sub mono">{fuel.code || ''}</span></td>
+          <td className="r"><input className="input mono" disabled={!canWrite} value={support.priority.value(pKey, '')} onChange={(e) => support.priority.change(pKey, e.target.value)} /></td>
+          <td className="r"><input className="input mono" disabled={!canWrite} value={support.priority.value(aKey, 0)} onChange={(e) => support.priority.change(aKey, e.target.value)} /></td>
+          <td className="r mono">{fuel.lpgConversionFactor ?? '—'}</td>
+          <td className="r mono">{fuel.density ?? '—'}</td>
+          <td className="r mono">{fuel.co2Factor ?? '—'}</td>
+        </tr>
+      })
+    }
+    if (screen === 'priority' && key === 'priority-875' && support.priority?.cylinders?.length) {
+      const canWrite = canUseAction(user, 'priority-rules', 'write')
+      return support.priority.cylinders.map((cylinder) => {
+        const pKey = cylinderInputKey(cylinder.id, 'price')
+        const mKey = cylinderInputKey(cylinder.id, 'margin')
+        return <tr key={cylinder.id}>
+          <td><b>{cylinder.name || `${cylinder.capacityKg} kg`}</b></td>
+          <td className="r"><input className="input mono" disabled={!canWrite} value={support.priority.value(pKey, '')} onChange={(e) => support.priority.change(pKey, e.target.value)} /></td>
+          <td className="r"><input className="input mono" disabled={!canWrite} value={support.priority.value(mKey, '')} onChange={(e) => support.priority.change(mKey, e.target.value)} /></td>
+          <td className="r mono">{cylinder.capacityKg != null ? `${cylinder.capacityKg} kg` : '—'}</td>
+        </tr>
+      })
+    }
+    if (screen === 'priority' && key === 'priority-964' && support.priority?.rules?.length) {
+      const teaasRule = findPriorityRuleBySegment(support.priority.rules, support.priority.leadTypes, 'teaas') || findPriorityRuleBySegment(support.priority.rules, support.priority.leadTypes, 'ind') || support.priority.rules[0]
+      const rubricRows = formatPriorityRubricRows(teaasRule)
+      if (rubricRows.length) {
+        return rubricRows.map((row) => <tr key={row.factorCode}><td>{row.factorLabel}</td><td className="r">{row.maxPoints}</td><td>{row.ruleSummary}</td></tr>)
       }
     }
     if (screen === 'priority' && key === 'priority-1048' && support.priority) {
@@ -3375,7 +3693,26 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (!taskRows.length) return <tr><td colSpan="10">No follow-ups match these filters.</td></tr>
         return taskRows.map(({ task, lead, dueDate, owner, stage }, index) => {
           const dueStatus = dueDate < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) ? 'overdue' : ''
-          return <tr key={task.id} className="rw" onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td>{index + 1}</td><td><b>{lead.companyName}</b><span className="sub">{lead.code || lead.id} · {lead.city || '—'}</span></td><td>{owner}</td><td>{stage}</td><td>{label('fuels', lead.fuelId)} · {crmRecords.monthlyConsumption(lead) ?? '—'}</td><td className={dueStatus}>{dateFor(dueDate)}</td><td>{dateFor(task.updatedAt || task.createdAt)}</td><td></td><td></td><td><button className="btn sm" onClick={(event) => { event.stopPropagation(); navigate(`/lead/${encodeURIComponent(lead.id)}`) }}>Remind</button></td></tr>
+          const rowKey = task.id || lead.id
+          const counts = resolveFollowUpActivityCounts(task, lead, followUpRemindSent[rowKey] || 0)
+          const busy = followUpRemindBusyId === rowKey
+          const sendReminder = async (event) => {
+            event.stopPropagation()
+            if (busy || !rowKey) return
+            FollowUpRemindBusyId(rowKey)
+            try {
+              const payload = buildFollowUpReminderPayload({ task, lead, dueDate })
+              await apiRequest('/reminders', { method: 'POST', body: payload })
+              FollowUpRemindSent((old) => ({ ...old, [rowKey]: (old[rowKey] || 0) + 1 }))
+              Toast(`Reminder sent for ${lead.companyName || 'lead'}.`)
+              await support.lead?.refresh?.()
+            } catch (err) {
+              Toast(err?.payload?.error?.message || err?.message || 'Could not send follow-up reminder.')
+            } finally {
+              FollowUpRemindBusyId('')
+            }
+          }
+          return <tr key={task.id} className="rw" onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td>{index + 1}</td><td><b>{lead.companyName}</b><span className="sub">{lead.code || lead.id} · {lead.city || '—'}</span></td><td>{owner}</td><td>{stage}</td><td>{label('fuels', lead.fuelId)} · {crmRecords.monthlyConsumption(lead) ?? '—'}</td><td className={dueStatus}>{dateFor(dueDate)}</td><td>{dateFor(task.updatedAt || task.createdAt)}</td><td>{counts.comments || '—'}</td><td>{counts.reminders || '—'}</td><td><button type="button" className="btn sm" disabled={busy || !canUseAction(user, 'leads', 'write')} onClick={sendReminder}>{busy ? 'Sending…' : 'Remind'}</button></td></tr>
         })
       }
       const records = leadListRecords()
@@ -3571,7 +3908,72 @@ export function useScreenUI(screen, metadata, support = {}) {
     const coordinates = `${Number(location.latitude).toFixed(5)}, ${Number(location.longitude).toFixed(5)}`
     return { id: location.employeeId, initials: employeeName.split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase(), className: stateClass, style: projected.style, ariaLabel: `${employeeName}, ${activeVisit ? `On a visit${lead?.companyName ? ` at ${lead.companyName}` : ''}` : ageMinutes > 30 ? 'No recent signal' : 'Latest GPS location'}, ${coordinates}${location.accuracyMetres == null ? '' : `, accuracy ${Math.round(Number(location.accuracyMetres))} m`}`, coordinates }
   }
-  const fieldActivityVisitForSlot = (slot) => (fieldActivity?.visits || []).slice().sort((a, b) => String(a.checkInAt || '').localeCompare(String(b.checkInAt || '')))[slot]
+  const fieldActivityVisitForSlot = (slot) => (fieldActivity?.visits || [])
+    .filter((v) => screen !== 'field-activity' || !selectedFieldEmployeeId || v.employeeId === selectedFieldEmployeeId)
+    .slice()
+    .sort((a, b) => String(a.checkInAt || '').localeCompare(String(b.checkInAt || '')))[slot]
+  const filteredFieldLocations = useMemo(() => {
+    const summaries = fieldActivity?.summaries || []
+    const visits = fieldActivity?.visits || []
+    const locations = fieldActivity?.locations || []
+    const activeVisitSet = new Set(visits.filter((v) => !v.checkOutAt && v.status === 'active').map((v) => v.employeeId))
+    const summaryById = new Map(summaries.map((s) => [s.employeeId, s]))
+    const query = String(fieldSearch || '').trim().toLowerCase()
+    const statusFilter = String(fieldStatus || '').trim().toLowerCase()
+    return locations.filter((loc) => {
+      const sum = summaryById.get(loc.employeeId)
+      const name = loc.name || sum?.name || ''
+      if (query && !`${name} ${sum?.roleName || ''}`.toLowerCase().includes(query)) return false
+      if (statusFilter && (loc.status || 'offline').toLowerCase() !== statusFilter) return false
+      if (fieldChipFilter === 'visit') return activeVisitSet.has(loc.employeeId)
+      if (fieldChipFilter === 'travel') return loc.status === 'live' && !activeVisitSet.has(loc.employeeId)
+      if (fieldChipFilter === 'flag') return (sum?.unplannedStops?.length || 0) > 0 || loc.status === 'stale' || loc.status === 'offline' || !!sum?.missingSignal
+      return true
+    })
+  }, [fieldActivity, fieldSearch, fieldStatus, fieldChipFilter])
+  const fieldActivityCards = useMemo(() => {
+    const summaries = fieldActivity?.summaries || []
+    const visits = fieldActivity?.visits || []
+    const locations = fieldActivity?.locations || []
+    const locById = new Map(locations.map((l) => [l.employeeId, l]))
+    const activeVisitById = new Map(visits.filter((v) => !v.checkOutAt && v.status === 'active').map((v) => [v.employeeId, v]))
+    const leadsById = new Map((fieldActivity?.leads || []).map((l) => [l.id, l]))
+    const query = String(fieldSearch || '').trim().toLowerCase()
+    const statusFilter = String(fieldStatus || '').trim().toLowerCase()
+    return summaries
+      .filter((row) => {
+        const loc = locById.get(row.employeeId)
+        const locStatus = (loc?.status || 'offline').toLowerCase()
+        if (query && !`${row.name || ''} ${row.roleName || ''}`.toLowerCase().includes(query)) return false
+        if (statusFilter && locStatus !== statusFilter) return false
+        if (fieldChipFilter === 'visit') return activeVisitById.has(row.employeeId)
+        if (fieldChipFilter === 'travel') return locStatus === 'live' && !activeVisitById.has(row.employeeId)
+        if (fieldChipFilter === 'flag') return (row.unplannedStops?.length || 0) > 0 || locStatus === 'stale' || locStatus === 'offline' || !!row.missingSignal
+        return true
+      })
+      .map((row) => {
+        const loc = locById.get(row.employeeId)
+        const activeVisit = activeVisitById.get(row.employeeId)
+        const lead = activeVisit ? leadsById.get(activeVisit.leadId) : null
+        const status = activeVisit ? 'On a visit' : loc?.status === 'live' ? 'Travelling' : loc?.status === 'stationary' ? 'Stationary' : loc?.status === 'stale' ? 'Stale signal' : 'Offline'
+        const pillClass = activeVisit ? 'st-visit' : loc?.status === 'live' ? 'st-travel' : (loc?.status === 'stale' || loc?.status === 'offline') ? 'st-off' : 'st-idle'
+        const initials = (row.name || 'E').split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 2).toUpperCase()
+        const updated = loc?.capturedAt ? `Updated ${new Date(loc.capturedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : row.attendance?.checkInAt ? `Checked in ${new Date(row.attendance.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'No GPS signal'
+        return {
+          employeeId: row.employeeId,
+          name: row.name || 'Employee',
+          role: row.roleName || 'Field member',
+          initials,
+          status,
+          pillClass,
+          where: lead?.companyName || (loc?.latitude != null ? `${Number(loc.latitude).toFixed(4)}, ${Number(loc.longitude).toFixed(4)}` : 'Location unavailable'),
+          since: updated,
+          distance: `${Number(row.recordedDistanceKm || 0).toFixed(1)} km`,
+          visitsLabel: `Visits ${row.completedVisits || 0} of ${row.visits || 0}`,
+          selected: row.employeeId === selectedFieldEmployeeId,
+        }
+      })
+  }, [fieldActivity, fieldSearch, fieldStatus, fieldChipFilter, selectedFieldEmployeeId])
   const dashSixMonthsList = useMemo(() => {
     const all = dashboard?.leadSeries || []
     return [...all.slice(-6), ...Array.from({ length: Math.max(0, 6 - all.length) }, () => null)]
@@ -3704,6 +4106,133 @@ export function useScreenUI(screen, metadata, support = {}) {
       </div>
     )
   }
+  const taskTimelineModel = useMemo(() => {
+    const rows = taskRows.map((task) => {
+      const created = taskLocalDate(task.createdAt)
+      const due = taskLocalDate(task.dueDate)
+      const startDate = created || due
+      const endDate = due || created
+      const lead = (support.task?.leads || []).find((row) => row.id === task.leadId)
+      const assigneeNames = (task.assigneeIds || []).map((id) => support.task?.employees?.find((employee) => employee.id === id)?.fullName).filter(Boolean).join(', ')
+      const status = taskStatus(task, support.task?.statuses || [])
+      return { ...task, startDate, endDate, displayTitle: [task.title || task.code || 'Task', lead?.companyName].filter(Boolean).join(' · '), assigneeNames, priority: taskPriority(task, support.task?.priorities || []), done: ['done', 'complete', 'completed', 'closed'].includes(status) }
+    }).filter((task) => task.startDate && task.endDate)
+    const dateValue = (date) => Date.parse(`${date}T00:00:00Z`)
+    const validDates = rows.flatMap((task) => [task.startDate, task.endDate]).filter(Boolean)
+    const today = taskToday
+    if (!validDates.length) validDates.push(today)
+    const minDate = new Date(Math.min(...validDates.map(dateValue)))
+    const maxDate = new Date(Math.max(...validDates.map(dateValue)))
+    const start = Date.UTC(minDate.getUTCFullYear(), minDate.getUTCMonth(), 1)
+    const end = Date.UTC(maxDate.getUTCFullYear(), maxDate.getUTCMonth() + 1, 0)
+    const span = Math.max(1, end - start)
+    const position = (date) => Math.max(0, Math.min(100, ((dateValue(date) - start) / span) * 100))
+    const ticks = []
+    for (let year = minDate.getUTCFullYear(), month = minDate.getUTCMonth(); Date.UTC(year, month, 1) <= end; month += 1) {
+      const cursor = new Date(Date.UTC(year, month, 1))
+      for (const day of [1, 15]) {
+        cursor.setUTCDate(day)
+        if (cursor.getTime() > end) continue
+        const date = cursor.toISOString().slice(0, 10)
+        ticks.push({ date, label: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(cursor), left: position(date) })
+      }
+      const next = new Date(Date.UTC(year, month + 1, 1))
+      year = next.getUTCFullYear()
+      month = next.getUTCMonth() - 1
+    }
+    const monthLabel = (date) => new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`))
+    return {
+      rows: rows.map((task) => {
+        const left = position(task.startDate)
+        const right = position(task.endDate)
+        return { ...task, left, width: Math.max(0.6, right - left), overdue: !task.done && task.endDate < today }
+      }),
+      ticks,
+      todayLeft: today >= new Date(start).toISOString().slice(0, 10) && today <= new Date(end).toISOString().slice(0, 10) ? position(today) : null,
+      rangeLabel: `${monthLabel(new Date(start).toISOString().slice(0, 10))} – ${monthLabel(new Date(end).toISOString().slice(0, 10))}`,
+      filteredCount: taskRows.length,
+      totalCount: (support.task?.tasks || []).length,
+      loading: Boolean(support.task?.loading),
+    }
+  }, [taskRows, support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.statuses, support.task?.leads, support.task?.loading, taskToday])
+
+  const fieldCheckinsModel = useMemo(() => buildCheckinsModel({
+    summaries: fieldActivity?.summaries || [],
+    attendance: fieldActivity?.attendance || [],
+    attendanceSummary: fieldActivity?.attendanceSummary || null,
+    visits: fieldActivity?.visits || [],
+    locations: fieldActivity?.locations || [],
+    offices: fieldActivity?.offices || [],
+    leads: fieldActivity?.leads || [],
+    search: fieldSearch,
+    officeId: fieldOfficeId,
+    managerId: fieldManagerId,
+    chipFilter: fieldCheckinsChip,
+  }), [fieldActivity, fieldSearch, fieldOfficeId, fieldManagerId, fieldCheckinsChip])
+
+  const fieldDayReportFlags = useMemo(() => buildDayReportFlags({
+    summaries: fieldActivity?.summaries || [],
+    routesByEmployee: fieldRoutesByEmployee,
+    visits: fieldActivity?.visits || [],
+    leads: fieldActivity?.leads || [],
+    siteRadiusMetres: Number(fieldActivity?.fieldPolicy?.siteRadiusMetres || 200),
+  }), [fieldActivity, fieldRoutesByEmployee])
+
+  const sendCheckinReminder = async (employee) => {
+    if (!employee?.employeeId) return
+    FieldRemindBusyId(employee.employeeId)
+    FieldActionNotice('')
+    try {
+      await apiRequest('/reminders', {
+        method: 'POST',
+        body: {
+          entityType: 'employees',
+          entityId: employee.employeeId,
+          recipientIds: [employee.employeeId],
+          channels: ['App'],
+          message: `Hi ${employee.name || ''}, please check in for today (${fieldDate}).`.trim(),
+          scheduleType: 'now',
+        },
+      })
+      FieldActionNotice(`Check-in reminder sent to ${employee.name}.`)
+    } catch (err) {
+      FieldActionNotice(err?.payload?.error?.message || err?.message || `Could not send reminder to ${employee.name}.`)
+    } finally {
+      FieldRemindBusyId('')
+    }
+  }
+
+  const markCheckinAbsent = (employee) => {
+    FieldActionNotice(`Marking ${employee?.name || 'an employee'} absent from Check-ins is not supported by the backend API yet.`)
+  }
+
+  const sysActivityModel = useMemo(() => {
+    const allEvents = sysActivity?.events || []
+    const filtered = filterActivityEvents(allEvents, {
+      search: values['system-activity-188'] || '',
+      date: values['system-activity-289'] || '',
+      actorId: values['system-activity-308'] || 'All',
+      moduleCode: values['system-activity-331'] || 'All',
+      actionCode: values['system-activity-358'] || 'All',
+      officeId: values['system-activity-office'] || 'All',
+      sortOrder: sysActivitySort,
+    })
+    const summary = buildActivitySummary(filtered)
+    const visible = filtered.slice(0, sysActivityPageSize)
+    const actors = [...new Map(allEvents.map((e) => [e.actorId, { id: e.actorId, name: e.actorName }])).values()].filter((a) => a.id).sort((a, b) => a.name.localeCompare(b.name))
+    const modules = [...new Set(allEvents.map((e) => e.moduleCode).filter(Boolean))].sort()
+    const actions = [...new Set(allEvents.map((e) => e.actionCode).filter(Boolean))].sort()
+    const offices = (sysActivity?.offices || []).map((o) => ({ id: o.id, name: o.name || o.code || o.id }))
+    return {
+      allCount: allEvents.length,
+      filtered,
+      visible,
+      remaining: Math.max(0, filtered.length - visible.length),
+      summary,
+      filterOptions: { actors, modules, actions, offices },
+    }
+  }, [sysActivity, values, sysActivitySort, sysActivityPageSize])
+
   return {
     taskTrashOpen,
     renderTaskTrash,
@@ -3714,6 +4243,44 @@ export function useScreenUI(screen, metadata, support = {}) {
     fieldActivityDateLimits,
     fieldActivityManagerValue: (index) => fieldActivity?.managers?.[index]?.id || '',
     fieldActivityMapPin,
+    fieldActivityCards,
+    fieldChipFilter,
+    selectFieldEmployee: (id) => SelectedFieldEmployeeId(id),
+    fieldActivityLiveMapProps: {
+      locations: filteredFieldLocations,
+      selectedEmployeeId: selectedFieldEmployeeId,
+      routeData: fieldRouteData,
+      loading: fieldActivityLoading,
+      error: fieldActivityError,
+      socketState: fieldSocketState,
+      zoomSignal: fieldMapZoom,
+      onSelectEmployee: (id) => SelectedFieldEmployeeId(id),
+    },
+    fieldActivityFilterOptions: {
+      offices: fieldActivity?.offices || [],
+      managers: fieldActivity?.managers || [],
+      employees: fieldActivity?.summaries || [],
+    },
+    fieldCheckinsModel,
+    fieldCheckinsChip,
+    setFieldCheckinsChip: (chip) => FieldCheckinsChip(chip),
+    sendCheckinReminder,
+    markCheckinAbsent,
+    fieldRemindBusyId,
+    fieldActionNotice,
+    fieldDayReportFlags,
+    refreshFieldActivity: () => FieldRefreshEpoch((n) => n + 1),
+    fieldActivityPolicy: fieldActivity?.fieldPolicy || null,
+    fieldPerfPreset,
+    download,
+    sysActivityModel,
+    sysActivityLoading,
+    sysActivityError,
+    sysActivitySort,
+    canViewSysActivity: canViewSystemActivity(user),
+    toggleSysActivitySort: () => SysActivitySort((s) => (s === 'desc' ? 'asc' : 'desc')),
+    refreshSysActivity: () => SysActivityRefresh((n) => n + 1),
+    openActivityRecord: (route) => { if (route) navigate(route) },
     dashboardLinePoints: dashLinePoints,
     dashboardSparkline: dashSparkline,
     dashboardPipelineRows: dashPipelineRows,
@@ -3952,6 +4519,12 @@ export function useScreenUI(screen, metadata, support = {}) {
     rows,
     disabled: (key, original) => {
       if (key === 'people-att-249') return support.people?.attendanceLoading || support.people?.attendanceDate >= support.people?.todayDate
+      if (screen === 'priority' && Object.prototype.hasOwnProperty.call(FOLLOW_UP_CADENCE_KEYS, key)) {
+        return user?.roleCode !== 'Admin' || !canUseAction(user, 'priority-rules', 'write')
+      }
+      if (screen === 'lead-form' && key === 'lead-form-527') {
+        return !canUseAction(user, moduleForScreen(screen), 'write') || !leadFormChecked('lead-form-522', false)
+      }
       if (screen === 'lead-form' && ['lead-form-372', 'lead-form-719', 'lead-form-759'].includes(key)) {
         const selected = key === 'lead-form-372' ? value('lead-form-244', '') : key === 'lead-form-719' ? value(value('lead-form-type', 'ind') === 'teaas' ? 'lead-form-555' : 'lead-form-657', '') : 'other'
         return !canUseAction(user, moduleForScreen(screen), 'write') || selected !== 'other'
@@ -3972,7 +4545,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (original && Object.keys(values).length && /save|send|create/i.test(entry?.text || '')) return false
       return original
     },
-    checked: (key, defaultValue) => values[key] ?? !!defaultValue,
+    checked: leadFormChecked,
     consumptionUnit: leadConsumptionUnit,
     consumptionUnitChoices: leadConsumptionUnitChoices,
     leadFuelBenchmark: () => {
@@ -4147,6 +4720,10 @@ export function useScreenUI(screen, metadata, support = {}) {
           return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', timeZone: support.people.timezone }).format(new Date(`${support.people.attendanceDate}T12:00:00`))
         }
       }
+      if (screen === 'people-org' && key === 'people-org-175') {
+        const stats = summarizeOrgChart(orgChart)
+        return `${stats.peopleCount} people · ${stats.officeCount} offices · ${stats.managerCount} managers`
+      }
       if (['people', 'people-cards', 'people-att', 'people-leave', 'people-org', 'people-cal'].includes(screen)) {
         const suffix = Number(key.split('-').at(-1))
         const index = [190,195,200,205,210,215].indexOf(suffix)
@@ -4209,10 +4786,69 @@ export function useScreenUI(screen, metadata, support = {}) {
         const employee = support.task?.employees?.find((row) => row.id === taskMemberId)
         return employee?.fullName || 'All members'
       }
+      if (screen === 'field-activity-checkins') {
+        const suffix = key.slice(key.lastIndexOf('-') + 1)
+        if (suffix === '861') return fieldActivityLoading ? 'Loading…' : 'Live data'
+        if (suffix === '989') {
+          const officeNames = (fieldActivity?.offices || []).map((o) => o.name).filter(Boolean)
+          return officeNames.length ? `Offices · ${officeNames.join(', ')}` : 'Office attendance'
+        }
+        if (suffix === '991') {
+          const inside = fieldCheckinsModel.rows.filter((r) => r.checkedIn && r.insideRadius !== false).length
+          return `${inside} inside · office radius`
+        }
+      }
+      if (screen === 'field-activity-report') {
+        const suffix = key.slice(key.lastIndexOf('-') + 1)
+        const radius = Number(fieldActivity?.fieldPolicy?.siteRadiusMetres || 200)
+        const stopMin = Number(fieldActivity?.fieldPolicy?.unplannedStopMinutes || 10)
+        const sigMin = Number(fieldActivity?.fieldPolicy?.missingSignalMinutes || 30)
+        if (suffix === '1453') return `${(fieldActivity?.visits || []).length} visits · sorted by arrival`
+        if (suffix === '1608') return `Flags to check · ${fieldDayReportFlags.length}`
+        if (suffix === '1658') return ` from entering a customer's ${radius} m radius (or tapping Check in) to leaving it (or tapping Check out).`
+        if (suffix === '1668') return ` stayed in one place for ${stopMin} minutes or more with no customer within ${radius} m.`
+        if (suffix === '1673') return ` no location from the phone for ${sigMin} minutes while on duty.`
+      }
+      if (screen === 'field-activity-perf') {
+        const suffix = key.slice(key.lastIndexOf('-') + 1)
+        const matchingCount = buildPerformanceRows({
+          summaries: fieldActivity?.summaries || [],
+          visits: fieldActivity?.visits || [],
+          search: fieldSearch,
+          status: fieldStatus,
+          employeeSelection: fieldEmployeeSelection,
+          employeeSelectionMatches,
+        }).length
+        const totalCount = (fieldActivity?.summaries || []).length
+        if (suffix === '1797') return `${user?.roleCode || 'Member'} scope`
+        if (suffix === '1799') return `${matchingCount} of ${totalCount} people`
+      }
       if (screen === 'field-activity') {
         const suffix = key.slice(key.lastIndexOf('-') + 1)
         const pinSlot = { '592': 0, '595': 1, '598': 2, '601': 3, '604': 4 }[suffix]
         if (pinSlot !== undefined) return fieldActivityMapPin(pinSlot)?.initials || ''
+        const selSummary = (fieldActivity?.summaries || []).find((s) => s.employeeId === selectedFieldEmployeeId)
+        const selLoc = (fieldActivity?.locations || []).find((l) => l.employeeId === selectedFieldEmployeeId)
+        const selActiveVisit = (fieldActivity?.visits || []).find((v) => v.employeeId === selectedFieldEmployeeId && !v.checkOutAt && v.status === 'active')
+        if (suffix === '209') return fieldActivityLoading ? 'Refreshing…' : `Live · ${fieldSocketState}${fieldUpdatedAt ? ` · ${new Date(fieldUpdatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}`
+        if (suffix === '212') return fieldDate
+        if (suffix === '639') return selSummary ? `Route today · ${selSummary.name}` : 'Route today'
+        if (suffix === '641') {
+          if (!selSummary) return fieldActivityLoading ? 'Loading route…' : 'Select an employee to view recorded route'
+          const km = Number(fieldRouteData?.recordedDistanceKm ?? selSummary.recordedDistanceKm ?? 0).toFixed(1)
+          const mins = Math.round(Number(fieldRouteData?.totalDurationMinutes ?? 0))
+          const vCount = (fieldRouteData?.visits || selSummary.visitRecords || []).length
+          const sCount = (fieldRouteData?.stops || selSummary.unplannedStops || []).length
+          return `${km} km · ${mins} min · ${vCount} visits · ${sCount} unplanned stops`
+        }
+        if (suffix === '664') return (selSummary?.name || 'E').split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 2).toUpperCase()
+        if (suffix === '667') return selSummary?.name || (fieldActivityLoading ? 'Loading…' : 'No employee selected')
+        if (suffix === '669') {
+          if (!selSummary) return '—'
+          const chk = selSummary.attendance?.checkInAt ? `checked in ${new Date(selSummary.attendance.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'not checked in'
+          return `${selSummary.roleName || 'Field member'} · ${chk}`
+        }
+        if (suffix === '671') return selActiveVisit ? 'On a visit' : selLoc?.status || 'Offline'
         const visitSlots = { '709': [0, 'time'], '717': [0, 'lead'], '719': [0, 'detail'], '722': [1, 'time'], '730': [1, 'lead'], '732': [1, 'duration'], '734': [1, 'detail'], '737': [2, 'time'], '746': [2, 'lead'], '748': [2, 'duration'], '750': [2, 'detail'], '753': [3, 'time'], '761': [3, 'lead'], '763': [3, 'duration'], '765': [3, 'detail'], '768': [4, 'time'], '776': [4, 'lead'], '778': [4, 'duration'], '780': [4, 'detail'], '784': [5, 'time'], '792': [5, 'lead'], '794': [5, 'duration'], '796': [5, 'detail'], '799': [6, 'time'], '807': [6, 'lead'], '809': [6, 'duration'], '811': [6, 'detail'], '815': [7, 'time'], '823': [7, 'lead'], '825': [7, 'duration'], '827': [7, 'detail'] }[suffix]
         if (visitSlots) {
           const [slot, kind] = visitSlots
@@ -4276,30 +4912,45 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (screen.startsWith('field-activity')) {
         const summaries = fieldActivity?.summaries || []
         const visits = fieldActivity?.visits || []
-        const checkedIn = summaries.filter((row) => row.attendance?.checkInAt).length
-        const late = summaries.filter((row) => row.attendance?.status === 'late').length
-        const activeVisits = visits.filter((visit) => !visit.checkOutAt && visit.status === 'active').length
-        const totalDistance = summaries.reduce((sum, row) => sum + Number(row.recordedDistanceKm || 0), 0)
-        const completedVisits = visits.filter((visit) => visit.status === 'completed' || !!visit.checkOutAt).length
-        const unplannedStops = summaries.reduce((sum, row) => sum + (row.unplannedStops?.length || 0), 0)
-        const missingSignals = summaries.filter((row) => row.missingSignal).length
-        const leaveCount = summaries.filter((row) => row.attendance?.status === 'leave').length
+        const locations = fieldActivity?.locations || []
+        const kpis = computeFieldKpis({ summaries, visits, locations })
         const empty = fieldActivityLoading ? '…' : '—'
         const metrics = {
-          '227': fieldActivity ? `${checkedIn} / ${summaries.filter((row) => row.active !== false).length}` : empty,
-          '237': fieldActivity ? String(activeVisits) : empty,
-          '246': empty,
-          '255': fieldActivity ? String(unplannedStops) : empty,
-          '264': fieldActivity ? String(missingSignals) : empty,
-          '273': fieldActivity ? `${totalDistance.toFixed(1)} km` : empty,
-          '1803': fieldActivity ? `${checkedIn} of ${summaries.length}` : empty,
-          '1812': fieldActivity ? String(late) : empty,
-          '1819': fieldActivity ? String(Math.max(0, summaries.length - checkedIn - leaveCount)) : empty,
-          '1826': fieldActivity ? String(leaveCount) : empty,
-          '1833': fieldActivity ? `${completedVisits} of ${visits.length}` : empty,
-          '1842': fieldActivity ? `${totalDistance.toFixed(1)} km` : empty,
-          '1849': empty,
-          '1856': fieldActivity ? String(missingSignals) : empty,
+          '227': fieldActivity ? `${kpis.checkedIn} / ${kpis.totalActive}` : empty,
+          '229': fieldActivity ? `${kpis.checkedIn} ` : empty,
+          '231': fieldActivity ? `/ ${kpis.totalActive}` : '',
+          '235': fieldActivity ? `${kpis.notCheckedIn} not checked in yet` : empty,
+          '237': fieldActivity ? String(kpis.onVisit) : empty,
+          '239': fieldActivity ? String(kpis.onVisit) : empty,
+          '246': fieldActivity ? String(kpis.travelling) : empty,
+          '248': fieldActivity ? String(kpis.travelling) : empty,
+          '255': fieldActivity ? String(kpis.unplannedStops) : empty,
+          '257': fieldActivity ? String(kpis.unplannedStops) : empty,
+          '264': fieldActivity ? String(kpis.noSignal) : empty,
+          '266': fieldActivity ? String(kpis.noSignal) : empty,
+          '273': fieldActivity ? `${kpis.totalDistanceKm.toFixed(1)} km` : empty,
+          '275': fieldActivity ? `${kpis.totalDistanceKm.toFixed(1)} ` : empty,
+          '281': fieldActivity ? `${kpis.completedVisits} visits done · ${kpis.totalVisits} total` : empty,
+          '308': fieldActivity ? String(kpis.totalActive) : '0',
+          '312': fieldActivity ? String(kpis.onVisit) : '0',
+          '316': fieldActivity ? String(kpis.travelling) : '0',
+          '319': fieldActivity ? String(kpis.noSignal + (kpis.unplannedStops > 0 ? 1 : 0)) : '0',
+          '1803': fieldActivity ? `${kpis.checkedIn} of ${summaries.length}` : empty,
+          '1805': fieldActivity ? `${kpis.checkedIn} of ${summaries.length}` : empty,
+          '1812': fieldActivity ? String(kpis.late) : empty,
+          '1814': fieldActivity ? String(kpis.late) : empty,
+          '1819': fieldActivity ? String(Math.max(0, summaries.length - kpis.checkedIn - kpis.leaveCount)) : empty,
+          '1821': fieldActivity ? String(Math.max(0, summaries.length - kpis.checkedIn - kpis.leaveCount)) : empty,
+          '1826': fieldActivity ? String(kpis.leaveCount) : empty,
+          '1828': fieldActivity ? String(kpis.leaveCount) : empty,
+          '1833': fieldActivity ? `${kpis.completedVisits} of ${visits.length}` : empty,
+          '1835': fieldActivity ? `${kpis.completedVisits} of ${visits.length}` : empty,
+          '1842': fieldActivity ? `${kpis.totalDistanceKm.toFixed(1)} km` : empty,
+          '1844': fieldActivity ? `${kpis.totalDistanceKm.toFixed(1)} km` : empty,
+          '1849': fieldActivity ? `${kpis.unplannedStops}` : empty,
+          '1851': fieldActivity ? `${kpis.unplannedStops}` : empty,
+          '1856': fieldActivity ? String(kpis.noSignal) : empty,
+          '1858': fieldActivity ? String(kpis.noSignal) : empty,
         }
         const metric = metrics[key.slice(key.lastIndexOf('-') + 1)]
         if (metric !== undefined) return metric
@@ -4437,11 +5088,13 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (key === 'lead-form-958') return estimate?.score == null ? '—' : String(estimate.score)
         if (key === 'lead-form-960') return estimate?.priorityBand ? `${estimate.priorityBand} priority` : 'Score unavailable'
         if (key === 'lead-form-962') return estimate?.thresholds ? `High ≥ ${estimate.thresholds.high} · Medium ≥ ${estimate.thresholds.medium} · Low below ${estimate.thresholds.medium}` : 'Configured thresholds apply'
-        const breakdown = {970:'volume',976:'savings',982:'fuelFit',988:'contact',994:'stage'}
+        const breakdown = {970:estimate?.parts?.heatLoad != null ? 'heatLoad' : 'volume',976:'savings',982:'fuelFit',988:'contact',994:'stage'}
         const factor = breakdown[Number(key.split('-').at(-1))]
         if (factor) return estimate?.parts?.[factor] == null ? '—' : String(estimate.parts[factor])
       }
       if (screen === 'lead-form' && estimate) {
+        const teaasDisplay = buildTeaasEstimateDisplay(estimate, number)
+        if (teaasDisplay && teaasDisplay[key] !== undefined) return teaasDisplay[key]
         const number = (value) => Number.isFinite(Number(value)) ? Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 }) : value
         const precise = (value) => value == null || value === '' ? '—' : Number.isFinite(Number(value)) ? Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'
         const rupees = (value) => Number.isFinite(Number(value)) ? `₹${precise(value)}${estimate.fuelUnitCode ? ` /${estimate.fuelUnitCode}` : ''}` : '—'
@@ -4479,6 +5132,11 @@ export function useScreenUI(screen, metadata, support = {}) {
     permissionsMatrix: () => support.matrix || null,
     usersTable: () => support.users || null,
     permissionHistory: () => support.history || <div className="note">No changes recorded yet.</div>,
+    priorityNewRecord: support.priority?.newRecord || null,
+    updatePriorityNewRecord: support.priority?.updateNewRecord,
+    cancelPriorityNewRecord: support.priority?.cancelNewRecord,
+    savePriority: support.priority?.save,
+    dashboardFilterOptions: dashboard?.filterOptions || { offices: [], owners: [], states: [], leadTypes: [] },
     proposalCalculation: support.proposalCalculation || null,
     proposalRows: () => support.proposalCalculation?.savingsComparison?.rows || [],
     itemApprovals: support.itemApprovals,

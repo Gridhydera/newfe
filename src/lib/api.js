@@ -107,6 +107,7 @@ export const authApi = {
     try {
       await apiRequest('/auth/logout', { method: 'POST' })
     } finally {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent('grid:tracking-stop'))
       saveCsrfToken(null)
       clearApiCache()
       setCacheScope(null)

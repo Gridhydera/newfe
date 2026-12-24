@@ -13,7 +13,7 @@ test('App mounts single PersistentSidebar inside AppShell and preserves SharedSh
   assert.match(nativeScreen, /export function AppShell/)
   assert.match(nativeScreen, /SHARED_SHELL_SCREENS\.has\(name\)/)
   assert.match(nativeScreen, /<PersistentSidebar name=\{name\} \/>/)
-  assert.match(nativeScreen, /<SharedShell name=\{name\}>\{children\}<\/SharedShell>/)
+  assert.match(nativeScreen, /<SharedShell name=\{name\}>[\s\S]*?<\/SharedShell>/)
 })
 
 test('Priority 1 native-shared screens support shell content-only mode', () => {

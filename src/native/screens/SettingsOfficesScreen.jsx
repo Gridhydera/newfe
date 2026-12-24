@@ -2,8 +2,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import crmRecords from "../lib/crmRecords.cjs";
 import { officesApi } from "../../lib/officesApi";
+import { apiRequest } from "../../lib/api";
+import { COMMON_TIMEZONES, validateOfficeDraft } from "../lib/orgChartHelpers";
 
-function OfficeEditorRow({ office, peopleCount = 0, onChange, onRemove, ui }) {
+function OfficeEditorRow({ office, peopleCount = 0, states = [], onChange, onRemove, ui }) {
   const coords = office.latitude == null && office.longitude == null
     ? ""
     : `${office.latitude ?? ""}, ${office.longitude ?? ""}`;
@@ -29,6 +31,31 @@ function OfficeEditorRow({ office, peopleCount = 0, onChange, onRemove, ui }) {
         <div className="fl">
           <label>Address</label>
           <input className="inp" value={office.address || ""} onChange={(event) => onChange({ address: event.target.value })} />
+        </div>
+        <div className="fl">
+          <label>City</label>
+          <input className="inp" value={office.city || ""} onChange={(event) => onChange({ city: event.target.value })} />
+        </div>
+        <div className="fl">
+          <label>State</label>
+          <select className="inp" aria-label="Office state" value={office.stateId || ""} onChange={(event) => onChange({ stateId: event.target.value || null })}>
+            <option value="">Select state</option>
+            {states.map((st) => <option key={st.id} value={st.id}>{st.name || st.code}</option>)}
+          </select>
+        </div>
+        <div className="fl">
+          <label>Timezone</label>
+          <select className="inp" aria-label="Office timezone" value={office.timezone || "Asia/Kolkata"} onChange={(event) => onChange({ timezone: event.target.value })}>
+            {COMMON_TIMEZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
+            {office.timezone && !COMMON_TIMEZONES.includes(office.timezone) ? <option value={office.timezone}>{office.timezone}</option> : null}
+          </select>
+        </div>
+        <div className="fl">
+          <label>Status</label>
+          <span style={{ display: "flex", gap: "8px", alignItems: "center", paddingTop: "4px" }}>
+            <button type="button" className={`v4sw${office.active !== false ? " on" : ""}`} role="switch" aria-checked={office.active !== false} aria-label="Office active status" onClick={() => onChange({ active: office.active === false })} />
+            <small>{office.active !== false ? "Active" : "Inactive"}</small>
+          </span>
         </div>
         <div className="fl">
           <label>Map pin (lat, long)</label>
@@ -64,6 +91,7 @@ export default function SettingsOfficesScreen({ ui, shell = false , contentOnly 
   const saveLock = useRef(false);
   const [newOffices, setNewOffices] = useState([]);
   const [offices, setOffices] = useState([]);
+  const [states, setStates] = useState([]);
   const [peopleCounts, setPeopleCounts] = useState({});
   const [fieldPolicy, setFieldPolicy] = useState(null);
   const [policyDirty, setPolicyDirty] = useState(false);
@@ -76,15 +104,17 @@ export default function SettingsOfficesScreen({ ui, shell = false , contentOnly 
     setLoadingSettings((prev) => (offices.length ? prev : true));
     setSettingsError("");
     try {
-      const [officeRows, policy, employees] = await Promise.all([
+      const [officeRows, policy, employees, statesRes] = await Promise.all([
         officesApi.list(),
         officesApi.getFieldPolicy(),
         officesApi.listEmployees().catch(() => []),
+        apiRequest('/masters/states?page=1&pageSize=200').catch(() => ({ data: [] })),
       ]);
       const counts = {};
       for (const emp of employees) {
         if (emp.officeId) counts[emp.officeId] = (counts[emp.officeId] || 0) + 1;
       }
+      setStates(Array.isArray(statesRes?.data) ? statesRes.data : []);
       setOffices(officeRows.map((office) => ({ ...office, _dirty: false })));
       setPeopleCounts(counts);
       setFieldPolicy({ ...policy, locationIntervalMinutes: Number(policy?.locationIntervalMinutes || 2) });
@@ -112,11 +142,12 @@ export default function SettingsOfficesScreen({ ui, shell = false , contentOnly 
 
   async function saveSettings() {
     if (saveLock.current) return;
-    const missingDetails = [...offices.filter((office) => office._dirty && !office._removed), ...newOffices].find(
-      (office) => !String(office.name || "").trim() || !String(office.address || "").trim(),
-    );
-    if (missingDetails) {
-      setSettingsError("Enter an office name and address before saving.");
+    try {
+      for (const office of [...offices.filter((office) => office._dirty && !office._removed), ...newOffices]) {
+        validateOfficeDraft(office);
+      }
+    } catch (cause) {
+      setSettingsError(cause?.message || "Enter an office name and address before saving.");
       return;
     }
     saveLock.current = true;
@@ -131,6 +162,10 @@ export default function SettingsOfficesScreen({ ui, shell = false , contentOnly 
           version: office.version,
           name: office.name,
           address: office.address,
+          city: office.city || null,
+          stateId: office.stateId || null,
+          timezone: office.timezone || "Asia/Kolkata",
+          active: office.active !== false,
           latitude: office.latitude == null ? null : Number(office.latitude),
           longitude: office.longitude == null ? null : Number(office.longitude),
           geofenceRadiusMetres: Number(office.geofenceRadiusMetres),
@@ -146,11 +181,14 @@ export default function SettingsOfficesScreen({ ui, shell = false , contentOnly 
         await officesApi.create({
           name: office.name,
           address: office.address,
+          city: office.city || undefined,
+          stateId: office.stateId || undefined,
+          timezone: office.timezone || "Asia/Kolkata",
           latitude: office.latitude == null ? null : Number(office.latitude),
           longitude: office.longitude == null ? null : Number(office.longitude),
           geofenceRadiusMetres: Number(office.geofenceRadiusMetres || 150),
           allowOutsideCheckIn: !!office.allowOutsideCheckIn,
-          active: true,
+          active: office.active !== false,
         });
         completedDraftIds.push(office.id);
       }
@@ -416,6 +454,7 @@ export default function SettingsOfficesScreen({ ui, shell = false , contentOnly 
                       key={office.id}
                       office={office}
                       peopleCount={peopleCounts[office.id] || 0}
+                      states={states}
                       onChange={(changes) => updateOffice(office.id, changes)}
                       onRemove={() => removeSavedOffice(office)}
                       ui={ui}
@@ -425,6 +464,7 @@ export default function SettingsOfficesScreen({ ui, shell = false , contentOnly 
                     <OfficeEditorRow
                       key={office.id}
                       office={office}
+                      states={states}
                       onChange={(changes) => updateOffice(office.id, changes)}
                       onRemove={() => setNewOffices((rows) => rows.filter((row) => row.id !== office.id))}
                       ui={ui}
@@ -1631,6 +1671,7 @@ export default function SettingsOfficesScreen({ ui, shell = false , contentOnly 
                       key={office.id}
                       office={office}
                       peopleCount={peopleCounts[office.id] || 0}
+                      states={states}
                       onChange={(changes) => updateOffice(office.id, changes)}
                       onRemove={() => removeSavedOffice(office)}
                       ui={ui}
@@ -1640,6 +1681,7 @@ export default function SettingsOfficesScreen({ ui, shell = false , contentOnly 
                     <OfficeEditorRow
                       key={office.id}
                       office={office}
+                      states={states}
                       onChange={(changes) => updateOffice(office.id, changes)}
                       onRemove={() => setNewOffices((rows) => rows.filter((row) => row.id !== office.id))}
                       ui={ui}

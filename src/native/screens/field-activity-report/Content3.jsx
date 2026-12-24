@@ -42,6 +42,56 @@ export default function Content3({ ui }) {
           ></button>
         </div>
         {ui.text("field-activity-report-1259", "\n      ")}
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", padding: "10px 14px", borderBottom: "1px solid var(--border)", alignItems: "center" }}>
+          <input
+            type="search"
+            placeholder="Search employee or customer…"
+            aria-label="Search report"
+            value={ui.value("field-activity-report-1757", "")}
+            onChange={(e) => ui.change("field-activity-report-1757", e.target.value, e)}
+            style={{ height: "32px", padding: "0 10px", borderRadius: "8px", border: "1px solid var(--border)", fontSize: "12px" }}
+          />
+          <select
+            aria-label="Filter by employee"
+            value={ui.value("field-activity-report-report-employee", "")}
+            onChange={(e) => ui.change("field-activity-report-report-employee", e.target.value, e)}
+            style={{ height: "32px", padding: "0 8px", borderRadius: "8px", border: "1px solid var(--border)", fontSize: "12px", background: "#fff" }}
+          >
+            <option value="">All employees</option>
+            {(ui.fieldActivityFilterOptions?.employees || []).map((emp) => (
+              <option key={emp.employeeId} value={emp.employeeId}>{emp.name}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter by office"
+            value={ui.value("field-activity-report-1761", "")}
+            onChange={(e) => ui.change("field-activity-report-1761", e.target.value, e)}
+            style={{ height: "32px", padding: "0 8px", borderRadius: "8px", border: "1px solid var(--border)", fontSize: "12px", background: "#fff" }}
+          >
+            <option value="">All offices</option>
+            {(ui.fieldActivityFilterOptions?.offices || []).map((o) => (
+              <option key={o.id} value={o.id}>{o.name || o.code || o.id}</option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter by manager"
+            value={ui.value("field-activity-report-1773", "")}
+            onChange={(e) => ui.change("field-activity-report-1773", e.target.value, e)}
+            style={{ height: "32px", padding: "0 8px", borderRadius: "8px", border: "1px solid var(--border)", fontSize: "12px", background: "#fff" }}
+          >
+            <option value="">All managers</option>
+            {(ui.fieldActivityFilterOptions?.managers || []).map((m) => (
+              <option key={m.id} value={m.id}>{m.name}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => ui.refreshFieldActivity?.()}
+          >
+            Refresh
+          </button>
+        </div>
         <div
           className={ui.className("field-activity-report-1260", "scroll")}
           data-native-key="field-activity-report-1260"

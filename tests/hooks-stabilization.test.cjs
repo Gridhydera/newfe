@@ -43,7 +43,10 @@ function loadUseScreenUI() {
       }
     }
     if (request === '../../lib/api') return { apiRequest: async () => ({}) }
-    if (request === '../../lib/apiUrl') return { apiUrl: (p) => p }
+    if (request === '../../lib/apiUrl') return { apiUrl: (p) => p, socketOrigin: () => 'http://localhost:4000' }
+    if (request === '../../lib/mutationSync') return { useMutationEpoch: () => 0 }
+    if (request === 'socket.io-client') return { io: () => ({ on: () => {}, disconnect: () => {} }) }
+    if (request === '../screens/PeopleOfficeCalendar' || request === '../screens/PeopleProfilePage' || request === '../components/DeletePersonDialog') return { default: () => null }
     return origLoad.apply(this, arguments)
   }
   try {

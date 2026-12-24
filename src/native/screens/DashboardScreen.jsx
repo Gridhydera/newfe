@@ -112,6 +112,42 @@ function DashboardContent({ ui }) {
           </div>
           <div className={ui.className("dashboard-176", "r v4rng")} data-native-key="dashboard-176">
             <select
+              className={ui.className("dashboard-office", "sel")}
+              aria-label="Filter by office"
+              value={ui.value("dashboard-office", "")}
+              onChange={(event) => ui.change("dashboard-office", event.target.value, event)}
+            >
+              <option value="">All offices</option>
+              {(ui.dashboardFilterOptions?.offices || []).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+            </select>
+            <select
+              className={ui.className("dashboard-owner", "sel")}
+              aria-label="Filter by owner"
+              value={ui.value("dashboard-owner", "")}
+              onChange={(event) => ui.change("dashboard-owner", event.target.value, event)}
+            >
+              <option value="">All owners</option>
+              {(ui.dashboardFilterOptions?.owners || []).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+            </select>
+            <select
+              className={ui.className("dashboard-state", "sel")}
+              aria-label="Filter by state"
+              value={ui.value("dashboard-state", "")}
+              onChange={(event) => ui.change("dashboard-state", event.target.value, event)}
+            >
+              <option value="">All states</option>
+              {(ui.dashboardFilterOptions?.states || []).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+            </select>
+            <select
+              className={ui.className("dashboard-lead-type", "sel")}
+              aria-label="Filter by lead type"
+              value={ui.value("dashboard-lead-type", "")}
+              onChange={(event) => ui.change("dashboard-lead-type", event.target.value, event)}
+            >
+              <option value="">All types</option>
+              {(ui.dashboardFilterOptions?.leadTypes || []).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+            </select>
+            <select
               className={ui.className("dashboard-177", "sel")}
               id={"dbr"}
               data-native-key="dashboard-177"

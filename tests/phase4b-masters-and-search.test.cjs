@@ -23,7 +23,7 @@ test('Phase 4B: Add/Edit People support dependent Department -> Designation, emp
   const roleMgmt = read('src/native/RoleManagement.jsx')
   const screenUi = read('src/native/hooks/useScreenUI.jsx')
   const peopleHook = read('src/native/hooks/usePeopleManagement.js')
-  const dispatcher = fs.readFileSync(path.resolve(root, '../backendnew/src/common/dispatcher.service.ts'), 'utf8')
+  const dispatcher = fs.readFileSync(path.resolve(root, '../backend/src/common/dispatcher.service.ts'), 'utf8')
 
   assert.match(roleMgmt, /resets: \['designationId'\]/)
   assert.match(roleMgmt, /No department \(configure in Masters\)/)
@@ -33,11 +33,11 @@ test('Phase 4B: Add/Edit People support dependent Department -> Designation, emp
   assert.match(peopleHook, /\/masters\/designations/)
   assert.match(peopleHook, /\/masters\/employment-types/)
   assert.match(screenUi, /const createsCycle = \(candidateId\) =>/)
-  assert.match(screenUi, /createsCycle\(row\.id\)/)
+  assert.match(screenUi, /crmRecords\.reportingManagers\(people\.employees \|\| \[\], employee\.id\)/)
   assert.match(dispatcher, /function validateEmployeeHierarchy/)
   assert.match(dispatcher, /Circular reporting relationship is not allowed/)
   assert.match(dispatcher, /An employee cannot report to themselves/)
-  assert.match(dispatcher, /Reporting manager role must allow team or organisation visibility/)
+  assert.match(dispatcher, /Reporting manager must be an active employee/)
   assert.match(dispatcher, /Selected designation does not belong to the selected department/)
 })
 

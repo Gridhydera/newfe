@@ -75,14 +75,15 @@ export default function SignInSettingsPanel() {
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
-          <span>Allowed email domains</span>
+          <span>Allowed email domains (Zoho OAuth locked)</span>
           <input
             className="inp"
             value={domains}
-            onChange={(e) => setDomains(e.target.value)}
-            placeholder="clearenergy.ai"
-            required
+            readOnly
+            disabled
+            aria-label="Allowed email domains (locked to clearenergy.ai)"
           />
+          <small className="muted">Locked to clearenergy.ai for Zoho OAuth sign-in.</small>
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
           <span>Web inactivity timeout (minutes)</span>

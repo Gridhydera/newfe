@@ -116,6 +116,40 @@ export default function Content({ ui }) {
             {ui.text("priority-1313", " also adds a record, from today.")}
           </span>
         </div>
+        {ui.priorityNewRecord?.active ? (
+          <div className="toolbar" style={{ marginTop: "10px", gap: "8px", flexWrap: "wrap", alignItems: "flex-end" }}>
+            <div className="field" style={{ maxWidth: "160px" }}>
+              <label>Effective from</label>
+              <input
+                type="date"
+                className="input mono"
+                value={ui.priorityNewRecord.effectiveFrom || ""}
+                onChange={(e) => ui.updatePriorityNewRecord?.({ effectiveFrom: e.target.value })}
+              />
+            </div>
+            <div className="field" style={{ maxWidth: "160px" }}>
+              <label>Effective until (optional)</label>
+              <input
+                type="date"
+                className="input mono"
+                value={ui.priorityNewRecord.effectiveUntil || ""}
+                onChange={(e) => ui.updatePriorityNewRecord?.({ effectiveUntil: e.target.value })}
+              />
+            </div>
+            <div className="field" style={{ maxWidth: "140px" }}>
+              <label>Price month</label>
+              <input
+                type="text"
+                className="input mono"
+                placeholder="e.g. Jan-2027"
+                value={ui.priorityNewRecord.priceMonth || ""}
+                onChange={(e) => ui.updatePriorityNewRecord?.({ priceMonth: e.target.value })}
+              />
+            </div>
+            <button type="button" className="btn primary sm" onClick={() => ui.savePriority?.()}>Save new record</button>
+            <button type="button" className="btn sm" onClick={() => ui.cancelPriorityNewRecord?.()}>Cancel</button>
+          </div>
+        ) : null}
       </div>
       {ui.text("priority-1314", "\n")}
     </div>
