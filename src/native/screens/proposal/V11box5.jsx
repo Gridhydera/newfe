@@ -2,6 +2,9 @@ import { renderDivItem8, renderTableRow9 } from "./rows"
 import data from "./data.json"
 
 export default function V11box5({ ui }) {
+  const sizing = ui.proposalCalculation?.sizing
+  const industryText = String(ui.value("proposal-167", "") || ui.proposalLead?.industry || "").toLowerCase()
+  const isAsphalt = /asphalt|road|hot\s*mix/.test(industryText)
   return (
     <fieldset className={ui.className("proposal-542", "card v11box")} data-native-key="proposal-542">
       {ui.text("proposal-543", "\n              ")}
@@ -37,7 +40,7 @@ export default function V11box5({ ui }) {
             max={"40"}
             step={"1"}
             inputMode={"numeric"}
-            placeholder={"18"}
+            placeholder={sizing?.cylinders != null ? String(sizing.cylinders) : "Auto"}
             data-native-key="proposal-558"
             value={ui.value("proposal-558", "")}
             onChange={(event) => ui.change("proposal-558", event.target.value, event)}
@@ -56,7 +59,7 @@ export default function V11box5({ ui }) {
             max={"12"}
             step={"1"}
             inputMode={"numeric"}
-            placeholder={"3"}
+            placeholder={sizing?.vaporisers != null ? String(sizing.vaporisers) : "Auto"}
             data-native-key="proposal-565"
             value={ui.value("proposal-565", "")}
             onChange={(event) => ui.change("proposal-565", event.target.value, event)}
@@ -71,7 +74,7 @@ export default function V11box5({ ui }) {
           <input
             type={"text"}
             id={"area"}
-            placeholder={"25 m × 6 m"}
+            placeholder={sizing?.areaText || "Auto from capacity"}
             data-native-key="proposal-572"
             value={ui.value("proposal-572", "")}
             onChange={(event) => ui.change("proposal-572", event.target.value, event)}
@@ -90,7 +93,11 @@ export default function V11box5({ ui }) {
           <textarea
             id={"burnerText"}
             rows={"2"}
-            placeholder={"TBR FGR 16 A.C.250 with flue gas recirculation… (standard asphalt text)"}
+            placeholder={
+              isAsphalt
+                ? "TBR FGR 16 A.C.250 with flue gas recirculation… (standard asphalt text)"
+                : "Dual-fuel / LPG burner retrofit scope for existing thermal equipment (blank = standard text)"
+            }
             data-native-key="proposal-579"
             value={ui.value("proposal-579", "")}
             onChange={(event) => ui.change("proposal-579", event.target.value, event)}
@@ -198,7 +205,69 @@ export default function V11box5({ ui }) {
           </thead>
           {ui.text("proposal-656", "\n                  ")}
           <tbody data-native-key="proposal-657">
-            {ui.rows("proposal-657", <>{data.tableRow9.map((row) => renderTableRow9[row[0]](ui, row))}</>)}
+            {Array.isArray(ui.proposalActions?.boqRows) && ui.proposalActions.boqRows.length > 0
+              ? ui.proposalActions.boqRows.map((row, idx) => (
+                  <tr key={row.id || idx} className={!Number(row.amount) ? "zero" : ""} data-native-key={`proposal-boq-row-${idx}`}>
+                    <td>
+                      <textarea
+                        rows={1}
+                        aria-label={`Item ${idx + 1}`}
+                        value={row.item || ""}
+                        onChange={(e) => ui.proposalActions.updateBoqRow(idx, "item", e.target.value)}
+                      />
+                      {row.vendor ? (
+                        <span className="srcchip">
+                          <i>L1</i>
+                          {row.vendor}
+                          {row.sku ? ` · ${row.sku}` : ""}
+                          {row.quotes ? ` · ${row.quotes}` : ""} · from Items master
+                        </span>
+                      ) : null}
+                    </td>
+                    <td>
+                      <input
+                        type="text"
+                        aria-label={`Quantity ${idx + 1}`}
+                        value={row.qty ?? ""}
+                        onChange={(e) => ui.proposalActions.updateBoqRow(idx, "qty", e.target.value)}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        inputMode="decimal"
+                        placeholder="0"
+                        aria-label={`Amount ${idx + 1}`}
+                        value={row.amount ? row.amount : ""}
+                        onChange={(e) => ui.proposalActions.updateBoqRow(idx, "amount", e.target.value)}
+                      />
+                    </td>
+                    <td>
+                      <select
+                        aria-label={`GST ${idx + 1}`}
+                        value={String(Number(row.gst) === 5 ? 5 : 18)}
+                        onChange={(e) => ui.proposalActions.updateBoqRow(idx, "gst", e.target.value)}
+                      >
+                        <option value="18">18%</option>
+                        <option value="5">5%</option>
+                      </select>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn small ghost danger"
+                        title="Remove line"
+                        aria-label={`Remove line ${idx + 1}`}
+                        onClick={() => ui.proposalActions.removeBoqRow(idx)}
+                      >
+                        ✕
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              : ui.rows("proposal-657", <>{data.tableRow9.map((row) => renderTableRow9[row[0]](ui, row))}</>)}
           </tbody>
           {ui.text("proposal-914", "\n                ")}
         </table>

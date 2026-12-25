@@ -16,6 +16,19 @@ export default function V7cform({ ui }) {
             {data.option13.map((row) => renderOption13[row[0]](ui, row))}
           </select>
         </div>
+        <div className="field" data-native-key="lead-detail-dir-wrap">
+          <label>Direction</label>
+          <select
+            className="select v7dir"
+            aria-label="Direction"
+            data-native-key="lead-detail-direction"
+            value={ui.value("lead-detail-direction", "Outgoing")}
+            onChange={(event) => ui.change("lead-detail-direction", event.target.value, event)}
+          >
+            <option value="Outgoing">Outgoing</option>
+            <option value="Incoming">Incoming</option>
+          </select>
+        </div>
         <div className={ui.className("lead-detail-979", "field")} data-native-key="lead-detail-979">
           <label data-native-key="lead-detail-980">{ui.text("lead-detail-981", "When")}</label>
           <input

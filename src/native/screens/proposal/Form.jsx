@@ -50,7 +50,11 @@ export default function Form({ ui }) {
             <input
               type={"text"}
               id={"ref"}
-              placeholder={"CE/KNR/LPG/2026-01"}
+              placeholder={(() => {
+                const sn = String(ui.value("proposal-116", "") || ui.value("proposal-110", "") || "COMPANY").toUpperCase().replace(/[^A-Z0-9]/g, "") || "COMPANY"
+                const yr = String(ui.value("proposal-953", "") || new Date().toISOString()).slice(0, 4)
+                return `CE/${sn}/LPG/${yr}-01`
+              })()}
               data-native-key="proposal-948"
               value={ui.value("proposal-948", "")}
               onChange={(event) => ui.change("proposal-948", event.target.value, event)}

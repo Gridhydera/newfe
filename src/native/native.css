@@ -106,3 +106,14 @@ html,body,#__next{margin:0;min-height:100%;width:100%}body{background:#fff}.nati
 .native-shared .top .gsearch,
 .native-activity .top .gsearch{height:32px;display:flex;align-items:center;box-sizing:border-box}
 @media(max-width:900px){.native-outer .topbar,.native-field .topbar,.native-proposal .topbar{height:auto;min-height:48px;padding:6px 16px;flex-wrap:wrap}}
+
+/* LD-01: Pointer cursor on clickable lead names in Lead List */
+.native-lead tbody tr,
+.native-lead tbody td .co,
+.native-lead tbody td .sub,
+.native-leads tbody tr,
+.native-leads tbody td .co,
+.native-leads tbody td .sub,
+tbody td .co {
+  cursor: pointer;
+}
