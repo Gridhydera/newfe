@@ -5639,7 +5639,7 @@ export function useScreenUI(screen, metadata, support = {}) {
           const chk = selSummary.attendance?.checkInAt ? `checked in ${fmtClock(selSummary.attendance.checkInAt)}` : 'not checked in'
           return `${selSummary.roleName || 'Field member'} · ${chk}`
         }
-        if (suffix === '671') return selActiveVisit ? 'On a visit' : selLoc?.status || 'Offline'
+        if (suffix === '671') return selActiveVisit ? 'On a visit' : selLoc?.status === 'live' ? 'Travelling' : selLoc?.status === 'stationary' ? 'Stationary' : selLoc?.status === 'stale' ? 'Stale signal' : 'Offline'
         if (suffix === '679') return `${Number(fieldRouteData?.recordedDistanceKm ?? selSummary?.recordedDistanceKm ?? 0).toFixed(1)} km`
         if (suffix === '684') return formatMinutesHM(fieldRouteData?.travelMinutes ?? selSummary?.travelMinutes ?? 0)
         if (suffix === '690') return formatMinutesHM(selSummary?.minutesAtCustomers ?? 0)

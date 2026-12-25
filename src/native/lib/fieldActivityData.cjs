@@ -76,6 +76,13 @@ function projectFieldMapLocations(locations, limit = 5) {
 function mergeLiveLocations(trackingRows, fieldLiveRows, permittedIds = null) {
   const byEmployee = new Map()
   const isPermitted = (id) => !permittedIds || permittedIds.has(id)
+  const deriveStatus = (ts) => {
+    if (!Number.isFinite(ts)) return 'offline'
+    const age = Date.now() - ts
+    if (age <= 180000) return 'stationary'
+    if (age <= 1800000) return 'stale'
+    return 'offline'
+  }
   for (const row of [...(fieldLiveRows || []), ...(trackingRows || [])]) {
     if (!row?.employeeId || !isPermitted(row.employeeId)) continue
     const ts = Date.parse(row.capturedAt || row.timestamp || row.createdAt || '')
@@ -85,6 +92,7 @@ function mergeLiveLocations(trackingRows, fieldLiveRows, permittedIds = null) {
       const merged = { ...(prev || {}), ...row }
       if (!merged.capturedAt && merged.timestamp) merged.capturedAt = merged.timestamp
       if (!merged.timestamp && merged.capturedAt) merged.timestamp = merged.capturedAt
+      if (!merged.status) merged.status = deriveStatus(ts)
       byEmployee.set(row.employeeId, merged)
     }
   }

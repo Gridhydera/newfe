@@ -68,13 +68,14 @@ export function startBackgroundTracking(user) {
 
   const begin = async () => {
     try {
-      const initialPos = await new Promise((resolve, reject) => {
+      const getPosition = (highAccuracy) => new Promise((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true,
-          maximumAge: 30000,
-          timeout: 20000,
+          enableHighAccuracy: highAccuracy,
+          maximumAge: 60000,
+          timeout: highAccuracy ? 10000 : 15000,
         })
       })
+      const initialPos = await getPosition(true).catch(() => getPosition(false))
       if (cancelled || isTrackingPaused()) return
 
       const statusRes = await apiRequest('/tracking/status').catch(() => null)
