@@ -41,6 +41,8 @@ export default function FieldActivityLiveMap({
   locations = [],
   selectedEmployeeId = '',
   routeData = null,
+  replayProgress = 1000,
+  isReplaying = false,
   loading = false,
   error = '',
   socketState = 'Connecting',
@@ -51,6 +53,7 @@ export default function FieldActivityLiveMap({
   const mapRef = useRef(null)
   const markersRef = useRef(new Map())
   const routeLineRef = useRef(null)
+  const replayMarkerRef = useRef(null)
   const stopMarkersRef = useRef([])
   const [mapReady, setMapReady] = useState(false)
   const [mapError, setMapError] = useState('')
@@ -164,18 +167,11 @@ export default function FieldActivityLiveMap({
 
     const pts = (routeData?.points || []).filter(isValidCoord)
     if (pts.length > 0) {
-      const path = pts.map((p) => ({ lat: Number(p.latitude), lng: Number(p.longitude) }))
-      routeLineRef.current = new maps.Polyline({
-        map: mapRef.current,
-        path,
-        strokeColor: '#1B5E3F',
-        strokeWeight: 4,
-        strokeOpacity: 0.9,
-      })
+      const fullPath = pts.map((p) => ({ lat: Number(p.latitude), lng: Number(p.longitude) }))
       const bounds = new maps.LatLngBounds()
-      path.forEach((pt) => bounds.extend(pt))
-      if (path.length === 1) {
-        mapRef.current.setCenter(path[0])
+      fullPath.forEach((pt) => bounds.extend(pt))
+      if (fullPath.length === 1) {
+        mapRef.current.setCenter(fullPath[0])
         mapRef.current.setZoom(14)
       } else {
         mapRef.current.fitBounds(bounds)
@@ -201,6 +197,47 @@ export default function FieldActivityLiveMap({
       )
     }
   }, [mapReady, routeData])
+
+  useEffect(() => {
+    const maps = globalThis.google?.maps
+    if (!mapReady || !mapRef.current || !maps) return
+    routeLineRef.current?.setMap(null)
+    routeLineRef.current = null
+    replayMarkerRef.current?.setMap(null)
+    replayMarkerRef.current = null
+
+    const pts = (routeData?.points || []).filter(isValidCoord)
+    if (!pts.length) return
+    const ratio = Math.max(0, Math.min(1, Number(replayProgress ?? 1000) / 1000))
+    const endIdx = Math.min(pts.length - 1, Math.max(0, Math.round(ratio * (pts.length - 1))))
+    const visiblePts = pts.slice(0, endIdx + 1)
+    const path = visiblePts.map((p) => ({ lat: Number(p.latitude), lng: Number(p.longitude) }))
+    routeLineRef.current = new maps.Polyline({
+      map: mapRef.current,
+      path,
+      strokeColor: '#1B5E3F',
+      strokeWeight: 4,
+      strokeOpacity: 0.9,
+    })
+    if (isReplaying || ratio < 1) {
+      const head = path[path.length - 1]
+      const headPoint = visiblePts[visiblePts.length - 1]
+      replayMarkerRef.current = new maps.Marker({
+        map: mapRef.current,
+        position: head,
+        title: `Replay · ${headPoint?.timestamp || headPoint?.capturedAt ? new Date(headPoint.timestamp || headPoint.capturedAt).toLocaleTimeString() : ''}`,
+        icon: {
+          path: maps.SymbolPath.CIRCLE,
+          scale: 9,
+          fillColor: '#1B5E3F',
+          fillOpacity: 1,
+          strokeColor: '#FFFFFF',
+          strokeWeight: 3,
+        },
+        zIndex: 999,
+      })
+    }
+  }, [mapReady, routeData, replayProgress, isReplaying])
 
   const validCount = (locations || []).filter(isValidCoord).length
 

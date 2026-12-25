@@ -129,6 +129,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     [fieldChipFilter, FieldChipFilter] = useState('all'),
     [fieldSocketState, FieldSocketState] = useState('Connecting'),
     [fieldMapZoom, FieldMapZoom] = useState(0),
+    [fieldReplayPlaying, FieldReplayPlaying] = useState(false),
     [fieldUpdatedAt, FieldUpdatedAt] = useState(null),
     [fieldRoutesByEmployee, FieldRoutesByEmployee] = useState({}),
     [fieldCheckinsChip, FieldCheckinsChip] = useState('all'),
@@ -755,14 +756,32 @@ export function useScreenUI(screen, metadata, support = {}) {
   useEffect(() => {
     if (screen !== 'field-activity' || !selectedFieldEmployeeId) {
       FieldRouteData(null)
+      FieldReplayPlaying(false)
       return undefined
     }
     let active = true
+    FieldReplayPlaying(false)
     apiRequest(`/field/routes/${encodeURIComponent(selectedFieldEmployeeId)}?fromDate=${encodeURIComponent(fieldDate)}&toDate=${encodeURIComponent(fieldDate)}`)
       .then((res) => { if (active) FieldRouteData(res?.data || res || null) })
       .catch(() => { if (active) FieldRouteData(null) })
     return () => { active = false }
   }, [screen, selectedFieldEmployeeId, fieldDate])
+  useEffect(() => {
+    if (!fieldReplayPlaying || screen !== 'field-activity') return undefined
+    const pts = fieldRouteData?.points || []
+    if (!pts.length) {
+      FieldReplayPlaying(false)
+      return undefined
+    }
+    const step = Math.max(25, Math.ceil(1000 / Math.max(pts.length, 8)))
+    const timer = setInterval(() => {
+      const current = Number(values['field-activity-646'] ?? 0)
+      const next = Math.min(1000, current + step)
+      field('field-activity', 'field-activity-646', String(next))
+      if (next >= 1000) FieldReplayPlaying(false)
+    }, 300)
+    return () => clearInterval(timer)
+  }, [fieldReplayPlaying, screen, fieldRouteData, values['field-activity-646']])
   useEffect(() => () => {
     const session = visitRecorderRef.current
     if (session?.recorder) {
@@ -3084,6 +3103,20 @@ export function useScreenUI(screen, metadata, support = {}) {
       }
       if (key === 'field-activity-629') { FieldMapZoom((z) => z + 1); return }
       if (key === 'field-activity-631') { FieldMapZoom((z) => z - 1); return }
+      if (key === 'field-activity-648') {
+        const pts = fieldRouteData?.points || []
+        if (!pts.length) {
+          Toast('No route points recorded for this employee yet.')
+          return
+        }
+        FieldReplayPlaying((playing) => {
+          if (!playing && Number(values['field-activity-646'] ?? 1000) >= 1000) {
+            field('field-activity', 'field-activity-646', '0')
+          }
+          return !playing
+        })
+        return
+      }
       if (d.id && (fieldActivity?.summaries || []).some((s) => s.employeeId === d.id)) {
         SelectedFieldEmployeeId(d.id)
         return
@@ -4975,6 +5008,8 @@ export function useScreenUI(screen, metadata, support = {}) {
       locations: filteredFieldLocations,
       selectedEmployeeId: selectedFieldEmployeeId,
       routeData: fieldRouteData,
+      replayProgress: Number(values['field-activity-646'] ?? 1000),
+      isReplaying: fieldReplayPlaying,
       loading: fieldActivityLoading,
       error: fieldActivityError,
       socketState: fieldSocketState,
@@ -5625,13 +5660,20 @@ export function useScreenUI(screen, metadata, support = {}) {
         }
         if (suffix === '645') {
           const pts = fieldRouteData?.points || selSummary?.points || []
+          if (pts.length === 1) {
+            return `1 point · ${fmtClock(pts[0]?.timestamp || pts[0]?.capturedAt)}`
+          }
           if (pts.length >= 2) {
             const first = pts[0]?.timestamp || pts[0]?.capturedAt
-            const last = pts[pts.length - 1]?.timestamp || pts[pts.length - 1]?.capturedAt
-            return `Replay ${fmtClock(first)} → ${fmtClock(last)}`
+            const ratio = Math.max(0, Math.min(1, Number(values['field-activity-646'] ?? 1000) / 1000))
+            const idx = Math.min(pts.length - 1, Math.max(0, Math.round(ratio * (pts.length - 1))))
+            const currentPt = pts[idx]
+            const currentTs = currentPt?.timestamp || currentPt?.capturedAt
+            return `Replay ${fmtClock(first)} → ${fmtClock(currentTs)}`
           }
           return 'No route points yet'
         }
+        if (suffix === '652') return fieldReplayPlaying ? 'Pause replay' : 'Replay route'
         if (suffix === '664') return (selSummary?.name || 'E').split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 2).toUpperCase()
         if (suffix === '667') return selSummary?.name || (fieldActivityLoading ? 'Loading…' : 'No employee selected')
         if (suffix === '669') {
