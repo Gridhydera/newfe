@@ -88,6 +88,13 @@ export const authApi = {
       error: { message: 'Password sign-in is disabled; use Sign in with Zoho' },
     })
   },
+  async passwordLogin(email, password) {
+    const result = await apiRequest('/auth/login', { method: 'POST', csrf: false, body: { email, password } })
+    const data = result?.data
+    if (data?.csrfToken) saveCsrfToken(data.csrfToken)
+    if (data) setCacheScope(data)
+    return data
+  },
   async config() {
     const result = await apiRequest('/auth/config', { csrf: false, onUnauthorized: false })
     return result?.data || { authMode: 'zoho_only', zohoConfigured: false, allowedDomains: ['clearenergy.ai'], webIdleMinutes: 480 }

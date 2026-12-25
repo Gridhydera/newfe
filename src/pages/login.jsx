@@ -2,6 +2,7 @@ import Head from 'next/head'
 import { useEffect, useState } from 'react'
 import { authApi } from '../lib/api'
 import { safeNext } from '../lib/authFlow'
+import PasswordLoginForm from '../components/PasswordLoginForm'
 
 export function zohoSignInMessage(error, email, domain) {
   const d = domain || 'clearenergy.ai'
@@ -38,15 +39,17 @@ export default function LoginPage({
 }) {
   const [zohoPendingMsg, setZohoPendingMsg] = useState('')
   const [zohoLoading, setZohoLoading] = useState(false)
+  const [pwError, setPwError] = useState('')
   useEffect(() => {
     const reset = () => setZohoLoading(false)
     window.addEventListener('pageshow', reset)
     return () => window.removeEventListener('pageshow', reset)
   }, [])
   const zohoConfigured = Boolean(authConfig?.zohoConfigured)
+  const passwordLoginEnabled = Boolean(authConfig?.passwordLoginEnabled)
   const domain = zohoQuery?.domain || authConfig?.allowedDomains?.[0] || 'clearenergy.ai'
   const zohoError = zohoSignInMessage(zohoQuery?.error, zohoQuery?.email, domain)
-  const displayError = zohoError || zohoPendingMsg || error
+  const displayError = pwError || zohoError || zohoPendingMsg || error
   const zohoHref = authApi.zohoSignInUrl(safeNext(zohoQuery?.next))
 
   const handleZohoClick = (event) => {
@@ -101,10 +104,19 @@ export default function LoginPage({
               <span>{zohoLoading ? 'Connecting to Zoho…' : 'Sign in with Zoho'}</span>
             </a>
 
-            {!zohoConfigured && (
+            {!zohoConfigured && !passwordLoginEnabled && (
               <p className="grid-login-error" role="status">
                 Zoho sign-in is currently unavailable. Contact your workspace administrator.
               </p>
+            )}
+
+            {passwordLoginEnabled && (
+              <PasswordLoginForm
+                domain={domain}
+                checking={checking}
+                nextPath={zohoQuery?.next}
+                onError={setPwError}
+              />
             )}
 
             {displayError && (

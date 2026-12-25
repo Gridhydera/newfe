@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { apiRequest } from '../../lib/api'
+import { apiRequest, authApi } from '../../lib/api'
 import { getApiCacheEpoch } from '../../lib/apiCache'
 import fieldActivityData from '../lib/fieldActivityData.cjs'
 import peopleData from '../lib/peopleData.cjs'
@@ -25,6 +25,7 @@ export function usePeopleManagement(screen, personId, actorKey = '', onMutate) {
   const [detail, Detail] = useState(null)
   const [loading, Loading] = useState(enabled)
   const [attendanceLoading, AttendanceLoading] = useState(false)
+  const [passwordLoginEnabled, PasswordLoginEnabled] = useState(false)
   const [error, ErrorMessage] = useState('')
   const cacheEpoch = getApiCacheEpoch()
   const snapshots = useRef(new Map())
@@ -411,6 +412,15 @@ export function usePeopleManagement(screen, personId, actorKey = '', onMutate) {
     return () => { current = false; detailSequence.current += 1 }
   }, [enabled, loadDetail, personId, screen])
 
+  useEffect(() => {
+    if (!enabled) return undefined
+    let active = true
+    authApi.config().then((cfg) => {
+      if (active) PasswordLoginEnabled(Boolean(cfg?.passwordLoginEnabled))
+    }).catch(() => {})
+    return () => { active = false }
+  }, [enabled])
+
   const todayDate = useMemo(() => todayInTimezone(timezone), [timezone])
 
   return useMemo(() => ({
@@ -437,6 +447,7 @@ export function usePeopleManagement(screen, personId, actorKey = '', onMutate) {
     detail: loadedActorRef.current === actorKey ? detail : null,
     loading: enabled && loadedActorRef.current !== actorKey || loading,
     attendanceLoading,
+    passwordLoginEnabled,
     error,
     refresh,
     loadAttendanceDate,
@@ -446,6 +457,6 @@ export function usePeopleManagement(screen, personId, actorKey = '', onMutate) {
   }), [
     actorKey, enabled, cacheEpoch, profileData, loadProfileData, leavePolicies, leaveTypes, leaveBalances, leaveBalancesLoading, loadLeaveBalances, rolePermissions, createLeaveRequest, updateLeaveRequest, actOnLeaveRequest, calendar, loadCalendar, employees, roles, offices, attendance, timings, leaveRequests,
     departments, designations, employmentTypes, states, timezone, todayDate, attendanceDate,
-    detail, loading, attendanceLoading, error, refresh, loadAttendanceDate, loadDetail, create, update,
+    detail, loading, attendanceLoading, passwordLoginEnabled, error, refresh, loadAttendanceDate, loadDetail, create, update,
   ])
 }

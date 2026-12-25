@@ -54,6 +54,23 @@ export default function DivBlock3({ ui }) {
             />
             {ui.peopleFieldError("people-new-205")}
           </div>
+          {ui.peoplePasswordLoginEnabled?.() && (
+            <div className="fl" data-native-key="people-new-password-wrap">
+              <label htmlFor="people-new-password-input">Password (optional)</label>
+              <input
+                id="people-new-password-input"
+                disabled={ui.peopleInputsLocked()}
+                className="inp"
+                type="password"
+                autoComplete="new-password"
+                placeholder="Min 8 characters (for email sign-in)"
+                data-native-key="people-new-password"
+                value={ui.value("people-new-password", "")}
+                onChange={(event) => ui.change("people-new-password", event.target.value, event)}
+              />
+              {ui.peopleFieldError("people-new-password")}
+            </div>
+          )}
         </div>
       </section>
       <section className={ui.className("people-new-206", "v4card")} id={"ne2"} data-native-key="people-new-206">

@@ -3205,6 +3205,14 @@ export function useScreenUI(screen, metadata, support = {}) {
         reportingManagerId: reportingManagerId || undefined,
         canSignIn: true,
       }
+      const memberSecret = String(value('people-new-password', ''))
+      if (people.passwordLoginEnabled && memberSecret) {
+        if (memberSecret.length < 8) {
+          MemberErrors({ 'people-new-password': 'Password must be at least 8 characters.' })
+          return
+        }
+        body['password'] = memberSecret
+      }
       memberSavingRef.current = true; MemberSaving(true); MemberErrors({})
       people.create(body, { startTime, endTime, graceMinutes, effectiveFrom: people.todayDate }).then(() => {
         memberCreatedRef.current = false
@@ -5129,6 +5137,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     peopleSortIndicator: (column) => state.sort.people?.column === column ? state.sort.people.order === -1 ? '↓' : '↑' : '↕',
     peopleSaving: () => memberSaving || support.people?.loading || !support.people,
     peopleInputsLocked: () => memberSaving || memberCreatedRef.current,
+    peoplePasswordLoginEnabled: () => Boolean(support.people?.passwordLoginEnabled),
     peopleFormError: () => memberErrors.form || '',
     peopleFieldError: (key) => memberErrors[key] ? <small className="err" role="alert">{memberErrors[key]}</small> : null,
     peopleOptions: (kind) => {

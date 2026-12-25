@@ -23,7 +23,9 @@ function loginModule() {
         ? { authApi: { zohoSignInUrl: (next = '/today') => `/api/v1/auth/zoho?returnTo=${encodeURIComponent(next)}` } }
         : name === '../lib/authFlow'
           ? { safeNext: (value, fallback = '/today') => (typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && value !== '/login' ? value : fallback) }
-          : require(name)
+          : name === '../components/PasswordLoginForm'
+            ? { __esModule: true, default: () => null }
+            : require(name)
   vm.runInNewContext('(function(require,module,exports){' + output.code + '\n})', {})(localRequire, module, module.exports)
   return module.exports
 }
