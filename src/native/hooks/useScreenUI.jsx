@@ -773,15 +773,19 @@ export function useScreenUI(screen, metadata, support = {}) {
       FieldReplayPlaying(false)
       return undefined
     }
-    const step = Math.max(25, Math.ceil(1000 / Math.max(pts.length, 8)))
+    const step = Math.max(25, Math.ceil(1000 / Math.max(pts.length, 10)))
+    let current = Number(values['field-activity-646'] ?? 0)
+    if (current >= 1000) current = 0
     const timer = setInterval(() => {
-      const current = Number(values['field-activity-646'] ?? 0)
-      const next = Math.min(1000, current + step)
-      field('field-activity', 'field-activity-646', String(next))
-      if (next >= 1000) FieldReplayPlaying(false)
+      current = Math.min(1000, current + step)
+      field('field-activity', 'field-activity-646', String(current))
+      if (current >= 1000) {
+        clearInterval(timer)
+        FieldReplayPlaying(false)
+      }
     }, 300)
     return () => clearInterval(timer)
-  }, [fieldReplayPlaying, screen, fieldRouteData, values['field-activity-646']])
+  }, [fieldReplayPlaying, screen, fieldRouteData])
   useEffect(() => () => {
     const session = visitRecorderRef.current
     if (session?.recorder) {
@@ -3109,12 +3113,14 @@ export function useScreenUI(screen, metadata, support = {}) {
           Toast('No route points recorded for this employee yet.')
           return
         }
-        FieldReplayPlaying((playing) => {
-          if (!playing && Number(values['field-activity-646'] ?? 1000) >= 1000) {
+        if (fieldReplayPlaying) {
+          FieldReplayPlaying(false)
+        } else {
+          if (Number(values['field-activity-646'] ?? 1000) >= 1000) {
             field('field-activity', 'field-activity-646', '0')
           }
-          return !playing
-        })
+          FieldReplayPlaying(true)
+        }
         return
       }
       if (d.id && (fieldActivity?.summaries || []).some((s) => s.employeeId === d.id)) {

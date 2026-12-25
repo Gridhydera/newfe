@@ -1425,7 +1425,7 @@ export default function FieldActivityScreen({ ui }) {
                       <span id={"replayLabel"} data-native-key="field-activity-644">
                         {ui.text("field-activity-645", "Replay 08:47 → now")}
                       </span>
-                      <DateTimeFilterInput
+                      <input
                         type={"range"}
                         id={"replay"}
                         min={"0"}
