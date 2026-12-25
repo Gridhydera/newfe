@@ -2,5 +2,7 @@ node_modules/
 .next/
 .next-dev/
 .env
-.env.local
+.env.*
+!.env.example
+test-results/
 *.log

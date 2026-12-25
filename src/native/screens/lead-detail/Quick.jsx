@@ -102,9 +102,15 @@ export default function Quick({ ui }) {
       <button
         className={ui.className("lead-detail-237", "btn pb-gen")}
         type={"button"}
+        disabled={ui.leadSegment && ui.leadSegment !== "ind"}
+        title={ui.leadSegment && ui.leadSegment !== "ind" ? "Proposal Builder supports Industrial LPG conversion leads only" : "Generate proposal for this lead"}
         data-native-key="lead-detail-237"
         onClick={(event) => {
           event.preventDefault()
+          if (ui.leadSegment && ui.leadSegment !== "ind") {
+            ui.toast?.("Proposal Builder is currently available for Industrial LPG conversion leads only.")
+            return
+          }
           const match = typeof window !== 'undefined' ? window.location.pathname.match(/^\/lead\/([^/]+)/) : null
           const leadId = ui.leadId || (match ? decodeURIComponent(match[1]) : '')
           if (leadId && leadId !== 'new') {

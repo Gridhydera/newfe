@@ -72,18 +72,16 @@ export default function ProposalScreen({ ui }) {
                 role={"tablist"}
                 aria-label={"Sections"}
                 id={"topTabs"}
-                hidden={true}
                 data-native-key="proposal-59"
-                onClick={(event) => ui.activate("proposal-59", event)}
               >
                 {ui.text("proposal-60", "\n          ")}
                 <button
                   role={"tab"}
                   type={"button"}
                   data-tab={"new"}
-                  aria-selected={"true"}
+                  aria-selected={String((ui.proposalActions?.activeTab || "new") === "new")}
                   data-native-key="proposal-61"
-                  onClick={(event) => ui.activate("proposal-61", event)}
+                  onClick={(event) => { event.stopPropagation(); ui.proposalActions?.setActiveTab?.("new") }}
                 >
                   {ui.text("proposal-62", "New proposal")}
                 </button>
@@ -92,16 +90,15 @@ export default function ProposalScreen({ ui }) {
                   role={"tab"}
                   type={"button"}
                   data-tab={"saved"}
-                  aria-selected={"false"}
+                  aria-selected={String(ui.proposalActions?.activeTab === "saved")}
                   data-native-key="proposal-64"
-                  onClick={(event) => ui.activate("proposal-64", event)}
+                  onClick={(event) => { event.stopPropagation(); ui.proposalActions?.setActiveTab?.("saved") }}
                 >
                   {ui.text("proposal-65", "Saved ")}
                   <span
                     className={ui.className("proposal-66", "cnt")}
                     data-saved-count={""}
                     data-native-key="proposal-66"
-                    onClick={(event) => ui.activate("proposal-66", event)}
                   >
                     {ui.text("proposal-67", "0")}
                   </span>
@@ -111,9 +108,9 @@ export default function ProposalScreen({ ui }) {
                   role={"tab"}
                   type={"button"}
                   data-tab={"prices"}
-                  aria-selected={"false"}
+                  aria-selected={String(ui.proposalActions?.activeTab === "prices")}
                   data-native-key="proposal-69"
-                  onClick={(event) => ui.activate("proposal-69", event)}
+                  onClick={(event) => { event.stopPropagation(); ui.proposalActions?.setActiveTab?.("prices") }}
                 >
                   {ui.text("proposal-70", "Monthly prices")}
                 </button>
@@ -130,28 +127,63 @@ export default function ProposalScreen({ ui }) {
             <section
               id={"view-new"}
               role={"tabpanel"}
+              hidden={ui.proposalActions?.activeTab && ui.proposalActions.activeTab !== "new"}
               data-native-key="proposal-79"
             >
               {ui.text("proposal-80", "\n        ")}
               <div
                 className={ui.className("proposal-81", "callout info")}
                 id={"leadBar"}
-                hidden={!ui.proposalLead}
-                style={{ marginBottom: "14px" }}
+                hidden={!ui.proposalLead && !(ui.proposalActions?.leadsList?.length > 0)}
+                style={{ marginBottom: "14px", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}
                 data-native-key="proposal-81"
               >
                 <span id={"leadBarText"} data-native-key="proposal-82">
-                  {ui.text("proposal-82", "")}
+                  {ui.text("proposal-82", "Select a lead to populate this proposal")}
                 </span>
-                <button
-                  className={ui.className("proposal-83", "btn small")}
-                  id={"leadBarClose"}
-                  type={"button"}
-                  data-native-key="proposal-83"
-                  onClick={(event) => ui.activate("proposal-83", event)}
-                >
-                  {ui.text("proposal-84", "Dismiss")}
-                </button>
+                {Array.isArray(ui.proposalActions?.leadsList) && ui.proposalActions.leadsList.length > 0 ? (
+                  <select
+                    id="leadSelect"
+                    aria-label="Select CRM lead"
+                    style={{ width: "auto", maxWidth: "300px", marginLeft: "auto" }}
+                    value={ui.proposalActions.leadId || ""}
+                    onChange={(event) => ui.proposalActions.selectLead?.(event.target.value)}
+                  >
+                    <option value="">— Switch or pick a lead —</option>
+                    {ui.proposalActions.leadsList.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {[item.code, item.companyName || item.customerName, item.city].filter(Boolean).join(" · ")}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+                {Array.isArray(ui.proposalActions?.priceBases) && ui.proposalActions.priceBases.length > 0 ? (
+                  <select
+                    id="priceBasisSelect"
+                    aria-label="Select price basis"
+                    style={{ width: "auto", maxWidth: "220px" }}
+                    value={ui.proposalActions.selectedPriceBasisId || ""}
+                    onChange={(event) => ui.proposalActions.setSelectedPriceBasisId?.(event.target.value)}
+                  >
+                    <option value="">Latest effective basis</option>
+                    {ui.proposalActions.priceBases.map((pb) => (
+                      <option key={pb.id} value={pb.id}>
+                        {[pb.code, pb.effectiveFrom].filter(Boolean).join(" · ")}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+                {ui.proposalLead ? (
+                  <button
+                    className={ui.className("proposal-83", "btn small")}
+                    id={"leadBarClose"}
+                    type={"button"}
+                    data-native-key="proposal-83"
+                    onClick={(event) => ui.activate("proposal-83", event)}
+                  >
+                    {ui.text("proposal-84", "Dismiss")}
+                  </button>
+                ) : null}
               </div>
               {ui.text("proposal-85", "\n        ")}
               <div
@@ -178,7 +210,35 @@ export default function ProposalScreen({ ui }) {
                 </button>
               </div>
               {ui.text("proposal-91", "\n        ")}
-              <div className={ui.className("proposal-92", "grid")} data-native-key="proposal-92">
+              {ui.proposalActions?.ineligibleReason ? (
+                <div
+                  id="proposalIneligibleBanner"
+                  className="card"
+                  style={{ marginBottom: "16px", padding: "20px", borderLeft: "4px solid #B5462B", background: "#FFFBF5" }}
+                >
+                  <h3 style={{ margin: "0 0 8px", color: "#1B5E3F" }}>Industrial LPG conversion proposal not applicable</h3>
+                  <p style={{ margin: "0 0 14px", color: "#3A443E", lineHeight: 1.5 }}>{ui.proposalActions.ineligibleReason}</p>
+                  <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                    {ui.proposalLeadId ? (
+                      <button
+                        type="button"
+                        className="btn primary"
+                        onClick={() => ui.navigate?.(`/lead/${encodeURIComponent(ui.proposalLeadId)}`)}
+                      >
+                        Back to lead
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => ui.proposalActions?.selectLead?.("")}
+                    >
+                      Open blank industrial proposal
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+              <div className={ui.className("proposal-92", "grid")} hidden={Boolean(ui.proposalActions?.ineligibleReason)} data-native-key="proposal-92">
                 {ui.text("proposal-93", "\n          ")}
                 <Form ui={ui} />
                 {ui.text("proposal-978", "\n\n          ")}
@@ -234,11 +294,11 @@ export default function ProposalScreen({ ui }) {
                       )}
                     </p>
                     {ui.text("proposal-992", "\n              ")}
-                    <div className={ui.className("proposal-993", "kpis")} id={"kpis"} data-native-key="proposal-993">
+                    <div className={ui.className("proposal-993", "kpis")} id={"kpis"} hidden={(ui.proposalActions?.validationErrors?.length || 0) > 0} data-native-key="proposal-993">
                       {data.divItem10.map((row) => renderDivItem10[row[0]](ui, row))}
                     </div>
                     {ui.text("proposal-1039", "\n              ")}
-                    <div className={ui.className("proposal-1040", "bars")} id={"bars"} data-native-key="proposal-1040">
+                    <div className={ui.className("proposal-1040", "bars")} id={"bars"} hidden={(ui.proposalActions?.validationErrors?.length || 0) > 0} data-native-key="proposal-1040">
                       <svg
                         viewBox={"0 0 320 84"}
                         role={"img"}
@@ -297,7 +357,19 @@ export default function ProposalScreen({ ui }) {
                       className={ui.className("proposal-1069", "msgs")}
                       id={"msgs"}
                       data-native-key="proposal-1069"
-                    ></ul>
+                    >
+                      {(ui.proposalActions?.validationErrors || []).map((errMsg, idx) => (
+                        <li key={`val-${idx}`} className="err">{errMsg}</li>
+                      ))}
+                      {!(ui.proposalActions?.validationErrors?.length) && ui.proposalActions?.error ? (
+                        <li className="err">{ui.proposalActions.error}</li>
+                      ) : null}
+                      {Array.isArray(ui.proposalCalculation?.warnings)
+                        ? ui.proposalCalculation.warnings.map((w, idx) => (
+                            <li key={idx} className="warn">{w}</li>
+                          ))
+                        : null}
+                    </ul>
                     {ui.text("proposal-1070", "\n              ")}
                     <div className={ui.className("proposal-1071", "gen")} data-native-key="proposal-1071">
                       {ui.text("proposal-1072", "\n                ")}
@@ -305,6 +377,7 @@ export default function ProposalScreen({ ui }) {
                         className={ui.className("proposal-1073", "btn primary wide")}
                         type={"button"}
                         id={"genZip"}
+                        disabled={!ui.proposalCalculation || Boolean(ui.proposalActions?.error)}
                         data-native-key="proposal-1073"
                         onClick={(event) => ui.activate("proposal-1073", event)}
                       >
@@ -315,6 +388,7 @@ export default function ProposalScreen({ ui }) {
                         className={ui.className("proposal-1076", "btn")}
                         type={"button"}
                         id={"genDocx"}
+                        disabled={!ui.proposalCalculation || Boolean(ui.proposalActions?.error)}
                         data-native-key="proposal-1076"
                         onClick={(event) => ui.activate("proposal-1076", event)}
                       >
@@ -325,6 +399,7 @@ export default function ProposalScreen({ ui }) {
                         className={ui.className("proposal-1079", "btn")}
                         type={"button"}
                         id={"genPdf"}
+                        disabled={!ui.proposalCalculation || Boolean(ui.proposalActions?.error)}
                         data-native-key="proposal-1079"
                         onClick={(event) => ui.activate("proposal-1079", event)}
                       >
@@ -335,6 +410,7 @@ export default function ProposalScreen({ ui }) {
                         className={ui.className("proposal-1082", "btn wide")}
                         type={"button"}
                         id={"genXlsx"}
+                        disabled={!ui.proposalCalculation || Boolean(ui.proposalActions?.error)}
                         data-native-key="proposal-1082"
                         onClick={(event) => ui.activate("proposal-1082", event)}
                       >
@@ -371,7 +447,7 @@ export default function ProposalScreen({ ui }) {
             <section
               id={"view-saved"}
               role={"tabpanel"}
-              hidden={true}
+              hidden={ui.proposalActions?.activeTab !== "saved"}
               data-native-key="proposal-1097"
             >
               {ui.text("proposal-1098", "\n        ")}
@@ -387,16 +463,41 @@ export default function ProposalScreen({ ui }) {
                   <p id={"savedNote"} data-native-key="proposal-1103">
                     {ui.text(
                       "proposal-1104",
-                      "Saved on this device. Open one to make it again with this month’s prices, or copy it for a new customer.",
+                      "Proposals saved in Grid. Open one to make it again with this month’s prices, or copy it for a new customer.",
                     )}
                   </p>
                 </div>
               </div>
               {ui.text("proposal-1105", "\n        ")}
               <div className={ui.className("proposal-1106", "saved")} id={"savedList"} data-native-key="proposal-1106">
-                <div className={ui.className("proposal-1107", "card empty")} data-native-key="proposal-1107">
-                  {ui.text("proposal-1108", "No saved proposals yet. Use Save proposal on the New proposal tab.")}
-                </div>
+                {Array.isArray(ui.proposalActions?.savedProposals) && ui.proposalActions.savedProposals.length > 0 ? (
+                  ui.proposalActions.savedProposals.map((p) => (
+                    <div key={p.id} className="card item">
+                      <div className="who">
+                        <b>
+                          {p.companyName || "Untitled"}
+                          {p.leadId ? <span className="lead">{p.leadId}</span> : null}
+                        </b>
+                        <span>
+                          {[p.model === "epc" ? "EPC" : "Zero capex", p.referenceNumber, p.proposalDate].filter(Boolean).join(" · ")}
+                        </span>
+                      </div>
+                      <button type="button" className="btn small" onClick={() => ui.proposalActions.openSavedProposal(p)}>
+                        Open
+                      </button>
+                      <button type="button" className="btn small ghost" onClick={() => ui.proposalActions.copySavedProposal(p)}>
+                        Copy as new
+                      </button>
+                      <button type="button" className="btn small ghost danger" onClick={() => ui.proposalActions.deleteSavedProposal(p)}>
+                        Delete
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <div className={ui.className("proposal-1107", "card empty")} data-native-key="proposal-1107">
+                    {ui.text("proposal-1108", "No saved proposals yet. Use Save proposal on the New proposal tab.")}
+                  </div>
+                )}
               </div>
               {ui.text("proposal-1109", "\n      ")}
             </section>
@@ -413,7 +514,9 @@ export default function ProposalScreen({ ui }) {
       <div
         className={ui.className("proposal-1539", "pick-wrap")}
         id={"itemPick"}
-        hidden={true}
+        hidden={!ui.proposalActions?.pickerOpen}
+        onClick={(e) => { if (e.target === e.currentTarget) ui.proposalActions?.closePicker?.() }}
+        onKeyDown={(e) => { if (e.key === "Escape") ui.proposalActions?.closePicker?.() }}
         data-native-key="proposal-1539"
       >
         {ui.text("proposal-1540", "\n  ")}
@@ -422,14 +525,13 @@ export default function ProposalScreen({ ui }) {
           role={"dialog"}
           aria-label={"Items master"}
           data-native-key="proposal-1541"
-          onClick={(event) => ui.activate("proposal-1541", event)}
         >
           {ui.text("proposal-1542", "\n    ")}
           <div className={ui.className("proposal-1543", "pick-head")} data-native-key="proposal-1543">
             <div data-native-key="proposal-1544">
               <b data-native-key="proposal-1545">{ui.text("proposal-1546", "Items master")}</b>
               <span className={ui.className("proposal-1547", "hint")} id={"pickMeta"} data-native-key="proposal-1547">
-                {ui.text("proposal-1548", "Zoho item master with vendor quotes, from Grid › Vendors › Items")}
+                {`${ui.proposalActions?.catalogTotal || (ui.proposalActions?.catalogItems || []).length} items · ${(ui.proposalActions?.catalogItems || []).filter((i) => i.quotes > 0).length} with vendor quotes · Grid › Vendors › Items`}
               </span>
             </div>
             <button
@@ -437,7 +539,7 @@ export default function ProposalScreen({ ui }) {
               type={"button"}
               id={"pickClose"}
               data-native-key="proposal-1549"
-              onClick={(event) => ui.activate("proposal-1549", event)}
+              onClick={() => ui.proposalActions?.closePicker?.()}
             >
               {ui.text("proposal-1550", "✕")}
             </button>
@@ -449,15 +551,57 @@ export default function ProposalScreen({ ui }) {
             placeholder={"Search item, SKU, category or vendor…"}
             autoComplete={"off"}
             data-native-key="proposal-1552"
-            value={ui.value("proposal-1552", "")}
-            onChange={(event) => ui.change("proposal-1552", event.target.value, event)}
+            value={ui.proposalActions?.pickerQuery || ""}
+            onChange={(event) => ui.proposalActions?.setPickerQuery?.(event.target.value)}
           />
           {ui.text("proposal-1553", "\n    ")}
           <div
             className={ui.className("proposal-1554", "pick-list")}
             id={"pickList"}
             data-native-key="proposal-1554"
-          ></div>
+          >
+            {(() => {
+              const all = ui.proposalActions?.catalogItems || []
+              const q = String(ui.proposalActions?.pickerQuery || "").trim().toLowerCase()
+              const words = q.split(/\s+/).filter(Boolean)
+              const filtered = q
+                ? all.filter((it) => {
+                    const hay = `${it.name} ${it.sku} ${it.category} ${it.sub} ${it.vendor}`.toLowerCase()
+                    return words.every((w) => hay.includes(w))
+                  })
+                : all
+              const ordered = filtered.filter((it) => it.quotes > 0).concat(filtered.filter((it) => !(it.quotes > 0))).slice(0, 60)
+              if (!ordered.length) return <div className="pick-empty">No item matches. Try the SKU or a category word.</div>
+              return ordered.map((it) => {
+                const price = it.l1 || it.rate || 0
+                return (
+                  <div
+                    key={it.id}
+                    className="pick-row"
+                    tabIndex={0}
+                    onClick={() => ui.proposalActions?.pickCatalogItem?.(it)}
+                    onKeyDown={(e) => { if (e.key === "Enter") ui.proposalActions?.pickCatalogItem?.(it) }}
+                  >
+                    <div>
+                      <span className="nm">{it.name}</span>
+                      <span className="sb">
+                        {[it.category, it.sub].filter(Boolean).join(" › ")}
+                        {it.sku ? ` · ${it.sku}` : ""}
+                      </span>
+                    </div>
+                    <div className="vd">
+                      {it.vendor ? (<><i>L1</i>{it.vendor}</>) : <span className="muted">no vendor quote</span>}
+                      {it.quotes > 1 ? (<><br />{it.quotes} quotes</>) : null}
+                    </div>
+                    <div className="pr">
+                      <b>{price ? `₹${Number(price).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—"}</b>
+                      {it.unit ? `per ${it.unit}` : ""}
+                    </div>
+                  </div>
+                )
+              })
+            })()}
+          </div>
           {ui.text("proposal-1555", "\n    ")}
           <p
             className={ui.className("proposal-1556", "hint")}

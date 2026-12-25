@@ -358,7 +358,7 @@
 .native-outer .ft-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(16px);background:#1F2421;color:#fff;padding:10px 16px;border-radius:10px;font:500 12.5px var(--font-body,Inter,sans-serif);opacity:0;pointer-events:none;transition:all .25s;z-index:300;max-width:90vw}
 .native-outer .ft-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
-.native-outer #ldBody{counter-reset:ldsn}.native-outer #ldBody tr:not([hidden]):not(.v4gone){counter-increment:ldsn}.native-outer #ldBody td.sno::before{content:counter(ldsn)}.native-outer #leads th.sno,.native-outer #leads td.sno{width:44px;text-align:center;font:600 12px var(--font-mono,monospace);color:var(--muted)}
+.native-outer #ldBody{counter-reset:ldsn}.native-outer #ldBody tr:not([hidden]):not(.v4gone){counter-increment:ldsn}.native-outer #leads th.sno,.native-outer #leads td.sno{width:44px;text-align:center;font:600 12px var(--font-mono,monospace);color:var(--muted)}
 
 .native-outer .v4-switch{display:inline-flex;align-items:center;gap:7px;margin-left:14px;padding:6px 12px;border:1px solid var(--gold);border-radius:99px;background:var(--gold-soft);color:var(--primary);font:600 11.5px var(--font-body);text-decoration:none;letter-spacing:.02em;white-space:nowrap}
 .native-outer .v4-switch:hover{background:#F6E7BD}
@@ -657,7 +657,7 @@
 .native-outer .v12pane .lines{display:flex;flex-direction:column;gap:2px}
 .native-outer .v12pane .eqs{display:flex;flex-wrap:wrap;gap:4px}
 .native-outer .v12pane .eqs span{background:var(--green-soft);color:var(--primary);border-radius:99px;padding:1px 8px;font-size:11.5px;font-weight:600;white-space:nowrap}
-.native-outer .v12pane tbody tr{counter-increment:v12sn}.native-outer .v12pane tbody{counter-reset:v12sn}.native-outer .v12pane td.sno::before{content:counter(v12sn)}
+.native-outer .v12pane tbody tr{counter-increment:v12sn}.native-outer .v12pane tbody{counter-reset:v12sn}
 .native-outer .v12pane td.sno,.native-outer .v12pane th.sno{width:44px;text-align:center;font:600 12px var(--font-mono,monospace);color:var(--muted)}
 .native-outer .v12pane tr.v12hide{display:none}
 .native-outer .v12pane .scoreb{display:inline-block;width:46px;height:4px;border-radius:2px;background:var(--border);vertical-align:middle;margin-left:6px;position:relative;overflow:hidden}

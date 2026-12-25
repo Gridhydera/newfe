@@ -41,7 +41,15 @@ export default function Stack({ ui }) {
         </div>
         {ui.text("lead-form-963", "\n      ")}
         <div className={ui.className("lead-form-964", "breakdown")} data-native-key="lead-form-964">
-          {data.spanItem5.map((row) => renderSpanItem5[row[0]](ui, row))}
+          {(ui.leadFormScoreRows?.() || []).map((row) => (
+            <span key={row.key} style={{ display: "contents" }}>
+              <span>{row.label}</span>
+              <span className="bar">
+                <i style={{ width: row.width }}></i>
+              </span>
+              <span className="num">{row.value == null ? `— / ${row.maximum}` : `${row.value} / ${row.maximum}`}</span>
+            </span>
+          ))}
         </div>
         {ui.text("lead-form-995", "\n      ")}
         <div

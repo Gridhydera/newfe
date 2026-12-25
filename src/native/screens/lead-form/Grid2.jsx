@@ -57,16 +57,21 @@ export default function Grid2({ ui }) {
         <label data-native-key="lead-form-375">{ui.text("lead-form-376", "GSTIN")}</label>
         <input
           className={ui.className("lead-form-377", "input mono")}
+          placeholder="15-character GSTIN (optional)"
           data-native-key="lead-form-377"
-          value={ui.value("lead-form-377", "36AABCV1234A1Z5")}
+          value={ui.value("lead-form-377", "")}
           onChange={(event) => ui.change("lead-form-377", event.target.value, event)}
         />
-        <span className={ui.className("lead-form-378", "ok")} data-native-key="lead-form-378">
-          {ui.text("lead-form-379", "✓ 15 characters, check digit valid")}
-          <span className={ui.className("lead-form-380", "mk")} data-native-key="lead-form-380">
-            {ui.text("lead-form-381", "6")}
-          </span>
-        </span>
+        {(() => {
+          const g = String(ui.value("lead-form-377", "") || "").trim()
+          if (!g) return null
+          const valid = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/i.test(g)
+          return (
+            <span className={valid ? "ok" : "err"} data-native-key="lead-form-378">
+              {valid ? "✓ 15 characters, format valid" : "Enter a valid 15-character GSTIN"}
+            </span>
+          )
+        })()}
       </div>
       {ui.text("lead-form-382", "\n      ")}
       <div className={ui.className("lead-form-383", "field")} data-native-key="lead-form-383">

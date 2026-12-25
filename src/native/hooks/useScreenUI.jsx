@@ -801,6 +801,12 @@ export function useScreenUI(screen, metadata, support = {}) {
   function leadScopeActive(scope) { return leadScopes.includes(scope) }
   const lastLeadListKeyRef = useRef('')
   useEffect(() => {
+    if (screen !== 'lead-detail') return
+    field('lead-detail', 'lead-detail-709', undefined)
+    field('lead-detail', 'lead-detail-879', undefined)
+    field('lead-detail', 'lead-detail-804', undefined)
+  }, [screen, support.lead?.detail?.id])
+  useEffect(() => {
     if (!support.lead || !['leads', 'leads-retail', 'leads-teaas'].includes(screen)) {
       lastLeadListKeyRef.current = ''
       return undefined
@@ -858,8 +864,25 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (/^people(?:-cards)?-259$/.test(key)) return peopleFilters.officeId || 'All'
     if (key === 'people-att-248') return support.people?.attendanceDate || support.people?.todayDate || ''
     if (screen === 'priority' && support.priority) return support.priority.value(key, fallback)
-    if (screen === 'tasks-new' && key === 'tasks-new-248' && router.query.leadId) {
-      return values[key] ?? String(router.query.leadId)
+    if (screen === 'tasks-new' && router.query.leadId) {
+      const targetLeadId = String(router.query.leadId)
+      const linkedLead = (support.task?.leads || []).find((l) => String(l.id) === targetLeadId)
+      if (key === 'tasks-new-248') return values[key] ?? targetLeadId
+      if (key === 'tasks-new-191' && linkedLead) return values[key] ?? `Follow up · ${linkedLead.companyName || linkedLead.customerName || linkedLead.code || 'Lead'}`
+      if (key === 'tasks-new-232') return values[key] ?? 'Medium'
+      if (key === 'tasks-new-244') {
+        if (values[key]) return values[key]
+        const fu = String(linkedLead?.nextFollowUpDate || '').slice(0, 10)
+        if (fu && fu >= taskToday) return fu
+        const d = new Date(`${taskToday}T00:00:00Z`)
+        d.setUTCDate(d.getUTCDate() + 2)
+        return d.toISOString().slice(0, 10)
+      }
+      if (key === 'tasks-new-204' && linkedLead) {
+        if (values[key]) return values[key]
+        const ownerEmp = (support.task?.employees || []).find((e) => e.id === linkedLead.ownerId || (linkedLead.ownerName && String(e.fullName || '').toLowerCase() === String(linkedLead.ownerName).toLowerCase()))
+        if (ownerEmp?.id) return ownerEmp.id
+      }
     }
     if (screen === 'tasks-new' && key === 'tasks-new-244') {
       const dueDate = String(values[key] ?? fallback ?? '')
@@ -895,8 +918,9 @@ export function useScreenUI(screen, metadata, support = {}) {
       start.setUTCMonth(start.getUTCMonth() - 6)
       return start.toISOString().slice(0, 10)
     }
-    if (screen === 'lead-form' && !recordId && /\/new(?:\?|$)/.test(router.asPath || '') && key !== 'lead-form-type') return ''
+    if (screen === 'lead-form' && !(router.query.leadId || router.query.id) && /\/new(?:\?|$)/.test(router.asPath || '') && key !== 'lead-form-type') return ''
     if (key === 'lead-form-type' && support.lead) {
+      if (values['lead-form-type']) return values['lead-form-type']
       if (router.query.type) return router.query.type
       const detailType = support.lead.options?.['lead-types']?.find((row) => row.id === support.lead.detail?.leadTypeId)
       const code = String(detailType?.code || detailType?.name || '').toLowerCase()
@@ -925,6 +949,10 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (key === 'lead-form-737') return lead.equipment?.[0]?.equipmentTypeId || ''
       if (key === 'lead-form-244' && !lead.plantTypeId && lead.otherPlantType) return 'other'
       if (['lead-form-555', 'lead-form-657'].includes(key) && !lead.fuelId && lead.otherFuel) return 'other'
+      if (key === 'lead-form-407') {
+        const matchedState = (support.lead?.states || []).find((s) => s.id === lead.stateId)
+        return matchedState?.name || lead.stateName || (lead.stateId && !/^[0-9a-f-]{36}$/i.test(String(lead.stateId)) ? lead.stateId : '')
+      }
       if (key === 'lead-form-543') return lead.tenureYears ? `${lead.tenureYears} years` : ''
       if (leadFieldMap[key]) return lead[leadFieldMap[key]] ?? ''
     }
@@ -1126,9 +1154,9 @@ export function useScreenUI(screen, metadata, support = {}) {
     let rows = kind === 'states' ? support.lead.states : kind === 'employees' ? support.lead.employees : support.lead.options?.[kind] || []
     if (kind === 'equipment-types' && screen === 'lead-form') {
       const plantId = leadOptionValue('plant-types', value('lead-form-244', ''))
-      const mappings = support.lead.options?.['plant-equipment-mappings']?.filter((mapping) => mapping.plantTypeId === plantId) || []
+      const mappings = plantId ? (support.lead.options?.['plant-equipment-mappings']?.filter((mapping) => mapping.plantTypeId === plantId) || []) : []
       const allowed = new Set(mappings.map((mapping) => mapping.equipmentTypeId))
-      rows = plantId ? rows.filter((row) => allowed.has(row.id)) : []
+      if (plantId && allowed.size > 0) rows = rows.filter((row) => allowed.has(row.id))
     }
     return <>{allLabel && <option key="all" value="">{allLabel}</option>}{rows.filter((row) => row.active !== false).map((row) => <option key={row.id} value={row.id}>{row.fullName || row.name || row.code}</option>)}{includeOther && <option value="other">Other — write the name below</option>}</>
   }
@@ -1147,6 +1175,7 @@ export function useScreenUI(screen, metadata, support = {}) {
   function selectedLeadEquipment(plantCandidate = value('lead-form-244', '')) {
     const source = values['lead-equipment'] ?? support.lead?.detail?.equipment ?? []
     const allowed = allowedLeadEquipmentIds(plantCandidate)
+    if (allowed.size === 0) return source.filter((line) => line.otherName?.trim() || line.equipmentTypeId)
     return source.filter((line) => line.otherName?.trim() || (line.equipmentTypeId && allowed.has(line.equipmentTypeId)))
   }
   function selectLeadEquipment(equipmentTypeId) {
@@ -1285,29 +1314,57 @@ export function useScreenUI(screen, metadata, support = {}) {
       return
     }
     const timer = setTimeout(() => {
+      const cleanThermal = (values['lead-thermal-equipment'] || support.lead.detail?.thermalEquipment || [])
+        .filter((line) => line?.equipmentTypeId)
+        .map((line) => ({
+          equipmentTypeId: line.equipmentTypeId,
+          ...(line.otherName ? { otherName: line.otherName } : {}),
+          ...(line.steamKgPerHour !== '' && line.steamKgPerHour != null && Number(line.steamKgPerHour) > 0 ? { steamKgPerHour: String(line.steamKgPerHour) } : {}),
+          ...(line.heatKcalPerHour !== '' && line.heatKcalPerHour != null && Number(line.heatKcalPerHour) > 0 ? { heatKcalPerHour: String(line.heatKcalPerHour) } : {}),
+          hoursPerDay: Number(line.hoursPerDay) > 0 ? Number(line.hoursPerDay) : 16,
+          workingDaysPerMonth: Number(line.workingDaysPerMonth) > 0 ? Number(line.workingDaysPerMonth) : 26,
+          ...(line.specifications ? { specifications: line.specifications } : {}),
+        }))
+      const cleanCylinders = (values['lead-cylinder-lines'] || support.lead.detail?.cylinderLines || [])
+        .filter((line) => line?.brandId && line?.cylinderTypeId && line.quantityPerMonth !== '' && Number(line.quantityPerMonth) > 0)
+        .map((line) => ({
+          brandId: line.brandId,
+          ...(line.otherBrandName ? { otherBrandName: line.otherBrandName } : {}),
+          cylinderTypeId: line.cylinderTypeId,
+          quantityPerMonth: Number(line.quantityPerMonth),
+          ...(line.customerPrice !== '' && line.customerPrice != null ? { customerPrice: Number(line.customerPrice) } : {}),
+          ...(line.customerDiscount !== '' && line.customerDiscount != null ? { customerDiscount: Number(line.customerDiscount) } : {}),
+          ...(line.ourPrice !== '' && line.ourPrice != null ? { ourPrice: Number(line.ourPrice) } : {}),
+          ...(line.ourDiscount !== '' && line.ourDiscount != null ? { ourDiscount: Number(line.ourDiscount) } : {}),
+        }))
       support.lead.previewEstimate({
         companyName, sourceId, leadTypeId: leadType.id,
         phone: readPreview(/phone \/ mobile/i) || undefined,
         email: readPreview(/^email$/i) || undefined,
         designation: readPreview(/designation/i) || undefined,
-        stageId: leadOptionValue('lead-stages', value('lead-form-850', '')) || support.lead.detail?.stageId || (leadOptions?.['lead-stages'] || []).find((stage) => stage.code === 'New')?.id,
         plantTypeId: leadOptionValue('plant-types', value('lead-form-244', '')) || undefined,
         fuelId: fuelId || undefined,
-        ...(typeCode === 'industrial' ? buildLeadConsumptionFields({ daily: dailyRange, monthly: monthlyRange, dailyUnitId: leadConsumptionUnit('daily'), monthlyUnitId: leadConsumptionUnit('monthly') }) : {}),
-        currentFuelQuantity: value('lead-form-617', '') || undefined,
-        currentFuelUnitId: leadOptionValue('units', value('lead-form-618', '')) || undefined,
-        currentFuelPrice: value('lead-form-628', '') || undefined,
-        customerFuelPrice: value('lead-form-815', '') || undefined,
-        operatingHoursPerDay: value('lead-form-824', '') || undefined,
-        workingDaysPerMonth: value('lead-form-829', '') || undefined,
-        steamTariff: value('lead-form-632', '') || undefined,
-        heatTariff: value('lead-form-636', '') || undefined,
-        proposedFuelIds: selected === 'teaas' ? resolveTeaasProposedFuelIds(leadOptions?.fuels, { gasChecked: leadFormChecked('lead-form-519', true), biomassChecked: leadFormChecked('lead-form-522', false) }) : undefined,
-        biomassTypeId: selected === 'teaas' ? (leadOptionValue('biomass-types', value('lead-form-527', '')) || undefined) : undefined,
-        tenureYears: selected === 'teaas' ? (String(value('lead-form-543', '') || '').match(/\d+/)?.[0] || undefined) : undefined,
-        retailBusinessTypeId: leadOptionValue('retail-business-types', value('lead-form-453', '')) || undefined,
-        cylinderLines: selected === 'retail' ? values['lead-cylinder-lines'] || support.lead.detail?.cylinderLines || [] : undefined,
-        thermalEquipment: selected === 'teaas' ? values['lead-thermal-equipment'] || support.lead.detail?.thermalEquipment || [] : undefined,
+        ...(typeCode === 'industrial' ? {
+          ...buildLeadConsumptionFields({ daily: dailyRange, monthly: monthlyRange, dailyUnitId: leadConsumptionUnit('daily'), monthlyUnitId: leadConsumptionUnit('monthly') }),
+          customerFuelPrice: value('lead-form-815', '') || undefined,
+          operatingHoursPerDay: value('lead-form-824', '') || undefined,
+          workingDaysPerMonth: value('lead-form-829', '') || undefined,
+        } : {}),
+        ...(selected === 'teaas' ? {
+          currentFuelQuantity: value('lead-form-617', '') || undefined,
+          currentFuelUnitId: leadOptionValue('units', value('lead-form-618', '')) || undefined,
+          currentFuelPrice: value('lead-form-628', '') || undefined,
+          steamTariff: value('lead-form-632', '') || undefined,
+          heatTariff: value('lead-form-636', '') || undefined,
+          proposedFuelIds: resolveTeaasProposedFuelIds(leadOptions?.fuels, { gasChecked: leadFormChecked('lead-form-519', true), biomassChecked: leadFormChecked('lead-form-522', false) }),
+          biomassTypeId: leadFormChecked('lead-form-522', false) ? (leadOptionValue('biomass-types', value('lead-form-527', '')) || undefined) : undefined,
+          tenureYears: String(value('lead-form-543', '') || '').match(/\d+/)?.[0] || undefined,
+          thermalEquipment: cleanThermal,
+        } : {}),
+        ...(selected === 'retail' ? {
+          retailBusinessTypeId: leadOptionValue('retail-business-types', value('lead-form-453', '')) || undefined,
+          cylinderLines: cleanCylinders,
+        } : {}),
       }).then((result) => {
         if (request !== estimateSequence.current) return
         Estimate(result?.calculation || result)
@@ -1340,6 +1397,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     FollowUpSaving(true)
     try {
       await support.lead.changeFollowUp(lead.id, { followUpDate: nextDate, version: lead.version })
+      field('lead-detail', 'lead-detail-709', undefined)
       Toast('Next follow-up saved')
     } catch (cause) {
       Toast(cause?.payload?.error?.message || cause?.message || 'Could not save the follow-up date.')
@@ -1533,6 +1591,13 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (!isOpen(lead) || !dueDate || dueDate > today) return false
       }
       return true
+    }).slice().sort((a, b) => {
+      const sa = a.score ?? a.calculation?.score
+      const sb = b.score ?? b.calculation?.score
+      const na = sa != null && Number.isFinite(Number(sa)) ? Number(sa) : -1
+      const nb = sb != null && Number.isFinite(Number(sb)) ? Number(sb) : -1
+      if (nb !== na) return nb - na
+      return String(a.companyName || '').localeCompare(String(b.companyName || ''), 'en-IN')
     })
   }
   function leadListCountText() {
@@ -1637,8 +1702,10 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (!item?.id) throw new Error(`The server did not return an attachment ID for ${file.name}.`)
         attachmentIds.push(item.id)
       }
+      const direction = String(value('lead-detail-direction', 'Outgoing')).trim()
       await support.lead.logContact(lead.id, {
         channel,
+        ...(direction ? { direction } : {}),
         ...(outcome ? { outcome } : {}),
         ...(contactedAt ? { contactedAt: new Date(contactedAt).toISOString() } : {}),
         ...(notes ? { notes } : {}),
@@ -1659,7 +1726,15 @@ export function useScreenUI(screen, metadata, support = {}) {
   function leadNotes() {
     const lead = support.lead?.detail
     const notes = (support.lead?.related?.notes || []).slice().sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
-    if (lead?.notes?.trim()) notes.unshift({ id: `lead-note-${lead.id}`, text: lead.notes, createdBy: lead.updatedBy || lead.createdBy, createdAt: lead.updatedAt || lead.createdAt, isLeadRemarks: true })
+    if (typeof lead?.notes === 'string' && lead.notes.trim()) {
+      notes.unshift({ id: `lead-note-${lead.id}`, text: lead.notes, createdBy: lead.updatedBy || lead.createdBy, createdAt: lead.updatedAt || lead.createdAt, isLeadRemarks: true })
+    } else if (Array.isArray(lead?.notes)) {
+      lead.notes.forEach((n, idx) => {
+        if (n && typeof n === 'object' && String(n.text || '').trim()) {
+          notes.unshift({ id: n.id || `lead-note-${lead.id}-${idx}`, text: String(n.text), createdBy: n.authorName || n.createdBy || lead.updatedBy, createdAt: n.createdAt || lead.updatedAt, isLeadRemarks: true })
+        }
+      })
+    }
     const employees = support.lead?.employees || []
     if (support.lead?.loading && !lead) return <div className="note">Loading notes…</div>
     if (!notes.length) return <div className="note">No notes recorded for this lead.</div>
@@ -1795,6 +1870,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         </div>
       </div>
         : <>
+          {!user?.employeeId ? <div className="note" role="status">Your login account is not linked to an employee profile. Ask an administrator to link this account in People before checking in.</div> : null}
           {visitLocationMessage ? <small className="note" role="status">{visitLocationMessage}</small> : null}
           <button type="button" className="btn" aria-busy={visitDetecting} disabled={visitDetecting || visitSubmitting || !canUseAction(user, 'field', 'write')} onClick={detectVisitLocation}>{visitDetecting ? 'Detecting location…' : visitPosition ? '📍 Detect my location again' : '📍 Detect my location'}</button>
           {hasSitePin ? <button type="button" className="btn primary" disabled={support.lead?.loading || visitDetecting || visitSubmitting || visitPinSaving || !visitPosition || !canUseAction(user, 'field', 'write')} onClick={() => checkInLead()}>{visitSubmitting ? 'Checking in…' : 'Check in'}</button> : <div className="note">
@@ -1824,11 +1900,15 @@ export function useScreenUI(screen, metadata, support = {}) {
       const position = await getCurrentPosition()
       field('lead-form', 'lead-form-396', `${position.latitude.toFixed(6)}, ${position.longitude.toFixed(6)}`)
       LeadFormPinAccuracy(position.accuracyMetres)
-      LeadFormMapOpen(true)
-      LeadFormLocationMessage('Current location set as the site pin. Save the lead to use it for check-in.')
+      if (googleMapsApiKey) LeadFormMapOpen(true)
+      const msg = 'Current location set as the site pin. Save the lead to use it for check-in.'
+      LeadFormLocationMessage(msg)
+      Toast(msg)
     } catch (cause) {
-      LeadFormLocationMessage(cause?.message || 'Could not detect your location.')
-      console.error('[Grid Maps] Could not use the current device location for the lead site pin.', cause?.message || cause)
+      const errMsg = cause?.message || 'Could not detect your location.'
+      LeadFormLocationMessage(errMsg)
+      Toast(errMsg)
+      console.error('[Grid Maps] Could not use the current device location for the lead site pin.', errMsg)
     } finally { LeadFormLocationBusy(false) }
   }
   function leadFormSiteMapPanel() {
@@ -2081,46 +2161,76 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (!lead) return support.lead?.loading ? 'Loading…' : '—'
     const options = support.lead.options || {}
     const leadTypeObj = (options['lead-types'] || []).find((row) => row.id === lead.leadTypeId)
-    const leadTypeCode = String(leadTypeObj?.code || leadTypeObj?.name || '').toLowerCase()
-    const isThermalLead = leadTypeCode.includes('teaas') || leadTypeCode.includes('saas') || (Array.isArray(lead.thermalEquipment) && lead.thermalEquipment.length > 0)
-    const label = (kind, id) => (options[kind] || []).find((row) => row.id === id)?.name || ''
+    const leadTypeCode = String(leadTypeObj?.code || leadTypeObj?.name || lead.segment || '').toLowerCase()
+    const isThermalLead = leadTypeCode.includes('teaas') || leadTypeCode.includes('saas') || (Array.isArray(lead.thermalEquipment) && lead.thermalEquipment.length > 0 && !lead.dailyConsumption)
+    const isRetailLead = !isThermalLead && (leadTypeCode.includes('retail') || (Array.isArray(lead.cylinderLines) && lead.cylinderLines.length > 0))
+    const label = (kind, id) => {
+      if (!id) return ''
+      const rows = kind === 'states' ? (support.lead.states || []) : kind === 'employees' ? (support.lead.employees || []) : (options[kind] || [])
+      return rows.find((row) => row.id === id)?.name || rows.find((row) => row.id === id)?.fullName || ''
+    }
     const unitLabel = (id) => { const unit = (options.units || []).find((row) => row.id === id); return unit?.code || unit?.name || '' }
     const number = (value, digits = 0) => value == null || value === '' || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString('en-IN', { maximumFractionDigits: digits })
     const rupees = (value) => value == null || value === '' || !Number.isFinite(Number(value)) ? '—' : `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
+    const lakh = (value) => {
+      if (value == null || value === '' || !Number.isFinite(Number(value))) return '—'
+      const n = Number(value)
+      if (Math.abs(n) >= 10000000) return `₹${(n / 10000000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} Cr`
+      if (Math.abs(n) >= 100000) return `₹${(n / 100000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} L`
+      return rupees(n)
+    }
     const calculation = lead.calculation || support.lead.related?.estimate?.calculation || support.lead.related?.estimate || {}
     const liveScore = support.lead.related?.score || {}
     const scoreValue = liveScore.score ?? lead.score ?? calculation.score
     const priorityValue = liveScore.priorityBand || lead.priorityBand || calculation.priorityBand
-    const stateName = (support.lead.states || []).find((row) => row.id === lead.stateId)?.name || label('states', lead.stateId)
+    const stateName = label('states', lead.stateId) || lead.stateName || ''
     const location = [lead.city, stateName].filter(Boolean).join(', ') || lead.address || lead.siteAddress
-    const ownerName = (support.lead.employees || []).find((row) => row.id === lead.ownerId)?.fullName || lead.ownerName
+    const ownerName = label('employees', lead.ownerId) || lead.ownerName
     const equipment = (lead.equipment || []).map((line) => {
       const name = line.otherName || label('equipment-types', line.equipmentTypeId)
       const capacity = [line.capacity, unitLabel(line.capacityUnitId)].filter(Boolean).join(' ')
       return [name, capacity].filter(Boolean).join(' · ')
     }).filter(Boolean).join(', ')
-    const fuelName = lead.otherFuel || label('fuels', lead.fuelId)
+    const thermalEquipmentText = (lead.thermalEquipment || []).map((line) => {
+      const name = label('equipment-types', line.equipmentTypeId) || line.otherName || line.name || ''
+      const cap = Number(line.steamKgPerHour) > 0 ? `${Number(line.steamKgPerHour) >= 1000 ? `${(Number(line.steamKgPerHour) / 1000).toFixed(1)} TPH` : `${number(line.steamKgPerHour)} kg/hr`}` : Number(line.heatKcalPerHour || line.heatLoadKcalPerHr) > 0 ? `${number(line.heatKcalPerHour || line.heatLoadKcalPerHr)} kcal/hr` : ''
+      return [name, cap].filter(Boolean).join(' · ')
+    }).filter(Boolean).join(' · ')
+    const retailLinesText = (lead.cylinderLines || []).map((line) => {
+      const qty = line.quantityPerMonth ?? line.cylindersPerMonth ?? line.quantity
+      const cyl = label('cylinder-types', line.cylinderTypeId) || line.cylinderType || ''
+      const brand = label('brands', line.brandId) || line.otherBrandName || line.supplierName || ''
+      return [cyl, brand, qty ? `× ${number(qty)}/mo` : ''].filter(Boolean).join(' ')
+    }).filter(Boolean).join(' · ')
+    const fuelName = lead.otherFuel || label('fuels', lead.fuelId) || lead.fuelName || ''
     const monthlyUnit = unitLabel(lead.monthlyUnitId) || calculation.fuelUnitCode || 'unit'
     const dailyUnit = unitLabel(lead.dailyUnitId) || calculation.fuelUnitCode || 'unit'
     const monthlyConsumption = lead.monthlyConsumption || calculation.monthlyConsumptionBase
     const hours = Number(lead.operatingHoursPerDay || 0)
     const liquidPerHour = calculation.liquidFuelPerHour ?? (hours > 0 && monthlyConsumption ? Number(monthlyConsumption) / Number(lead.workingDaysPerMonth || 30) / hours : null)
     const lpgPerHour = calculation.lpgKgPerHour
-    const source = label('lead-sources', lead.sourceId)
+    const source = label('lead-sources', lead.sourceId) || lead.sourceName || ''
     const noteRows = (support.lead.related?.notes || []).slice().sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
     const latestNote = noteRows[0]
-    const noteCount = noteRows.length + (lead.notes?.trim() ? 1 : 0)
+    const leadNoteCount = typeof lead.notes === 'string' ? (lead.notes.trim() ? 1 : 0) : (Array.isArray(lead.notes) ? lead.notes.length : 0)
+    const noteCount = noteRows.length + leadNoteCount
     const commentCount = support.lead.related?.comments?.length || 0
+    const steamT = String(lead.steamTariff || '').trim()
+    const heatT = String(lead.heatTariff || '').trim()
     switch (key) {
       case 'lead-detail-164': return lead.code || lead.id || '—'
-      case 'lead-detail-169': return `${label('lead-stages', lead.stageId) || '—'} ▾`
-      case 'lead-detail-171': return `${priorityValue || '—'}${scoreValue == null ? '' : ` · ${scoreValue}`}`
+      case 'lead-detail-169': return `${label('lead-stages', lead.stageId) || lead.stageName || '—'} ▾`
+      case 'lead-detail-171': return `${isThermalLead ? 'TEaaS · ' : isRetailLead ? 'Retail · ' : ''}${priorityValue || '—'}${scoreValue == null ? '' : ` · ${scoreValue}`}`
       case 'lead-detail-173': return `📍 ${support.lead.related?.visits?.length || 0} check-ins`
       case 'lead-detail-246': return (support.lead.related?.visits || []).some((visit) => !visit.checkOutAt && !['completed', 'checked_out', 'closed'].includes(String(visit.status || '').toLowerCase())) ? '📍 Check out' : '📍 Check in'
-      case 'lead-detail-273': return rupees(calculation.monthlySavings)
-      case 'lead-detail-278': return calculation.annualSavings == null ? '—' : `₹${(Number(calculation.annualSavings) / 100000).toLocaleString('en-IN', { maximumFractionDigits: 2 })} L`
-      case 'lead-detail-283': return calculation.lpgKgPerMonth == null ? '—' : `${number(calculation.lpgKgPerMonth)} kg`
-      case 'lead-detail-288': return calculation.co2AvoidedKg == null ? '—' : `${number(Number(calculation.co2AvoidedKg) * 12 / 1000, 1)} t`
+      case 'lead-detail-273': return isThermalLead ? (calculation.monthlySavings == null ? '—' : lakh(calculation.monthlySavings)) : isRetailLead ? (calculation.monthlyRevenue == null ? '—' : lakh(calculation.monthlyRevenue)) : rupees(calculation.monthlySavings)
+      case 'lead-detail-275': return isThermalLead ? 'customer saving / month' : isRetailLead ? 'deal value / month' : 'saving / month'
+      case 'lead-detail-278': return isThermalLead ? (calculation.monthlyBill == null || Number(calculation.monthlyBill) <= 0 ? '—' : lakh(calculation.monthlyBill)) : isRetailLead ? (calculation.annualRevenue == null ? '—' : lakh(calculation.annualRevenue)) : (calculation.annualSavings == null ? '—' : lakh(calculation.annualSavings))
+      case 'lead-detail-280': return isThermalLead ? 'TEaaS billing / month' : isRetailLead ? 'deal value / year' : 'saving / year'
+      case 'lead-detail-283': return isThermalLead ? (Number(calculation.heatKcalPerHour) > 0 ? `${number(calculation.heatKcalPerHour)} kcal/hr` : '—') : isRetailLead ? (calculation.cylinderQuantity == null ? '—' : number(calculation.cylinderQuantity)) : (calculation.lpgKgPerMonth == null ? '—' : `${number(calculation.lpgKgPerMonth)} kg`)
+      case 'lead-detail-285': return isThermalLead ? 'heat load' : isRetailLead ? 'cylinders / month' : 'LPG / month'
+      case 'lead-detail-288': return isThermalLead ? (lead.tenureYears ? `${lead.tenureYears} yrs` : '—') : isRetailLead ? (label('retail-business-types', lead.retailBusinessTypeId) || lead.equipmentSummary || '—') : (calculation.co2AvoidedKg == null ? '—' : `${number(Number(calculation.co2AvoidedKg) * 12 / 1000, 1)} t`)
+      case 'lead-detail-290': return isThermalLead ? 'contract tenure' : isRetailLead ? 'business' : 'CO₂ avoided / yr'
       case 'lead-detail-303': return lead.contactName || '—'
       case 'lead-detail-304': return lead.designation ? ` · ${lead.designation}` : ''
       case 'lead-detail-308': return lead.phone || '—'
@@ -2129,27 +2239,43 @@ export function useScreenUI(screen, metadata, support = {}) {
       case 'lead-detail-326': return lead.gstin || '—'
       case 'lead-detail-330': return ownerName || 'Unassigned'
       case 'lead-detail-334': return source || '—'
-      case 'lead-detail-344': return isThermalLead ? ((lead.thermalEquipment || []).map((line) => label('equipment-types', line.equipmentTypeId)).filter(Boolean).join(' · ') || '—') : (equipment || '—')
+      case 'lead-detail-344': return isThermalLead ? (thermalEquipmentText || '—') : isRetailLead ? (retailLinesText || equipment || '—') : (equipment || '—')
       case 'lead-detail-348': return location || '—'
-      case 'lead-detail-352': return label('plant-types', lead.plantTypeId) || lead.otherPlantType || '—'
-      case 'lead-detail-356': return fuelName || '—'
+      case 'lead-detail-350': return isThermalLead ? 'Industry' : isRetailLead ? 'Business type' : 'Plant type'
+      case 'lead-detail-352': return isRetailLead ? (label('retail-business-types', lead.retailBusinessTypeId) || lead.equipmentSummary || '—') : (label('plant-types', lead.plantTypeId) || lead.plantTypeName || lead.otherPlantType || '—')
+      case 'lead-detail-354': return isThermalLead ? 'Current fuel' : 'Fuel'
+      case 'lead-detail-356': return isThermalLead
+        ? ([fuelName || '—', lead.currentFuelQuantity && lead.currentFuelPrice ? `${number(lead.currentFuelQuantity)} ${unitLabel(lead.currentFuelUnitId) || 'unit'}/mo × ₹${number(lead.currentFuelPrice)}${calculation.currentFuelCost ? ` = ${lakh(calculation.currentFuelCost)}/mo` : ''}` : ''].filter(Boolean).join(' · '))
+        : (fuelName || '—')
+      case 'lead-detail-358': return isThermalLead ? 'Heat / steam load' : isRetailLead ? 'Monthly volume' : 'Consumption'
       case 'lead-detail-360': return isThermalLead
-        ? (calculation.heatKcalPerHour != null ? `${number(calculation.heatKcalPerHour)} kcal/hr${calculation.steamKgPerHour ? ` · ${(Number(calculation.steamKgPerHour) / 1000).toFixed(2)} TPH` : ''}` : '—')
-        : (monthlyConsumption ? `${number(monthlyConsumption)} ${monthlyUnit}/month${liquidPerHour == null ? '' : ` · ${number(liquidPerHour, 1)} ${calculation.fuelUnitCode || monthlyUnit}/hr`}` : lead.dailyConsumption ? `${number(lead.dailyConsumption, 2)}${lead.dailyConsumptionMax && lead.dailyConsumptionMax !== lead.dailyConsumption ? `–${number(lead.dailyConsumptionMax, 2)}` : ''} ${dailyUnit}/day` : '—')
+        ? (Number(calculation.heatKcalPerHour) > 0 ? `${number(calculation.heatKcalPerHour)} kcal/hr${Number(calculation.steamKgPerHour) > 0 ? ` · ${(Number(calculation.steamKgPerHour) / 1000).toFixed(2)} TPH` : ''}` : '— (enter steam/heat demand)')
+        : isRetailLead
+          ? (calculation.cylinderQuantity != null ? `${number(calculation.cylinderQuantity)} cylinders / month` : '—')
+          : (monthlyConsumption ? `${number(monthlyConsumption)} ${monthlyUnit}/month${liquidPerHour == null ? '' : ` · ${number(liquidPerHour, 1)} ${calculation.fuelUnitCode || monthlyUnit}/hr`}` : lead.dailyConsumption ? `${number(lead.dailyConsumption, 2)}${lead.dailyConsumptionMax && lead.dailyConsumptionMax !== lead.dailyConsumption ? `–${number(lead.dailyConsumptionMax, 2)}` : ''} ${dailyUnit}/day` : '—')
+      case 'lead-detail-362': return isThermalLead ? 'Tariff' : isRetailLead ? 'Existing vendor' : 'Operating'
       case 'lead-detail-364': return isThermalLead
-        ? ([lead.steamTariff ? `Steam ₹${lead.steamTariff}/t` : null, lead.heatTariff ? `Heat ₹${lead.heatTariff}/Mcal` : null].filter(Boolean).join(' · ') || '—')
-        : (lead.operatingHoursPerDay ? `${number(lead.operatingHoursPerDay)} hrs/day` : '—')
+        ? ([steamT ? `Steam ₹${number(steamT)}/t` : null, heatT ? `Heat ₹${heatT}/1,000 kcal` : null].filter(Boolean).join(' · ') || '—')
+        : isRetailLead
+          ? (lead.existingVendorName || '—')
+          : (lead.operatingHoursPerDay ? `${number(lead.operatingHoursPerDay)} hrs/day` : '—')
+      case 'lead-detail-366': return isThermalLead ? 'TEaaS billing' : isRetailLead ? 'Annual deal value' : 'LPG'
       case 'lead-detail-368': return isThermalLead
-        ? (calculation.monthlyBill == null ? '—' : `${rupees(calculation.monthlyBill)}/month`)
-        : (calculation.lpgKgPerMonth == null ? '—' : `${number(calculation.lpgKgPerMonth)} kg/month${lpgPerHour == null ? '' : ` · ${number(lpgPerHour, 1)} kg/hr`}`)
+        ? (calculation.monthlyBill == null || Number(calculation.monthlyBill) <= 0 ? '— (enter equipment demand & tariff)' : `${rupees(calculation.monthlyBill)}/month`)
+        : isRetailLead
+          ? (calculation.annualRevenue == null ? '—' : `${lakh(calculation.annualRevenue)} / year`)
+          : (calculation.lpgKgPerMonth == null ? '—' : `${number(calculation.lpgKgPerMonth)} kg/month${lpgPerHour == null ? '' : ` · ${number(lpgPerHour, 1)} kg/hr`}`)
+      case 'lead-detail-370': return isThermalLead ? 'Customer saving' : isRetailLead ? 'Monthly margin' : 'Saving'
       case 'lead-detail-372': return isThermalLead
-        ? (calculation.monthlySavings == null ? '—' : `${rupees(calculation.monthlySavings)}/month`)
-        : `${calculation.hourlySavings == null ? '—' : `${rupees(calculation.hourlySavings)}/hr`}${calculation.savingPercent == null ? '' : ` · ${number(calculation.savingPercent, 1)}%`}`
+        ? (calculation.monthlySavings == null ? '— (requires both current fuel cost & TEaaS bill)' : `${rupees(calculation.monthlySavings)}/month${calculation.annualSavings != null ? ` · ${lakh(calculation.annualSavings)}/yr` : ''}`)
+        : isRetailLead
+          ? (calculation.monthlyMargin == null ? '—' : `${rupees(calculation.monthlyMargin)}/month`)
+          : `${calculation.hourlySavings == null ? '—' : `${rupees(calculation.hourlySavings)}/hr`}${calculation.savingPercent == null ? '' : ` · ${number(calculation.savingPercent, 1)}%`}`
       case 'lead-detail-824': return scoreValue == null ? '—' : String(scoreValue)
       case 'lead-detail-826': return priorityValue || '—'
       case 'lead-detail-830': return isThermalLead ? 'Heat load' : 'Volume'
       case 'lead-detail-870': return String(noteCount)
-      case 'lead-detail-883': return latestNote ? `Last note ${latestNote.createdAt ? formatDateTime(latestNote.createdAt) : ''} · ${(support.lead.employees || []).find((employee) => employee.id === latestNote.ownerId)?.fullName || 'Team member'}` : lead.notes?.trim() ? 'Lead remarks saved' : 'No notes yet'
+      case 'lead-detail-883': return latestNote ? `Last note ${latestNote.createdAt ? formatDateTime(latestNote.createdAt) : ''} · ${(support.lead.employees || []).find((employee) => employee.id === latestNote.ownerId)?.fullName || 'Team member'}` : (typeof lead.notes === 'string' ? lead.notes.trim() : (Array.isArray(lead.notes) && lead.notes.length > 0)) ? 'Lead remarks saved' : 'No notes yet'
       case 'lead-detail-797': return `${commentCount} comments · same thread as Lead follow-ups`
       case 'lead-detail-801': return commentCount ? '' : 'No comments yet. Start the conversation below.'
       case 'lead-detail-383': return support.lead.visitError ? 'Check-in count unavailable' : `${support.lead.related?.visits?.length || 0} check-ins on this lead`
@@ -2252,7 +2378,13 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (/current fuel/i.test(f.label)) return selectedSegment === 'ind'
         return true
       })
-    const missing = required.find((f) => !String(value(f.key, f.initial) || '').trim())
+    const missing = required.find((f) => {
+      if (screen === 'lead-form' && /add equipment/i.test(f.label)) {
+        const addedThermal = values['lead-thermal-equipment'] || support.lead?.detail?.thermalEquipment || []
+        if (addedThermal.length > 0) return false
+      }
+      return !String(value(f.key, f.initial) || '').trim()
+    })
     if (missing) {
       Toast('Please complete ' + missing.label.replace('*', '').trim())
       return false
@@ -2331,7 +2463,10 @@ export function useScreenUI(screen, metadata, support = {}) {
         plantTypeId: optionId('plant-types', read('plantSel', /plant type/i)) || undefined,
         otherPlantType: read('', /other.*plant type/i) || undefined,
         city: read('', /city \/ location/i) || undefined,
-        stateId: support.lead.states.find((row) => row.id === read('', /^state$/i) || row.name === read('', /^state$/i) || row.code === read('', /^state$/i))?.id,
+        stateId: support.lead.states.find((row) => {
+          const raw = String(read('', /^state$/i) || '').trim().toLowerCase()
+          return raw && (String(row.id).toLowerCase() === raw || String(row.name || '').toLowerCase() === raw || String(row.code || '').toLowerCase() === raw)
+        })?.id,
         contactName: read('', /contact person/i) || undefined,
         designation: read('', /designation/i) || undefined,
         phone: read('', /phone \/ mobile/i) || undefined,
@@ -2339,29 +2474,75 @@ export function useScreenUI(screen, metadata, support = {}) {
         ownerId: support.lead.employees.find((row) => row.id === read('', /owner \(sales engineer\)/i) || row.fullName === read('', /owner \(sales engineer\)/i))?.id,
         siteLatitude: location.length === 2 ? location[0] : undefined,
         siteLongitude: location.length === 2 ? location[1] : undefined,
-        fuelId: optionId('fuels', read('fuelSel', /current fuel/i)) || optionId('fuels', read('v12cfuel', /current fuel/i)) || undefined,
-        ...(segment === 'industrial' ? buildLeadConsumptionFields({ daily: dailyValues, monthly: monthlyValues, dailyUnitId: leadConsumptionUnit('daily'), monthlyUnitId: leadConsumptionUnit('monthly') }) : {}),
-        customerFuelPrice: read('v12cpr', /their price/i) || read('', /their fuel price/i) || undefined,
-        operatingHoursPerDay: read('', /operating hours \/ day/i) || undefined,
-        workingDaysPerMonth: read('', /working days \/ month/i) || undefined,
-        consumptionNotes: read('', /notes.*fuel.*consumption/i) || undefined,
+        fuelId: segment === 'industrial'
+          ? (optionId('fuels', read('fuelSel', /current fuel/i)) || undefined)
+          : segment === 'teaas'
+            ? (optionId('fuels', read('v12cfuel', /current fuel/i)) || undefined)
+            : undefined,
+        ...(segment === 'industrial' ? {
+          ...buildLeadConsumptionFields({ daily: dailyValues, monthly: monthlyValues, dailyUnitId: leadConsumptionUnit('daily'), monthlyUnitId: leadConsumptionUnit('monthly') }),
+          customerFuelPrice: value('lead-form-815', '') || undefined,
+          operatingHoursPerDay: value('lead-form-824', '') || undefined,
+          workingDaysPerMonth: value('lead-form-829', '') || undefined,
+          consumptionNotes: value('lead-form-836', '') || undefined,
+          otherFuel: read('', /other.*name of the fuel/i) || undefined,
+          equipment: selectedLeadEquipment().map((line) => ({
+            ...(line.equipmentTypeId ? { equipmentTypeId: line.equipmentTypeId } : {}),
+            ...(line.otherName ? { otherName: line.otherName } : {}),
+            ...(line.capacity ? { capacity: line.capacity } : {}),
+            ...(line.capacityUnitId ? { capacityUnitId: line.capacityUnitId } : {}),
+            ...(line.make ? { make: line.make } : {}),
+            ...(line.specifications ? { specifications: line.specifications } : {}),
+          })),
+        } : {}),
         notes: read('', /notes \/ remarks/i) || undefined,
-        retailBusinessTypeId: optionId('retail-business-types', read('v12biz', /business type/i)) || undefined,
-        biomassTypeId: segmentSelection === 'teaas' && leadFormChecked('lead-form-522', false) ? (optionId('biomass-types', read('v12biot', /biomass type/i)) || undefined) : undefined,
-        proposedFuelIds: segmentSelection === 'teaas' ? resolveTeaasProposedFuelIds(leadOptions?.fuels, { gasChecked: leadFormChecked('lead-form-519', true), biomassChecked: leadFormChecked('lead-form-522', false) }) : undefined,
-        otherFuel: read('', /other.*name of the fuel/i) || undefined,
-        tenureYears: String(read('v12ten', /contract tenure/i) || '').match(/\d+/)?.[0] || undefined,
-        steamTariff: read('v12tst', /tariff.*tonne/i) || undefined,
-        heatTariff: read('v12tkc', /tariff.*kcal/i) || undefined,
-        equipment: segmentSelection === 'ind' ? selectedLeadEquipment().map((line) => ({ ...line, capacity: line.capacity || undefined, capacityUnitId: line.capacityUnitId || undefined })) : undefined,
-        thermalEquipment: segmentSelection === 'teaas' ? (values['lead-thermal-equipment'] || support.lead.detail?.thermalEquipment || (() => { const id = optionId('equipment-types', read('v12eqsel', /add equipment/i)); return id ? [{ equipmentTypeId: id }] : [] })()).map((line) => ({ ...line, steamKgPerHour: line.steamKgPerHour === '' ? undefined : Number(line.steamKgPerHour || 0), heatKcalPerHour: line.heatKcalPerHour === '' ? undefined : Number(line.heatKcalPerHour || 0), hoursPerDay: Number(line.hoursPerDay || 0), workingDaysPerMonth: Number(line.workingDaysPerMonth || 0) })) : undefined,
-        cylinderLines: segmentSelection === 'retail' ? (values['lead-cylinder-lines'] || support.lead.detail?.cylinderLines || []).filter((line) => line.cylinderTypeId && line.quantityPerMonth !== '').map((line) => ({ ...line, quantityPerMonth: Number(line.quantityPerMonth), customerPrice: line.customerPrice === '' || line.customerPrice == null ? undefined : Number(line.customerPrice), customerDiscount: line.customerDiscount === '' || line.customerDiscount == null ? undefined : Number(line.customerDiscount), ourPrice: line.ourPrice === '' || line.ourPrice == null ? undefined : Number(line.ourPrice), ourDiscount: line.ourDiscount === '' || line.ourDiscount == null ? undefined : Number(line.ourDiscount) })) : undefined,
-        currentFuelQuantity: read('v12cqty', /^monthly quantity$/i) || undefined,
-        currentFuelUnitId: optionId('units', read('v12cunit', /^monthly quantity$/i)) || undefined,
-        currentFuelPrice: read('v12cpr', /their price/i) || undefined,
+        ...(segment === 'retail' ? {
+          retailBusinessTypeId: optionId('retail-business-types', read('v12biz', /business type/i)) || undefined,
+          cylinderLines: (values['lead-cylinder-lines'] || support.lead.detail?.cylinderLines || [])
+            .filter((line) => line.brandId && line.cylinderTypeId && line.quantityPerMonth !== '' && Number(line.quantityPerMonth) > 0)
+            .map((line) => ({
+              brandId: line.brandId,
+              ...(line.otherBrandName ? { otherBrandName: line.otherBrandName } : {}),
+              cylinderTypeId: line.cylinderTypeId,
+              quantityPerMonth: Number(line.quantityPerMonth),
+              ...(line.customerPrice !== '' && line.customerPrice != null ? { customerPrice: Number(line.customerPrice) } : {}),
+              ...(line.customerDiscount !== '' && line.customerDiscount != null ? { customerDiscount: Number(line.customerDiscount) } : {}),
+              ...(line.ourPrice !== '' && line.ourPrice != null ? { ourPrice: Number(line.ourPrice) } : {}),
+              ...(line.ourDiscount !== '' && line.ourDiscount != null ? { ourDiscount: Number(line.ourDiscount) } : {}),
+            })),
+        } : {}),
+        ...(segment === 'teaas' ? {
+          biomassTypeId: leadFormChecked('lead-form-522', false) ? (optionId('biomass-types', read('v12biot', /biomass type/i)) || undefined) : undefined,
+          proposedFuelIds: resolveTeaasProposedFuelIds(leadOptions?.fuels, { gasChecked: leadFormChecked('lead-form-519', true), biomassChecked: leadFormChecked('lead-form-522', false) }),
+          tenureYears: String(read('v12ten', /contract tenure/i) || '').match(/\d+/)?.[0] || undefined,
+          steamTariff: read('v12tst', /tariff.*tonne/i) || undefined,
+          heatTariff: read('v12tkc', /tariff.*kcal/i) || undefined,
+          thermalEquipment: (values['lead-thermal-equipment'] || support.lead.detail?.thermalEquipment || (() => { const id = optionId('equipment-types', read('v12eqsel', /add equipment/i)); return id ? [{ equipmentTypeId: id, hoursPerDay: 16, workingDaysPerMonth: 26 }] : [] })())
+            .filter((line) => line?.equipmentTypeId)
+            .map((line) => ({
+              equipmentTypeId: line.equipmentTypeId,
+              ...(line.otherName ? { otherName: line.otherName } : {}),
+              ...(line.steamKgPerHour !== '' && line.steamKgPerHour != null && Number(line.steamKgPerHour) > 0 ? { steamKgPerHour: String(line.steamKgPerHour) } : {}),
+              ...(line.heatKcalPerHour !== '' && line.heatKcalPerHour != null && Number(line.heatKcalPerHour) > 0 ? { heatKcalPerHour: String(line.heatKcalPerHour) } : {}),
+              hoursPerDay: Number(line.hoursPerDay) > 0 ? Number(line.hoursPerDay) : 16,
+              workingDaysPerMonth: Number(line.workingDaysPerMonth) > 0 ? Number(line.workingDaysPerMonth) : 26,
+              ...(line.specifications ? { specifications: line.specifications } : {}),
+            })),
+          currentFuelQuantity: read('v12cqty', /^monthly quantity$/i) || undefined,
+          currentFuelUnitId: optionId('units', read('v12cunit', /^monthly quantity$/i)) || undefined,
+          currentFuelPrice: read('v12cpr', /their price/i) || undefined,
+        } : {}),
       }
       if (!body.companyName || !body.leadTypeId || !body.sourceId) {
         Toast('Choose a lead source and enter a company name before saving.')
+        return false
+      }
+      if (segment === 'teaas' && (!body.thermalEquipment || body.thermalEquipment.length === 0)) {
+        Toast('Add at least one equipment item before saving.')
+        return false
+      }
+      if (segment === 'teaas' && body.thermalEquipment.some((line) => !(Number(line.steamKgPerHour) > 0 || Number(line.heatKcalPerHour) > 0))) {
+        Toast('Enter steam kg/hour or heat kcal/hour greater than 0 for each TEaaS equipment item.')
         return false
       }
       if (segment === 'industrial' && read('plantSel', /plant type/i) === 'other' && !body.otherPlantType?.trim()) {
@@ -2372,13 +2553,21 @@ export function useScreenUI(screen, metadata, support = {}) {
         Toast('Enter the fuel name.')
         return false
       }
-      const requestedStageId = optionId('lead-stages', read('', /^stage$/i))
-      const requestedFollowUp = read('', /follow-up date/i)
+      const requestedStageId = optionId('lead-stages', value('lead-form-850', '') || read('', /^stage$/i))
+      const requestedFollowUp = String(value('lead-form-857', '') || read('', /follow-up date/i) || '').slice(0, 10)
+      const goToCreateTask = /create task/i.test(String(title || ''))
       support.lead.save(body, recordId).then(async (saved) => {
         let current = saved
         if (requestedStageId && requestedStageId !== current.stageId) current = await support.lead.changeStage(current.id, requestedStageId, current.version)
-        if (requestedFollowUp && requestedFollowUp !== current.followUpDate) await support.lead.changeFollowUp(current.id, { followUpDate: requestedFollowUp, version: current.version })
-        Toast('Lead saved'); navigate('/lead')
+        if (requestedFollowUp && /^\d{4}-\d{2}-\d{2}$/.test(requestedFollowUp) && requestedFollowUp !== String(current.followUpDate || '').slice(0, 10)) {
+          await support.lead.changeFollowUp(current.id, { followUpDate: requestedFollowUp, version: current.version })
+        }
+        Toast('Lead saved')
+        if (goToCreateTask && current?.id) {
+          navigate(`/task/new?leadId=${encodeURIComponent(current.id)}`)
+        } else {
+          navigate(segment === 'teaas' ? '/lead?segment=teaas' : segment === 'retail' ? '/lead?segment=retail' : '/lead')
+        }
       }).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not save the lead.'))
       return true
     }
@@ -2612,6 +2801,103 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (screen === 'lead-form' && key === 'lead-form-399') {
       LeadFormMapOpen((open) => !open)
       LeadFormLocationMessage('')
+      return
+    }
+    if (screen === 'lead-detail' && key === 'lead-detail-250') {
+      const targetLeadId = support.lead?.detail?.id || router.query.leadId
+      if (!targetLeadId || targetLeadId === 'example') { Toast('Open a saved lead first.'); return }
+      const leadRec = support.lead?.detail || {}
+      const opts = support.lead?.options || {}
+      const resolveLabel = (kind, id, fallbackName = '') => {
+        const rows = kind === 'states' ? (support.lead?.states || []) : (opts[kind] || [])
+        return rows.find((r) => r.id === id)?.name || fallbackName || '—'
+      }
+      const ltRow = (opts['lead-types'] || []).find((r) => r.id === leadRec.leadTypeId)
+      const ltCode = String(ltRow?.code || ltRow?.name || leadRec.segment || '').toLowerCase()
+      const isTeaas = ltCode.includes('teaas') || ltCode.includes('saas')
+      const isRetail = ltCode.includes('retail')
+      apiRequest(`/leads/${encodeURIComponent(targetLeadId)}/estimate`)
+        .catch(() => null)
+        .then((res) => {
+          const est = res?.data?.calculation ?? res?.data ?? res?.calculation ?? res ?? leadRec.calculation ?? {}
+          const csvCell = (v) => {
+            const s = String(v ?? '—')
+            return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+          }
+          const code = leadRec.code || targetLeadId
+          const company = leadRec.companyName || leadRec.customerName || code
+          const stateName = resolveLabel('states', leadRec.stateId, leadRec.stateName || '')
+          const plantName = resolveLabel('plant-types', leadRec.plantTypeId, leadRec.plantTypeName || leadRec.otherPlantType || '')
+          const fuelName = leadRec.otherFuel || resolveLabel('fuels', leadRec.fuelId, leadRec.fuelName || '')
+          const stageName = resolveLabel('lead-stages', leadRec.stageId, leadRec.stageName || '')
+          const scoreVal = est?.score ?? leadRec.score
+          const bandVal = est?.priorityBand || leadRec.priorityBand || ''
+          const fmtRs = (v) => v != null && Number.isFinite(Number(v)) ? `₹${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—'
+          const rows = [
+            ['Field', 'Value'],
+            ['Lead', code],
+            ['Segment', isTeaas ? 'SAAS / TEaaS' : isRetail ? 'Retail Business' : 'Industrial'],
+            ['Company', company],
+            ['City', [leadRec.city, stateName !== '—' ? stateName : ''].filter(Boolean).join(', ') || '—'],
+            ['Industry / Plant type', isRetail ? resolveLabel('retail-business-types', leadRec.retailBusinessTypeId, leadRec.equipmentSummary || '') : plantName],
+          ]
+          if (isTeaas) {
+            const eqText = (leadRec.thermalEquipment || []).map((e) => resolveLabel('equipment-types', e.equipmentTypeId, e.otherName || '')).filter((x) => x && x !== '—').join(' · ')
+            rows.push(
+              ['Equipment', eqText || '—'],
+              ['Current fuel', fuelName],
+              ['Current fuel expenditure / month', fmtRs(est?.currentFuelCost)],
+              ['Heat load (kcal/hr)', Number(est?.heatKcalPerHour) > 0 ? Number(est.heatKcalPerHour).toLocaleString('en-IN') : '—'],
+              ['Steam capacity (kg/hr)', Number(est?.steamKgPerHour) > 0 ? Number(est.steamKgPerHour).toLocaleString('en-IN') : '—'],
+              ['Steam tariff (₹/tonne)', leadRec.steamTariff ? String(leadRec.steamTariff).trim() : '—'],
+              ['Heat tariff (₹/1,000 kcal)', leadRec.heatTariff ? String(leadRec.heatTariff).trim() : '—'],
+              ['TEaaS billing / month', fmtRs(est?.monthlyBill)],
+              ['Customer saving / month', fmtRs(est?.monthlySavings)],
+              ['Customer saving / year', fmtRs(est?.annualSavings)],
+              ['Contract tenure (years)', leadRec.tenureYears || '—'],
+            )
+          } else if (isRetail) {
+            rows.push(
+              ['Cylinders / month', est?.cylinderQuantity ?? '—'],
+              ['Deal value / month', fmtRs(est?.monthlyRevenue)],
+              ['Deal value / year', fmtRs(est?.annualRevenue)],
+              ['Margin / month', fmtRs(est?.monthlyMargin)],
+            )
+          } else {
+            const equipStr = Array.isArray(leadRec.equipment)
+              ? leadRec.equipment.map((e) => resolveLabel('equipment-types', e.equipmentTypeId, e.otherName || e.name || '')).filter((x) => x && x !== '—').join(' · ')
+              : (leadRec.equipmentSummary || '—')
+            rows.push(
+              ['Equipment', equipStr || '—'],
+              ['Fuel today', fuelName],
+              ['Monthly consumption (L)', est?.monthlyConsumptionBase ?? leadRec.monthlyConsumption ?? '—'],
+              ['Hours per day', leadRec.operatingHoursPerDay || '—'],
+              ['LPG kg per month', est?.lpgKgPerMonth ?? '—'],
+              ['Saving per month', fmtRs(est?.monthlySavings)],
+              ['Saving per year', fmtRs(est?.annualSavings)],
+              ['Saving per hour', est?.hourlySavings != null ? `${fmtRs(est.hourlySavings)}/hr` : '—'],
+              ['CO2 avoided (kg/mo)', est?.co2AvoidedKg != null ? Number(est.co2AvoidedKg).toLocaleString('en-IN', { maximumFractionDigits: 1 }) : '—'],
+            )
+          }
+          rows.push(
+            ['Score', scoreVal != null ? `${scoreVal}${bandVal ? ` (${bandVal})` : ''}` : '—'],
+            ['Stage', stageName],
+            ['Next follow-up', leadRec.followUpDate ? String(leadRec.followUpDate).slice(0, 10) : '—'],
+            ['Prepared', `${new Date().toISOString().slice(0, 10)} by ${user?.fullName || 'Grid User'}`],
+          )
+          const csvText = '\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n'
+          const fileName = `Estimate ${code} · ${company.replace(/[^\w &-]/g, '')}.csv`
+          const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' })
+          const url = URL.createObjectURL(blob)
+          const a = document.createElement('a')
+          a.href = url
+          a.download = fileName
+          document.body.appendChild(a)
+          a.click()
+          a.remove()
+          setTimeout(() => URL.revokeObjectURL(url), 1000)
+          Toast(`Downloaded ${fileName}`)
+        })
       return
     }
     if (screen === 'lead-detail' && key === 'lead-detail-232') {
@@ -2876,7 +3162,8 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (!selectedId) { Toast('Select equipment before adding it.'); return }
         const lines = values['lead-thermal-equipment'] || lead?.thermalEquipment || []
         if (lines.some((line) => line.equipmentTypeId === selectedId)) { Toast('This equipment is already on the lead.'); return }
-        field(screen, 'lead-thermal-equipment', [...lines, { equipmentTypeId: selectedId, hoursPerDay: 0, workingDaysPerMonth: 0 }])
+        field(screen, 'lead-thermal-equipment', [...lines, { equipmentTypeId: selectedId, hoursPerDay: 16, workingDaysPerMonth: 26 }])
+        field(screen, 'lead-form-507', '')
         return
       }
       if ((key === 'lead-detail-260' || /move to trash|delete lead|remove lead|^\s*trash\s*$/i.test(`${text} ${id}`)) && leadId && leadId !== 'example') {
@@ -2921,12 +3208,40 @@ export function useScreenUI(screen, metadata, support = {}) {
         return
       }
       if (/log follow-up done|save follow-up|complete follow-up/i.test(text) && leadId && leadId !== 'example') {
+        const outcomeOptions = (support.lead.options?.['visit-outcomes'] || []).filter((r) => r.active !== false)
+        const nextOptions = (support.lead.options?.['next-step-types'] || []).filter((r) => r.active !== false)
+        if (key === 'lead-detail-712') {
+          Dialog({
+            kind: 'form',
+            title: 'Log follow-up done',
+            initialValues: { ...(outcomeOptions[0]?.id ? { outcomeId: outcomeOptions[0].id } : {}) },
+            fields: [
+              ...(outcomeOptions.length ? [{ name: 'Outcome', key: 'outcomeId', type: 'select', required: true, options: outcomeOptions.map((r) => ({ value: r.id, label: r.name })) }] : []),
+              ...(nextOptions.length ? [{ name: 'Next step', key: 'nextStepTypeId', type: 'select', options: nextOptions.map((r) => ({ value: r.id, label: r.name })) }] : []),
+              { name: 'Next follow-up date (optional)', key: 'followUpDate', type: 'date' },
+              { name: 'Notes', key: 'notes', type: 'textarea' },
+            ],
+            onSave: async (input) => {
+              const chosenOutcome = input.outcomeId || outcomeOptions[0]?.id
+              await support.lead.logFollowUp(leadId, {
+                ...(chosenOutcome ? { outcomeId: chosenOutcome } : {}),
+                ...(input.nextStepTypeId ? { nextStepTypeId: input.nextStepTypeId } : {}),
+                ...(input.notes ? { notes: input.notes } : {}),
+                ...(input.followUpDate ? { followUpDate: input.followUpDate } : {}),
+                attachmentIds: [],
+              })
+              field('lead-detail', 'lead-detail-709', undefined)
+              Toast('Follow-up logged and linked task completed')
+            },
+          })
+          return
+        }
         const outcomeText = value('lead-detail-556', '')
         const nextText = value('lead-detail-586', '')
-        const outcome = (support.lead.options?.['visit-outcomes'] || []).find((row) => row.id === outcomeText || row.name === outcomeText || row.code === outcomeText)
-        const next = (support.lead.options?.['next-step-types'] || []).find((row) => row.id === nextText || row.name === nextText || row.code === nextText)
+        const outcome = outcomeOptions.find((row) => row.id === outcomeText || row.name === outcomeText || row.code === outcomeText) || outcomeOptions[0]
+        const next = nextOptions.find((row) => row.id === nextText || row.name === nextText || row.code === nextText)
         if (!outcome) { Toast('Choose a valid visit outcome before logging this follow-up.'); return }
-        support.lead.logFollowUp(leadId, { outcomeId: outcome.id, ...(next ? { nextStepTypeId: next.id } : {}), notes: value('lead-detail-623', '') || undefined, followUpDate: value('lead-detail-612', '') || undefined, attachmentIds: [] }).then(() => Toast('Follow-up logged')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not log follow-up.'))
+        support.lead.logFollowUp(leadId, { outcomeId: outcome.id, ...(next ? { nextStepTypeId: next.id } : {}), notes: value('lead-detail-623', '') || undefined, followUpDate: value('lead-detail-612', '') || undefined, attachmentIds: [] }).then(() => { field('lead-detail', 'lead-detail-709', undefined); Toast('Follow-up logged') }).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not log follow-up.'))
         return
       }
       if (/assign owner|change owner|reassign/i.test(text) && leadId && leadId !== 'example') {
@@ -3156,6 +3471,15 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (screen === 'lead-form' && d.m) {
       field(screen, 'lead-form-type', d.m)
       Active((old) => ({ ...old, leadType: d.m }))
+      Estimate(null)
+      EstimateMessage('')
+      ;['lead-form-657', 'lead-form-555', 'lead-form-786', 'lead-form-801', 'lead-form-815', 'lead-form-824', 'lead-form-829', 'lead-form-617', 'lead-form-628', 'lead-form-632', 'lead-form-636', 'lead-form-507', 'lead-form-737'].forEach((k) => field(screen, k, ''))
+      field(screen, 'lead-thermal-equipment', [])
+      field(screen, 'lead-cylinder-lines', [])
+      field(screen, 'lead-equipment', [])
+      if (/\/lead\/new(?:\?|$)/.test(router.asPath || '')) {
+        router.replace(`/lead/new?type=${encodeURIComponent(d.m)}`, undefined, { shallow: true })
+      }
       return
     }
     if (d.cf || d.act === 'filt') {
@@ -3855,54 +4179,34 @@ export function useScreenUI(screen, metadata, support = {}) {
         return
       }
       if (id === 'boqAdd' || key === 'proposal-920') {
-        const added = pa.addBoqItem('Equipment / scope item', '1', '', '18%')
-        Toast(added ? 'Added BOQ line.' : 'All 16 BOQ lines are in use.')
+        pa.addBoqLine?.()
+        Toast('Added BOQ line.')
         return
       }
       if (id === 'boqReset' || key === 'proposal-924') {
-        pa.resetBoqStandard()
-        Toast('BOQ reset to standard LPG installation list.')
+        pa.resetBoqStandard?.()
+        Toast('Equipment list reset to the standard list for this plant.')
         return
       }
       if (id === 'boqPick' || key === 'proposal-922') {
-        apiRequest('/masters/items?page=1&pageSize=100')
-          .then((res) => {
-            const items = Array.isArray(res?.data?.items) ? res.data.items : Array.isArray(res?.data) ? res.data : []
-            if (!items.length) {
-              Toast('No items found in Items master.')
-              return
-            }
-            Dialog({
-              kind: 'form',
-              title: 'Add from Items master',
-              submitLabel: 'Add to BOQ',
-              fields: [
-                {
-                  name: 'Item',
-                  key: 'itemId',
-                  type: 'select',
-                  required: true,
-                  options: items.map((it) => ({ value: it.id, label: `${it.name}${it.sku ? ` (${it.sku})` : ''}` })),
-                },
-                { name: 'Quantity', key: 'qty', type: 'text', value: '1', required: true },
-                { name: 'Amount ₹ (before GST)', key: 'amount', type: 'number', value: '' },
-              ],
-              onSave: async (input) => {
-                const picked = items.find((it) => String(it.id) === String(input.itemId))
-                if (!picked) return
-                const amt = input.amount !== '' && input.amount != null ? input.amount : (picked.standardCost ?? picked.rate ?? '')
-                const gst = picked.gstRate != null ? `${picked.gstRate}%` : '18%'
-                pa.addBoqItem(picked.name, input.qty || '1', amt, gst)
-                Toast(`Added ${picked.name} to BOQ.`)
-              },
-            })
-          })
-          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not load Items master.'))
+        pa.openPicker?.()
+        return
+      }
+      if (key === 'proposal-61' || d.tab === 'new') {
+        pa.setActiveTab?.('new')
+        return
+      }
+      if (key === 'proposal-64' || d.tab === 'saved') {
+        pa.setActiveTab?.('saved')
+        return
+      }
+      if (key === 'proposal-69' || d.tab === 'prices') {
+        pa.setActiveTab?.('prices')
         return
       }
       if (id === 'eqAdd' || key === 'proposal-401') {
-        dispatch({ type: 'recover', key: 'proposal-298' })
-        Toast('Equipment row ready.')
+        pa.addEquipmentRow?.()
+        Toast('Equipment row added.')
         return
       }
       if (id === 'saveProposal' || key === 'proposal-966') {
@@ -3996,7 +4300,14 @@ export function useScreenUI(screen, metadata, support = {}) {
       return
     }
     if (e.tag === 'a' && e.href) {
-      if (/^https?:|^mailto:|^tel:/.test(e.href)) {
+      if (/^(tel:|mailto:)/i.test(e.href) || /^https?:\/\/(wa\.me|api\.whatsapp\.com)/i.test(e.href)) {
+        if (typeof window !== 'undefined') {
+          if (/^https?:/i.test(e.href)) window.open(e.href, '_blank', 'noopener,noreferrer')
+          else window.location.href = e.href
+        }
+        return
+      }
+      if (/^https?:/.test(e.href)) {
         Dialog({ kind: 'external', title: 'Open link', url: e.href })
         return
       }
@@ -4375,10 +4686,27 @@ export function useScreenUI(screen, metadata, support = {}) {
     }
     if (module === 'leads' && support.lead) {
       const leadOptions = support.lead.options || {}
-      const label = (kind, id) => (leadOptions[kind] || []).find((row) => row.id === id)?.name || id || '—'
-      const stageFor = (lead) => label('lead-stages', lead.stageId)
+      const isUuid = (v) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim())
+      const label = (kind, id, fallbackName = '') => {
+        if (id) {
+          const rows = kind === 'states' ? (support.lead.states || []) : kind === 'employees' ? (support.lead.employees || []) : (leadOptions[kind] || [])
+          const hit = rows.find((row) => row.id === id)
+          if (hit?.name || hit?.fullName) return hit.name || hit.fullName
+        }
+        if (fallbackName && !isUuid(fallbackName)) return fallbackName
+        if (id && !isUuid(id)) return id
+        return '—'
+      }
+      const stageFor = (lead) => label('lead-stages', lead.stageId, lead.stageName)
       const ownerFor = (lead) => support.lead.employees.find((row) => row.id === lead.ownerId)?.fullName || lead.ownerName || 'Unassigned'
-      const dateFor = (value) => value ? String(value).slice(0, 10) : '—'
+      const dateFor = (value) => {
+        if (!value) return '—'
+        const iso = String(value).slice(0, 10)
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+        return m ? `${m[3]}-${m[2]}-${m[1]}` : iso
+      }
+      const fmtNum = (v, digits = 0) => v == null || v === '' || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: digits })
+      const fmtRs = (v) => v == null || v === '' || !Number.isFinite(Number(v)) ? '—' : `₹${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
       const scoreFor = (lead) => lead.score ?? lead.calculation?.score ?? '—'
       const priorityFor = (lead) => lead.priorityBand || lead.calculation?.priorityBand || ''
       const contactActions = (lead) => {
@@ -4470,8 +4798,13 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (key === tableKey) {
         if (support.lead.loading) return <tr><td colSpan={metadata?.tables?.[0]?.columns || 14}>Loading leads…</td></tr>
         if (!records.length) return <tr><td colSpan={metadata?.tables?.[0]?.columns || 14}>No leads match these filters.</td></tr>
-        if (screen === 'leads-retail') return records.map((lead, index) => <tr key={lead.id} data-lid={lead.id} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td className="sno">{index + 1}</td><td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td><td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId)}</span></td><td>{label('retail-business-types', lead.retailBusinessTypeId)}</td><td>{(lead.cylinderLines || []).map((line) => `${line.quantityPerMonth || line.quantity || ''} ${label('cylinder-types', line.cylinderTypeId)}`).filter(Boolean).join(' · ') || '—'}</td><td>{(lead.cylinderLines || []).map((line) => line.brandId ? label('brands', line.brandId) : line.supplierName).filter(Boolean).join(' · ') || '—'}</td><td className="r num">{lead.calculation?.annualRevenue != null ? `₹${lead.calculation.annualRevenue}` : '—'}</td><td className="r num">{lead.score ?? '—'}<span className="sub">{lead.priorityBand || ''}</span></td><td><span className="pill stage">{stageFor(lead)}</span></td><td>{dateFor(lead.followUpDate)}</td><td>{ownerFor(lead)}</td></tr>)
-        if (screen === 'leads-teaas') return records.map((lead, index) => <tr key={lead.id} data-lid={lead.id} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td className="sno">{index + 1}</td><td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td><td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId)}</span></td><td>{label('plant-types', lead.plantTypeId)}</td><td>{(lead.thermalEquipment || []).map((item) => label('equipment-types', item.equipmentTypeId)).join(' · ') || '—'}</td><td className="r num">{lead.calculation?.heatKcalPerHour ?? '—'}</td><td>{label('fuels', lead.fuelId)}</td><td>{lead.steamTariff || lead.heatTariff || '—'}</td><td className="r num">{lead.calculation?.monthlySavings ?? '—'}</td><td className="r num">{scoreFor(lead)}<span className="sub">{priorityFor(lead)}</span></td><td>{stageFor(lead)}</td><td>{dateFor(lead.followUpDate)}</td><td>{ownerFor(lead)}</td><td></td></tr>)
+        if (screen === 'leads-retail') return records.map((lead, index) => <tr key={lead.id} data-lid={lead.id} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td className="sno">{index + 1}</td><td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td><td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId, lead.stateName)}</span></td><td>{label('retail-business-types', lead.retailBusinessTypeId, lead.equipmentSummary || lead.equipment?.[0]?.otherName)}</td><td>{(lead.cylinderLines || []).map((line) => `${line.quantityPerMonth ?? line.cylindersPerMonth ?? line.quantity ?? ''} ${label('cylinder-types', line.cylinderTypeId, line.cylinderType)}`).filter((s) => s.trim() && s.trim() !== '—').join(' · ') || '—'}</td><td>{(lead.cylinderLines || []).map((line) => line.brandId ? label('brands', line.brandId, line.otherBrandName) : (line.otherBrandName || line.supplierName)).filter((s) => s && s !== '—').join(' · ') || '—'}</td><td className="r num">{fmtRs(lead.calculation?.annualRevenue)}</td><td className="r num">{scoreFor(lead)}<span className="sub">{priorityFor(lead)}</span></td><td><span className="pill stage">{stageFor(lead)}</span></td><td>{dateFor(lead.followUpDate)}</td><td>{ownerFor(lead)}</td></tr>)
+        if (screen === 'leads-teaas') return records.map((lead, index) => {
+          const steamT = String(lead.steamTariff || '').trim()
+          const heatT = String(lead.heatTariff || '').trim()
+          const tariffTxt = [steamT ? `₹${fmtNum(steamT)}/t` : '', heatT ? `₹${heatT}/Mcal` : ''].filter(Boolean).join(' · ') || '—'
+          return <tr key={lead.id} data-lid={lead.id} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td className="sno">{index + 1}</td><td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td><td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId, lead.stateName)}</span></td><td>{label('plant-types', lead.plantTypeId, lead.plantTypeName || lead.otherPlantType)}</td><td>{(lead.thermalEquipment || []).map((item) => label('equipment-types', item.equipmentTypeId, item.otherName || item.name)).filter((s) => s && s !== '—').join(' · ') || '—'}</td><td className="r num">{Number(lead.calculation?.heatKcalPerHour) > 0 ? fmtNum(lead.calculation.heatKcalPerHour) : '—'}</td><td>{label('fuels', lead.fuelId, lead.fuelName)}</td><td>{tariffTxt}</td><td className="r num">{fmtRs(lead.calculation?.monthlySavings)}</td><td className="r num">{scoreFor(lead)}<span className="sub">{priorityFor(lead)}</span></td><td><span className="pill stage">{stageFor(lead)}</span></td><td>{dateFor(lead.followUpDate)}</td><td>{ownerFor(lead)}</td><td></td></tr>
+        })
         return records.map((lead, index) => {
           const score = scoreFor(lead)
           const scoreNumber = Number(score)
@@ -4480,14 +4813,14 @@ export function useScreenUI(screen, metadata, support = {}) {
           return <tr key={lead.id} data-lid={lead.id} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}>
             <td className="sno">{index + 1}</td>
             <td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td>
-            <td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId)}</span></td>
-            <td>{label('plant-types', lead.plantTypeId)}</td>
+            <td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId, lead.stateName)}</span></td>
+            <td>{label('plant-types', lead.plantTypeId, lead.plantTypeName || lead.otherPlantType)}</td>
             <td>{lead.contactName || '—'}<span className="sub">{lead.designation || ''}</span>{contactActions(lead)}</td>
-            <td>{label('fuels', lead.fuelId)}</td>
-            <td className="r num">{crmRecords.monthlyConsumption(lead) ?? '—'}</td>
+            <td>{label('fuels', lead.fuelId, lead.fuelName)}</td>
+            <td className="r num">{fmtNum(crmRecords.monthlyConsumption(lead))}</td>
             <td className="r num">{lead.operatingHoursPerDay || '—'}</td>
-            <td className="r num">{lead.calculation?.lpgKgPerMonth ?? '—'}</td>
-            <td className="r num">{lead.calculation?.monthlySavings ?? '—'}</td>
+            <td className="r num">{fmtNum(lead.calculation?.lpgKgPerMonth)}</td>
+            <td className="r num">{fmtRs(lead.calculation?.monthlySavings)}</td>
             <td className="r num"><span title="Current lead score">{score}</span>{Number.isFinite(scoreNumber) ? <span className="scorebar" aria-label={`Score ${score} of 100`}><i style={{ width: `${Math.max(0, Math.min(100, scoreNumber))}%` }} /></span> : null}<span className="sub">{priority ? <span className={priorityClass}>{priority}</span> : ''}</span></td>
             <td><span className="pill stage">{stageFor(lead)}</span></td>
             <td>{dateFor(lead.followUpDate)}</td>
@@ -5204,6 +5537,17 @@ export function useScreenUI(screen, metadata, support = {}) {
       return ''
     },
     leadStageSteps,
+    leadSegment: (() => {
+      const lead = support.lead?.detail
+      if (!lead) return ''
+      const lt = (support.lead?.options?.['lead-types'] || []).find((r) => r.id === lead.leadTypeId)
+      const code = String(lt?.code || lt?.name || lead.segment || '').toLowerCase()
+      if (code.includes('teaas') || code.includes('saas')) return 'teaas'
+      if (code.includes('retail')) return 'retail'
+      return 'ind'
+    })(),
+    toast: Toast,
+    navigate,
     changeLeadStage,
     toggleLeadScope,
     leadScopeActive,
@@ -5280,6 +5624,33 @@ export function useScreenUI(screen, metadata, support = {}) {
     removeTaskAssignee: (employeeId) => field(screen, 'task-assignee-ids', taskAssigneeIds.filter((id) => id !== employeeId)),
     taskDateMinimum: () => screen === 'tasks-new' ? taskToday : undefined,
     leadContactLink,
+    leadFormScoreRows: () => {
+      const seg = value('lead-form-type', router.query.type || 'ind')
+      if (seg === 'retail') {
+        const scoreVal = estimate?.score != null && Number.isFinite(Number(estimate.score)) ? Number(estimate.score) : null
+        return [{ key: 'margin', label: 'Margin score', maximum: 100, value: scoreVal, width: `${scoreVal == null ? 0 : Math.max(0, Math.min(100, scoreVal))}%` }]
+      }
+      const parts = estimate?.parts || {}
+      const defs = seg === 'teaas'
+        ? [
+            { key: 'heatLoad', label: 'Heat load', maximum: 30 },
+            { key: 'savings', label: 'Savings', maximum: 20 },
+            { key: 'fuelFit', label: 'Fuel fit', maximum: 15 },
+            { key: 'contact', label: 'Contact', maximum: 15 },
+            { key: 'stage', label: 'Stage', maximum: 20 },
+          ]
+        : [
+            { key: 'volume', label: 'Volume', maximum: 30 },
+            { key: 'savings', label: 'Savings', maximum: 20 },
+            { key: 'fuelFit', label: 'Fuel fit', maximum: 15 },
+            { key: 'contact', label: 'Contact', maximum: 15 },
+            { key: 'stage', label: 'Stage', maximum: 20 },
+          ]
+      return defs.map((row) => {
+        const v = parts[row.key] == null || !Number.isFinite(Number(parts[row.key])) ? null : Number(parts[row.key])
+        return { ...row, value: v, width: `${v == null ? 0 : Math.max(0, Math.min(100, (v / row.maximum) * 100))}%` }
+      })
+    },
     scoreBreakdownRows,
     priorityPillClass,
     leadOptionValue,
@@ -5325,7 +5696,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       const fuelKey = value('lead-form-type', router.query.type || 'ind') === 'teaas' ? 'lead-form-555' : 'lead-form-657'
       const fuelId = leadOptionValue('fuels', value(fuelKey, ''))
       const row = support.lead?.priceBasis?.fuelPrices?.find((item) => item.fuelId === fuelId)
-      return row ? `benchmark ₹${Number(row.benchmarkPrice).toLocaleString('en-IN')} · ${support.lead.priceBasis.priceMonth || 'effective price basis'}` : 'Benchmark from effective price basis'
+      return row ? `benchmark ₹${Number(row.benchmarkPrice).toLocaleString('en-IN')} · ${String(support.lead.priceBasis.priceMonth || 'effective price basis').replace(/\s*[·-]\s*DEMO-PRICE/gi, '').trim()}` : 'Benchmark from effective price basis'
     },
     chooseConsumptionUnit: chooseLeadConsumptionUnit,
     submit: (key, event) => {
@@ -5925,13 +6296,14 @@ export function useScreenUI(screen, metadata, support = {}) {
       }
       if (screen === 'proposal') {
         const result = support.proposalCalculation
-        const sizing = result?.sizing
+        const sizing = result?.sizing || support.proposalActions?.physicalSizing || null
         const boqSummary = support.proposalBoqSummary
         const lead = support.proposalLead
         const money = (value) => value == null || !Number.isFinite(Number(value)) ? '—' : `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
         const money2 = (value) => value == null || !Number.isFinite(Number(value)) ? '₹0.00' : `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
         const metric = (value, suffix = '') => value == null || !Number.isFinite(Number(value)) ? '—' : `${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 1 })}${suffix}`
         const savings = result?.savingsComparison
+        if (key === 'proposal-67') return String(support.proposalActions?.savedProposals?.length || 0)
         if (key === 'proposal-82' && lead) {
           return `Loaded from lead ${lead.code || lead.id} · ${lead.companyName || lead.customerName || ''}`
         }
@@ -5941,8 +6313,8 @@ export function useScreenUI(screen, metadata, support = {}) {
         const hoursNum = Number(value('proposal-440', ''))
         const lph = Number.isFinite(dailyNum) && dailyNum > 0 && Number.isFinite(hoursNum) && hoursNum > 0 ? dailyNum / hoursNum : null
         const daysMo = Number.isFinite(dailyNum) && dailyNum > 0 && Number.isFinite(monthlyNum) && monthlyNum > 0 ? Math.round(monthlyNum / dailyNum) : null
-        const factor = sizing?.factor ?? (support.proposalFuel?.lpgConversionFactor ? Number(support.proposalFuel.lpgConversionFactor) : null)
-        const kgph = sizing?.kgph ?? (lph != null && factor != null ? lph * factor : null)
+        const factor = support.proposalFuel?.lpgConversionFactor ? Number(support.proposalFuel.lpgConversionFactor) : (sizing?.factor ?? null)
+        const kgph = lph != null && factor != null ? lph * factor : (sizing?.kgph ?? null)
         if (key === 'proposal-455') return lph != null ? metric(lph) : '—'
         if (key === 'proposal-458') return daysMo != null ? String(daysMo) : '—'
         if (key === 'proposal-461') return kgph != null ? metric(kgph) : '—'
@@ -5966,7 +6338,9 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (key === 'proposal-619') return sizing ? String(sizing.vaporisers) : '—'
         if (key === 'proposal-621') return sizing ? `vaporisers · ${sizing.vapCap} kg/hr capacity` : 'vaporisers'
         if (key === 'proposal-624') return sizing?.footprintText || '—'
+        if (key === 'proposal-626') return sizing?.footprintSqm != null ? `gas bank footprint · ${sizing.footprintSqm} sqm` : 'gas bank footprint'
         if (key === 'proposal-629') return sizing?.areaText || '—'
+        if (key === 'proposal-631') return sizing?.areaSqm != null ? `area to be provided · ${sizing.areaSqm} sqm` : 'area to be provided'
         if (key === 'proposal-634') return sizing ? `${metric(sizing.daysStorage)} days` : '—'
         // Dynamic BOQ totals
         const boqSub = result?.boq?.subTotal ?? boqSummary?.subTotal ?? 0
@@ -5975,10 +6349,14 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (key === 'proposal-929') return `Sub total ${money2(boqSub)} · GST ${money2(boqGst)} · `
         if (key === 'proposal-931') return `Total ${money2(boqGrand)}`
         if (key === 'proposal-932') return boqGrand > 0 ? ` (₹${(boqGrand / 100000).toFixed(2)} lakh)` : ''
+        const valErrs = support.proposalActions?.validationErrors || []
         // Proposal summary panel
-        if (key === 'proposal-987') return result ? 'Calculation ready' : 'Enter proposal inputs'
-        if (key === 'proposal-991') return result ? `${support.proposalFuel?.name || 'Selected fuel'} → LPG · ${support.proposalModel === 'epc' ? 'EPC' : 'zero capex'} · ${savings?.start || ''} to ${savings?.end || ''}` : 'Enter a company, fuel and consumption to calculate this proposal.'
+        if (key === 'proposal-987') return result ? 'Calculation ready' : (valErrs.length > 0 ? `${valErrs.length} ${valErrs.length === 1 ? 'thing' : 'things'} to fix` : (support.proposalActions?.error ? 'Action needed' : 'Enter proposal inputs'))
+        if (key === 'proposal-991') return result ? `${support.proposalFuel?.name || 'Selected fuel'} → LPG · ${support.proposalModel === 'epc' ? 'EPC' : 'zero capex'} · ${savings?.start || ''} to ${savings?.end || ''}` : (valErrs.length > 0 ? 'Complete the form to see the savings.' : (support.proposalActions?.error || 'Enter a company, fuel and consumption to calculate this proposal.'))
         if (['proposal-996', 'proposal-1001', 'proposal-1006', 'proposal-1011', 'proposal-1016', 'proposal-1021', 'proposal-1026', 'proposal-1031', 'proposal-1036'].includes(key)) {
+          if (key === 'proposal-1026') return sizing ? metric(sizing.kgph, ' kg/hr') : '—'
+          if (key === 'proposal-1031') return sizing ? `${metric(sizing.manifolds)} × 2` : '—'
+          if (key === 'proposal-1036') return sizing?.areaText || '—'
           if (!result) return '—'
           if (key === 'proposal-996') return money(savings?.avg)
           if (key === 'proposal-1001') return money(savings?.total)
@@ -5986,18 +6364,30 @@ export function useScreenUI(screen, metadata, support = {}) {
           if (key === 'proposal-1011') return metric(result.co2AvoidedTonnesPerYear, ' t')
           if (key === 'proposal-1016') return money(savings?.total)
           if (key === 'proposal-1021') return boqGrand > 0 ? money(boqGrand) : '—'
-          if (key === 'proposal-1026') return metric(sizing?.kgph, ' kg/hr')
-          if (key === 'proposal-1031') return `${metric(result.manifolds)} × 2`
-          if (key === 'proposal-1036') return sizing?.areaText || '—'
         }
-        if (key === 'proposal-1033' && result) return `${metric(result.manifolds)} manifolds · ${metric(result.cylinders)} cylinders · ${metric(result.vaporisers)} vaporisers`
-        if (key === 'proposal-1023' && result) {
+        if (key === 'proposal-1033') return sizing ? `${metric(sizing.manifolds)} manifolds · ${metric(sizing.cylinders)} cylinders · ${metric(sizing.vaporisers)} vaporisers` : 'manifolds · cylinders · vaporisers'
+        if (key === 'proposal-1023') {
+          if (!result) return support.proposalModel === 'epc' ? 'EPC payback' : 'Clear Energy funded · zero capex model'
           if (support.proposalModel !== 'epc') return 'Clear Energy funded · zero capex model'
-          return result.paybackMonths == null ? 'Payback unavailable until BOQ prices are entered' : `${metric(result.paybackMonths, ' months')} EPC payback`
+          return result.paybackMonths == null ? 'Payback unavailable until BOQ prices are entered' : `${metric(result.paybackMonths, ' months')} EPC payback (historical avg)`
         }
-        if (key === 'proposal-1028' && result) return `LPG draw vs ${metric(sizing?.vapCap, ' kg/hr')} vaporiser capacity`
+        if (key === 'proposal-1028') return sizing ? `LPG draw vs ${metric(sizing.vapCap, ' kg/hr')} vaporiser capacity` : 'LPG draw vs vaporiser capacity'
         if (key === 'proposal-1063') return result?.savingsComparison?.start || '—'
         if (key === 'proposal-1065') return result?.savingsComparison?.end || '—'
+        if (key === 'proposal-1067' && result) {
+          const cp = result.customerPriceComparison?.first
+          if (cp && Number.isFinite(Number(cp.saveMonth))) {
+            const sign = Number(cp.saveMonth) < 0 ? 'higher cost' : 'savings'
+            return `Benchmark savings across historical periods. At customer fuel price: ${money(cp.saveMonth)}/month (${sign}).`
+          }
+          return 'Monthly benchmark savings across the available historical price periods.'
+        }
+        if (key === 'proposal-1089') {
+          const latest = result?.savingsComparison?.end
+          return latest
+            ? `Using prices built into the Proposal Builder, latest month ${latest}. Update them under Monthly prices.`
+            : 'Using prices built into the Proposal Builder. Update them under Monthly prices.'
+        }
       }
       if (screen === 'lead-form' && key === 'lead-form-164') return support.lead?.detail?.companyName || 'New lead'
       if (screen === 'lead-form' && key === 'lead-form-767') return `(${selectedLeadEquipment().length} selected)`
@@ -6034,11 +6424,11 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (screen === 'lead-form' && key === 'lead-form-948') return support.lead?.priceBasisError || estimateMessage
       if (screen === 'lead-form' && key === 'lead-form-877') {
         const basis = support.lead?.priceBasis
-        return basis ? `${basis.priceMonth || basis.effectiveFrom || 'Effective'} prices` : (support.lead?.priceBasisError ? 'Prices unavailable' : 'Loading prices…')
+        return basis ? `${String(basis.priceMonth || basis.effectiveFrom || 'Effective').replace(/\s*[·-]\s*DEMO-PRICE/gi, '').trim()} prices` : (support.lead?.priceBasisError ? 'Prices unavailable' : 'Loading prices…')
       }
       if (screen === 'lead-form' && key === 'lead-form-879') return String(support.lead?.priceBasis?.fuelPrices?.length ?? '—')
       if (screen === 'lead-detail') {
-        const liveKeys = ['lead-detail-164', 'lead-detail-169', 'lead-detail-171', 'lead-detail-173', 'lead-detail-246', 'lead-detail-273', 'lead-detail-278', 'lead-detail-283', 'lead-detail-288', 'lead-detail-303', 'lead-detail-304', 'lead-detail-308', 'lead-detail-318', 'lead-detail-322', 'lead-detail-326', 'lead-detail-330', 'lead-detail-334', 'lead-detail-344', 'lead-detail-348', 'lead-detail-352', 'lead-detail-356', 'lead-detail-360', 'lead-detail-364', 'lead-detail-368', 'lead-detail-372', 'lead-detail-379', 'lead-detail-383', 'lead-detail-393', 'lead-detail-451', 'lead-detail-700', 'lead-detail-711', 'lead-detail-715', 'lead-detail-797', 'lead-detail-801', 'lead-detail-824', 'lead-detail-826', 'lead-detail-830', 'lead-detail-834', 'lead-detail-840', 'lead-detail-846', 'lead-detail-852', 'lead-detail-858', 'lead-detail-861', 'lead-detail-870', 'lead-detail-883']
+        const liveKeys = ['lead-detail-164', 'lead-detail-169', 'lead-detail-171', 'lead-detail-173', 'lead-detail-246', 'lead-detail-273', 'lead-detail-275', 'lead-detail-278', 'lead-detail-280', 'lead-detail-283', 'lead-detail-285', 'lead-detail-288', 'lead-detail-290', 'lead-detail-303', 'lead-detail-304', 'lead-detail-308', 'lead-detail-318', 'lead-detail-322', 'lead-detail-326', 'lead-detail-330', 'lead-detail-334', 'lead-detail-344', 'lead-detail-348', 'lead-detail-350', 'lead-detail-352', 'lead-detail-354', 'lead-detail-356', 'lead-detail-358', 'lead-detail-360', 'lead-detail-362', 'lead-detail-364', 'lead-detail-366', 'lead-detail-368', 'lead-detail-370', 'lead-detail-372', 'lead-detail-379', 'lead-detail-383', 'lead-detail-393', 'lead-detail-451', 'lead-detail-700', 'lead-detail-711', 'lead-detail-715', 'lead-detail-797', 'lead-detail-801', 'lead-detail-824', 'lead-detail-826', 'lead-detail-830', 'lead-detail-834', 'lead-detail-840', 'lead-detail-846', 'lead-detail-852', 'lead-detail-858', 'lead-detail-861', 'lead-detail-870', 'lead-detail-883']
         if (liveKeys.includes(key)) return leadDetailText(key, text)
       }
       if (screen === 'lead-form') {
@@ -6050,11 +6440,24 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (factor) return estimate?.parts?.[factor] == null ? '—' : String(estimate.parts[factor])
       }
       if (screen === 'lead-form' && estimate) {
-        const teaasDisplay = buildTeaasEstimateDisplay(estimate, number)
-        if (teaasDisplay && teaasDisplay[key] !== undefined) return teaasDisplay[key]
         const number = (value) => Number.isFinite(Number(value)) ? Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 }) : value
         const precise = (value) => value == null || value === '' ? '—' : Number.isFinite(Number(value)) ? Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'
         const rupees = (value) => Number.isFinite(Number(value)) ? `₹${precise(value)}${estimate.fuelUnitCode ? ` /${estimate.fuelUnitCode}` : ''}` : '—'
+        const teaasDisplay = buildTeaasEstimateDisplay(estimate, number)
+        if (teaasDisplay && teaasDisplay[key] !== undefined) return teaasDisplay[key]
+        if (estimate.monthlyMargin != null && estimate.monthlyRevenue != null) {
+          const retailDisplay = {
+            'lead-form-886': `₹${number(estimate.monthlyRevenue)}`,
+            'lead-form-888': 'revenue / month',
+            'lead-form-892': `₹${number(estimate.annualRevenue)}`,
+            'lead-form-894': 'revenue / year',
+            'lead-form-898': `₹${number(estimate.monthlyMargin)}`,
+            'lead-form-900': 'margin / month',
+            'lead-form-904': `${number(estimate.cylinderQuantity)} cyl`,
+            'lead-form-906': 'cylinders / month',
+          }
+          if (retailDisplay[key] !== undefined) return retailDisplay[key]
+        }
         if (key === 'lead-form-917' && estimate.lpgConversionFactor != null) return `LPG at ${precise(estimate.lpgConversionFactor)} kg/${estimate.fuelUnitCode}`
         if (key === 'lead-form-927') return `${estimate.fuelName || 'Fuel'} all-in cost`
         if (key === 'lead-form-932') return `LPG per ${estimate.fuelUnitCode || 'unit'} displaced`
@@ -6064,7 +6467,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (key === 'lead-form-898' && estimate.hourlySavings != null) return `₹${number(estimate.hourlySavings)}`
         if (key === 'lead-form-904' && estimate.lpgKgPerMonth != null) return `${number(estimate.lpgKgPerMonth)} kg`
         if (key === 'lead-form-914' && estimate.liquidFuelPerDay != null) return `${precise(estimate.liquidFuelPerHour)} ${estimate.fuelUnitCode}/hr · ${precise(estimate.liquidFuelPerDay)} ${estimate.fuelUnitCode}/day`
-        if (key === 'lead-form-918' && estimate.lpgKgPerDay != null) return `${precise(estimate.lpgKgPerHour)} kg/hr · ${precise(estimate.lpgKgPerDay)} kg/day`
+        if ((key === 'lead-form-918' || key === 'lead-form-919') && estimate.lpgKgPerDay != null) return `${precise(estimate.lpgKgPerHour)} kg/hr · ${precise(estimate.lpgKgPerDay)} kg/day`
         if (key === 'lead-form-924' && estimate.cylindersPerDay != null) return precise(estimate.cylindersPerDay)
         if (key === 'lead-form-929' && estimate.fuelAllInCostPerUnit != null) return rupees(estimate.fuelAllInCostPerUnit)
         if (key === 'lead-form-934' && estimate.lpgEquivalentCostPerUnit != null) return rupees(estimate.lpgEquivalentCostPerUnit)
@@ -6073,7 +6476,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (key === 'lead-form-958' && estimate.score != null) return String(estimate.score)
         if (key === 'lead-form-960' && estimate.priorityBand) return `${estimate.priorityBand} priority`
       }
-      if (screen === 'lead-form' && ['lead-form-886', 'lead-form-892', 'lead-form-898', 'lead-form-904', 'lead-form-914', 'lead-form-918', 'lead-form-924', 'lead-form-929', 'lead-form-934', 'lead-form-939', 'lead-form-944', 'lead-form-958', 'lead-form-960', 'lead-form-970', 'lead-form-976'].includes(key)) return '—'
+      if (screen === 'lead-form' && ['lead-form-886', 'lead-form-892', 'lead-form-898', 'lead-form-904', 'lead-form-914', 'lead-form-918', 'lead-form-919', 'lead-form-924', 'lead-form-929', 'lead-form-934', 'lead-form-939', 'lead-form-944', 'lead-form-958', 'lead-form-960', 'lead-form-970', 'lead-form-976'].includes(key)) return '—'
       return text === 'All changes saved' && support.dirty ? 'Unsaved changes' : text
     },
     identity: (kind) =>

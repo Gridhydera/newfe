@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
 import { apiRequest } from '../../lib/api'
 import { useNative } from '../NativeContext'
+import { computeV101DefaultBoq } from '../lib/proposalDefaultBoq'
 
 const unwrap = (response) => response?.data ?? response
 const asList = (value) => Array.isArray(value) ? value : Array.isArray(value?.items) ? value.items : []
@@ -39,6 +40,7 @@ export function useProposalManagement(screen) {
   const { state, dispatch } = useNative()
   const [lookups, setLookups] = useState({ fuels: [], units: [], templates: [], states: [], plantTypes: [], equipmentTypes: [] })
   const [calculation, setCalculation] = useState(null)
+  const [physicalSizing, setPhysicalSizing] = useState(null)
   const [error, setError] = useState('')
   const [savedProposals, setSavedProposals] = useState([])
   const [lead, setLead] = useState(null)
@@ -47,11 +49,63 @@ export function useProposalManagement(screen) {
   const [logoDataUrl, setLogoDataUrl] = useState('')
   const [lastSavedProposalId, setLastSavedProposalId] = useState('')
   const [lastSavedVersion, setLastSavedVersion] = useState(1)
+  const [leadsList, setLeadsList] = useState([])
+  const [activeLeadId, setActiveLeadId] = useState(leadId)
+  const [ineligibleReason, setIneligibleReason] = useState('')
+  const [equipmentRows, setEquipmentRows] = useState([
+    { id: 'eq-0', eq: '', other: '', qty: '1', capacity: '', unit: '', make: '', fuelPerDay: '' },
+  ])
+  const [boqRows, setBoqRows] = useState(() => computeV101DefaultBoq({ industry: 'Asphalt / hot mix plant', installDays: 45 }))
+  const [boqDirty, setBoqDirty] = useState(false)
+  const [activeTab, setActiveTab] = useState('new')
+  const [priceBases, setPriceBases] = useState([])
+  const [selectedPriceBasisId, setSelectedPriceBasisId] = useState('')
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerQuery, setPickerQuery] = useState('')
+  const [catalogItems, setCatalogItems] = useState([])
+  const [catalogTotal, setCatalogTotal] = useState(0)
+  const quotesCacheRef = useRef({ loaded: false, byItem: new Map(), vMap: new Map() })
+  const calcSeqRef = useRef(0)
+  useEffect(() => { setActiveLeadId(leadId) }, [leadId])
   const values = state.forms.proposal || {}
+  useEffect(() => {
+    if (boqDirty) return
+    if (ineligibleReason) {
+      setBoqRows([])
+      return
+    }
+    if (Array.isArray(calculation?.defaultBoq) && calculation.defaultBoq.length > 0) {
+      setBoqRows(calculation.defaultBoq.map((r, i) => ({
+        id: `boq-std-${i}`,
+        item: r.item || '',
+        qty: r.qty || '1 No.',
+        amount: Number(r.amount) || 0,
+        gst: Number(r.gst) === 5 ? 5 : 18,
+      })))
+      return
+    }
+    const sz = calculation?.sizing || physicalSizing
+    const cyl = values['proposal-558'] || sz?.cylinders
+    const vap = values['proposal-565'] || sz?.vaporisers
+    const days = values['proposal-511'] || 45
+    const ind = values['proposal-170'] || lead?.plantTypeName || lead?.industry || ''
+    setBoqRows(computeV101DefaultBoq({ industry: ind, equipmentRows, cylinders: cyl, vaporisers: vap, installDays: days }))
+  }, [calculation?.defaultBoq, calculation?.sizing, physicalSizing, boqDirty, values['proposal-170'], values['proposal-558'], values['proposal-565'], values['proposal-511'], equipmentRows, lead])
   const selectedCode = String(values['proposal-selected-fuel-code'] || '').toUpperCase()
   const selectedFuel = lookups.fuels.find((row) => normalizeFuelCode(row) === selectedCode) || null
 
   const boqItems = useMemo(() => {
+    if (boqRows.length > 0) {
+      return boqRows
+        .filter((r) => String(r.item || '').trim() || Number(r.amount) > 0)
+        .map((r) => ({
+          item: String(r.item || '').trim() || 'Equipment line',
+          qty: String(r.qty || '1 No.').trim(),
+          amount: Number(r.amount) || 0,
+          gst: parseGstRate(r.gst),
+          ...(r.vendor ? { vendor: r.vendor, sku: r.sku || '', quotes: r.quotes || '' } : {}),
+        }))
+    }
     const items = []
     for (const base of BOQ_ROW_BASES) {
       const item = String(values[`proposal-${base + 2}`] || '').trim()
@@ -69,7 +123,7 @@ export function useProposalManagement(screen) {
       }
     }
     return items
-  }, [values])
+  }, [boqRows, values])
 
   const boqSummary = useMemo(() => {
     let subTotal = 0
@@ -112,14 +166,28 @@ export function useProposalManagement(screen) {
       apiRequest('/masters/plant-types?page=1&pageSize=100').catch(() => null),
       apiRequest('/masters/equipment-types?page=1&pageSize=200').catch(() => null),
       apiRequest('/proposals?page=1&pageSize=100').catch(() => null),
-      leadId ? apiRequest(`/leads/${encodeURIComponent(leadId)}`).catch(() => null) : Promise.resolve(null),
-    ]).then(([fuelResponse, unitResponse, templateResponse, stateResponse, plantTypeResponse, equipmentTypeResponse, proposalsResponse, leadResponse]) => {
+      apiRequest('/leads?page=1&pageSize=200').catch(() => null),
+      apiRequest('/price-bases?page=1&pageSize=100').catch(() => null),
+      activeLeadId ? apiRequest(`/leads/${encodeURIComponent(activeLeadId)}`).catch(() => null) : Promise.resolve(null),
+      apiRequest('/masters/lead-types?page=1&pageSize=100').catch(() => null),
+    ]).then(([fuelResponse, unitResponse, templateResponse, stateResponse, plantTypeResponse, equipmentTypeResponse, proposalsResponse, leadsListResponse, priceBasesResponse, leadResponse, leadTypesResponse]) => {
       if (!current) return
       const loadedFuels = asList(unwrap(fuelResponse))
       const loadedUnits = asList(unwrap(unitResponse))
       const loadedStates = stateResponse ? asList(unwrap(stateResponse)) : []
       const loadedPlantTypes = plantTypeResponse ? asList(unwrap(plantTypeResponse)) : []
       const loadedEquipmentTypes = equipmentTypeResponse ? asList(unwrap(equipmentTypeResponse)) : []
+      const loadedLeadTypes = leadTypesResponse ? asList(unwrap(leadTypesResponse)) : []
+      const leadSegmentOf = (row) => {
+        if (!row) return 'ind'
+        const lt = loadedLeadTypes.find((t) => String(t.id) === String(row.leadTypeId))
+        const raw = String(lt?.code || lt?.name || row.segment || '').toLowerCase()
+        if (raw.includes('teaas') || raw.includes('saas')) return 'teaas'
+        if (raw.includes('retail')) return 'retail'
+        if (Array.isArray(row.thermalEquipment) && row.thermalEquipment.length > 0 && !row.dailyConsumption) return 'teaas'
+        if (Array.isArray(row.cylinderLines) && row.cylinderLines.length > 0) return 'retail'
+        return 'ind'
+      }
       setLookups({
         fuels: loadedFuels,
         units: loadedUnits,
@@ -129,11 +197,33 @@ export function useProposalManagement(screen) {
         equipmentTypes: loadedEquipmentTypes,
       })
       if (proposalsResponse) setSavedProposals(asList(unwrap(proposalsResponse)))
+      if (leadsListResponse) {
+        const allLeads = asList(unwrap(leadsListResponse))
+        setLeadsList(allLeads.filter((item) => leadSegmentOf(item) === 'ind'))
+      }
+      if (priceBasesResponse) {
+        const pbs = asList(unwrap(priceBasesResponse)).slice().sort((a, b) => String(b.effectiveFrom || '').localeCompare(String(a.effectiveFrom || '')))
+        setPriceBases(pbs)
+      }
       if (leadResponse) {
         const l = unwrap(leadResponse)
         setLead(l)
+        const seg = leadSegmentOf(l)
+        if (seg !== 'ind') {
+          const segLabel = seg === 'teaas' ? 'SAAS / TEaaS' : 'Retail Business'
+          const company = l.companyName || l.customerName || l.code || activeLeadId
+          setIneligibleReason(`Proposal Builder currently supports Industrial LPG conversion leads only. ${company}${l.code ? ` (${l.code})` : ''} is a ${segLabel} lead and cannot be generated using the industrial LPG conversion template.`)
+          setCalculation(null)
+          setBoqRows([])
+          setEquipmentRows([])
+          if (typeof dispatch === 'function') dispatch({ type: 'reset', screen: 'proposal' })
+          setError('')
+          return
+        }
+        setIneligibleReason('')
         if (l && typeof dispatch === 'function') {
           dispatch({ type: 'reset', screen: 'proposal' })
+          setLastSavedProposalId('')
           const put = (key, value) => dispatch({ type: 'field', screen: 'proposal', key, value })
           const company = l.companyName || l.customerName || l.name || ''
           if (company) {
@@ -144,24 +234,69 @@ export function useProposalManagement(screen) {
           if (attention) put('proposal-122', attention)
 
           const stateRow = loadedStates.find((s) => String(s.id) === String(l.stateId))
-          const stateName = l.state || stateRow?.name || ''
-          const address = [l.address, l.city, stateName].filter(Boolean).join(', ')
+          const stateName = l.state || l.stateName || stateRow?.name || ''
+          const address = l.address && String(l.address).includes(',')
+            ? String(l.address)
+            : [l.address, l.city, stateName].filter((v, idx, arr) => v && arr.indexOf(v) === idx).join(', ')
           if (address) put('proposal-127', address)
 
           const plantTypeRow = loadedPlantTypes.find((pt) => String(pt.id) === String(l.plantTypeId))
-          if (plantTypeRow?.name) {
-            put('proposal-170', String(plantTypeRow.name))
+          const rawInd = String(plantTypeRow?.name || l.plantTypeName || l.industry || '').trim()
+          if (rawInd) {
+            const mappedInd = /pharma|bulk\s*drug/i.test(rawInd)
+              ? 'Pharmaceuticals & bulk drugs'
+              : /asphalt|hot\s*mix/i.test(rawInd)
+                ? 'Asphalt / hot mix plant'
+                : /agro|rice|food/i.test(rawInd)
+                  ? 'Agro processing'
+                  : rawInd
+            put('proposal-170', mappedInd)
+          }
+          // Commercial & document defaults (matching V101 reference)
+          put('proposal-506', '12')
+          put('proposal-511', '45')
+          put('proposal-953', new Date().toISOString().slice(0, 10))
+
+          if (Array.isArray(l.equipment) && l.equipment.length > 0) {
+            const mappedEq = l.equipment.map((item, idx) => {
+              const eqRow = item?.equipmentTypeId
+                ? loadedEquipmentTypes.find((eq) => String(eq.id) === String(item.equipmentTypeId))
+                : null
+              const eqName = String(eqRow?.name || item?.otherName || item?.name || '').trim()
+              const isSteamBoiler = /^steam\s*boiler$/i.test(eqName)
+              const isAsphaltDrum = /dryer\s*drum|asphalt\s*drum/i.test(eqName)
+              return {
+                id: `eq-${idx}-${Date.now()}`,
+                eq: isAsphaltDrum ? 'Hot mix asphalt drum' : (isSteamBoiler ? 'Steam boiler (fire-tube)' : (eqName ? 'Other equipment (type it)' : '')),
+                other: (isAsphaltDrum || isSteamBoiler) ? '' : eqName,
+                qty: String(item?.qty ?? item?.quantity ?? 1),
+                capacity: String(item?.capacity ?? ''),
+                unit: String(item?.unit ?? (isSteamBoiler || isAsphaltDrum ? 'TPH' : 'unit')),
+                make: String(item?.make ?? ''),
+                fuelPerDay: String(item?.fuelPerDay ?? ''),
+              }
+            })
+            setEquipmentRows(mappedEq)
+            if (mappedEq[0]?.other) {
+              put('proposal-300', 'Other equipment (type it)')
+              put('proposal-383', mappedEq[0].other)
+              put('proposal-385', mappedEq[0].qty)
+            }
+          } else {
+            setEquipmentRows([{ id: 'eq-0', eq: '', other: '', qty: '1', capacity: '', unit: '', make: '', fuelPerDay: '' }])
           }
 
-          const firstEqId = Array.isArray(l.equipment) && l.equipment[0]?.equipmentTypeId
-          const eqRow = firstEqId ? loadedEquipmentTypes.find((eq) => String(eq.id) === String(firstEqId)) : null
-          if (eqRow?.name) {
-            put('proposal-300', 'Other equipment (type it)')
-            put('proposal-383', String(eqRow.name))
-            put('proposal-385', '1')
+          // Consumption conversion: preserve explicit lead monthlyConsumption BEFORE deriving from daily * workingDays
+          let monthlyLitres = l.calculation?.monthlyConsumptionBase
+          if (monthlyLitres == null || !Number.isFinite(Number(monthlyLitres))) {
+            const rawMonthly = Number(l.monthlyConsumption)
+            if (Number.isFinite(rawMonthly) && rawMonthly > 0) {
+              const monthlyUnit = loadedUnits.find((u) => String(u.id) === String(l.monthlyUnitId))
+              const mult = Number(monthlyUnit?.conversionMultiplier || 1)
+              monthlyLitres = rawMonthly * (Number.isFinite(mult) && mult > 0 ? mult : 1)
+            }
           }
 
-          // Consumption conversion: prefer authoritative base-unit litres from lead.calculation
           let dailyLitres = l.calculation?.dailyConsumptionBase
           if (dailyLitres == null || !Number.isFinite(Number(dailyLitres))) {
             const minD = Number(l.dailyConsumption)
@@ -173,20 +308,19 @@ export function useProposalManagement(screen) {
               const dailyUnit = loadedUnits.find((u) => String(u.id) === String(l.dailyUnitId))
               const mult = Number(dailyUnit?.conversionMultiplier || 1)
               dailyLitres = rawDaily * (Number.isFinite(mult) && mult > 0 ? mult : 1)
+            } else if (monthlyLitres != null && Number.isFinite(Number(monthlyLitres)) && Number(monthlyLitres) > 0) {
+              const wDays = Number(l.workingDaysPerMonth) || 30
+              dailyLitres = Number(monthlyLitres) / wDays
             }
           }
-          if (dailyLitres != null && Number.isFinite(Number(dailyLitres)) && Number(dailyLitres) > 0) {
-            put('proposal-445', String(Math.round(Number(dailyLitres) * 100) / 100))
-          }
-
-          let monthlyLitres = l.calculation?.monthlyConsumptionBase
           if (monthlyLitres == null || !Number.isFinite(Number(monthlyLitres))) {
             const wDays = Number(l.workingDaysPerMonth) || 26
             if (dailyLitres != null && Number.isFinite(Number(dailyLitres)) && Number(dailyLitres) > 0) {
               monthlyLitres = Number(dailyLitres) * wDays
-            } else if (l.monthlyConsumption != null && l.monthlyConsumption !== '') {
-              monthlyLitres = Number(l.monthlyConsumption)
             }
+          }
+          if (dailyLitres != null && Number.isFinite(Number(dailyLitres)) && Number(dailyLitres) > 0) {
+            put('proposal-445', String(Math.round(Number(dailyLitres) * 100) / 100))
           }
           if (monthlyLitres != null && Number.isFinite(Number(monthlyLitres)) && Number(monthlyLitres) > 0) {
             put('proposal-450', String(Math.round(Number(monthlyLitres) * 100) / 100))
@@ -214,7 +348,7 @@ export function useProposalManagement(screen) {
       if (current) setError(cause?.payload?.error?.message || cause?.message || 'Could not load proposal calculation inputs.')
     })
     return () => { current = false }
-  }, [screen, leadId])
+  }, [screen, activeLeadId])
 
   useEffect(() => {
     if (screen !== 'proposal') return
@@ -247,6 +381,8 @@ export function useProposalManagement(screen) {
         model: values['proposal-485'] ? 'epc' : 'teaas',
       }
       if (lead?.plantTypeId) body.plantTypeId = lead.plantTypeId
+      if (values['proposal-170']) body.industry = String(values['proposal-170'])
+      if (selectedPriceBasisId) body.priceBasisId = selectedPriceBasisId
       if (daily) body.dailyConsumption = daily
       if (monthly) body.monthlyConsumption = monthly
       if (daily && monthly && Number(daily) > 0) {
@@ -258,16 +394,42 @@ export function useProposalManagement(screen) {
       if (values['proposal-506'] !== undefined && values['proposal-506'] !== '') body.discount = String(values['proposal-506'])
       if (boqItems.length > 0) body.boq = boqItems
       setError('')
+      const seq = ++calcSeqRef.current
+      if (daily && Number(daily) > 0 && values['proposal-440'] && Number(values['proposal-440']) > 0) {
+        apiRequest('/proposals/sizing-preview', {
+          method: 'POST',
+          body: {
+            dailyConsumption: daily,
+            operatingHoursPerDay: String(values['proposal-440']),
+            fuelCode: normalizeFuelCode(selectedFuel),
+            ...(values['proposal-170'] ? { industry: /asphalt|hot\s*mix/i.test(String(values['proposal-170'])) ? 'asphalt' : 'other' } : {}),
+          },
+        })
+          .then((res) => { if (current && seq === calcSeqRef.current) setPhysicalSizing(unwrap(res)) })
+          .catch(() => {})
+      } else {
+        setPhysicalSizing(null)
+      }
       apiRequest('/proposals/calculation-preview', { method: 'POST', body })
-        .then((response) => { if (current) setCalculation(unwrap(response)) })
+        .then((response) => {
+          if (current && seq === calcSeqRef.current) {
+            const calc = unwrap(response)
+            setCalculation(calc)
+            if (calc?.sizing) setPhysicalSizing(calc.sizing)
+          }
+        })
         .catch((cause) => {
-          if (!current) return
+          if (!current || seq !== calcSeqRef.current) return
           setCalculation(null)
-          setError(cause?.payload?.error?.message || cause?.message || 'Proposal calculation is unavailable.')
+          const errPayload = cause?.payload?.error
+          const detail = Array.isArray(errPayload?.fields) && errPayload.fields.length
+            ? errPayload.fields.join(' ')
+            : (errPayload?.message || cause?.message || 'Proposal calculation is unavailable.')
+          setError(detail)
         })
     }, 300)
     return () => { current = false; clearTimeout(timer) }
-  }, [screen, fingerprint, lookups, lead])
+  }, [screen, fingerprint, lookups, lead, selectedPriceBasisId])
 
   const saveProposal = useCallback(async (overrides = {}) => {
     const template = lookups.templates.find((row) => row.active !== false) || lookups.templates[0]
@@ -296,6 +458,23 @@ export function useProposalManagement(screen) {
         ...(values['proposal-948'] ? { referenceNumber: String(values['proposal-948']).trim() } : {}),
         ...(values['proposal-953'] ? { proposalDate: String(values['proposal-953']).trim() } : {}),
         ...(values['proposal-960'] ? { siteNote: String(values['proposal-960']).trim() } : {}),
+        ...(equipmentRows.some((r) => r.eq || r.other)
+          ? {
+              equipment: equipmentRows
+                .filter((r) => r.eq || r.other)
+                .map((r) => ({
+                  otherName: String(r.eq === 'Other equipment (type it)' ? (r.other || r.eq) : (r.eq || r.other)).trim(),
+                  ...(r.capacity ? { capacity: String(r.capacity).trim() } : {}),
+                  ...(r.make ? { make: String(r.make).trim() } : {}),
+                  specifications: {
+                    ...(r.qty ? { qty: String(r.qty) } : {}),
+                    ...(r.unit ? { unit: String(r.unit) } : {}),
+                    ...(r.fuelPerDay ? { fuelPerDay: String(r.fuelPerDay) } : {}),
+                  },
+                })),
+            }
+          : {}),
+        ...(boqItems.length > 0 ? { boq: boqItems } : {}),
         model: values['proposal-485'] ? 'epc' : 'teaas',
         ...overrides,
       }
@@ -320,7 +499,7 @@ export function useProposalManagement(screen) {
     } finally {
       setSaving(false)
     }
-  }, [lookups, values, lead, leadId, selectedFuel, boqItems])
+  }, [lookups, values, lead, leadId, selectedFuel, boqItems, equipmentRows])
 
   const uploadLogo = useCallback((file) => {
     if (!file || typeof FileReader === 'undefined') return
@@ -340,8 +519,7 @@ export function useProposalManagement(screen) {
     return true
   }, [calculation, dispatch])
 
-  const resetBoqStandard = useCallback(() => {
-    if (typeof dispatch !== 'function') return
+  const _legacyResetBoqStandard = useCallback(() => {
     const s = calculation?.sizing
     const cyl = s?.cylinders ?? 6
     const man = s?.manifolds ?? 3
@@ -386,6 +564,9 @@ export function useProposalManagement(screen) {
     if (typeof dispatch !== 'function') return
     const put = (key, value) => dispatch({ type: 'field', screen: 'proposal', key, value })
     dispatch({ type: 'reset', screen: 'proposal' })
+    setActiveLeadId('')
+    setLead(null)
+    setLastSavedProposalId('')
     if (/KNR/i.test(choice)) {
       put('proposal-110', 'KNR Constructions Limited')
       put('proposal-115', 'KNR')
@@ -468,25 +649,289 @@ export function useProposalManagement(screen) {
     return downloadProposalDoc('pdf')
   }, [downloadProposalDoc])
 
+  const addEquipmentRow = useCallback(() => {
+    const ind = String(values['proposal-167'] || lead?.industry || '').toLowerCase()
+    const defaultEq = /agro|rice|food|dairy|pharma/.test(ind)
+      ? 'Parboiling boiler'
+      : /asphalt|road|hot\s*mix/.test(ind)
+        ? 'Hot mix asphalt drum'
+        : /foundry|metal|steel|alu|forge/.test(ind)
+          ? 'Melting furnace'
+          : /chem|textile|dye|paper/.test(ind)
+            ? 'Thermic fluid heater'
+            : 'Steam boiler'
+    setEquipmentRows((prev) => [
+      ...prev,
+      { id: `eq-${prev.length}-${Date.now()}`, eq: defaultEq, other: '', qty: '1', capacity: '', unit: '', make: '', fuelPerDay: '' },
+    ])
+  }, [values, lead])
+
+  const updateEquipmentRow = useCallback((idx, field, val) => {
+    setEquipmentRows((prev) => prev.map((row, i) => (i === idx ? { ...row, [field]: val } : row)))
+  }, [])
+
+  const removeEquipmentRow = useCallback((idx) => {
+    setEquipmentRows((prev) => (prev.length <= 1 ? [{ id: 'eq-0', eq: '', other: '', qty: '1', capacity: '', unit: '', make: '', fuelPerDay: '' }] : prev.filter((_, i) => i !== idx)))
+  }, [])
+
+  const selectLead = useCallback((nextId) => {
+    setIneligibleReason('')
+    setBoqDirty(false)
+    if (!nextId) {
+      setActiveLeadId('')
+      setLead(null)
+      return
+    }
+    if (values['proposal-110'] && nextId !== activeLeadId && typeof window !== 'undefined') {
+      if (!window.confirm('Switch lead? Unsaved changes in this proposal will be replaced.')) return
+    }
+    setActiveLeadId(String(nextId))
+  }, [values, activeLeadId])
+
+  const addBoqLine = useCallback(() => {
+    setBoqDirty(true)
+    setBoqRows((prev) => [...prev, { id: `boq-${prev.length}-${Date.now()}`, item: '', qty: '1 No.', amount: 0, gst: 18 }])
+  }, [])
+
+  const updateBoqRow = useCallback((idx, field, val) => {
+    setBoqDirty(true)
+    setBoqRows((prev) => prev.map((r, i) => (i === idx ? { ...r, [field]: field === 'gst' ? parseGstRate(val) : val } : r)))
+  }, [])
+
+  const removeBoqRow = useCallback((idx) => {
+    setBoqDirty(true)
+    setBoqRows((prev) => prev.filter((_, i) => i !== idx))
+  }, [])
+
+  const resetBoqStandard = useCallback(() => {
+    setBoqDirty(false)
+    if (Array.isArray(calculation?.defaultBoq) && calculation.defaultBoq.length > 0) {
+      setBoqRows(calculation.defaultBoq.map((r, i) => ({
+        id: `boq-std-${i}`,
+        item: r.item || '',
+        qty: r.qty || '1 No.',
+        amount: Number(r.amount) || 0,
+        gst: Number(r.gst) === 5 ? 5 : 18,
+      })))
+      return
+    }
+    const sz = calculation?.sizing || physicalSizing
+    const cyl = values['proposal-558'] || sz?.cylinders
+    const vap = values['proposal-565'] || sz?.vaporisers
+    const days = values['proposal-511'] || 45
+    const ind = values['proposal-170'] || lead?.plantTypeName || lead?.industry || ''
+    setBoqRows(computeV101DefaultBoq({ industry: ind, equipmentRows, cylinders: cyl, vaporisers: vap, installDays: days }))
+  }, [calculation, physicalSizing, values, lead, equipmentRows])
+
+  const loadCatalogPage = useCallback(async (searchText = '') => {
+    try {
+      if (!quotesCacheRef.current.loaded) {
+        const [quotesRes, vendorsRes] = await Promise.all([
+          apiRequest('/quotes?page=1&pageSize=500').catch(() => null),
+          apiRequest('/vendors?page=1&pageSize=200').catch(() => null),
+        ])
+        const quotes = asList(unwrap(quotesRes))
+        const vendors = asList(unwrap(vendorsRes))
+        const vMap = new Map(vendors.map((v) => [String(v.id), v.name || v.companyName || 'Vendor']))
+        const byItem = new Map()
+        for (const q of quotes) {
+          const k = String(q.itemId || '')
+          if (!k) continue
+          if (!byItem.has(k)) byItem.set(k, [])
+          byItem.get(k).push(q)
+        }
+        quotesCacheRef.current = { loaded: true, byItem, vMap }
+      }
+      const qParam = searchText.trim() ? `&search=${encodeURIComponent(searchText.trim())}` : ''
+      const itemsRes = await apiRequest(`/items?page=1&pageSize=100${qParam}`).catch(() => null)
+      const items = asList(unwrap(itemsRes))
+      const total = Number(itemsRes?.meta?.total ?? itemsRes?.data?.meta?.total ?? items.length)
+      if (!searchText.trim()) setCatalogTotal(total)
+      const { byItem, vMap } = quotesCacheRef.current
+      const enriched = items.map((it) => {
+        const qs = (byItem.get(String(it.id)) || []).slice().sort((a, b) => Number(a.unitPrice || 0) - Number(b.unitPrice || 0))
+        const l1 = qs[0]
+        return {
+          id: it.id,
+          name: it.name || it.itemName || 'Item',
+          sku: it.sku || it.code || '',
+          category: it.categoryName || it.category || '',
+          sub: it.subCategoryName || it.subCategory || '',
+          unit: it.unitCode || it.unit || 'No.',
+          rate: Number(it.purchaseCost ?? it.standardCost ?? it.rate ?? 0) || 0,
+          l1: l1 ? Number(l1.unitPrice || 0) : 0,
+          vendor: l1 ? (vMap.get(String(l1.vendorId)) || l1.vendorName || '') : '',
+          quotes: qs.length,
+        }
+      })
+      setCatalogItems(enriched)
+    } catch {
+      // keep existing
+    }
+  }, [])
+
+  const openPicker = useCallback(async () => {
+    setPickerOpen(true)
+    setPickerQuery('')
+    await loadCatalogPage('')
+  }, [loadCatalogPage])
+
+  useEffect(() => {
+    if (!pickerOpen) return
+    const t = setTimeout(() => { loadCatalogPage(pickerQuery) }, 180)
+    return () => clearTimeout(t)
+  }, [pickerOpen, pickerQuery, loadCatalogPage])
+
+  const closePicker = useCallback(() => setPickerOpen(false), [])
+
+  const pickCatalogItem = useCallback((it) => {
+    const price = it.l1 || it.rate || 0
+    setBoqDirty(true)
+    setBoqRows((prev) => [
+      ...prev,
+      {
+        id: `boq-pick-${Date.now()}`,
+        item: it.name,
+        qty: `1 ${it.unit || 'No.'}`,
+        amount: price,
+        gst: 18,
+        vendor: it.vendor || '',
+        sku: it.sku || '',
+        quotes: it.quotes ? `${it.quotes} quote${it.quotes > 1 ? 's' : ''}` : '',
+      },
+    ])
+    setPickerOpen(false)
+  }, [])
+
+  const openSavedProposal = useCallback((p, asCopy = false) => {
+    if (!p) return
+    const setField = (key, val) => dispatch({ type: 'set', screen: 'proposal', key, value: val ?? '' })
+    setField('proposal-110', p.companyName || '')
+    setField('proposal-116', p.shortName || deriveShortName(p.companyName))
+    setField('proposal-122', p.attention || '')
+    setField('proposal-127', p.address || '')
+    setField('proposal-440', p.operatingHoursPerDay ?? '')
+    setField('proposal-445', p.dailyConsumption ?? '')
+    setField('proposal-450', p.monthlyConsumption ?? '')
+    setField('proposal-499', p.customerFuelPrice ?? '')
+    setField('proposal-506', p.discount ?? '')
+    setField('proposal-511', p.installDays ?? '')
+    setField('proposal-948', asCopy ? '' : (p.referenceNumber || ''))
+    setField('proposal-953', p.proposalDate || '')
+    setField('proposal-960', p.siteNote || '')
+    setField('proposal-485', p.model === 'epc')
+    const fuelMatch = lookups.fuels.find((f) => String(f.id) === String(p.fuelId))
+    if (fuelMatch) {
+      const code = normalizeFuelCode(fuelMatch)
+      setField('proposal-selected-fuel-code', code)
+      Object.entries(FUEL_RADIO_KEYS).forEach(([k, rk]) => setField(rk, k === code))
+    }
+    if (Array.isArray(p.equipment) && p.equipment.length > 0) {
+      setEquipmentRows(p.equipment.map((eq, idx) => ({
+        id: `eq-saved-${idx}`,
+        eq: eq.otherName || '',
+        other: '',
+        qty: String(eq.specifications?.qty || '1'),
+        capacity: eq.capacity || '',
+        unit: eq.specifications?.unit || '',
+        make: eq.make || '',
+        fuelPerDay: eq.specifications?.fuelPerDay || '',
+      })))
+    }
+    if (Array.isArray(p.boq) && p.boq.length > 0) {
+      setBoqDirty(true)
+      setBoqRows(p.boq.map((r, i) => ({
+        id: `boq-saved-${i}`,
+        item: r.item || '',
+        qty: r.qty || '1 No.',
+        amount: Number(r.amount) || 0,
+        gst: parseGstRate(r.gst),
+        vendor: r.vendor || '',
+        sku: r.sku || '',
+        quotes: r.quotes || '',
+      })))
+    } else {
+      setBoqDirty(false)
+    }
+    setLastSavedProposalId(asCopy ? '' : (p.id || ''))
+    setLastSavedVersion(asCopy ? 1 : (Number(p.version) || 1))
+    setActiveTab('new')
+  }, [dispatch, lookups.fuels])
+
+  const copySavedProposal = useCallback((p) => openSavedProposal(p, true), [openSavedProposal])
+
+  const deleteSavedProposal = useCallback(async (p) => {
+    if (!p?.id) return
+    await apiRequest(`/proposals/${encodeURIComponent(p.id)}`, { method: 'DELETE', body: { version: Number(p.version) || 1 } }).catch(() => null)
+    const listRes = await apiRequest('/proposals?page=1&pageSize=100').catch(() => null)
+    if (listRes) setSavedProposals(asList(unwrap(listRes)))
+  }, [])
+
+  const validationErrors = useMemo(() => {
+    const errs = []
+    if (ineligibleReason) {
+      errs.push(ineligibleReason)
+      return errs
+    }
+    if (!selectedFuel) errs.push('Choose the fuel the plant runs on.')
+    const hrs = Number(values['proposal-440'])
+    if (!Number.isFinite(hrs) || hrs < 1 || hrs > 24) errs.push('Operating hours per day must be between 1 and 24.')
+    const dl = Number(values['proposal-445'])
+    if (!Number.isFinite(dl) || dl <= 0) errs.push('Daily consumption must be more than zero.')
+    const ml = Number(values['proposal-450'])
+    if (!Number.isFinite(ml) || ml <= 0) errs.push('Monthly consumption must be more than zero.')
+    return errs
+  }, [ineligibleReason, selectedFuel, values])
+
   return {
     calculation,
+    physicalSizing,
+    validationErrors,
+    ineligibleReason,
     error,
     selectedFuel,
     model: values['proposal-485'] ? 'epc' : 'teaas',
     lookups,
     lead,
-    leadId,
+    leadId: activeLeadId,
+    leadsList,
+    equipmentRows,
+    boqRows,
+    boqDirty,
     boqSummary,
+    activeTab,
+    setActiveTab,
+    priceBases,
+    selectedPriceBasisId,
+    setSelectedPriceBasisId,
+    pickerOpen,
+    pickerQuery,
+    setPickerQuery,
+    catalogItems,
+    catalogTotal,
+    openPicker,
+    closePicker,
+    pickCatalogItem,
     logoDataUrl,
     savedProposals,
     saving,
     saveNotice,
     saveProposal,
+    openSavedProposal,
+    copySavedProposal,
+    deleteSavedProposal,
     uploadLogo,
     removeLogo,
     applySizing,
+    addBoqLine,
+    updateBoqRow,
+    removeBoqRow,
     resetBoqStandard,
     addBoqItem,
+    addEquipmentRow,
+    updateEquipmentRow,
+    removeEquipmentRow,
+    selectLead,
     startBlank,
     loadExample,
     downloadProposalDoc,

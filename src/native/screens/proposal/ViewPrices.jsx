@@ -6,9 +6,8 @@ export default function ViewPrices({ ui }) {
     <section
       id={"view-prices"}
       role={"tabpanel"}
-      hidden={true}
+      hidden={ui.proposalActions?.activeTab !== "prices"}
       data-native-key="proposal-1113"
-      onClick={(event) => ui.activate("proposal-1113", event)}
     >
       {ui.text("proposal-1114", "\n        ")}
       <div
@@ -63,7 +62,44 @@ export default function ViewPrices({ ui }) {
           </thead>
           {ui.text("proposal-1149", "\n            ")}
           <tbody data-native-key="proposal-1150">
-            {ui.rows("proposal-1150", <>{data.tableRow12.map((row) => renderTableRow12[row[0]](ui, row))}</>)}
+            {Array.isArray(ui.proposalActions?.priceBases) && ui.proposalActions.priceBases.length > 0
+              ? ui.proposalActions.priceBases.map((pb) => {
+                  const fuels = ui.proposalActions?.lookups?.fuels || []
+                  const priceFor = (code) => {
+                    const hit = (pb.fuelPrices || []).find((fp) => {
+                      const f = fuels.find((x) => String(x.id) === String(fp.fuelId))
+                      const s = `${f?.code || ''} ${f?.name || ''}`.toUpperCase()
+                      if (code === 'LDO') return /\bLDO\b|LIGHT.?DIESEL/.test(s)
+                      if (code === 'HSD') return /\bHSD\b|HIGH.?SPEED.?DIESEL/.test(s)
+                      if (code === 'FO') return /\bFO\b|FURNACE/.test(s)
+                      return false
+                    })
+                    return hit?.benchmarkPrice != null ? Number(hit.benchmarkPrice).toFixed(2) : '—'
+                  }
+                  return (
+                    <tr key={pb.id}>
+                      <td>{String(pb.effectiveFrom || '').slice(0, 7)}</td>
+                      <td>{pb.effectiveFrom || '—'}</td>
+                      <td>{priceFor('FO')}</td>
+                      <td>{priceFor('LDO')}</td>
+                      <td>{priceFor('HSD')}</td>
+                      <td>{pb.lpgPricePerKg != null ? Number(pb.lpgPricePerKg).toFixed(2) : '—'}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className={`btn small ${ui.proposalActions.selectedPriceBasisId === pb.id ? 'primary' : 'ghost'}`}
+                          onClick={() => {
+                            ui.proposalActions.setSelectedPriceBasisId(pb.id)
+                            ui.proposalActions.setActiveTab('new')
+                          }}
+                        >
+                          {ui.proposalActions.selectedPriceBasisId === pb.id ? 'Selected' : 'Use basis'}
+                        </button>
+                      </td>
+                    </tr>
+                  )
+                })
+              : ui.rows("proposal-1150", <>{data.tableRow12.map((row) => renderTableRow12[row[0]](ui, row))}</>)}
           </tbody>
           {ui.text("proposal-1455", "\n          ")}
         </table>
