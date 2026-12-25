@@ -3,6 +3,7 @@ import { useRouter } from 'next/router'
 import { ApiError, authApi, getCsrfToken, saveCsrfToken, setUnauthorizedHandler } from '../lib/api'
 import { setCacheScope } from '../lib/apiCache'
 import { setAuthIdentity } from '../lib/authIdentity'
+import { setTrackingPaused, startBackgroundTracking } from '../lib/backgroundTracking'
 import LoginPage from '../pages/login'
 
 import { safeNext } from '../lib/authFlow'
@@ -94,7 +95,13 @@ export default function AuthGate({ children }) {
     }
   }, [isLogin, router, router.isReady, router.asPath, router.query.next, state])
 
+  useEffect(() => {
+    if (state !== 'signed-in' || !user?.id) return undefined
+    return startBackgroundTracking(user)
+  }, [state, user?.id])
+
   const logout = async () => {
+    setTrackingPaused(false)
     try {
       await authApi.logout()
     } catch {}
