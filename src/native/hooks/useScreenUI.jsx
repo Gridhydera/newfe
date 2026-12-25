@@ -835,6 +835,9 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (/^people(?:-cards)?-259$/.test(key)) return peopleFilters.officeId || 'All'
     if (key === 'people-att-248') return support.people?.attendanceDate || support.people?.todayDate || ''
     if (screen === 'priority' && support.priority) return support.priority.value(key, fallback)
+    if (screen === 'tasks-new' && key === 'tasks-new-248' && router.query.leadId) {
+      return values[key] ?? String(router.query.leadId)
+    }
     if (screen === 'tasks-new' && key === 'tasks-new-244') {
       const dueDate = String(values[key] ?? fallback ?? '')
       return dueDate >= taskToday ? dueDate : taskToday
@@ -2586,6 +2589,11 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (screen === 'lead-form' && key === 'lead-form-399') {
       LeadFormMapOpen((open) => !open)
       LeadFormLocationMessage('')
+      return
+    }
+    if (screen === 'lead-detail' && key === 'lead-detail-232') {
+      const targetLeadId = support.lead?.detail?.id || router.query.leadId
+      router.push(targetLeadId ? `/task/new?leadId=${encodeURIComponent(targetLeadId)}` : '/task/new')
       return
     }
     if (screen === 'lead-detail' && ['lead-detail-245', 'lead-detail-172', 'lead-detail-522'].includes(key)) {
