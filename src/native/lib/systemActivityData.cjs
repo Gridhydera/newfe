@@ -75,6 +75,48 @@ function summarizeChanges(changes) {
   }).join(' · ')
 }
 
+function formatActionBadge(actionCode) {
+  const code = String(actionCode || '').toUpperCase()
+  if (/EXPORT|DOWNLOAD/.test(code)) return 'EXPORT'
+  if (/SIGN_OUT|LOGOUT/.test(code)) return 'LOGOUT'
+  if (/SIGN_IN|LOGIN/.test(code)) return 'LOGIN'
+  if (/REFUSED|INVALID|FAIL|ERROR/.test(code)) return 'FAILED'
+  if (/CHECK-IN|CHECK_IN/.test(code)) return 'CHECK-IN'
+  if (/CHECK-OUT|CHECK_OUT/.test(code)) return 'CHECK-OUT'
+  if (/DELETE|REMOVE|PURGE/.test(code)) return 'DELETE'
+  if (/CREATE|START/.test(code)) return 'CREATE'
+  if (/UPDATE|EDIT|OUTCOME|STAGE/.test(code)) return 'UPDATE'
+  return code || 'EVENT'
+}
+
+function buildHumanSummary(actorName, moduleLabel, actionCode, safeChanges, entityId) {
+  const code = String(actionCode || '').toUpperCase()
+  const safe = safeChanges && typeof safeChanges === 'object' ? safeChanges : {}
+  if (code === 'SIGN_IN') {
+    const via = safe.provider ? ` (${safe.provider})` : ''
+    return `${actorName} logged in${via}`
+  }
+  if (code === 'SIGN_OUT' || code === 'LOGOUT') return `${actorName} logged out`
+  if (/REFUSED|INVALID|FAIL/.test(code)) {
+    const reason = safe.reason ? ` (${String(safe.reason).replace(/_/g, ' ')})` : ''
+    return `${actorName} sign-in failed${reason}`
+  }
+  if (/EXPORT|DOWNLOAD/.test(code)) return `${actorName} exported ${moduleLabel} data`
+  if (/CHECK[-_]IN/.test(code)) return `${actorName} checked in on ${moduleLabel}`
+  if (/CHECK[-_]OUT/.test(code)) return `${actorName} checked out on ${moduleLabel}`
+  if (/CREATE/.test(code)) return `${actorName} created a record in ${moduleLabel}`
+  if (/DELETE|REMOVE|PURGE/.test(code)) return `${actorName} deleted a record in ${moduleLabel}`
+  if (/UPDATE|EDIT/.test(code)) {
+    const fields = safe.after && typeof safe.after === 'object'
+      ? Object.keys(safe.after).filter((k) => !['id', 'kind', 'active', 'updatedAt', 'version', 'updatedBy'].includes(k)).slice(0, 3)
+      : []
+    return fields.length
+      ? `${actorName} updated ${fields.join(', ')} in ${moduleLabel}`
+      : `${actorName} updated ${moduleLabel}`
+  }
+  return `${actorName} · ${actionCode.toLowerCase().replace(/_/g, ' ')} on ${moduleLabel}${entityId ? '' : ''}`
+}
+
 function normalizeActivityEvent(event, { employeesById = new Map(), officesById = new Map() } = {}) {
   const emp = employeesById.get(event.actorId) || [...employeesById.values()].find((e) => e.userId === event.actorId)
   const office = emp?.officeId ? officesById.get(emp.officeId) : null
@@ -82,10 +124,15 @@ function normalizeActivityEvent(event, { employeesById = new Map(), officesById 
   const moduleCode = String(event.moduleCode || 'system')
   const actionCode = String(event.actionCode || 'event')
   const moduleLabel = formatModuleLabel(moduleCode)
+  const safeChanges = sanitizeActivityChanges(event.changes)
   const summary = summarizeChanges(event.changes)
   const description = summary || `${actionCode} on ${moduleLabel}${event.entityId ? ` (${event.entityId})` : ''}`
+  const humanSummary = buildHumanSummary(actorName, moduleLabel, actionCode, safeChanges, event.entityId)
   const createdAt = event.createdAt || new Date().toISOString()
-  const istDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(createdAt))
+  const dt = new Date(createdAt)
+  const istDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(dt)
+  const istHour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }).format(dt)) % 24
+  const timeBucket = istHour < 12 ? 'MORNING' : istHour < 17 ? 'AFTERNOON' : 'EVENING'
   return {
     id: event.id,
     actorId: event.actorId || '',
@@ -96,24 +143,38 @@ function normalizeActivityEvent(event, { employeesById = new Map(), officesById 
     moduleCode,
     moduleLabel,
     actionCode,
+    actionBadge: formatActionBadge(actionCode),
     entityId: event.entityId || '',
+    shortEntity: event.entityId ? String(event.entityId).slice(0, 8).toUpperCase() : '',
     relatedRoute: relatedRouteForEvent(moduleCode, event.entityId),
     description,
-    safeChanges: sanitizeActivityChanges(event.changes),
+    humanSummary,
+    safeChanges,
     createdAt,
     istDate,
+    istHour,
+    timeBucket,
   }
 }
 
-function filterActivityEvents(events, { search = '', date = '', moduleCode = '', actionCode = '', actorId = '', officeId = '', sortOrder = 'desc' } = {}) {
+function filterActivityEvents(events, { search = '', date = '', roleCode = '', timeSlot = '', kpiFilter = '', moduleCode = '', actionCode = '', actorId = '', officeId = '', sortOrder = 'desc' } = {}) {
   const q = String(search || '').trim().toLowerCase()
+  const roleNorm = String(roleCode || '').trim().toLowerCase()
+  const slotNorm = String(timeSlot || '').trim().toLowerCase()
   const filtered = (events || []).filter((e) => {
     if (date && e.istDate !== date) return false
+    if (roleNorm && roleNorm !== 'all' && String(e.roleCode || '').toLowerCase() !== roleNorm) return false
+    if (slotNorm && slotNorm !== 'all' && String(e.timeBucket || '').toLowerCase() !== slotNorm) return false
+    if (kpiFilter === 'auth' && !/sign_in|sign_out|login|logout|refused|oauth/i.test(`${e.moduleCode} ${e.actionCode}`)) return false
+    if (kpiFilter === 'changes' && !/create|update|delete|edit|remove|purge|stage/i.test(e.actionCode)) return false
+    if (kpiFilter === 'field' && !/visit|field|tracking|check[-_]in|check[-_]out/i.test(`${e.moduleCode} ${e.actionCode}`)) return false
+    if (kpiFilter === 'exports' && !/export|download/i.test(e.actionCode)) return false
+    if (kpiFilter === 'look' && !/fail|refused|invalid|delete|remove|purge|setting/i.test(`${e.moduleCode} ${e.actionCode}`)) return false
     if (moduleCode && moduleCode !== 'All' && e.moduleCode !== moduleCode) return false
     if (actionCode && actionCode !== 'All' && e.actionCode !== actionCode) return false
     if (actorId && actorId !== 'All' && e.actorId !== actorId) return false
     if (officeId && officeId !== 'All' && e.officeId !== officeId) return false
-    if (q && !`${e.actorName} ${e.moduleLabel} ${e.actionCode} ${e.description} ${e.entityId} ${e.officeName}`.toLowerCase().includes(q)) return false
+    if (q && !`${e.actorName} ${e.moduleLabel} ${e.actionCode} ${e.description} ${e.humanSummary || ''} ${e.entityId} ${e.officeName}`.toLowerCase().includes(q)) return false
     return true
   })
   return filtered.sort((a, b) => sortOrder === 'asc'
@@ -129,13 +190,46 @@ function buildActivitySummary(events = []) {
 
   const byActor = new Map()
   const byModule = new Map()
+  const activeActorIds = new Set()
+  const byHour = Array.from({ length: 14 }, (_, idx) => ({ hour: idx + 8, label: `${idx + 8 > 12 ? idx + 8 - 12 : idx + 8} ${idx + 8 >= 12 ? 'pm' : 'am'}`, count: 0 }))
+  let signInsAndOuts = 0
+  let failedSignIns = 0
+  let fieldActivity = 0
+  let exportsCount = 0
+  let needsLook = 0
+
   for (const e of events) {
     byActor.set(e.actorName, (byActor.get(e.actorName) || 0) + 1)
     byModule.set(e.moduleLabel, (byModule.get(e.moduleLabel) || 0) + 1)
+    if (e.actorId && !/^(sys|anonymous)$/i.test(e.actorId)) activeActorIds.add(e.actorId)
+    if (/sign_in|sign_out|login|logout|refused|oauth/i.test(`${e.moduleCode} ${e.actionCode}`)) {
+      signInsAndOuts += 1
+      if (/fail|refused|invalid/i.test(e.actionCode)) failedSignIns += 1
+    }
+    if (/visit|field|tracking|check[-_]in|check[-_]out/i.test(`${e.moduleCode} ${e.actionCode}`)) fieldActivity += 1
+    if (/export|download/i.test(e.actionCode)) exportsCount += 1
+    if (/fail|refused|invalid|delete|remove|purge|setting/i.test(`${e.moduleCode} ${e.actionCode}`)) needsLook += 1
+    const hr = Number(e.istHour)
+    if (Number.isFinite(hr) && hr >= 8 && hr <= 21) byHour[hr - 8].count += 1
   }
   const topActors = [...byActor.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, count]) => ({ name, count }))
   const modules = [...byModule.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name, count]) => ({ name, count }))
-  return { total, creates, updates, deletes, topActors, modules }
+  return {
+    total,
+    creates,
+    updates,
+    deletes,
+    activeActors: activeActorIds.size,
+    signInsAndOuts,
+    failedSignIns,
+    recordsChanged: creates + updates + deletes,
+    fieldActivity,
+    exports: exportsCount,
+    needsLook,
+    byHour,
+    topActors,
+    modules,
+  }
 }
 
 module.exports = {

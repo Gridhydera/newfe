@@ -3054,6 +3054,9 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (key === 'system-activity-402') {
         field('system-activity', 'system-activity-188', '')
         field('system-activity', 'system-activity-289', '')
+        field('system-activity', 'system-activity-role', 'All')
+        field('system-activity', 'system-activity-time', 'all')
+        field('system-activity', 'system-activity-kpi', '')
         field('system-activity', 'system-activity-308', 'All')
         field('system-activity', 'system-activity-331', 'All')
         field('system-activity', 'system-activity-358', 'All')
@@ -4975,6 +4978,9 @@ export function useScreenUI(screen, metadata, support = {}) {
     const filtered = filterActivityEvents(allEvents, {
       search: values['system-activity-188'] || '',
       date: values['system-activity-289'] || '',
+      roleCode: values['system-activity-role'] || 'All',
+      timeSlot: values['system-activity-time'] || 'all',
+      kpiFilter: values['system-activity-kpi'] || '',
       actorId: values['system-activity-308'] || 'All',
       moduleCode: values['system-activity-331'] || 'All',
       actionCode: values['system-activity-358'] || 'All',

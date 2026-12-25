@@ -1,6 +1,10 @@
 export default function Hd({ ui }) {
   const model = ui.sysActivityModel || { filtered: [] }
   const loading = ui.sysActivityLoading
+  const selectedDate = ui.value("system-activity-289", "")
+  const dateLabel = selectedDate
+    ? new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(`${selectedDate}T12:00:00`))
+    : ""
 
   return (
     <div className={ui.className("system-activity-169", "hd")} data-native-key="system-activity-169">
@@ -14,7 +18,9 @@ export default function Hd({ ui }) {
           id={"subline"}
           data-native-key="system-activity-178"
         >
-          {loading ? "Loading audit logs…" : `${model.filtered.length} audit logs · recorded automatically`}
+          {loading
+            ? "Loading audit logs…"
+            : `${model.filtered.length} audit logs${dateLabel ? ` for ${dateLabel}` : ""} · recorded automatically`}
         </div>
       </div>
       <div className={ui.className("system-activity-182", "r")} data-native-key="system-activity-182">
@@ -33,26 +39,13 @@ export default function Hd({ ui }) {
           />
         </label>
         <button
-          className="btn"
-          type="button"
-          onClick={() => ui.toggleSysActivitySort?.()}
-        >
-          {ui.sysActivitySort === "asc" ? "Oldest first" : "Newest first"}
-        </button>
-        <button
-          className="btn"
-          type="button"
-          onClick={() => ui.refreshSysActivity?.()}
-        >
-          Refresh
-        </button>
-        <button
           className={ui.className("system-activity-190", "btn")}
           id={"csv"}
           type={"button"}
           data-native-key="system-activity-190"
           onClick={(event) => ui.activate("system-activity-190", event)}
         >
+          {"↓ "}
           {ui.text("system-activity-193", "Export filtered")}
         </button>
         <button
@@ -62,7 +55,15 @@ export default function Hd({ ui }) {
           data-native-key="system-activity-195"
           onClick={(event) => ui.activate("system-activity-195", event)}
         >
-          {ui.text("system-activity-198", "Download all")}
+          {"↓ "}
+          {ui.text("system-activity-198", "Download all activity")}
+        </button>
+        <button
+          className="btn"
+          type="button"
+          onClick={() => typeof window !== "undefined" && window.print?.()}
+        >
+          {"📄 Day report (PDF)"}
         </button>
       </div>
     </div>
