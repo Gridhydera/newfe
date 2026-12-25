@@ -2054,6 +2054,9 @@ export function useScreenUI(screen, metadata, support = {}) {
     const lead = support.lead?.detail
     if (!lead) return support.lead?.loading ? 'Loading…' : '—'
     const options = support.lead.options || {}
+    const leadTypeObj = (options['lead-types'] || []).find((row) => row.id === lead.leadTypeId)
+    const leadTypeCode = String(leadTypeObj?.code || leadTypeObj?.name || '').toLowerCase()
+    const isThermalLead = leadTypeCode.includes('teaas') || leadTypeCode.includes('saas') || (Array.isArray(lead.thermalEquipment) && lead.thermalEquipment.length > 0)
     const label = (kind, id) => (options[kind] || []).find((row) => row.id === id)?.name || ''
     const unitLabel = (id) => { const unit = (options.units || []).find((row) => row.id === id); return unit?.code || unit?.name || '' }
     const number = (value, digits = 0) => value == null || value === '' || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString('en-IN', { maximumFractionDigits: digits })
