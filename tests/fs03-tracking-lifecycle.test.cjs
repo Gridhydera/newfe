@@ -36,3 +36,15 @@ test('FS03 trackingData normalizes statuses and rejects stale/invalid GPS update
   assert.equal(updated[0].latitude, 17.42)
   assert.equal(updated[0].status, 'stationary')
 })
+
+test('Field Activity Live screen binds attention banner, map header, detail KPIs, and timeline keys dynamically', () => {
+  const uiHook = fs.readFileSync(path.join(root, 'src/native/hooks/useScreenUI.jsx'), 'utf8')
+  assert.match(uiHook, /suffix === '186'.*Live data/)
+  assert.match(uiHook, /suffix === '291'.*need attention/)
+  assert.match(uiHook, /suffix === '448'[\s\S]*?All offices/)
+  assert.match(uiHook, /suffix === '679'.*recordedDistanceKm/)
+  assert.match(uiHook, /suffix === '684'.*travelMinutes/)
+  assert.match(uiHook, /suffix === '690'.*minutesAtCustomers/)
+  assert.match(uiHook, /'777': \[1, 'lead'\]/)
+  assert.match(uiHook, /'808': \[2, 'lead'\]/)
+})

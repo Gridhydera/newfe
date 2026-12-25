@@ -171,7 +171,7 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
     try {
       const [leadResponse, estimateResponse, scoreResponse, timelineResponse, tasksResponse, followUpsResponse, contactsResponse, visitsResponse, notesResponse, commentsResponse] = await Promise.all([
         apiRequest(`/leads/${encodeURIComponent(id)}`),
-        apiRequest(`/leads/${encodeURIComponent(id)}/estimate`).catch(() => null),
+        apiRequest(`/leads/${encodeURIComponent(id)}/estimate`).catch((cause) => ({ calculationStatus: 'unavailable', calculationError: cause?.payload?.error?.message || cause?.message || 'Calculation unavailable' })),
         apiRequest(`/leads/${encodeURIComponent(id)}/score`).catch(() => null),
         apiRequest(`/leads/${encodeURIComponent(id)}/timeline?page=1&pageSize=200`).catch(() => null),
         apiRequest(`/leads/${encodeURIComponent(id)}/tasks?page=1&pageSize=200`).catch(() => null),

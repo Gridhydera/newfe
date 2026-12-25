@@ -1,4 +1,4 @@
-import { Suspense, createContext, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { Component as ReactComponent, Suspense, createContext, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import Head from 'next/head'
 import { screens } from './registry'
 import LeadsWorkspace, { LEAD_WORKSPACE_SCREENS, leadWorkspaceMetadata } from './screens/LeadsWorkspace'
@@ -24,6 +24,22 @@ import { usePeopleManagement } from './hooks/usePeopleManagement'
 import NativeDialog from './NativeDialog'
 import { canAccessModule, moduleForRoute, moduleForScreen } from '../lib/roleAccess'
 const cache = new Map()
+class ScreenErrorBoundary extends ReactComponent {
+  constructor(props) { super(props); this.state = { error: null } }
+  static getDerivedStateFromError(error) { return { error } }
+  componentDidUpdate(prevProps) { if (prevProps.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null }) }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="native-roles-error" role="alert" style={{ margin: 24 }}>
+          <strong>Could not render this screen.</strong> {this.state.error?.message || 'Unexpected render error.'}{' '}
+          <button type="button" onClick={() => this.setState({ error: null })}>Retry</button>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
 const ModuleSupportContext = createContext({ taskSupport: null, leadSupport: null, peopleSupport: null, hasSharedShell: false })
 export function warmScreen(target) {
   const s = screenFor(target)
@@ -99,9 +115,11 @@ function Page({ name, support = {}, shell = false, workspaceChild = false, activ
         </div>
       )}
       {LEAD_WORKSPACE_SCREENS.has(name) ? <LeadsWorkspace ui={ui} name={name}/> : SETTINGS_SCREENS.has(name) && !workspaceChild ? <SettingsWorkspace ui={ui} name={name} renderContent={(screen, isActive) => screen === 'settings-roles' ? <RolesPage shell workspaceChild active={isActive}/> : <Page name={screen} shell workspaceChild active={isActive}/>} /> : TASK_WORKSPACE_SCREENS.has(name) ? <TasksWorkspace ui={ui} name={name} /> : PEOPLE_WORKSPACE_SCREENS.has(name) ? <PeopleWorkspace ui={ui} name={name} people={support.people} /> : metadata ? (
-        <Suspense fallback={<div className="native-loading">Opening your workspace…</div>}>
-          <Component ui={ui} shell={shell} contentOnly={workspaceChild} />
-        </Suspense>
+        <ScreenErrorBoundary resetKey={name + String(router.asPath || '')}>
+          <Suspense fallback={<div className="native-loading">Opening your workspace…</div>}>
+            <Component ui={ui} shell={shell} contentOnly={workspaceChild} />
+          </Suspense>
+        </ScreenErrorBoundary>
       ) : (
         <div className="native-loading">Opening your workspace…</div>
       )}

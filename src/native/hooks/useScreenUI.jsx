@@ -20,6 +20,8 @@ import { buildLeadConsumptionFields, buildTeaasEstimateDisplay, decodeTeaasPropo
 import { FOLLOW_UP_CADENCE_KEYS, buildFollowUpReminderPayload, resolveFollowUpActivityCounts } from '../lib/followUpHelpers'
 import { cylinderInputKey, findPriorityRuleBySegment, formatPriorityRubricRows, fuelInputKey } from '../lib/priorityHelpers'
 import { buildDashboardQueryParams } from '../lib/dashboardHelpers'
+import reportsHelpers from '../lib/reportsHelpers.cjs'
+const { buildReportRunPayload, mapReportCardKeyToId } = reportsHelpers
 import { buildOrgTree, summarizeOrgChart } from '../lib/orgChartHelpers'
 import fieldActivityData from '../lib/fieldActivityData.cjs'
 const { listFromResponse, normalizeContactChannel, contactChannelCount, filterContactHistory, filterFieldEmployees, visitDurationLabel, projectFieldMapLocations, mergeLiveLocations, computeFieldKpis, formatWithinRadiusLabel, buildCheckinsModel, buildDayReportFlags, resolvePerfDateRange, buildPerformanceRows, buildFieldExportPayload, findActiveVisit, resolveVisitCheckoutFields } = fieldActivityData
@@ -290,6 +292,87 @@ export function useScreenUI(screen, metadata, support = {}) {
   const [orgChart, OrgChart] = useState([])
   const [orgChartLoading, OrgChartLoading] = useState(false)
   const [orgChartError, OrgChartError] = useState('')
+  const [reportsCatalog, setReportsCatalog] = useState([])
+  const [reportsLive, setReportsLive] = useState(null)
+  const [reportsLoading, setReportsLoading] = useState(false)
+  const [reportViewer, setReportViewer] = useState({ open: false, id: '', title: '', period: 'all', fromDate: '', toDate: '', loading: false, error: '', data: null, exporting: '' })
+  const rptSearch = value('reports-183', '')
+  const rptRange = value('reports-359', '6')
+  const rptFrom = value('reports-377', '')
+  const rptTo = value('reports-380', '')
+  const rptState = value('reports-386', 'All states')
+  const rptOwner = value('reports-402', 'All engineers')
+  const [rptEpoch, setRptEpoch] = useState(0)
+
+  const runReportById = async (id, period = 'all', fromDate = '', toDate = '', stateLabel = '', ownerLabel = '') => {
+    const body = buildReportRunPayload({ period, fromDate, toDate, stateLabel, ownerLabel })
+    const res = await apiRequest(`/reports/${encodeURIComponent(id)}/run`, { method: 'POST', body })
+    return res?.data ?? res
+  }
+
+  const openReportViewer = async (id, defaultTitle = '') => {
+    const meta = reportsCatalog.find((r) => String(r.id) === String(id))
+    const title = meta?.name || defaultTitle || `Report ${id}`
+    setReportViewer({ open: true, id: String(id), title, period: 'all', fromDate: '', toDate: '', loading: true, error: '', data: null, exporting: '' })
+    try {
+      const data = await runReportById(id, 'all', '', '', rptState, rptOwner)
+      setReportViewer((s) => (s.open && s.id === String(id) ? { ...s, loading: false, data, title: data?.title || title } : s))
+    } catch (err) {
+      setReportViewer((s) => (s.open && s.id === String(id) ? { ...s, loading: false, error: err?.payload?.error?.message || err?.message || 'Could not load report.' } : s))
+    }
+  }
+
+  const changeReportViewerPeriod = async (period, fromDate = '', toDate = '') => {
+    setReportViewer((s) => ({ ...s, period, fromDate, toDate, loading: true, error: '' }))
+    try {
+      const data = await runReportById(reportViewer.id, period, fromDate, toDate, rptState, rptOwner)
+      setReportViewer((s) => ({ ...s, loading: false, data }))
+    } catch (err) {
+      setReportViewer((s) => ({ ...s, loading: false, error: err?.payload?.error?.message || err?.message || 'Could not run report.' }))
+    }
+  }
+
+  const triggerReportDownload = async (id, format, period, fromDate, toDate) => {
+    const body = { ...buildReportRunPayload({ period, fromDate, toDate, stateLabel: rptState, ownerLabel: rptOwner }), format }
+    const res = await apiRequest(`/reports/${encodeURIComponent(id)}/export`, { method: 'POST', body })
+    const job = res?.data ?? res
+    const fileId = job?.resultFileId || job?.fileId
+    if (!fileId) { Toast('The server returned no export file.'); return }
+    const ext = format === 'xlsx' ? 'xlsx' : format === 'pdf' ? 'pdf' : 'csv'
+    Dialog({ kind: 'download', title: `Download Report ${String(id).padStart(2, '0')}`, url: apiUrl(`/files/${encodeURIComponent(fileId)}/download`), filename: `Grid_report_${String(id).padStart(2, '0')}.${ext}` })
+  }
+
+  const exportReportViewer = async (format) => {
+    if (!reportViewer.id) return
+    setReportViewer((s) => ({ ...s, exporting: format }))
+    try {
+      await triggerReportDownload(reportViewer.id, format, reportViewer.period, reportViewer.fromDate, reportViewer.toDate)
+    } catch (err) {
+      Toast(err?.payload?.error?.message || err?.message || 'Export failed.')
+    } finally {
+      setReportViewer((s) => ({ ...s, exporting: '' }))
+    }
+  }
+
+  useEffect(() => {
+    if (screen !== 'reports') return undefined
+    let active = true
+    setReportsLoading(true)
+    const dashParams = buildDashboardQueryParams({ range: ['today', 'yesterday', '3', '6', '12'].includes(rptRange) ? rptRange : '6', fromDate: rptFrom, toDate: rptTo })
+    Promise.all([
+      apiRequest('/reports').catch(() => null),
+      apiRequest(`/dashboard?${dashParams}`).catch(() => null),
+      runReportById('1', rptRange, rptFrom, rptTo, rptState, rptOwner).catch(() => null),
+    ]).then(([catRes, dashRes, rpt1]) => {
+      if (!active) return
+      const list = Array.isArray(catRes?.data ?? catRes) ? (catRes?.data ?? catRes) : []
+      if (list.length) setReportsCatalog(list)
+      setReportsLive({ dash: dashRes?.data ?? dashRes, leadPipeline: rpt1 })
+    }).finally(() => {
+      if (active) setReportsLoading(false)
+    })
+    return () => { active = false }
+  }, [screen, rptRange, rptFrom, rptTo, rptState, rptOwner, rptEpoch])
   useEffect(() => {
     if (screen !== 'people-org') return undefined
     let active = true
@@ -2956,7 +3039,34 @@ export function useScreenUI(screen, metadata, support = {}) {
       field('field-activity-perf', 'field-activity-perf-1740', next.toDate)
       return
     }
+    if (screen === 'reports') {
+      const cardId = mapReportCardKeyToId(key)
+      if (cardId) {
+        void openReportViewer(cardId)
+        return
+      }
+      if (key === 'reports-430') {
+        void triggerReportDownload('1', 'xlsx', rptRange, rptFrom, rptTo).catch((err) => Toast(err?.payload?.error?.message || err?.message || 'Excel export failed.'))
+        return
+      }
+      if (key === 'reports-434') {
+        void triggerReportDownload('1', 'pdf', rptRange, rptFrom, rptTo).catch((err) => Toast(err?.payload?.error?.message || err?.message || 'PDF export failed.'))
+        return
+      }
+      if (key === 'reports-381') {
+        setRptEpoch((n) => n + 1)
+        return
+      }
+    }
     if (screen === 'field-activity') {
+      if (key === 'field-activity-293' && fieldAttentionItems[0]?.employeeId) {
+        SelectedFieldEmployeeId(fieldAttentionItems[0].employeeId)
+        return
+      }
+      if (key === 'field-activity-296' && fieldAttentionItems[1]?.employeeId) {
+        SelectedFieldEmployeeId(fieldAttentionItems[1].employeeId)
+        return
+      }
       if (d.filter && ['all', 'visit', 'travel', 'flag'].includes(d.filter)) {
         FieldChipFilter(d.filter)
         return
@@ -4487,6 +4597,23 @@ export function useScreenUI(screen, metadata, support = {}) {
     const coordinates = `${Number(location.latitude).toFixed(5)}, ${Number(location.longitude).toFixed(5)}`
     return { id: location.employeeId, initials: employeeName.split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase(), className: stateClass, style: projected.style, ariaLabel: `${employeeName}, ${activeVisit ? `On a visit${lead?.companyName ? ` at ${lead.companyName}` : ''}` : ageMinutes > 30 ? 'No recent signal' : 'Latest GPS location'}, ${coordinates}${location.accuracyMetres == null ? '' : `, accuracy ${Math.round(Number(location.accuracyMetres))} m`}`, coordinates }
   }
+  const formatMinutesHM = (mins) => {
+    const total = Math.max(0, Math.round(Number(mins || 0)))
+    if (total < 60) return `${total} min`
+    return `${Math.floor(total / 60)} h ${total % 60} m`
+  }
+  const fieldAttentionItems = useMemo(() => {
+    return (fieldActivity?.summaries || [])
+      .filter((s) => (s.unplannedStops || []).length > 0 || s.missingSignal)
+      .map((s) => {
+        if ((s.unplannedStops || []).length > 0) {
+          const stop = s.unplannedStops[0]
+          return { employeeId: s.employeeId, label: `${s.name} · stopped ${Math.round(Number(stop?.minutes || 0))} min, no customer nearby` }
+        }
+        const mins = s.signalAgeMinutes != null ? ` for ${Math.round(Number(s.signalAgeMinutes))} min` : ''
+        return { employeeId: s.employeeId, label: `${s.name} · no location${mins}` }
+      })
+  }, [fieldActivity?.summaries])
   const fieldActivityVisitForSlot = (slot) => (fieldActivity?.visits || [])
     .filter((v) => screen !== 'field-activity' || !selectedFieldEmployeeId || v.employeeId === selectedFieldEmployeeId)
     .slice()
@@ -5155,6 +5282,27 @@ export function useScreenUI(screen, metadata, support = {}) {
         name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
         if (taskPriorityFilter === data.pri) name = `${name} on`.trim()
       }
+      if (screen === 'reports') {
+        const cardId = mapReportCardKeyToId(key)
+        if (cardId) {
+          if (cardId === '17' && user?.roleCode !== 'Admin') return `${name} v11hid`.trim()
+          const q = String(rptSearch || '').trim().toLowerCase()
+          if (q && !String(data.q || '').toLowerCase().includes(q)) return `${name} v11hid`.trim()
+        }
+      }
+      if (screen === 'field-activity') {
+        const suffix = key.slice(key.lastIndexOf('-') + 1)
+        if (suffix === '185') return name.split(/\s+/).filter((part) => part !== 'sample').join(' ')
+        if (suffix === '293' && !fieldAttentionItems[0]) return `${name} v11hid`.trim()
+        if (suffix === '296' && !fieldAttentionItems[1]) return `${name} v11hid`.trim()
+        if (['720', '751', '782', '813'].includes(suffix)) return `${name} v11hid`.trim()
+        if (['735', '766', '797'].includes(suffix)) {
+          const selSummary = (fieldActivity?.summaries || []).find((s) => s.employeeId === selectedFieldEmployeeId)
+          const hasCheckIn = Boolean(selSummary?.attendance?.checkInAt)
+          const idx = ({ '735': 0, '766': 1, '797': 2 }[suffix]) + (hasCheckIn ? 0 : 1)
+          if (!fieldActivityVisitForSlot(idx)) return `${name} v11hid`.trim()
+        }
+      }
       if (screen === 'dashboard') {
         const trendKeys = { 'dashboard-215': 'leadsCreated', 'dashboard-229': 'proposalsSent', 'dashboard-243': 'won', 'dashboard-257': 'annualSaving' }
         const metricName = trendKeys[key]
@@ -5402,6 +5550,29 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (suffix === '1797') return `${user?.roleCode || 'Member'} scope`
         if (suffix === '1799') return `${matchingCount} of ${totalCount} people`
       }
+      if (screen === 'reports') {
+        const dash = reportsLive?.dash
+        const sales = dash?.sales || {}
+        const rpt1 = reportsLive?.leadPipeline
+        const rpt1Rows = Array.isArray(rpt1?.data) ? rpt1.data : []
+        const savingOpen = rpt1Rows.filter((r) => r.status === 'Open').reduce((s, r) => s + Number(r.sav || 0), 0) * 12
+        const fmtCr = (v) => (v >= 1e7 ? `₹${(v / 1e7).toFixed(1)} Cr` : `₹${Math.round(v).toLocaleString('en-IN')}`)
+        if (key === 'reports-161') return reportsLoading ? 'Syncing…' : 'Live data'
+        if (key === 'reports-179') return user?.roleCode === 'Admin' ? '17' : '16'
+        if (key === 'reports-427') return `${rptOwner || 'All engineers'} · ${rptState || 'All states'} · ${rptRange === 'custom' && rptFrom && rptTo ? `${rptFrom} – ${rptTo}` : rptRange === 'today' ? 'Today' : `Last ${rptRange} months`}`
+        if (reportsLive) {
+          if (key === 'reports-450') return String(sales.leadsCreated?.value ?? rpt1Rows.length)
+          if (key === 'reports-461') return String(sales.proposalsSent?.value ?? rpt1Rows.filter((r) => r.hasp === 'Yes').length)
+          if (key === 'reports-472') return String(sales.won?.value ?? rpt1Rows.filter((r) => r.status === 'Won').length)
+          if (key === 'reports-483') {
+            const p = Number(sales.proposalsSent?.value || 0)
+            const w = Number(sales.won?.value || 0)
+            return p > 0 ? `${Math.round((w / p) * 100)} %` : '0 %'
+          }
+          if (key === 'reports-494') return fmtCr(sales.annualSaving?.value ?? savingOpen)
+          if (key === 'reports-505') return String(dash?.operations?.attendance?.checkedIn ?? '—')
+        }
+      }
       if (screen === 'field-activity') {
         const suffix = key.slice(key.lastIndexOf('-') + 1)
         const pinSlot = { '592': 0, '595': 1, '598': 2, '601': 3, '604': 4 }[suffix]
@@ -5409,8 +5580,20 @@ export function useScreenUI(screen, metadata, support = {}) {
         const selSummary = (fieldActivity?.summaries || []).find((s) => s.employeeId === selectedFieldEmployeeId)
         const selLoc = (fieldActivity?.locations || []).find((l) => l.employeeId === selectedFieldEmployeeId)
         const selActiveVisit = (fieldActivity?.visits || []).find((v) => v.employeeId === selectedFieldEmployeeId && !v.checkOutAt && v.status === 'active')
+        const fmtClock = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—')
+        if (suffix === '186') return fieldActivityLoading ? 'Syncing…' : 'Live data'
         if (suffix === '209') return fieldActivityLoading ? 'Refreshing…' : `Live · ${fieldSocketState}${fieldUpdatedAt ? ` · ${new Date(fieldUpdatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}`
         if (suffix === '212') return fieldDate
+        if (suffix === '291') return `${fieldAttentionItems.length} need attention`
+        if (suffix === '294') return fieldAttentionItems[0]?.label || ''
+        if (suffix === '297') return fieldAttentionItems[1]?.label || ''
+        if (suffix === '448') {
+          const officeObj = (fieldActivity?.offices || []).find((o) => o.id === fieldOfficeId)
+          return fieldOfficeId ? `· ${officeObj?.name || 'Selected office'}` : '· All offices'
+        }
+        if (suffix === '450') {
+          return String((fieldActivity?.locations || []).filter((l) => l.latitude != null && l.longitude != null && Number.isFinite(Number(l.latitude)) && Number.isFinite(Number(l.longitude))).length)
+        }
         if (suffix === '639') return selSummary ? `Route today · ${selSummary.name}` : 'Route today'
         if (suffix === '641') {
           if (!selSummary) return fieldActivityLoading ? 'Loading route…' : 'Select an employee to view recorded route'
@@ -5420,21 +5603,60 @@ export function useScreenUI(screen, metadata, support = {}) {
           const sCount = (fieldRouteData?.stops || selSummary.unplannedStops || []).length
           return `${km} km · ${mins} min · ${vCount} visits · ${sCount} unplanned stops`
         }
+        if (suffix === '645') {
+          const pts = fieldRouteData?.points || selSummary?.points || []
+          if (pts.length >= 2) {
+            const first = pts[0]?.timestamp || pts[0]?.capturedAt
+            const last = pts[pts.length - 1]?.timestamp || pts[pts.length - 1]?.capturedAt
+            return `Replay ${fmtClock(first)} → ${fmtClock(last)}`
+          }
+          return 'No route points yet'
+        }
         if (suffix === '664') return (selSummary?.name || 'E').split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 2).toUpperCase()
         if (suffix === '667') return selSummary?.name || (fieldActivityLoading ? 'Loading…' : 'No employee selected')
         if (suffix === '669') {
           if (!selSummary) return '—'
-          const chk = selSummary.attendance?.checkInAt ? `checked in ${new Date(selSummary.attendance.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'not checked in'
+          const chk = selSummary.attendance?.checkInAt ? `checked in ${fmtClock(selSummary.attendance.checkInAt)}` : 'not checked in'
           return `${selSummary.roleName || 'Field member'} · ${chk}`
         }
         if (suffix === '671') return selActiveVisit ? 'On a visit' : selLoc?.status || 'Offline'
-        const visitSlots = { '709': [0, 'time'], '717': [0, 'lead'], '719': [0, 'detail'], '722': [1, 'time'], '730': [1, 'lead'], '732': [1, 'duration'], '734': [1, 'detail'], '737': [2, 'time'], '746': [2, 'lead'], '748': [2, 'duration'], '750': [2, 'detail'], '753': [3, 'time'], '761': [3, 'lead'], '763': [3, 'duration'], '765': [3, 'detail'], '768': [4, 'time'], '776': [4, 'lead'], '778': [4, 'duration'], '780': [4, 'detail'], '784': [5, 'time'], '792': [5, 'lead'], '794': [5, 'duration'], '796': [5, 'detail'], '799': [6, 'time'], '807': [6, 'lead'], '809': [6, 'duration'], '811': [6, 'detail'], '815': [7, 'time'], '823': [7, 'lead'], '825': [7, 'duration'], '827': [7, 'detail'] }[suffix]
-        if (visitSlots) {
-          const [slot, kind] = visitSlots
-          const visit = fieldActivityVisitForSlot(slot)
-          if (!visit) return fieldActivityLoading ? 'Loading visit history…' : slot === 0 ? 'No recorded visits' : ''
+        if (suffix === '679') return `${Number(fieldRouteData?.recordedDistanceKm ?? selSummary?.recordedDistanceKm ?? 0).toFixed(1)} km`
+        if (suffix === '684') return formatMinutesHM(fieldRouteData?.travelMinutes ?? selSummary?.travelMinutes ?? 0)
+        if (suffix === '690') return formatMinutesHM(selSummary?.minutesAtCustomers ?? 0)
+        if (suffix === '695') return `${selSummary?.completedVisits ?? 0} / ${selSummary?.visits ?? 0}`
+        if (suffix === '700') {
+          if (!selSummary) return 'none'
+          const issues = []
+          if ((selSummary.unplannedStops || []).length) issues.push(`${selSummary.unplannedStops.length} unplanned stop${selSummary.unplannedStops.length === 1 ? '' : 's'}`)
+          if (selSummary.missingSignal) issues.push('no signal')
+          return issues.join(' · ') || 'none'
+        }
+        const hasCheckIn = Boolean(selSummary?.attendance?.checkInAt)
+        if (['709', '717', '719'].includes(suffix)) {
+          if (hasCheckIn) {
+            if (suffix === '709') return fmtClock(selSummary.attendance.checkInAt)
+            if (suffix === '717') return 'Checked in'
+            return selSummary.attendance.officeName ? `Office · ${selSummary.attendance.officeName}` : 'Checked in for duty'
+          }
+          const firstVisit = fieldActivityVisitForSlot(0)
+          if (!firstVisit) return suffix === '709' ? '—' : suffix === '717' ? (fieldActivityLoading ? 'Loading visit history…' : 'No recorded visits') : (fieldActivityLoading ? '' : 'No visits recorded for this date')
+          const lead = fieldActivity?.leads?.find((row) => row.id === firstVisit.leadId)
+          if (suffix === '709') return fmtClock(firstVisit.checkInAt)
+          if (suffix === '717') return lead?.companyName || firstVisit.leadId || 'Customer visit'
+          return [visitDurationLabel(firstVisit), firstVisit.checkOutAt ? 'Checked out' : 'In progress', firstVisit.outcomeName || firstVisit.outcome || firstVisit.notes].filter(Boolean).join(' · ')
+        }
+        const visitCardMap = {
+          '737': [0, 'time'], '740': [0, 'badge'], '746': [0, 'lead'], '748': [0, 'duration'], '750': [0, 'detail'],
+          '768': [1, 'time'], '771': [1, 'badge'], '777': [1, 'lead'], '779': [1, 'duration'], '781': [1, 'detail'],
+          '799': [2, 'time'], '802': [2, 'badge'], '808': [2, 'lead'], '810': [2, 'duration'], '812': [2, 'detail'],
+        }[suffix]
+        if (visitCardMap) {
+          const [cardIdx, kind] = visitCardMap
+          const visit = fieldActivityVisitForSlot(cardIdx + (hasCheckIn ? 0 : 1))
+          if (!visit) return ''
           const lead = fieldActivity?.leads?.find((row) => row.id === visit.leadId)
-          if (kind === 'time') return visit.checkInAt ? new Date(visit.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'
+          if (kind === 'time') return fmtClock(visit.checkInAt)
+          if (kind === 'badge') return String(cardIdx + 1)
           if (kind === 'lead') return lead?.companyName || visit.leadId || 'Customer visit'
           if (kind === 'duration') return visitDurationLabel(visit)
           return [visit.checkOutAt ? 'Checked out' : 'In progress', visit.outcomeName || visit.outcome || visit.objective || visit.notes].filter(Boolean).join(' · ')
@@ -5444,6 +5666,27 @@ export function useScreenUI(screen, metadata, support = {}) {
         const index = { '1777': 0, '1779': 1, '1781': 2 }[key.slice(key.lastIndexOf('-') + 1)]
         const managers = fieldActivity?.managers || []
         return managers[index]?.name || (fieldActivityLoading ? 'Loading…' : '—')
+      }
+      if (screen === 'reports') {
+        const cardId = mapReportCardKeyToId(key)
+        if (cardId) {
+          if (cardId === '17' && user?.roleCode !== 'Admin') return `${name} v11hid`.trim()
+          const q = String(rptSearch || '').trim().toLowerCase()
+          if (q && !String(data.q || '').toLowerCase().includes(q)) return `${name} v11hid`.trim()
+        }
+      }
+      if (screen === 'field-activity') {
+        const suffix = key.slice(key.lastIndexOf('-') + 1)
+        if (suffix === '185') return name.split(/\s+/).filter((part) => part !== 'sample').join(' ')
+        if (suffix === '293' && !fieldAttentionItems[0]) return `${name} v11hid`.trim()
+        if (suffix === '296' && !fieldAttentionItems[1]) return `${name} v11hid`.trim()
+        if (['720', '751', '782', '813'].includes(suffix)) return `${name} v11hid`.trim()
+        if (['735', '766', '797'].includes(suffix)) {
+          const selSummary = (fieldActivity?.summaries || []).find((s) => s.employeeId === selectedFieldEmployeeId)
+          const hasCheckIn = Boolean(selSummary?.attendance?.checkInAt)
+          const idx = ({ '735': 0, '766': 1, '797': 2 }[suffix]) + (hasCheckIn ? 0 : 1)
+          if (!fieldActivityVisitForSlot(idx)) return `${name} v11hid`.trim()
+        }
       }
       if (screen === 'dashboard') {
         const sales = dashboard?.sales || {}
@@ -5821,6 +6064,10 @@ export function useScreenUI(screen, metadata, support = {}) {
         return <div className="v10row" key={row.id}><div><b>{row.name}</b><small>{row.code || row.id} · by {row.submittedByName || 'Team member'} · {category} › {subcategory}</small><small className={status === 'rejected' ? 'v10why' : ''}>{status === 'approved' ? 'Approved' : 'Rejected'} by {decisionName} · {dateLabel(row.decisionAt)}{row.reason ? ` · ${row.reason}` : ''}{row.changedFields?.length ? ` · changed: ${row.changedFields.join('; ')}` : ''}</small></div><div><span className={status === 'approved' ? 'pill active v10st' : 'pill v10rej v10st'}>{status === 'approved' ? 'Approved' : 'Rejected'}</span></div></div>
       })
     },
+    reportViewer,
+    closeReportViewer: () => setReportViewer((s) => ({ ...s, open: false })),
+    changeReportViewerPeriod,
+    exportReportViewer,
     openItemRequestForm: (origin = 'items') => openItemForm(origin),
     openSearch: () => Dialog({ kind: 'search', title: 'Search CRM' }),
   }
