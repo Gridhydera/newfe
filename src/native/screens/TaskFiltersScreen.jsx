@@ -2,6 +2,8 @@ import Side from "./task-filters/Side"
 import Vt from "./task-filters/Vt"
 import Fbar from "./task-filters/Fbar"
 import Board from "./task-filters/Board"
+import SendReminderModal from "../components/SendReminderModal"
+import TaskFilterChips from "../components/TaskFilterChips"
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
 export default function TaskFiltersScreen({ ui, shell = false }) {
   if (shell) return <TaskFiltersContent ui={ui} />
@@ -124,7 +126,7 @@ function TaskFiltersContent({ ui }) {
       <Vt ui={ui} />
       <Fbar ui={ui} />
       <div id={"tres"} data-native-key="task-filters-276">
-        <div className={ui.className("task-filters-277", "afl")} data-native-key="task-filters-277">
+        <div className={ui.className("task-filters-277", "afl")} data-native-key="task-filters-277" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
           <span data-native-key="task-filters-278">
             {ui.text("task-filters-279", "Showing ")}
             <b style={{ color: "var(--ink)" }} data-native-key="task-filters-280">
@@ -132,9 +134,20 @@ function TaskFiltersContent({ ui }) {
             </b>
             {ui.text("task-filters-282", " of 55 tasks")}
           </span>
+          <TaskFilterChips ui={ui} />
         </div>
         {ui.taskTrashOpen ? ui.renderTaskTrash() : <Board ui={ui} />}
       </div>
+      <SendReminderModal
+        open={Boolean(ui.reminderModal?.open)}
+        onClose={ui.closeReminderModal}
+        entityType={ui.reminderModal?.entityType || "tasks"}
+        items={ui.reminderModal?.items || []}
+        employees={ui.taskEmployees || []}
+        user={ui.currentUser}
+        notify={ui.notify}
+        onSent={() => ui.refreshTasks?.()}
+      />
     </div>
   )
 }

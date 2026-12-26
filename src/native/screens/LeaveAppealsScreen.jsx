@@ -3,6 +3,7 @@ import { apiRequest } from '../../lib/api'
 import { formatDateTime } from '../../lib/dateTime'
 import { getAuthIdentity } from '../../lib/authIdentity'
 import fieldActivityData from '../lib/fieldActivityData.cjs'
+import NextGenCommentBox from '../components/NextGenCommentBox'
 import Side from './leave-appeals/Side'
 
 const { listFromResponse } = fieldActivityData
@@ -620,106 +621,15 @@ function LeaveWorkspace() {
                 </div>
               )}
             </div>
-            <div className="panel" style={{ padding: '16px 18px' }}>
-              <div className="thd">
-                <h3>Comments <span className="cn">{comments.length}</span></h3>
-                <div className="seg sm">
-                  {[['all', 'All'], ['comments', 'Comments'], ['updates', 'Updates']].map(([k, l]) => (
-                    <button key={k} type="button" className={commentFilter === k ? 'on' : ''} onClick={() => setCommentFilter(k)}>{l}</button>
-                  ))}
-                </div>
-              </div>
-              {commentsLoading ? (
-                <div className="note" style={{ padding: '12px 0' }}>Loading comments…</div>
-              ) : (() => {
-                const shownComments = commentFilter === 'updates' ? [] : comments
-                if (!shownComments.length) return <div className="note" style={{ padding: '12px 0' }}>Nothing here yet.</div>
-                return shownComments.map((c) => {
-                  const empMatch = employees.find((e) => String(e.userId || '') === String(c.createdBy || '') || String(e.id) === String(c.ownerId || ''))
-                  const authorName = c.authorName || empMatch?.fullName || (String(c.createdBy) === String(actor?.id) ? actor?.fullName : 'User')
-                  const authorRole = empMatch?.roleCode || (String(c.createdBy) === String(actor?.id) ? actor?.roleCode : 'Member')
-                  const roleClsC = /admin/i.test(authorRole) ? 'Admin' : /manager/i.test(authorRole) ? 'Manager' : 'Member'
-                  const isMine = String(c.createdBy) === String(actor?.id)
-                  const when = c.createdAt ? formatDateTime(c.createdAt) : ''
-                  const refreshComments = async () => {
-                    const res = await apiRequest(`/comments?entityType=leave-requests&entityId=${encodeURIComponent(selectedRequest.id)}`)
-                    setComments(listFromResponse(res))
-                  }
-                  const togglePin = async () => {
-                    try {
-                      await apiRequest(`/comments/${encodeURIComponent(c.id)}/pin`, { method: 'PATCH', body: { pinned: !c.pinned, version: c.version ?? 1 } })
-                      await refreshComments()
-                    } catch (err) { setError(err?.payload?.error?.message || err?.message || 'Could not update pin.') }
-                  }
-                  const saveEdit = async () => {
-                    if (!editingCommentText.trim()) return
-                    try {
-                      await apiRequest(`/comments/${encodeURIComponent(c.id)}`, { method: 'PATCH', body: { text: editingCommentText.trim(), version: c.version ?? 1 } })
-                      setEditingCommentId(null); setEditingCommentText('')
-                      await refreshComments()
-                    } catch (err) { setError(err?.payload?.error?.message || err?.message || 'Could not edit comment.') }
-                  }
-                  const deleteComment = async () => {
-                    if (typeof window !== 'undefined' && !window.confirm('Delete this comment?')) return
-                    try {
-                      await apiRequest(`/comments/${encodeURIComponent(c.id)}?version=${encodeURIComponent(c.version ?? 1)}`, { method: 'DELETE' })
-                      await refreshComments()
-                    } catch (err) { setError(err?.payload?.error?.message || err?.message || 'Could not delete comment.') }
-                  }
-                  return (
-                    <div key={c.id} className={`cmt${c.internal ? ' intc' : ''}`}>
-                      <span className="avt" style={{ background: '#0F4A3A', width: 32, height: 32, fontSize: 11 }}>{initialsOf(authorName)}</span>
-                      <div>
-                        <div className="who">
-                          <b>{authorName}</b>
-                          <span className={`role ${roleClsC}`}>{roleClsC}</span>
-                          {c.pinned && <span className="lockb">Pinned</span>}
-                          {c.internal && <span className="lockb">Internal note</span>}
-                          <span className="when">{when}</span>
-                        </div>
-                        {editingCommentId === c.id ? (
-                          <div style={{ marginTop: 6 }}>
-                            <textarea className="inp" rows={2} style={{ width: '100%' }} value={editingCommentText} onChange={(e) => setEditingCommentText(e.target.value)} />
-                            <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-                              <button type="button" className="btn pri sm" onClick={saveEdit}>Save</button>
-                              <button type="button" className="btn sm" onClick={() => setEditingCommentId(null)}>Cancel</button>
-                            </div>
-                          </div>
-                        ) : (
-                          <>
-                            <div className="body">{c.text}</div>
-                            <div style={{ display: 'flex', gap: 10, marginTop: 4, fontSize: 11.5 }}>
-                              {canApproveLeave && <button type="button" className="back" style={{ margin: 0, fontSize: 11.5 }} onClick={togglePin}>{c.pinned ? 'Unpin' : 'Pin'}</button>}
-                              {isMine && <button type="button" className="back" style={{ margin: 0, fontSize: 11.5 }} onClick={() => { setEditingCommentId(c.id); setEditingCommentText(c.text || '') }}>Edit</button>}
-                              {(isMine || canApproveLeave) && <button type="button" className="back" style={{ margin: 0, fontSize: 11.5, color: '#B5472B' }} onClick={deleteComment}>Delete</button>}
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })
-              })()}
-              <form className="comp" onSubmit={submitComment}>
-                <textarea
-                  placeholder="Write a comment…"
-                  value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submitComment(e) } }}
-                />
-                <div className="ctb">
-                  <span className="sp" />
-                  {canApproveLeave && (
-                    <label className="intt">
-                      <input type="checkbox" checked={commentInternal} onChange={(e) => setCommentInternal(e.target.checked)} />
-                      Internal note
-                    </label>
-                  )}
-                  <span className="hint">Ctrl + Enter to send</span>
-                  <button type="submit" className="btn pri sm" disabled={busy || !commentText.trim()}>Send</button>
-                </div>
-              </form>
-            </div>
+            <NextGenCommentBox
+              entityType="leave-requests"
+              entityId={selectedRequest.id}
+              employees={employees}
+              user={actor}
+              notify={(msg) => setNotice(msg)}
+              title="Comments"
+              subtitle="leave thread"
+            />
           </div>
           <aside>
             <div className="panel">

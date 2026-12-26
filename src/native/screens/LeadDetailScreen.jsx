@@ -2,6 +2,8 @@ import AppSide from "./lead-detail/AppSide"
 import Quick from "./lead-detail/Quick"
 import V11box from "./lead-detail/V11box"
 import Stack from "./lead-detail/Stack"
+import NextGenCommentBox from "../components/NextGenCommentBox"
+import SendReminderModal from "../components/SendReminderModal"
 import { renderDivItem3, renderDtItem4, renderDtItem5, renderDivItem11 } from "./lead-detail/rows"
 import data from "./lead-detail/data.json"
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
@@ -381,84 +383,38 @@ export default function LeadDetailScreen({ ui }) {
                     </div>
                     {ui.text("lead-detail-792", "\n      ")}
                   </div>
-                  <div
-                    className={ui.className("lead-detail-793", "card v7cmts v11box")}
-                    data-native-key="lead-detail-793"
-                  >
-                    <h3
-                      className={ui.className("lead-detail-794", "v11h")}
-                      aria-expanded={"true"}
-                      tabIndex={"0"}
-                      data-native-key="lead-detail-794"
-                      onClick={(event) => ui.fold("lead-detail-794", event)}
+                  {ui.hasLiveLead && ui.leadDetailObj?.id ? (
+                    <NextGenCommentBox
+                      entityType="leads"
+                      entityId={ui.leadDetailObj.id}
+                      employees={ui.leadEmployees || []}
+                      user={ui.currentUser}
+                      notify={ui.notify}
+                      title="Comments"
+                      subtitle="same thread as Lead follow-ups"
+                    />
+                  ) : (
+                    <div
+                      className={ui.className("lead-detail-793", "card v7cmts v11box")}
+                      data-native-key="lead-detail-793"
                     >
-                      {ui.text("lead-detail-795", "Comments ")}
-                      <small className={ui.className("lead-detail-796", "v7cc")} data-native-key="lead-detail-796">
-                        {ui.text("lead-detail-797", "0 comments · same thread as Lead follow-ups")}
-                      </small>
-                      <button
-                        type={"button"}
-                        className={ui.className("lead-detail-798", "v11chev")}
-                        aria-label={"Fold or open this box"}
-                        tabIndex={"-1"}
-                        data-native-key="lead-detail-798"
-                        onClick={(event) => ui.activate("lead-detail-798", event)}
-                      ></button>
-                    </h3>
-                    <div className={ui.className("lead-detail-799", "v7clist")} data-native-key="lead-detail-799">
-                      {ui.hasLiveLead ? (
-                        ui.leadComments()
-                      ) : (
-                        <div className={ui.className("lead-detail-800", "note")} data-native-key="lead-detail-800">
-                          {ui.text("lead-detail-801", "No comments yet — start the conversation below.")}
-                        </div>
-                      )}
-                    </div>
-                    <div className={ui.className("lead-detail-802", "v7comp")} data-native-key="lead-detail-802">
-                      <div
-                        className={ui.className("lead-detail-803", "v7rep")}
-                        hidden={true}
-                        data-native-key="lead-detail-803"
-                      ></div>
-                      <textarea
-                        placeholder={"Write a comment… type @ and a name to tell someone"}
-                        data-native-key="lead-detail-804"
-                        value={ui.value("lead-detail-804", "")}
-                        onChange={(event) => ui.change("lead-detail-804", event.target.value, event)}
-                      ></textarea>
-                      <div
-                        className={ui.className("lead-detail-805", "v7files")}
-                        data-native-key="lead-detail-805"
-                      ></div>
-                      <div className={ui.className("lead-detail-806", "toolbar")} data-native-key="lead-detail-806">
-                        <button
-                          type={"button"}
-                          className={ui.className("lead-detail-807", "btn sm v7att")}
-                          data-native-key="lead-detail-807"
-                          onClick={(event) => ui.activate("lead-detail-807", event)}
-                        >
-                          {ui.text("lead-detail-808", "📎 Attach")}
-                        </button>
-                        <input
-                          type={"file"}
-                          multiple={true}
-                          hidden={true}
-                          className={ui.className("lead-detail-809", "v7fi")}
-                          data-native-key="lead-detail-809"
-                          onChange={(event) => ui.file("lead-detail-809", event.target.files)}
-                        />
-                        <span style={{ flex: "1" }} data-native-key="lead-detail-810"></span>
-                        <button
-                          type={"button"}
-                          className={ui.className("lead-detail-811", "btn primary sm v7post")}
-                          data-native-key="lead-detail-811"
-                          onClick={(event) => ui.activate("lead-detail-811", event)}
-                        >
-                          {ui.text("lead-detail-812", "Post comment")}
-                        </button>
+                      <h3 className={ui.className("lead-detail-794", "v11h")} aria-expanded={"true"} tabIndex={"0"} data-native-key="lead-detail-794">
+                        {ui.text("lead-detail-795", "Comments ")}
+                      </h3>
+                      <div className={ui.className("lead-detail-800", "note")} data-native-key="lead-detail-800">
+                        {ui.text("lead-detail-801", "Loading lead comments…")}
                       </div>
                     </div>
-                  </div>
+                  )}
+                  <SendReminderModal
+                    open={Boolean(ui.reminderModal?.open)}
+                    onClose={ui.closeReminderModal}
+                    entityType={ui.reminderModal?.entityType || "leads"}
+                    items={ui.reminderModal?.items || []}
+                    employees={ui.leadEmployees || []}
+                    user={ui.currentUser}
+                    notify={ui.notify}
+                  />
                   {ui.text("lead-detail-813", "\n    ")}
                 </div>
                 {ui.text("lead-detail-814", "\n    ")}

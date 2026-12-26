@@ -1,3 +1,4 @@
+import Link from "next/link"
 import Hd from "./Hd"
 import PLog from "./PLog"
 import PNotif from "./PNotif"
@@ -127,26 +128,28 @@ export default function Mainview({ ui }) {
               <tbody>
                 {personRows.length === 0 ? (
                   <tr><td colSpan={7} style={{ color: "var(--muted)" }}>No user activity recorded</td></tr>
-                ) : personRows.map((row) => (
-                  <tr
-                    key={row.name}
-                    style={{ cursor: row.actorId ? "pointer" : undefined }}
-                    title={row.actorId ? `View full-day activity for ${row.name}` : undefined}
-                    onClick={() => {
-                      if (!row.actorId) return
-                      ui.change("system-activity-308", row.actorId)
-                      ui.activate("system-activity-219")
-                    }}
-                  >
-                    <td><b>{row.name}</b></td>
-                    <td>{row.role}</td>
-                    <td>{row.office}</td>
-                    <td>{row.total}</td>
-                    <td>{row.creates}</td>
-                    <td>{row.updates}</td>
-                    <td>{row.deletes}</td>
-                  </tr>
-                ))}
+                ) : personRows.map((row) => {
+                  const selectedDate = ui.value("system-activity-289", "") || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())
+                  return (
+                    <tr
+                      key={row.name}
+                      style={{ cursor: row.actorId ? "pointer" : undefined }}
+                      title={row.actorId ? `Open full-day page for ${row.name}` : undefined}
+                      onClick={() => {
+                        if (!row.actorId) return
+                        ui.openActivityRecord?.(`/activity/system/person/${encodeURIComponent(row.actorId)}?date=${encodeURIComponent(selectedDate)}`)
+                      }}
+                    >
+                      <td><b>{row.name}</b></td>
+                      <td>{row.role}</td>
+                      <td>{row.office}</td>
+                      <td>{row.total}</td>
+                      <td>{row.creates}</td>
+                      <td>{row.updates}</td>
+                      <td>{row.deletes}</td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -166,9 +169,19 @@ export default function Mainview({ ui }) {
                 {allEvents.length === 0 ? (
                   <tr><td colSpan={5} style={{ color: "var(--muted)" }}>No audit events recorded</td></tr>
                 ) : allEvents.slice(0, 200).map((ev) => (
-                  <tr key={ev.id}>
+                  <tr key={ev.id} style={{ cursor: "pointer" }} onClick={() => ui.openActivityRecord?.(`/activity/system/${encodeURIComponent(ev.id)}`)}>
                     <td>{new Date(ev.createdAt).toLocaleString()}</td>
-                    <td><b>{ev.actorName}</b></td>
+                    <td>
+                      {ev.actorId ? (
+                        <Link
+                          href={`/activity/system/person/${encodeURIComponent(ev.actorId)}?date=${encodeURIComponent(ev.istDate)}`}
+                          onClick={(e) => e.stopPropagation()}
+                          style={{ color: "#0F4A3A", fontWeight: 600 }}
+                        >
+                          {ev.actorName}
+                        </Link>
+                      ) : <b>{ev.actorName}</b>}
+                    </td>
                     <td>{ev.moduleLabel}</td>
                     <td>{ev.actionBadge || ev.actionCode}</td>
                     <td>{ev.humanSummary || ev.description}</td>

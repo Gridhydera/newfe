@@ -3,6 +3,8 @@ import Vt from "./tasks-list/Vt"
 import Fbar from "./tasks-list/Fbar"
 import { renderTableRow6 } from "./tasks-list/rows"
 import data from "./tasks-list/data.json"
+import SendReminderModal from "../components/SendReminderModal"
+import TaskFilterChips from "../components/TaskFilterChips"
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
 export default function TasksListScreen({ ui, shell = false }) {
   if (shell) return <TasksListContent ui={ui} />
@@ -121,7 +123,7 @@ function TasksListContent({ ui }) {
       <Vt ui={ui} />
       <Fbar ui={ui} />
       <div id={"tres"} data-native-key="tasks-list-276">
-        <div className={ui.className("tasks-list-277", "afl")} data-native-key="tasks-list-277">
+        <div className={ui.className("tasks-list-277", "afl")} data-native-key="tasks-list-277" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <span data-native-key="tasks-list-278">
             {ui.text("tasks-list-279", "Showing ")}
             <b style={{ color: "var(--ink)" }} data-native-key="tasks-list-280">
@@ -129,6 +131,26 @@ function TasksListContent({ ui }) {
             </b>
             {ui.text("tasks-list-282", " of 55 tasks")}
           </span>
+          <TaskFilterChips ui={ui} />
+          {Array.isArray(ui.selectedTaskIds) && ui.selectedTaskIds.length > 0 && (
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <span style={{ fontSize: 12.5, fontWeight: 600, color: "#0F4A3A" }}>
+                {ui.selectedTaskIds.length} selected
+              </span>
+              {["admin", "manager"].includes(String(ui.currentUser?.roleCode || "").toLowerCase()) && (
+                <button
+                  type="button"
+                  className="btn pri sm"
+                  onClick={() => ui.openBulkTaskReminder?.()}
+                >
+                  Send reminder
+                </button>
+              )}
+              <button type="button" className="btn sm" onClick={() => ui.clearSelectedTasks?.()}>
+                Clear
+              </button>
+            </div>
+          )}
         </div>
         <div className={ui.className("tasks-list-283", "tw")} data-native-key="tasks-list-283">
           <table className={ui.className("tasks-list-284", "at")} data-native-key="tasks-list-284">
@@ -138,6 +160,16 @@ function TasksListContent({ ui }) {
           </table>
         </div>
       </div>
+      <SendReminderModal
+        open={Boolean(ui.reminderModal?.open)}
+        onClose={ui.closeReminderModal}
+        entityType={ui.reminderModal?.entityType || "tasks"}
+        items={ui.reminderModal?.items || []}
+        employees={ui.taskEmployees || []}
+        user={ui.currentUser}
+        notify={ui.notify}
+        onSent={() => { ui.clearSelectedTasks?.(); ui.refreshTasks?.() }}
+      />
     </div>
   )
 }

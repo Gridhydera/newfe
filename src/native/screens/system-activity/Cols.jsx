@@ -1,5 +1,9 @@
 import { useState } from "react"
+import Link from "next/link"
 import AsideBlock from "./AsideBlock"
+import systemActivityData from "../../lib/systemActivityData.cjs"
+
+const { extractBeforeAfterDiff } = systemActivityData
 
 function roleTone(roleCode) {
   const r = String(roleCode || "").toLowerCase()
@@ -104,7 +108,17 @@ export default function Cols({ ui }) {
                             </div>
                             <div style={{ minWidth: 0, flex: 1 }}>
                               <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
-                                <b style={{ fontSize: "13.5px", color: "var(--ink)" }}>{ev.actorName}</b>
+                                {ev.actorId ? (
+                                  <Link
+                                    href={`/activity/system/person/${encodeURIComponent(ev.actorId)}?date=${encodeURIComponent(ev.istDate)}`}
+                                    style={{ fontSize: "13.5px", fontWeight: 700, color: "#0F4A3A", textDecoration: "none" }}
+                                    title={`Open full-day activity for ${ev.actorName}`}
+                                  >
+                                    {ev.actorName}
+                                  </Link>
+                                ) : (
+                                  <b style={{ fontSize: "13.5px", color: "var(--ink)" }}>{ev.actorName}</b>
+                                )}
                                 {role && (
                                   <span style={{ fontSize: "10px", fontWeight: 700, padding: "2px 7px", borderRadius: "999px", background: role.bg, color: role.color, letterSpacing: "0.04em" }}>
                                     {role.label}
@@ -131,6 +145,9 @@ export default function Cols({ ui }) {
                                     Open record
                                   </button>
                                 )}
+                                <Link href={`/activity/system/${encodeURIComponent(ev.id)}`} className="btn sm">
+                                  Open entry →
+                                </Link>
                               </div>
                             </div>
                           </div>
@@ -148,17 +165,37 @@ export default function Cols({ ui }) {
                             </button>
                           </div>
                         </div>
-                        {isOpen && (
-                          <div style={{ marginTop: "10px", paddingTop: "10px", borderTop: "1px dashed var(--border)", fontSize: "12px", color: "var(--charcoal)" }}>
-                            <div><b>Action:</b> {ev.actionCode} · <b>Office:</b> {ev.officeName || "—"}</div>
-                            {ev.description && <div style={{ marginTop: "4px" }}><b>Summary:</b> {ev.description}</div>}
-                            {ev.safeChanges && Object.keys(ev.safeChanges).length > 0 && (
-                              <pre style={{ margin: "6px 0 0", padding: "8px 10px", background: "#F8F7F4", borderRadius: "8px", overflowX: "auto", fontSize: "11px" }}>
-                                {JSON.stringify(ev.safeChanges, null, 2)}
-                              </pre>
-                            )}
-                          </div>
-                        )}
+                        {isOpen && (() => {
+                          const diff = extractBeforeAfterDiff(ev.safeChanges)
+                          return (
+                            <div style={{ marginTop: "10px", paddingTop: "10px", borderTop: "1px dashed var(--border)", fontSize: "12px", color: "var(--charcoal)" }}>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
+                                <div><b>Action:</b> {ev.actionCode} · <b>Office:</b> {ev.officeName || "—"}</div>
+                                <Link href={`/activity/system/${encodeURIComponent(ev.id)}`} style={{ color: "#0F4A3A", fontWeight: 600 }}>
+                                  Full before / after page →
+                                </Link>
+                              </div>
+                              {diff.rows.length > 0 && diff.mode === "diff" ? (
+                                <table className="at" style={{ width: "100%", fontSize: "11.5px" }}>
+                                  <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
+                                  <tbody>
+                                    {diff.rows.slice(0, 8).map((r) => (
+                                      <tr key={r.field}>
+                                        <td><b>{r.label}</b></td>
+                                        <td style={{ color: "#991B1B" }}>{r.before}</td>
+                                        <td style={{ color: "#065F46" }}>{r.after}</td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              ) : ev.safeChanges && Object.keys(ev.safeChanges).length > 0 ? (
+                                <pre style={{ margin: "6px 0 0", padding: "8px 10px", background: "#F8F7F4", borderRadius: "8px", overflowX: "auto", fontSize: "11px" }}>
+                                  {JSON.stringify(ev.safeChanges, null, 2)}
+                                </pre>
+                              ) : null}
+                            </div>
+                          )
+                        })()}
                       </div>
                     )
                   })}

@@ -39,24 +39,103 @@ function formatModuleLabel(moduleCode) {
     vendors: 'Vendors',
     proposals: 'Proposals',
     inventory: 'Inventory',
+    'inventory-movements': 'Inventory',
+    items: 'Items',
+    'item-requests': 'Item Requests',
+    'purchase-orders': 'Purchase Orders',
+    quotes: 'Quotes',
+    leave: 'Leave',
+    'leave-requests': 'Leave',
+    'comp-off-claims': 'Comp-off',
+    holidays: 'Holidays',
+    'reporting-timings': 'Reporting Timings',
+    announcements: 'Announcements',
+    comments: 'Comments',
+    notes: 'Notes',
+    reminders: 'Reminders',
+    notifications: 'Notifications',
+    files: 'Files',
+    offices: 'Offices',
+    warehouses: 'Warehouses',
+    'price-bases': 'Priority Parameters',
+    'priority-rules': 'Priority Parameters',
+    'follow-up-rules': 'Follow-up Rules',
+    masters: 'Masters',
+    reports: 'Reports',
+    activity: 'System Activity',
+    trash: 'Trash',
     settings: 'Settings',
     roles: 'Roles',
     auth: 'Auth',
   }
   const key = String(moduleCode || '').toLowerCase()
-  return map[key] || (moduleCode ? String(moduleCode).replace(/[-_]/g, ' ') : 'System')
+  if (key.startsWith('master:')) return key.slice(7).replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+  return map[key] || (moduleCode ? String(moduleCode).replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : 'System')
 }
 
 function relatedRouteForEvent(moduleCode, entityId) {
-  if (!entityId) return ''
   const mod = String(moduleCode || '').toLowerCase()
+  if (mod === 'visits' || mod === 'field') return '/activity/field'
+  if (mod === 'leave' || mod === 'leave-requests' || mod === 'comp-off-claims') return '/leave'
+  if (mod === 'announcements') return '/announcements'
+  if (mod === 'reminders') return '/reminders'
+  if (mod === 'reporting-timings') return '/reporting-timings'
+  if (mod === 'offices') return '/admin/offices'
+  if (mod === 'price-bases' || mod === 'priority-rules') return '/admin/priority-parameters'
+  if (mod === 'items') return '/item'
+  if (mod === 'notes') return '/notes'
+  if (mod === 'trash') return '/admin/trash'
+  if (!entityId) return ''
   const id = encodeURIComponent(entityId)
   if (mod === 'leads') return `/lead/${id}`
   if (mod === 'tasks') return `/task/${id}`
   if (mod === 'vendors') return `/vendor/${id}`
   if (mod === 'employees') return `/people/${id}`
-  if (mod === 'visits' || mod === 'field') return '/activity/field'
   return ''
+}
+
+function formatDiffValue(val) {
+  if (val === undefined || val === null || val === '') return '—'
+  if (typeof val === 'boolean') return val ? 'Yes' : 'No'
+  if (typeof val === 'object') {
+    try { return JSON.stringify(val) } catch { return String(val) }
+  }
+  return String(val)
+}
+
+function humanizeFieldName(key) {
+  return String(key || '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .replace(/^\w/, (c) => c.toUpperCase())
+}
+
+const IGNORED_DIFF_KEYS = new Set(['id', 'kind', 'organizationId', 'version', 'updatedAt', 'updatedBy', 'createdAt', 'createdBy'])
+
+function extractBeforeAfterDiff(changes) {
+  const safe = sanitizeActivityChanges(changes)
+  if (!safe || typeof safe !== 'object') return { mode: 'none', rows: [] }
+  const hasBefore = safe.before && typeof safe.before === 'object' && !Array.isArray(safe.before)
+  const hasAfter = safe.after && typeof safe.after === 'object' && !Array.isArray(safe.after)
+  if (hasBefore || hasAfter) {
+    const before = hasBefore ? safe.before : {}
+    const after = hasAfter ? safe.after : {}
+    const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+      .filter((k) => !IGNORED_DIFF_KEYS.has(k))
+    const changed = []
+    for (const key of keys) {
+      const bStr = formatDiffValue(before[key])
+      const aStr = formatDiffValue(after[key])
+      if (bStr === aStr) continue
+      const kind = before[key] === undefined ? 'added' : after[key] === undefined ? 'removed' : 'changed'
+      changed.push({ field: key, label: humanizeFieldName(key), before: bStr, after: aStr, kind })
+    }
+    return { mode: 'diff', rows: changed }
+  }
+  const rows = Object.entries(safe)
+    .filter(([k]) => !IGNORED_DIFF_KEYS.has(k))
+    .map(([key, value]) => ({ field: key, label: humanizeFieldName(key), before: '—', after: formatDiffValue(value), kind: 'detail' }))
+  return { mode: 'detail', rows }
 }
 
 function summarizeChanges(changes) {
@@ -239,4 +318,5 @@ module.exports = {
   filterActivityEvents,
   buildActivitySummary,
   relatedRouteForEvent,
+  extractBeforeAfterDiff,
 }

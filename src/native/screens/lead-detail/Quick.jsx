@@ -176,6 +176,18 @@ export default function Quick({ ui }) {
         {ui.text("lead-detail-253", " Download estimate")}
       </button>
       {ui.text("lead-detail-254", "\n    ")}
+      {["admin", "manager"].includes(String(ui.currentUser?.roleCode || "").toLowerCase()) && ui.hasLiveLead && (
+        <button
+          className="btn"
+          type="button"
+          onClick={() => ui.openLeadReminder?.()}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0" />
+          </svg>
+          {" Send reminder"}
+        </button>
+      )}
       <span style={{ flex: "1" }} data-native-key="lead-detail-255"></span>
       <button
         className={ui.className("lead-detail-256", "btn")}

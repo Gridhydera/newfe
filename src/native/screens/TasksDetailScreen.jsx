@@ -1,6 +1,7 @@
 import Side from "./tasks-detail/Side"
 import Hero from "./tasks-detail/Hero"
 import Cols2 from "./tasks-detail/Cols2"
+import SendReminderModal from "../components/SendReminderModal"
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
 export default function TasksDetailScreen({ ui, shell = false }) {
   if (shell) return <TasksDetailContent ui={ui} />
@@ -114,6 +115,16 @@ function TasksDetailContent({ ui }) {
       </button>
       <Hero ui={ui} />
       <Cols2 ui={ui} />
+      <SendReminderModal
+        open={Boolean(ui.reminderModal?.open)}
+        onClose={ui.closeReminderModal}
+        entityType={ui.reminderModal?.entityType || "tasks"}
+        items={ui.reminderModal?.items || []}
+        employees={ui.taskEmployees || []}
+        user={ui.currentUser}
+        notify={ui.notify}
+        onSent={() => ui.refreshTaskDetail?.()}
+      />
     </div>
   )
 }

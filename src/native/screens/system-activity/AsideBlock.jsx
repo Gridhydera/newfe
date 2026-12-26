@@ -48,15 +48,24 @@ export default function AsideBlock({ ui }) {
           {summary.topActors.length === 0 ? (
             <div style={{ padding: "8px 0", fontSize: "12.5px", color: "var(--muted)" }}>No activity recorded</div>
           ) : (
-            summary.topActors.map((a) => (
-              <div key={a.name} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 76px 28px", alignItems: "center", gap: "8px", padding: "5px 0", fontSize: "12px" }}>
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.name}</span>
-                <div style={{ height: "6px", borderRadius: "999px", background: "#EEEAE0", overflow: "hidden" }}>
-                  <div style={{ width: `${Math.round((a.count / maxActor) * 100)}%`, height: "100%", borderRadius: "999px", background: "#1B5E3F" }} />
+            summary.topActors.map((a) => {
+              const matched = (ui.sysActivityModel?.filtered || []).find((e) => e.actorName === a.name && e.actorId)
+              const selectedDate = ui.value("system-activity-289", "") || new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date())
+              return (
+                <div
+                  key={a.name}
+                  style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 76px 28px", alignItems: "center", gap: "8px", padding: "5px 0", fontSize: "12px", cursor: matched?.actorId ? "pointer" : undefined }}
+                  title={matched?.actorId ? `Open full-day activity for ${a.name}` : undefined}
+                  onClick={() => matched?.actorId && ui.openActivityRecord?.(`/activity/system/person/${encodeURIComponent(matched.actorId)}?date=${encodeURIComponent(selectedDate)}`)}
+                >
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: matched?.actorId ? "#0F4A3A" : undefined, fontWeight: matched?.actorId ? 600 : undefined }}>{a.name}</span>
+                  <div style={{ height: "6px", borderRadius: "999px", background: "#EEEAE0", overflow: "hidden" }}>
+                    <div style={{ width: `${Math.round((a.count / maxActor) * 100)}%`, height: "100%", borderRadius: "999px", background: "#1B5E3F" }} />
+                  </div>
+                  <b style={{ textAlign: "right" }}>{a.count}</b>
                 </div>
-                <b style={{ textAlign: "right" }}>{a.count}</b>
-              </div>
-            ))
+              )
+            })
           )}
         </div>
       </div>

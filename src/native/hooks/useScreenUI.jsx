@@ -32,7 +32,7 @@ const { canViewSystemActivity, normalizeActivityEvent, filterActivityEvents, bui
 import trackingData from '../lib/trackingData.cjs'
 const { applyLocation } = trackingData
 import taskManagementData from '../lib/taskManagementData.cjs'
-const { localDate: taskLocalDate, taskAgeDays, taskPriority, taskStatus, filterTasks, taskBoardColumn } = taskManagementData
+const { localDate: taskLocalDate, taskAgeDays, taskPriority, taskStatus, normalizeDateMode, normalizeDateRange, normalizeAgeRange, filterTasks, buildTaskFilterChips, taskBoardColumn } = taskManagementData
 import itemApprovalData from '../lib/itemApprovals.cjs'
 const { itemRequestBody, quoteItems, requestStatus } = itemApprovalData
 import todayModuleData from '../lib/todayModuleData.cjs'
@@ -95,6 +95,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       return today.slice(0, 7)
     }),
     [taskReplyToCommentId, TaskReplyToCommentId] = useState(''),
+    [reminderModal, setReminderModal] = useState({ open: false, entityType: 'tasks', items: [] }),
     [contactFiles, ContactFiles] = useState([]),
     [contactUploading, ContactUploading] = useState(false),
     [contactSaving, ContactSaving] = useState(false),
@@ -3426,19 +3427,24 @@ export function useScreenUI(screen, metadata, support = {}) {
     } else if (screen === 'system-activity') {
       if (!canViewSystemActivity(user)) { Toast('System activity export requires Admin or activity approval permission.'); return }
       const rawFormat = /pdf/i.test(context.text || '') ? 'pdf' : /excel|xlsx/i.test(context.text || '') ? 'xlsx' : 'csv'
+      const downloadAll = /download all activity/i.test(context.text || '') || context.key === 'system-activity-195' || context.key === 'system-activity-926'
       const exportFilters = {}
-      const actDate = values['system-activity-289'] || ''
-      const actActor = values['system-activity-308'] || ''
-      const actModule = values['system-activity-331'] || ''
-      const actAction = values['system-activity-358'] || ''
-      const actOffice = values['system-activity-office'] || ''
-      const actSearch = values['system-activity-188'] || ''
-      if (actDate) { exportFilters.fromDate = actDate; exportFilters.toDate = actDate }
-      if (actActor && actActor !== 'All') exportFilters.actorId = actActor
-      if (actModule && actModule !== 'All') exportFilters.moduleCode = actModule
-      if (actAction && actAction !== 'All') exportFilters.actionCode = actAction
-      if (actOffice && actOffice !== 'All') exportFilters.officeId = actOffice
-      if (actSearch) exportFilters.search = actSearch
+      if (!downloadAll) {
+        const actDate = values['system-activity-289'] || ''
+        const actRole = values['system-activity-role'] || ''
+        const actActor = values['system-activity-308'] || ''
+        const actModule = values['system-activity-331'] || ''
+        const actAction = values['system-activity-358'] || ''
+        const actOffice = values['system-activity-office'] || ''
+        const actSearch = values['system-activity-188'] || ''
+        if (actDate) { exportFilters.fromDate = actDate; exportFilters.toDate = actDate }
+        if (actRole && actRole !== 'All') exportFilters.roleCode = actRole
+        if (actActor && actActor !== 'All') exportFilters.actorId = actActor
+        if (actModule && actModule !== 'All') exportFilters.moduleCode = actModule
+        if (actAction && actAction !== 'All') exportFilters.actionCode = actAction
+        if (actOffice && actOffice !== 'All') exportFilters.officeId = actOffice
+        if (actSearch) exportFilters.search = actSearch
+      }
       apiRequest('/activity/export', { method: 'POST', body: { format: rawFormat, filters: exportFilters, sortOrder: sysActivitySort } })
         .then((res) => {
           const data = res?.data || res || {}
@@ -3891,7 +3897,8 @@ export function useScreenUI(screen, metadata, support = {}) {
     }
     if (screen === 'tasks-detail' && key === 'tasks-detail-210') {
       if (!taskDetail?.id) { Toast('Task details are still loading.'); return }
-      support.task.remind(taskDetail.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.'))
+      if (!['admin', 'manager'].includes(String(user?.roleCode || '').toLowerCase())) { Toast('Only managers and admins can send reminders.'); return }
+      setReminderModal({ open: true, entityType: 'tasks', items: [taskDetail] })
       return
     }
     if (screen === 'lead-followups' && key === 'lead-followups-176') {
@@ -3916,7 +3923,8 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (module === 'tasks' && d.rem) {
       const task = (support.task?.tasks || []).find((row) => row.id === d.rem || row.code === d.rem)
       if (!task) { Toast('This task is not available. Refresh the task list and try again.'); return }
-      support.task.remind(task.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.'))
+      if (!['admin', 'manager'].includes(String(user?.roleCode || '').toLowerCase())) { Toast('Only managers and admins can send reminders.'); return }
+      setReminderModal({ open: true, entityType: 'tasks', items: [task] })
       return
     }
     if (screen === 'dashboard' && key === 'dashboard-195') {
@@ -6455,8 +6463,8 @@ export function useScreenUI(screen, metadata, support = {}) {
         const status = statusLabels[String(rawStatus).toLowerCase()] || rawStatus
         const lead = (support.task.leads || []).find((row) => row.id === task.leadId)
         const displayCode = task.code || lead?.code || (task.followUpOf ? 'Follow-up' : 'Task')
-        const comments = (support.task.comments || []).filter((row) => row.entityId === task.id).length
-        const reminders = (support.task.reminders || []).filter((row) => row.entityId === task.id && row.status !== 'cancelled').length
+        const comments = (support.task.comments || []).filter((row) => row.entityId === task.id && (!row.entityType || row.entityType === 'tasks')).length
+        const reminders = (support.task.reminders || []).filter((row) => row.entityId === task.id && (!row.entityType || row.entityType === 'tasks') && row.status !== 'cancelled').length
         const overdue = due && due < taskToday && taskBoardColumn(task, support.task.statuses) !== 'done'
         return <tr key={task.id} className="rw" data-t={task.id} onClick={() => navigate(`/task/${encodeURIComponent(task.id)}`)}>
           <td><input type="checkbox" className="rs" checked={!!values[`task-select-${task.id}`]} onClick={(event) => event.stopPropagation()} onChange={(event) => field(screen, `task-select-${task.id}`, event.target.checked)} /></td>
@@ -6466,7 +6474,7 @@ export function useScreenUI(screen, metadata, support = {}) {
           <td><span className={`age${age > 30 ? ' old' : ''}`}>{age} d</span></td>
           <td><span className={`due${overdue ? ' over' : ''}`}>{labelDate(due)}</span></td>
           <td>{status}</td><td>{comments || ''}</td><td>{reminders || ''}</td>
-          <td><button className="btn sm" type="button" onClick={(event) => { event.stopPropagation(); support.task.remind(task.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.')) }}>Remind</button></td>
+          <td><button className="btn sm" type="button" onClick={(event) => { event.stopPropagation(); if (!['admin', 'manager'].includes(String(user?.roleCode || '').toLowerCase())) { Toast('Only managers and admins can send reminders.'); return } setReminderModal({ open: true, entityType: 'tasks', items: [task] }) }}>Remind</button></td>
         </tr>
       })
     }
@@ -7320,20 +7328,20 @@ export function useScreenUI(screen, metadata, support = {}) {
     const modified = taskLocalDate(task.updatedAt || task.createdAt)
     const employee = (support.task?.employees || []).find((row) => (task.assigneeIds || []).includes(row.id))
     const initials = (employee?.fullName || '').trim().split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
-    const comments = (support.task?.comments || []).filter((row) => row.entityId === task.id).length
-    const reminders = (support.task?.reminders || []).filter((row) => row.entityId === task.id && row.status !== 'cancelled').length
+    const comments = (support.task?.comments || []).filter((row) => row.entityId === task.id && (!row.entityType || row.entityType === 'tasks')).length
+    const reminders = (support.task?.reminders || []).filter((row) => row.entityId === task.id && (!row.entityType || row.entityType === 'tasks') && row.status !== 'cancelled').length
     const overdue = due && due < taskToday && taskBoardColumn(task, support.task?.statuses) !== 'done'
     const avatarColors = ['#3B82F6', '#A855F7', '#0F766E', '#C2410C', '#6D5AE6', '#D9534F', '#087F8C', '#B01854']
     const avatarColor = avatarColors[[...(employee?.id || employee?.fullName || '')].reduce((sum, character) => sum + character.charCodeAt(0), 0) % avatarColors.length]
     const dateLabel = (value) => value ? new Date(`${value}T12:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date'
     return <div className="tc" key={task.id} role="button" tabIndex={0} data-t={task.id} onClick={() => navigate(`/task/${encodeURIComponent(task.id)}`)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') navigate(`/task/${encodeURIComponent(task.id)}`) }}>
-      <button className="qb" type="button" title="Send reminder" aria-label={`Send reminder for ${task.title}`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); support.task?.remind(task.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.')) }}>
+      <button className="qb" type="button" title="Send reminder" aria-label={`Send reminder for ${task.title}`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); if (!['admin', 'manager'].includes(String(user?.roleCode || '').toLowerCase())) { Toast('Only managers and admins can send reminders.'); return } setReminderModal({ open: true, entityType: 'tasks', items: [task] }) }}>
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0" /></svg>
       </button>
       <div className="tt">{task.title || 'Untitled task'}</div>
       <div className="mod">Modified: {dateLabel(modified)}</div>
       <div className="mt"><span className={`pr ${priorityClass}`}>{priority}</span><span className={`age${age > 30 ? ' old' : ''}`} title={`Created ${dateLabel(taskLocalDate(task.createdAt))}`}>{age} d old</span></div>
-      <div className="ft"><span className={`due${overdue ? ' over' : ''}`}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>{dateLabel(due)}</span><span className="sp" />{comments ? <span className="icc" title="Comments"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>{comments}</span> : null}{reminders ? <span className="icc bl" title="Reminders sent"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/></svg>{reminders}</span> : null}<span className="avs">{(task.assigneeIds || []).map((id) => { const person = support.task.employees.find((row) => row.id === id); return <span className="avt" key={id} title={person?.fullName || 'Unavailable assignee'} style={{ background: peopleData.avatarColorFor(person || {id}), width:'22px',height:'22px',fontSize:'8px' }}>{peopleData.initialsFor(person?.fullName)}</span> })}</span></div>
+      <div className="ft"><span className={`due${overdue ? ' over' : ''}`}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>{dateLabel(due)}</span><span className="sp" /><span className="icc" style={{ opacity: comments ? 1 : 0.45 }} title="Comments"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>{comments}</span><span className={`icc${reminders ? ' bl' : ''}`} style={{ opacity: reminders ? 1 : 0.45 }} title="Reminders sent"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/></svg>{reminders}</span><span className="avs">{(task.assigneeIds || []).map((id) => { const person = support.task.employees.find((row) => row.id === id); return <span className="avt" key={id} title={person?.fullName || 'Unavailable assignee'} style={{ background: peopleData.avatarColorFor(person || {id}), width:'22px',height:'22px',fontSize:'8px' }}>{peopleData.initialsFor(person?.fullName)}</span> })}</span></div>
     </div>
   }
   const dashNumber = (value) => Number(value || 0).toLocaleString('en-IN')
@@ -9312,6 +9320,92 @@ export function useScreenUI(screen, metadata, support = {}) {
     userEmail: user?.email || user?.workEmail || '',
     notify: Toast,
     openItemRequestForm: (origin = 'items') => openItemForm(origin),
+    currentUser: user,
+    reminderModal,
+    closeReminderModal: () => setReminderModal({ open: false, entityType: 'tasks', items: [] }),
+    openLeadReminder: () => {
+      if (!support.lead?.detail?.id) { Toast('Lead details are still loading.'); return }
+      if (!['admin', 'manager'].includes(String(user?.roleCode || '').toLowerCase())) { Toast('Only managers and admins can send reminders.'); return }
+      setReminderModal({ open: true, entityType: 'leads', items: [support.lead.detail] })
+    },
+    selectedTaskIds: (screen === 'tasks-list' ? taskRows.filter((task) => !!values['task-select-' + task.id]).map((task) => task.id) : []),
+    clearSelectedTasks: () => {
+      for (const task of taskRows) {
+        if (values['task-select-' + task.id]) field(screen, 'task-select-' + task.id, false)
+      }
+    },
+    openBulkTaskReminder: () => {
+      const picked = taskRows.filter((task) => !!values['task-select-' + task.id])
+      if (!picked.length) { Toast('Select at least one task first.'); return }
+      if (!['admin', 'manager'].includes(String(user?.roleCode || '').toLowerCase())) { Toast('Only managers and admins can send reminders.'); return }
+      setReminderModal({ open: true, entityType: 'tasks', items: picked })
+    },
+    taskEmployees: support.task?.employees || [],
+    leadEmployees: support.lead?.employees || [],
+    leadDetailObj: support.lead?.detail || null,
+    refreshTasks: () => support.task?.refresh?.(),
+    refreshTaskDetail: () => { if (taskDetail?.id) support.task?.loadDetail?.(taskDetail.id) },
+    taskDateModeValue: normalizeDateMode(taskDateMode),
+    taskDateRangeValue: normalizeDateRange(taskDateRange),
+    taskAgeRangeValue: normalizeAgeRange(taskAgeRange),
+    taskPriorityFilterValue: taskPriorityFilter || '',
+    taskCustomFrom: sharedTaskFilters.customFrom || '',
+    taskCustomTo: sharedTaskFilters.customTo || '',
+    taskPriorityOptionsList: (support.task?.priorities || []).filter((p) => p && p.active !== false),
+    taskFilterChips: buildTaskFilterChips({
+      search: taskFilterValue('208', filters.search),
+      dateMode: taskDateMode,
+      dateRange: taskDateRange,
+      age: taskAgeRange,
+      memberId: taskMemberId,
+      priority: taskPriorityFilter,
+      customFrom: sharedTaskFilters.customFrom,
+      customTo: sharedTaskFilters.customTo,
+    }, { employees: support.task?.employees || [] }),
+    setTaskFilterField: (keyName, val) => {
+      field('task-filters-shared', keyName, val)
+      if (['208', '213', '220', '238'].includes(keyName)) field(screen, `${screen}-${keyName}`, val)
+      if (keyName === '220' && val !== 'custom') {
+        field('task-filters-shared', 'customFrom', '')
+        field('task-filters-shared', 'customTo', '')
+      }
+      if (keyName === 'priority') Filters((prev) => ({ ...prev, priority: val || '' }))
+    },
+    removeTaskFilterChip: (chipId) => {
+      if (chipId === 'search') {
+        field('task-filters-shared', '208', '')
+        field('task-filters', 'task-filters-208', '')
+        field('tasks-list', 'tasks-list-208', '')
+        Filters((prev) => ({ ...prev, search: '' }))
+      } else if (chipId === 'date') {
+        field('task-filters-shared', '220', 'any')
+        field('task-filters-shared', 'customFrom', '')
+        field('task-filters-shared', 'customTo', '')
+        field('task-filters', 'task-filters-220', 'any')
+        field('tasks-list', 'tasks-list-220', 'any')
+      } else if (chipId === 'age') {
+        field('task-filters-shared', '238', 'any')
+        field('task-filters', 'task-filters-238', 'any')
+        field('tasks-list', 'tasks-list-238', 'any')
+      } else if (chipId === 'member') {
+        field('task-filters-shared', 'memberId', '')
+      } else if (chipId === 'priority') {
+        field('task-filters-shared', 'priority', '')
+        Filters((prev) => ({ ...prev, priority: '' }))
+      }
+    },
+    clearAllTaskFilters: () => {
+      for (const [k, v] of [['208', ''], ['213', 'due'], ['220', 'any'], ['238', 'any'], ['memberId', ''], ['priority', ''], ['customFrom', ''], ['customTo', '']]) {
+        field('task-filters-shared', k, v)
+      }
+      for (const sc of ['task-filters', 'tasks-list']) {
+        field(sc, `${sc}-208`, '')
+        field(sc, `${sc}-213`, 'due')
+        field(sc, `${sc}-220`, 'any')
+        field(sc, `${sc}-238`, 'any')
+      }
+      Filters((prev) => ({ ...prev, search: '', priority: '' }))
+    },
     openSearch: () => Dialog({ kind: 'search', title: 'Search CRM' }),
   }
 }

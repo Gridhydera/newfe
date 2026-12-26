@@ -23,7 +23,7 @@ async function loadAll(path) {
 export function useTaskManagement(screen, taskId, actorId, onMutate, actorKey = '') {
   const enabled = screen === 'task-filters' || screen === 'reminders-comments' || (screen.startsWith('tasks-') && screen !== 'tasks-trash')
   const needTasks = enabled && screen !== 'tasks-new'
-  const needEngagement = ['tasks-list', 'tasks-detail', 'tasks-edit', 'reminders-comments'].includes(screen)
+  const needEngagement = ['task-filters', 'tasks-list', 'tasks-detail', 'tasks-edit', 'reminders-comments'].includes(screen)
   const [tasks, Tasks] = useState([])
   const [deletedTasks, DeletedTasks] = useState([])
   const [employees, Employees] = useState([])
@@ -41,7 +41,9 @@ export function useTaskManagement(screen, taskId, actorId, onMutate, actorKey = 
   const reqSeqRef = useRef(0)
   const tasksRef = useRef([])
 
-  const mutationEpoch = useMutationEpoch(['/tasks', '/trash', '/employees', '/masters/task', '/leads'])
+  const coreMutationEpoch = useMutationEpoch(['/tasks', '/trash', '/employees', '/masters/task', '/leads'])
+  const engagementMutationEpoch = useMutationEpoch(['/comments', '/reminders'])
+  const mutationEpoch = coreMutationEpoch + engagementMutationEpoch
   const loadedEpoch = useRef(-1)
   const createPending = useRef(null)
   const submissionKey = useRef(null)

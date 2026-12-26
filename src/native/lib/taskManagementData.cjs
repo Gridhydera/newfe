@@ -27,32 +27,84 @@ function taskStatus(task, statuses = []) {
   return String(row?.systemStateCode || row?.code || task?.status || row?.name || '').trim().toLowerCase().replace(/[\s_-]+/g, '')
 }
 
+function normalizeDateMode(raw) {
+  const s = String(raw || 'due').trim().toLowerCase()
+  if (s.includes('creat')) return 'created'
+  if (s.includes('mod') || s.includes('updat')) return 'modified'
+  return 'due'
+}
+
+function normalizeDateRange(raw) {
+  const s = String(raw || 'any').trim().toLowerCase()
+  if (!s || s.includes('any')) return 'any'
+  if (s.includes('overdue')) return 'overdue'
+  if (s.includes('today')) return 'today'
+  if (s.includes('next')) return 'next7'
+  if (s.includes('week')) return 'week'
+  if (s.includes('month')) return 'month'
+  if (s.includes('custom')) return 'custom'
+  return 'any'
+}
+
+function normalizeAgeRange(raw) {
+  const s = String(raw || 'any').trim().toLowerCase().replace(/[–—]/g, '-')
+  if (!s || s.includes('any')) return 'any'
+  if (s === '0-7' || (s.includes('0') && s.includes('7'))) return '0-7'
+  if (s === '8-15' || (s.includes('8') && s.includes('15'))) return '8-15'
+  if (s === '16-30' || (s.includes('16') && s.includes('30'))) return '16-30'
+  if (s === '31+' || s.includes('more') || s.includes('than') || s.includes('30+')) return '31+'
+  return 'any'
+}
+
+function dateRangeLabel(range, mode) {
+  const verb = mode === 'created' ? 'Created' : mode === 'modified' ? 'Modified' : 'Due'
+  switch (range) {
+    case 'overdue': return `${verb}: Overdue`
+    case 'today': return `${verb}: Today`
+    case 'week': return `${verb}: This week`
+    case 'next7': return `${verb}: Next 7 days`
+    case 'month': return `${verb}: This month`
+    case 'custom': return `${verb}: Custom range`
+    default: return ''
+  }
+}
+
+function ageRangeLabel(age) {
+  switch (age) {
+    case '0-7': return 'Age: 0–7 days'
+    case '8-15': return 'Age: 8–15 days'
+    case '16-30': return 'Age: 16–30 days'
+    case '31+': return 'Age: More than 30 days'
+    default: return ''
+  }
+}
+
 function filterTasks(tasks, filters = {}, options = {}) {
   const today = options.today || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
   const employees = options.employees || []
   const priorities = options.priorities || []
   const leads = options.leads || []
   const query = String(filters.search || '').trim().toLowerCase()
-  const dateMode = String(filters.dateMode || 'due').trim().toLowerCase()
-  const range = String(filters.dateRange || 'any').trim().toLowerCase()
-  const ageRange = String(filters.age || 'any').trim().toLowerCase().replace(/[–—]/g, '-')
+  const dateMode = normalizeDateMode(filters.dateMode)
+  const range = normalizeDateRange(filters.dateRange)
+  const ageRange = normalizeAgeRange(filters.age)
   const memberId = String(filters.memberId || '').trim()
   const priority = String(filters.priority || '').trim().toLowerCase()
   const customFrom = String(filters.customFrom || '').slice(0, 10)
   const customTo = String(filters.customTo || '').slice(0, 10)
-  const taskDate = (task) => localDate(dateMode.includes('creat') ? task.createdAt : dateMode.includes('mod') ? task.updatedAt : task.dueDate)
+  const taskDate = (task) => localDate(dateMode === 'created' ? task.createdAt : dateMode === 'modified' ? task.updatedAt : task.dueDate)
   let from = '', to = ''
-  if (range.includes('overdue')) { to = addDays(today, -1) }
-  else if (range.includes('today')) { from = today; to = today }
-  else if (range.includes('week') && !range.includes('next')) {
+  if (range === 'overdue') { to = addDays(today, -1) }
+  else if (range === 'today') { from = today; to = today }
+  else if (range === 'week') {
     const weekday = new Date(`${today}T00:00:00Z`).getUTCDay()
     from = addDays(today, -((weekday + 6) % 7)); to = addDays(from, 6)
-  } else if (range.includes('next')) { from = today; to = addDays(today, 6) }
-  else if (range.includes('month')) {
+  } else if (range === 'next7') { from = today; to = addDays(today, 6) }
+  else if (range === 'month') {
     from = `${today.slice(0, 7)}-01`
     const nextMonth = new Date(`${from}T00:00:00Z`); nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1)
     to = addDays(nextMonth.toISOString().slice(0, 10), -1)
-  } else if (range.includes('custom')) { from = customFrom; to = customTo }
+  } else if (range === 'custom') { from = customFrom; to = customTo }
   return (tasks || []).filter((task) => {
     const lead = leads.find((row) => row.id === task.leadId)
     const assignees = employees.filter((employee) => (task.assigneeIds || []).includes(employee.id))
@@ -60,16 +112,44 @@ function filterTasks(tasks, filters = {}, options = {}) {
     if (priority && taskPriority(task, priorities).toLowerCase() !== priority) return false
     if (memberId && !(task.assigneeIds || []).includes(memberId)) return false
     const date = taskDate(task)
-    if (range.includes('custom') && (!from || !to)) return false
+    if (range === 'custom' && (!from || !to)) return true
     if (from && (!date || date < from)) return false
     if (to && (!date || date > to)) return false
     const age = taskAgeDays(task, today)
-    if (ageRange.includes('0') && ageRange.includes('7') && age > 7) return false
-    if (ageRange.includes('8') && ageRange.includes('15') && (age < 8 || age > 15)) return false
-    if (ageRange.includes('16') && ageRange.includes('30') && (age < 16 || age > 30)) return false
-    if ((ageRange.includes('more') || ageRange.includes('than')) && age <= 30) return false
+    if (ageRange === '0-7' && age > 7) return false
+    if (ageRange === '8-15' && (age < 8 || age > 15)) return false
+    if (ageRange === '16-30' && (age < 16 || age > 30)) return false
+    if (ageRange === '31+' && age <= 30) return false
     return true
   })
+}
+
+function buildTaskFilterChips(filters = {}, { employees = [] } = {}) {
+  const chips = []
+  const search = String(filters.search || '').trim()
+  if (search) chips.push({ id: 'search', label: `Search: ${search}` })
+  const mode = normalizeDateMode(filters.dateMode)
+  const range = normalizeDateRange(filters.dateRange)
+  if (range !== 'any') {
+    if (range === 'custom') {
+      const from = String(filters.customFrom || '').slice(0, 10)
+      const to = String(filters.customTo || '').slice(0, 10)
+      const verb = mode === 'created' ? 'Created' : mode === 'modified' ? 'Modified' : 'Due'
+      chips.push({ id: 'date', label: from && to ? `${verb}: ${from} → ${to}` : `${verb}: Custom range` })
+    } else {
+      chips.push({ id: 'date', label: dateRangeLabel(range, mode) })
+    }
+  }
+  const age = normalizeAgeRange(filters.age)
+  if (age !== 'any') chips.push({ id: 'age', label: ageRangeLabel(age) })
+  const memberId = String(filters.memberId || '').trim()
+  if (memberId) {
+    const emp = employees.find((row) => row.id === memberId)
+    chips.push({ id: 'member', label: `Member: ${emp?.fullName || memberId}` })
+  }
+  const priority = String(filters.priority || '').trim()
+  if (priority) chips.push({ id: 'priority', label: `Priority: ${priority}` })
+  return chips
 }
 
 function taskBoardColumn(task, statuses = []) {
@@ -80,4 +160,15 @@ function taskBoardColumn(task, statuses = []) {
   return 'todo'
 }
 
-module.exports = { localDate, taskAgeDays, taskPriority, taskStatus, filterTasks, taskBoardColumn }
+module.exports = {
+  localDate,
+  taskAgeDays,
+  taskPriority,
+  taskStatus,
+  normalizeDateMode,
+  normalizeDateRange,
+  normalizeAgeRange,
+  filterTasks,
+  buildTaskFilterChips,
+  taskBoardColumn,
+}
