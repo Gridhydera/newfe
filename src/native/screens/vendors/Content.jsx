@@ -7,7 +7,14 @@ export default function Content({ ui }) {
       {ui.text("vendors-171", "\n  ")}
       <div className={ui.className("vendors-172", "kpis")} data-native-key="vendors-172">
         {ui.text("vendors-173", "\n    ")}
-        <div className={ui.className("vendors-174", "kpi")} data-native-key="vendors-174">
+        <div
+          className={ui.className("vendors-174", "kpi")}
+          style={{ cursor: "pointer" }}
+          role="button"
+          tabIndex={0}
+          data-native-key="vendors-174"
+          onClick={(event) => ui.activate("vendors-174", event)}
+        >
           <div className={ui.className("vendors-175", "v")} data-native-key="vendors-175">
             {ui.text("vendors-176", "9")}
           </div>
@@ -19,7 +26,14 @@ export default function Content({ ui }) {
           </div>
         </div>
         {ui.text("vendors-181", "\n    ")}
-        <div className={ui.className("vendors-182", "kpi")} data-native-key="vendors-182">
+        <div
+          className={ui.className("vendors-182", "kpi")}
+          style={{ cursor: "pointer" }}
+          role="button"
+          tabIndex={0}
+          data-native-key="vendors-182"
+          onClick={(event) => ui.activate("vendors-182", event)}
+        >
           <div className={ui.className("vendors-183", "v")} data-native-key="vendors-183">
             {ui.text("vendors-184", "9 / 13")}
           </div>
@@ -37,7 +51,14 @@ export default function Content({ ui }) {
           </div>
         </div>
         {ui.text("vendors-191", "\n    ")}
-        <div className={ui.className("vendors-192", "kpi good")} data-native-key="vendors-192">
+        <div
+          className={ui.className("vendors-192", "kpi good")}
+          style={{ cursor: "pointer" }}
+          role="button"
+          tabIndex={0}
+          data-native-key="vendors-192"
+          onClick={(event) => ui.activate("vendors-192", event)}
+        >
           <div className={ui.className("vendors-193", "v")} data-native-key="vendors-193">
             {ui.text("vendors-194", "2")}
           </div>
@@ -52,7 +73,14 @@ export default function Content({ ui }) {
           </div>
         </div>
         {ui.text("vendors-201", "\n    ")}
-        <div className={ui.className("vendors-202", "kpi")} data-native-key="vendors-202">
+        <div
+          className={ui.className("vendors-202", "kpi")}
+          style={{ cursor: "pointer" }}
+          role="button"
+          tabIndex={0}
+          data-native-key="vendors-202"
+          onClick={(event) => ui.activate("vendors-202", event)}
+        >
           <div className={ui.className("vendors-203", "v")} data-native-key="vendors-203">
             {ui.text("vendors-204", "3")}
           </div>

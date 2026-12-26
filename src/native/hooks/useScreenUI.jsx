@@ -4108,9 +4108,33 @@ export function useScreenUI(screen, metadata, support = {}) {
         })
       }
 
-      if (screen === 'vendors' && (key === 'vendors-260' || /items with 2\+ quotes/i.test(text))) {
+      if (screen === 'vendors' && key === 'vendors-174') {
+        field(screen, 'vendors-214', '')
+        field(screen, 'vendors-216', 'All categories (BOQ heads)')
+        field(screen, 'vendors-250', 'All statuses')
+        dispatch({ type: 'field', screen: 'vendors', key: 'vendors-multi-only', value: false })
+        dispatch({ type: 'field', screen: 'vendors', key: 'vendors-po-only', value: false })
+        Toast('Showing all vendors & quotations.')
+        return
+      }
+      if (screen === 'vendors' && key === 'vendors-182') {
+        field(screen, 'vendors-250', 'Active')
+        dispatch({ type: 'field', screen: 'vendors', key: 'vendors-multi-only', value: false })
+        dispatch({ type: 'field', screen: 'vendors', key: 'vendors-po-only', value: false })
+        Toast('Filtered to Active vendors.')
+        return
+      }
+      if (screen === 'vendors' && key === 'vendors-202') {
+        const nextPo = !Boolean(state.forms.vendors?.['vendors-po-only'])
+        dispatch({ type: 'field', screen: 'vendors', key: 'vendors-po-only', value: nextPo })
+        if (nextPo) dispatch({ type: 'field', screen: 'vendors', key: 'vendors-multi-only', value: false })
+        Toast(nextPo ? 'Filtered to vendors with purchase orders.' : 'Showing all vendors & quotations.')
+        return
+      }
+      if (screen === 'vendors' && (key === 'vendors-192' || key === 'vendors-260' || /items with 2\+ quotes/i.test(text))) {
         const nextMulti = !Boolean(state.forms.vendors?.['vendors-multi-only'])
         dispatch({ type: 'field', screen: 'vendors', key: 'vendors-multi-only', value: nextMulti })
+        if (nextMulti) dispatch({ type: 'field', screen: 'vendors', key: 'vendors-po-only', value: false })
         const singleRowKeys = ['vendors-2759', 'vendors-2815', 'vendors-2871', 'vendors-2925', 'vendors-2981', 'vendors-3035']
         for (const rk of singleRowKeys) {
           dispatch({ type: nextMulti ? 'remove' : 'recover', key: rk })
@@ -4702,6 +4726,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       const qCat = String(value('vendors-216', 'All categories (BOQ heads)') || '')
       const qStatus = String(value('vendors-250', 'All statuses') || '')
       const onlyMulti = Boolean(state.forms.vendors?.['vendors-multi-only'])
+      const onlyPo = Boolean(state.forms.vendors?.['vendors-po-only'])
       const vendorById = new Map((vSup.vendors || []).map((v) => [v.id, v]))
       const quotedVendorIds = new Set()
       const quoteRows = (vSup.allQuotes || []).map((q) => {
@@ -4761,6 +4786,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (qCat && qCat !== 'All categories (BOQ heads)' && r.categoryName !== qCat) return false
         if (qStatus && qStatus !== 'All statuses' && String(r.status).toLowerCase() !== qStatus.toLowerCase()) return false
         if (onlyMulti && (itemCounts[r.itemId || r.itemName] || 0) < 2) return false
+        if (onlyPo && (!r.lastPo || r.lastPo === '—')) return false
         if (qSearch) {
           const hay = `${r.itemName} ${r.categoryName} ${r.vendorName} ${r.city} ${r.email} ${r.gstin}`.toLowerCase()
           if (!hay.includes(qSearch)) return false
