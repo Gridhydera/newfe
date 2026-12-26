@@ -22,6 +22,8 @@ import { cylinderInputKey, findPriorityRuleBySegment, formatPriorityRubricRows, 
 import { buildDashboardQueryParams } from '../lib/dashboardHelpers'
 import reportsHelpers from '../lib/reportsHelpers.cjs'
 const { buildReportRunPayload, mapReportCardKeyToId } = reportsHelpers
+import reportsAnalytics from '../lib/reportsAnalytics.cjs'
+const { computeReportsAnalytics } = reportsAnalytics
 import { buildOrgTree, summarizeOrgChart } from '../lib/orgChartHelpers'
 import fieldActivityData from '../lib/fieldActivityData.cjs'
 const { listFromResponse, normalizeContactChannel, contactChannelCount, filterContactHistory, filterFieldEmployees, visitDurationLabel, projectFieldMapLocations, mergeLiveLocations, computeFieldKpis, formatWithinRadiusLabel, buildCheckinsModel, buildDayReportFlags, resolvePerfDateRange, buildPerformanceRows, buildFieldExportPayload, findActiveVisit, resolveVisitCheckoutFields } = fieldActivityData
@@ -330,6 +332,7 @@ export function useScreenUI(screen, metadata, support = {}) {
   const [orgChartError, OrgChartError] = useState('')
   const [reportsCatalog, setReportsCatalog] = useState([])
   const [reportsLive, setReportsLive] = useState(null)
+  const [reportsMeta, setReportsMeta] = useState({ states: [], employees: [] })
   const [reportsLoading, setReportsLoading] = useState(false)
   const [reportViewer, setReportViewer] = useState({ open: false, id: '', title: '', period: 'all', fromDate: '', toDate: '', loading: false, error: '', data: null, exporting: '' })
   const rptSearch = value('reports-183', '')
@@ -399,11 +402,38 @@ export function useScreenUI(screen, metadata, support = {}) {
       apiRequest('/reports').catch(() => null),
       apiRequest(`/dashboard?${dashParams}`).catch(() => null),
       runReportById('1', rptRange, rptFrom, rptTo, rptState, rptOwner).catch(() => null),
-    ]).then(([catRes, dashRes, rpt1]) => {
+      runReportById('6', rptRange, rptFrom, rptTo, rptState, rptOwner).catch(() => null),
+      runReportById('9', rptRange, rptFrom, rptTo, rptState, rptOwner).catch(() => null),
+      runReportById('13', 'all', '', '', '', '').catch(() => null),
+      apiRequest('/masters/states?pageSize=100').catch(() => null),
+      apiRequest('/employees?pageSize=200').catch(() => null),
+      apiRequest('/vendors?pageSize=200').catch(() => null),
+      apiRequest('/masters/item-categories?pageSize=100').catch(() => null),
+    ]).then(([catRes, dashRes, rpt1, rpt6, rpt9, rpt13, statesRes, empRes, vendorsRes, catsRes]) => {
       if (!active) return
       const list = Array.isArray(catRes?.data ?? catRes) ? (catRes?.data ?? catRes) : []
       if (list.length) setReportsCatalog(list)
-      setReportsLive({ dash: dashRes?.data ?? dashRes, leadPipeline: rpt1 })
+      const statesList = Array.isArray(statesRes?.data ?? statesRes?.items) ? (statesRes?.data ?? statesRes?.items) : []
+      const empList = Array.isArray(empRes?.data ?? empRes?.items) ? (empRes?.data ?? empRes?.items) : []
+      const vendorList = Array.isArray(vendorsRes?.data ?? vendorsRes?.items) ? (vendorsRes?.data ?? vendorsRes?.items) : []
+      const catList = Array.isArray(catsRes?.data ?? catsRes?.items) ? (catsRes?.data ?? catsRes?.items) : []
+      setReportsMeta({ states: statesList, employees: empList })
+      const analytics = computeReportsAnalytics({
+        leadRows: Array.isArray(rpt1?.data) ? rpt1.data : [],
+        visitRows: Array.isArray(rpt6?.data) ? rpt6.data : [],
+        quoteRows: Array.isArray(rpt9?.data) ? rpt9.data : [],
+        priceBasisRows: Array.isArray(rpt13?.data) ? rpt13.data : [],
+        vendors: vendorList,
+        itemCategories: catList,
+      })
+      setReportsLive({
+        dash: dashRes?.data ?? dashRes,
+        leadPipeline: rpt1,
+        siteCheckins: rpt6,
+        vendorQuotes: rpt9,
+        priceBases: rpt13,
+        analytics,
+      })
     }).finally(() => {
       if (active) setReportsLoading(false)
     })
@@ -3507,6 +3537,11 @@ export function useScreenUI(screen, metadata, support = {}) {
         setRptEpoch((n) => n + 1)
         return
       }
+      if (key === 'reports-1374') {
+        void openReportViewer('13', 'Price basis history')
+        return
+      }
+      return
     }
     if (screen === 'field-activity') {
       if (key === 'field-activity-293' && fieldAttentionItems[0]?.employeeId) {
@@ -6116,22 +6151,29 @@ export function useScreenUI(screen, metadata, support = {}) {
         const sales = dash?.sales || {}
         const rpt1 = reportsLive?.leadPipeline
         const rpt1Rows = Array.isArray(rpt1?.data) ? rpt1.data : []
+        const rpt6Rows = Array.isArray(reportsLive?.siteCheckins?.data) ? reportsLive.siteCheckins.data : []
+        const analytics = reportsLive?.analytics
         const savingOpen = rpt1Rows.filter((r) => r.status === 'Open').reduce((s, r) => s + Number(r.sav || 0), 0) * 12
         const fmtCr = (v) => (v >= 1e7 ? `₹${(v / 1e7).toFixed(1)} Cr` : `₹${Math.round(v).toLocaleString('en-IN')}`)
         if (key === 'reports-161') return reportsLoading ? 'Syncing…' : 'Live data'
-        if (key === 'reports-179') return user?.roleCode === 'Admin' ? '17' : '16'
-        if (key === 'reports-427') return `${rptOwner || 'All engineers'} · ${rptState || 'All states'} · ${rptRange === 'custom' && rptFrom && rptTo ? `${rptFrom} – ${rptTo}` : rptRange === 'today' ? 'Today' : `Last ${rptRange} months`}`
+        if (key === 'reports-179') return String(reportsCatalog.length || (user?.roleCode === 'Admin' ? 17 : 16))
+        if (key === 'reports-427') {
+          const rangeLabels = { today: 'Today', yesterday: 'Yesterday', lastweek: 'Last 7 days', '3': 'Last 3 months', '6': 'Last 6 months', '12': 'Last 12 months', all: 'All time' }
+          const rangeText = rptRange === 'custom' && rptFrom && rptTo ? `${rptFrom} – ${rptTo}` : (rangeLabels[rptRange] || `Last ${rptRange} months`)
+          return `${rptOwner || 'All engineers'} · ${rptState || 'All states'} · ${rangeText}`
+        }
         if (reportsLive) {
-          if (key === 'reports-450') return String(sales.leadsCreated?.value ?? rpt1Rows.length)
-          if (key === 'reports-461') return String(sales.proposalsSent?.value ?? rpt1Rows.filter((r) => r.hasp === 'Yes').length)
-          if (key === 'reports-472') return String(sales.won?.value ?? rpt1Rows.filter((r) => r.status === 'Won').length)
-          if (key === 'reports-483') {
-            const p = Number(sales.proposalsSent?.value || 0)
-            const w = Number(sales.won?.value || 0)
-            return p > 0 ? `${Math.round((w / p) * 100)} %` : '0 %'
-          }
-          if (key === 'reports-494') return fmtCr(sales.annualSaving?.value ?? savingOpen)
-          if (key === 'reports-505') return String(dash?.operations?.attendance?.checkedIn ?? '—')
+          const hasFilter = (rptState && rptState !== 'All states' && rptState !== 'all') || (rptOwner && rptOwner !== 'All engineers' && rptOwner !== 'all')
+          const leadsCount = hasFilter ? rpt1Rows.length : (sales.leadsCreated?.value ?? rpt1Rows.length)
+          const propCount = hasFilter ? rpt1Rows.filter((r) => r.hasp === 'Yes').length : (sales.proposalsSent?.value ?? rpt1Rows.filter((r) => r.hasp === 'Yes').length)
+          const wonCount = hasFilter ? rpt1Rows.filter((r) => r.status === 'Won').length : (sales.won?.value ?? rpt1Rows.filter((r) => r.status === 'Won').length)
+          if (key === 'reports-450') return String(leadsCount)
+          if (key === 'reports-461') return String(propCount)
+          if (key === 'reports-472') return String(wonCount)
+          if (key === 'reports-483') return propCount > 0 ? `${Math.round((wonCount / propCount) * 100)} %` : '0 %'
+          if (key === 'reports-494') return fmtCr(hasFilter ? savingOpen : (sales.annualSaving?.value ?? savingOpen))
+          if (key === 'reports-505') return String(rpt6Rows.length)
+          if (key === 'reports-516') return analytics?.avgDaysToProposal || '—'
         }
       }
       if (screen === 'field-activity') {
@@ -6665,6 +6707,10 @@ export function useScreenUI(screen, metadata, support = {}) {
       })
     },
     reportViewer,
+    reportsLive,
+    reportsMeta,
+    reportsCatalog,
+    openReportViewer,
     closeReportViewer: () => setReportViewer((s) => ({ ...s, open: false })),
     changeReportViewerPeriod,
     exportReportViewer,

@@ -46,7 +46,27 @@ export default function ContentRpt({ ui }) {
           />
         </div>
         <div className={ui.className("reports-184", "v7libg")} data-native-key="reports-184">
-          {data.divItem3.map((row) => renderDivItem3[row[0]](ui, row))}
+          {Array.isArray(ui.reportsCatalog) && ui.reportsCatalog.length > 0
+            ? ui.reportsCatalog
+                .filter((r) => {
+                  const q = String(ui.value("reports-183", "") || "").trim().toLowerCase()
+                  if (!q) return true
+                  return `${r.id} ${r.name} ${r.description}`.toLowerCase().includes(q)
+                })
+                .map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    className="v7libcard"
+                    onClick={() => ui.openReportViewer && ui.openReportViewer(r.id, r.name)}
+                  >
+                    <span className="v7libn">{String(r.id).padStart(2, "0")}</span>
+                    <b>{r.name}</b>
+                    <span>{r.description}</span>
+                    <em>Open report ›</em>
+                  </button>
+                ))
+            : data.divItem3.map((row) => renderDivItem3[row[0]](ui, row))}
         </div>
       </div>
       <RcFilters ui={ui} />
@@ -173,7 +193,28 @@ export default function ContentRpt({ ui }) {
               </tr>
             </thead>
             <tbody data-native-key="reports-1393">
-              {ui.rows("reports-1393", <>{data.tableRow24.map((row) => renderTableRow24[row[0]](ui, row))}</>)}
+              {ui.reportsLive?.analytics ? (
+                ui.reportsLive.analytics.priceBases.length > 0 ? (
+                  ui.reportsLive.analytics.priceBases.map((pb, idx) => (
+                    <tr key={pb.id || idx}>
+                      <td>{pb.m || pb.eff || "—"}</td>
+                      <td className="num">{pb.lpg != null ? `₹${Number(pb.lpg).toFixed(2)}` : "—"}</td>
+                      <td className="num">{pb.FO != null ? `₹${Number(pb.FO).toFixed(2)}` : "—"}</td>
+                      <td className="num">{pb.LDO != null ? `₹${Number(pb.LDO).toFixed(2)}` : "—"}</td>
+                      <td className="num">{pb.HSD != null ? `₹${Number(pb.HSD).toFixed(2)}` : "—"}</td>
+                      <td>{pb.kind || "Monthly"}</td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={6} style={{ textAlign: "center", color: "#6E7470", padding: "14px" }}>
+                      No price-basis records found. Configure Priority parameters to add price bases.
+                    </td>
+                  </tr>
+                )
+              ) : (
+                ui.rows("reports-1393", <>{data.tableRow24.map((row) => renderTableRow24[row[0]](ui, row))}</>)
+              )}
             </tbody>
           </table>
         </div>

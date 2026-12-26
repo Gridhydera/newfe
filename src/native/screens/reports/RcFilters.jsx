@@ -1,8 +1,15 @@
 import DateTimeFilterInput from "../../../components/DateTimeFilterInput"
-import { renderOption4, renderOption5, renderOption6 } from "./rows"
-import data from "./data.json"
 
 export default function RcFilters({ ui }) {
+  const rangeVal = ui.value("reports-359", "6")
+  const selectedState = ui.value("reports-386", "All states")
+  const stateOptions = Array.isArray(ui.reportsMeta?.states) ? ui.reportsMeta.states : []
+  const allEmployees = Array.isArray(ui.reportsMeta?.employees) ? ui.reportsMeta.employees : []
+  const stateObj = stateOptions.find((s) => (s.name || s.code) === selectedState)
+  const filteredEmployees = stateObj
+    ? allEmployees.filter((e) => !e.stateId || e.stateId === stateObj.id)
+    : allEmployees
+
   return (
     <div className={ui.className("reports-355", "rc-filters")} data-native-key="reports-355">
       {ui.text("reports-356", "\n    ")}
@@ -12,16 +19,23 @@ export default function RcFilters({ ui }) {
           className={ui.className("reports-359", "select")}
           id={"rptRange"}
           data-native-key="reports-359"
-          value={ui.value("reports-359", "6")}
+          value={rangeVal}
           onChange={(event) => ui.change("reports-359", event.target.value, event)}
         >
-          {data.option4.map((row) => renderOption4[row[0]](ui, row))}
+          <option value="today">Today</option>
+          <option value="yesterday">Yesterday</option>
+          <option value="lastweek">Last 7 days</option>
+          <option value="3">Last 3 months</option>
+          <option value="6">Last 6 months</option>
+          <option value="12">Last 12 months</option>
+          <option value="all">All time</option>
+          <option value="custom">Custom range</option>
         </select>
       </label>
       <span
         className={ui.className("reports-374", "rc-custom")}
         id={"rptCustom"}
-        hidden={true}
+        hidden={rangeVal !== "custom"}
         data-native-key="reports-374"
       >
         <label data-native-key="reports-375">
@@ -30,10 +44,8 @@ export default function RcFilters({ ui }) {
             defaultTime={"00:00"}
             className={ui.className("reports-377", "select")}
             id={"rptFrom"}
-            min={"2026-06-01"}
-            max={"2026-12-03"}
             data-native-key="reports-377"
-            value={ui.value("reports-377", "2026-11-01")}
+            value={ui.value("reports-377", "")}
             onChange={(event) => ui.change("reports-377", event.target.value, event)}
           />
         </label>
@@ -43,10 +55,8 @@ export default function RcFilters({ ui }) {
             defaultTime={"23:59"}
             className={ui.className("reports-380", "select")}
             id={"rptTo"}
-            min={"2026-06-01"}
-            max={"2026-12-03"}
             data-native-key="reports-380"
-            value={ui.value("reports-380", "2026-12-03")}
+            value={ui.value("reports-380", "")}
             onChange={(event) => ui.change("reports-380", event.target.value, event)}
           />
         </label>
@@ -67,10 +77,15 @@ export default function RcFilters({ ui }) {
           className={ui.className("reports-386", "select")}
           id={"rptState"}
           data-native-key="reports-386"
-          value={ui.value("reports-386", "all")}
+          value={selectedState}
           onChange={(event) => ui.change("reports-386", event.target.value, event)}
         >
-          {data.option5.map((row) => renderOption5[row[0]](ui, row))}
+          <option value="All states">All states</option>
+          {stateOptions.map((st) => (
+            <option key={st.id || st.code} value={st.name || st.code}>
+              {st.name || st.code}
+            </option>
+          ))}
         </select>
       </label>
       {ui.text("reports-399", "\n    ")}
@@ -81,10 +96,15 @@ export default function RcFilters({ ui }) {
           id={"rptOwner"}
           style={{ minWidth: "210px" }}
           data-native-key="reports-402"
-          value={ui.value("reports-402", "all")}
+          value={ui.value("reports-402", "All engineers")}
           onChange={(event) => ui.change("reports-402", event.target.value, event)}
         >
-          {data.option6.map((row) => renderOption6[row[0]](ui, row))}
+          <option value="All engineers">All engineers</option>
+          {filteredEmployees.map((emp) => (
+            <option key={emp.id} value={emp.fullName}>
+              {emp.fullName}
+            </option>
+          ))}
         </select>
       </label>
       {ui.text("reports-425", "\n    ")}
