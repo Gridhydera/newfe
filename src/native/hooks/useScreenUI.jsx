@@ -148,6 +148,8 @@ export function useScreenUI(screen, metadata, support = {}) {
     [sysActivityPageSize, SysActivityPageSize] = useState(25),
     [sysActivitySort, SysActivitySort] = useState('desc'),
     [sysActivityRefresh, SysActivityRefresh] = useState(0),
+    [sysActivityTab, SysActivityTab] = useState('log'),
+    [sysNotifications, SysNotifications] = useState([]),
     [followUpSaving, FollowUpSaving] = useState(false),
     [estimateMessage, EstimateMessage] = useState('Re-calculates as you type. Shown to the sales engineer only; the customer proposal is generated from the Proposal Builder.')
   useEffect(() => {
@@ -730,17 +732,20 @@ export function useScreenUI(screen, metadata, support = {}) {
       apiRequest(`/activity?${params.toString()}`),
       apiRequest('/employees?page=1&pageSize=200').catch(() => null),
       apiRequest('/offices').catch(() => null),
+      apiRequest('/notifications?page=1&pageSize=100').catch(() => null),
     ])
-      .then(([actRes, empRes, offRes]) => {
+      .then(([actRes, empRes, offRes, notifRes]) => {
         if (!current) return
         const rawEvents = listFromResponse(actRes)
         const employees = listFromResponse(empRes)
         const offices = listFromResponse(offRes)
+        const notifications = listFromResponse(notifRes)
         const employeesById = new Map(employees.map((e) => [e.id, e]))
         const officesById = new Map(offices.map((o) => [o.id, o]))
         const events = rawEvents.map((ev) => normalizeActivityEvent(ev, { employeesById, officesById }))
         const total = Number(actRes?.meta?.total ?? actRes?.data?.meta?.total ?? events.length)
         SysActivity({ events, employees, offices, total })
+        SysNotifications(Array.isArray(notifications) ? notifications : [])
         SysActivityError('')
       })
       .catch((cause) => {
@@ -3366,6 +3371,10 @@ export function useScreenUI(screen, metadata, support = {}) {
       return
     }
     if (screen === 'system-activity') {
+      if (key === 'system-activity-219') { SysActivityTab('log'); return }
+      if (key === 'system-activity-224') { SysActivityTab('all'); return }
+      if (key === 'system-activity-230') { SysActivityTab('notif'); return }
+      if (key === 'system-activity-926') { activate('system-activity-195', event); return }
       if (key === 'system-activity-402') {
         field('system-activity', 'system-activity-188', '')
         field('system-activity', 'system-activity-289', '')
@@ -5382,6 +5391,31 @@ export function useScreenUI(screen, metadata, support = {}) {
     sysActivityLoading,
     sysActivityError,
     sysActivitySort,
+    sysActivityTab,
+    sysNotifications,
+    sysUnreadNotificationCount: sysNotifications.filter((n) => !n.readAt).length,
+    markNotificationRead: async (id) => {
+      if (!id) return
+      try {
+        await apiRequest(`/notifications/${encodeURIComponent(id)}/read`, { method: 'POST', body: {} })
+        const nowIso = new Date().toISOString()
+        SysNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, readAt: n.readAt || nowIso } : n)))
+      } catch (err) {
+        Toast(err?.payload?.error?.message || err?.message || 'Could not mark notification as read.')
+      }
+    },
+    markAllNotificationsRead: async () => {
+      const unread = sysNotifications.filter((n) => !n.readAt && n.id)
+      if (!unread.length) return
+      try {
+        await Promise.all(unread.map((n) => apiRequest(`/notifications/${encodeURIComponent(n.id)}/read`, { method: 'POST', body: {} })))
+        const nowIso = new Date().toISOString()
+        SysNotifications((prev) => prev.map((n) => ({ ...n, readAt: n.readAt || nowIso })))
+        Toast('All notifications marked as read.')
+      } catch (err) {
+        Toast(err?.payload?.error?.message || err?.message || 'Could not mark all notifications as read.')
+      }
+    },
     canViewSysActivity: canViewSystemActivity(user),
     toggleSysActivitySort: () => SysActivitySort((s) => (s === 'desc' ? 'asc' : 'desc')),
     refreshSysActivity: () => SysActivityRefresh((n) => n + 1),

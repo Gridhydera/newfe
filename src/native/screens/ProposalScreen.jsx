@@ -377,44 +377,76 @@ export default function ProposalScreen({ ui }) {
                         className={ui.className("proposal-1073", "btn primary wide")}
                         type={"button"}
                         id={"genZip"}
-                        disabled={!ui.proposalCalculation || Boolean(ui.proposalActions?.error)}
+                        disabled={!ui.proposalCalculation || Boolean(ui.proposalActions?.error) || Boolean(ui.proposalActions?.downloadingFormat)}
                         data-native-key="proposal-1073"
                         onClick={(event) => ui.activate("proposal-1073", event)}
                       >
-                        {ui.text("proposal-1074", "Download all three (.zip)")}
+                        {ui.proposalActions?.downloadingFormat === 'zip' ? (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+                              <circle cx="12" cy="12" r="9" strokeOpacity="0.25" />
+                              <path d="M12 3a9 9 0 0 1 9 9"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite" /></path>
+                            </svg>
+                            Generating .zip…
+                          </span>
+                        ) : ui.text("proposal-1074", "Download all three (.zip)")}
                       </button>
                       {ui.text("proposal-1075", "\n                ")}
                       <button
                         className={ui.className("proposal-1076", "btn")}
                         type={"button"}
                         id={"genDocx"}
-                        disabled={!ui.proposalCalculation || Boolean(ui.proposalActions?.error)}
+                        disabled={!ui.proposalCalculation || Boolean(ui.proposalActions?.error) || Boolean(ui.proposalActions?.downloadingFormat)}
                         data-native-key="proposal-1076"
                         onClick={(event) => ui.activate("proposal-1076", event)}
                       >
-                        {ui.text("proposal-1077", "Word")}
+                        {ui.proposalActions?.downloadingFormat === 'docx' ? (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+                              <circle cx="12" cy="12" r="9" strokeOpacity="0.25" />
+                              <path d="M12 3a9 9 0 0 1 9 9"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite" /></path>
+                            </svg>
+                            Generating…
+                          </span>
+                        ) : ui.text("proposal-1077", "Word")}
                       </button>
                       {ui.text("proposal-1078", "\n                ")}
                       <button
                         className={ui.className("proposal-1079", "btn")}
                         type={"button"}
                         id={"genPdf"}
-                        disabled={!ui.proposalCalculation || Boolean(ui.proposalActions?.error)}
+                        disabled={!ui.proposalCalculation || Boolean(ui.proposalActions?.error) || Boolean(ui.proposalActions?.downloadingFormat)}
                         data-native-key="proposal-1079"
                         onClick={(event) => ui.activate("proposal-1079", event)}
                       >
-                        {ui.text("proposal-1080", "PDF")}
+                        {ui.proposalActions?.downloadingFormat === 'pdf' ? (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+                              <circle cx="12" cy="12" r="9" strokeOpacity="0.25" />
+                              <path d="M12 3a9 9 0 0 1 9 9"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite" /></path>
+                            </svg>
+                            Generating…
+                          </span>
+                        ) : ui.text("proposal-1080", "PDF")}
                       </button>
                       {ui.text("proposal-1081", "\n                ")}
                       <button
                         className={ui.className("proposal-1082", "btn wide")}
                         type={"button"}
                         id={"genXlsx"}
-                        disabled={!ui.proposalCalculation || Boolean(ui.proposalActions?.error)}
+                        disabled={!ui.proposalCalculation || Boolean(ui.proposalActions?.error) || Boolean(ui.proposalActions?.downloadingFormat)}
                         data-native-key="proposal-1082"
                         onClick={(event) => ui.activate("proposal-1082", event)}
                       >
-                        {ui.text("proposal-1083", "Excel comparison sheet")}
+                        {ui.proposalActions?.downloadingFormat === 'xlsx' ? (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+                              <circle cx="12" cy="12" r="9" strokeOpacity="0.25" />
+                              <path d="M12 3a9 9 0 0 1 9 9"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite" /></path>
+                            </svg>
+                            Generating Excel…
+                          </span>
+                        ) : ui.text("proposal-1083", "Excel comparison sheet")}
                       </button>
                       {ui.text("proposal-1084", "\n              ")}
                     </div>
@@ -426,7 +458,11 @@ export default function ProposalScreen({ ui }) {
                       aria-live={"polite"}
                       data-native-key="proposal-1086"
                       onClick={(event) => ui.activate("proposal-1086", event)}
-                    ></div>
+                    >
+                      {ui.proposalActions?.downloadingFormat
+                        ? `Preparing ${ui.proposalActions.downloadingFormat.toUpperCase()} document…`
+                        : null}
+                    </div>
                     {ui.text("proposal-1087", "\n              ")}
                     <div className={ui.className("proposal-1088", "meta")} id={"meta"} data-native-key="proposal-1088">
                       {ui.text(

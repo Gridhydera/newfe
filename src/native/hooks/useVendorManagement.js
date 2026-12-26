@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest } from '../../lib/api'
+import { buildApiUrl } from '../../lib/apiUrl'
 
 const unwrap = (res) => res?.data ?? res
 const asList = (v) => (Array.isArray(v) ? v : Array.isArray(v?.items) ? v.items : [])
@@ -8,7 +9,7 @@ const VENDOR_SCREENS = new Set(['vendors', 'vendor-form', 'vendor-page', 'items'
 
 async function downloadFileById(fileId, fallbackName) {
   if (!fileId || typeof window === 'undefined') return
-  const dlRes = await fetch(`/api/v1/files/${encodeURIComponent(fileId)}/download`, {
+  const dlRes = await fetch(buildApiUrl(`/files/${encodeURIComponent(fileId)}/download`), {
     method: 'GET',
     credentials: 'include',
   })

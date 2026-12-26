@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
 import { apiRequest } from '../../lib/api'
+import { buildApiUrl } from '../../lib/apiUrl'
 import { useNative } from '../NativeContext'
 import { computeV101DefaultBoq } from '../lib/proposalDefaultBoq'
 
@@ -45,6 +46,7 @@ export function useProposalManagement(screen) {
   const [savedProposals, setSavedProposals] = useState([])
   const [lead, setLead] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [downloadingFormat, setDownloadingFormat] = useState('')
   const [saveNotice, setSaveNotice] = useState('')
   const [logoDataUrl, setLogoDataUrl] = useState('')
   const [lastSavedProposalId, setLastSavedProposalId] = useState('')
@@ -591,46 +593,52 @@ export function useProposalManagement(screen) {
   }, [dispatch])
 
   const downloadProposalDoc = useCallback(async (format = 'pdf') => {
-    let pid = lastSavedProposalId
-    if (!pid) {
-      const created = await saveProposal()
-      pid = created?.id
-    }
-    if (!pid) throw new Error('Save the proposal before generating documents.')
-    const res = await apiRequest(`/proposals/${encodeURIComponent(pid)}/documents`, {
-      method: 'POST',
-      body: { format },
-    })
-    const job = unwrap(res)
-    const fileId = job?.resultFileId || job?.fileId
-    if (fileId && typeof window !== 'undefined') {
-      const dlRes = await fetch(`/api/v1/files/${encodeURIComponent(fileId)}/download`, {
-        method: 'GET',
-        credentials: 'include',
-      })
-      if (!dlRes.ok) {
-        throw new Error(`Could not download ${format.toUpperCase()} file (HTTP ${dlRes.status}).`)
+    if (downloadingFormat) return null
+    setDownloadingFormat(format)
+    try {
+      let pid = lastSavedProposalId
+      if (!pid) {
+        const created = await saveProposal()
+        pid = created?.id
       }
-      const blob = await dlRes.blob()
-      const disp = dlRes.headers.get('content-disposition') || ''
-      const utf8Match = disp.match(/filename\*=UTF-8''([^;]+)/i)
-      const asciiMatch = disp.match(/filename="?([^";]+)"?/i)
-      const filename = utf8Match
-        ? decodeURIComponent(utf8Match[1])
-        : asciiMatch
-          ? asciiMatch[1]
-          : `Clear_Energy_Proposal.${format}`
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = filename
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 5000)
+      if (!pid) throw new Error('Save the proposal before generating documents.')
+      const res = await apiRequest(`/proposals/${encodeURIComponent(pid)}/documents`, {
+        method: 'POST',
+        body: { format },
+      })
+      const job = unwrap(res)
+      const fileId = job?.resultFileId || job?.fileId
+      if (fileId && typeof window !== 'undefined') {
+        const dlRes = await fetch(buildApiUrl(`/files/${encodeURIComponent(fileId)}/download`), {
+          method: 'GET',
+          credentials: 'include',
+        })
+        if (!dlRes.ok) {
+          throw new Error(`Could not download ${format.toUpperCase()} file (HTTP ${dlRes.status}).`)
+        }
+        const blob = await dlRes.blob()
+        const disp = dlRes.headers.get('content-disposition') || ''
+        const utf8Match = disp.match(/filename\*=UTF-8''([^;]+)/i)
+        const asciiMatch = disp.match(/filename="?([^";]+)"?/i)
+        const filename = utf8Match
+          ? decodeURIComponent(utf8Match[1])
+          : asciiMatch
+            ? asciiMatch[1]
+            : `Clear_Energy_Proposal.${format}`
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = filename
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 5000)
+      }
+      return job
+    } finally {
+      setDownloadingFormat('')
     }
-    return job
-  }, [lastSavedProposalId, saveProposal])
+  }, [downloadingFormat, lastSavedProposalId, saveProposal])
 
   const downloadProposalPdf = useCallback((proposalId) => {
     if (proposalId) {
@@ -641,7 +649,7 @@ export function useProposalManagement(screen) {
         const job = unwrap(res)
         const fileId = job?.resultFileId || job?.fileId
         if (fileId && typeof window !== 'undefined') {
-          window.open(`/api/v1/files/${encodeURIComponent(fileId)}`, '_blank', 'noopener,noreferrer')
+          window.open(buildApiUrl(`/files/${encodeURIComponent(fileId)}/download`), '_blank', 'noopener,noreferrer')
         }
         return job
       })
@@ -915,6 +923,7 @@ export function useProposalManagement(screen) {
     logoDataUrl,
     savedProposals,
     saving,
+    downloadingFormat,
     saveNotice,
     saveProposal,
     openSavedProposal,

@@ -1,3 +1,5 @@
+import { buildApiUrl } from '../lib/apiUrl'
+
 const esc = (s) =>
   String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -71,7 +73,7 @@ export default function QuotationPreviewModal({ quote, onClose, onUpload }) {
 
   const handleDownload = () => {
     if (q.fileId && typeof window !== 'undefined') {
-      window.open(`/api/v1/files/${encodeURIComponent(q.fileId)}/download`, '_blank', 'noopener,noreferrer')
+      window.open(buildApiUrl(`/files/${encodeURIComponent(q.fileId)}/download`), '_blank', 'noopener,noreferrer')
       return
     }
     if (isWa) {

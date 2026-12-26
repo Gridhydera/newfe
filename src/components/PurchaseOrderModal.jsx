@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { apiRequest } from '../lib/api'
+import { buildApiUrl } from '../lib/apiUrl'
 
 const inr = (v) =>
   `₹${(Number(v) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -65,7 +66,7 @@ export default function PurchaseOrderModal({
         })
         const fid = docRes?.data?.resultFileId || docRes?.resultFileId
         if (fid && typeof window !== 'undefined') {
-          const dl = await fetch(`/api/v1/files/${encodeURIComponent(fid)}/download`, { credentials: 'include' })
+          const dl = await fetch(buildApiUrl(`/files/${encodeURIComponent(fid)}/download`), { credentials: 'include' })
           if (dl.ok) {
             const blob = await dl.blob()
             const url = URL.createObjectURL(blob)
