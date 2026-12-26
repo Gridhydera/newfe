@@ -882,7 +882,8 @@ export function useScreenUI(screen, metadata, support = {}) {
   const fv = (suffix, fallback = '') => values[`${screen}-${suffix}`] ?? values[`field-activity-${suffix}`] ?? fallback
   const fieldDateKey = screen === 'field-activity' ? 'field-activity-204' : screen === 'field-activity-checkins' ? 'field-activity-checkins-879' : screen === 'field-activity-report' ? 'field-activity-report-1238' : 'field-activity-perf-1732'
   const fieldToday = taskToday
-  const fieldDate = values[fieldDateKey] || fv('204') || fv('879') || fv('1238') || fv('1732') || fieldToday
+  const rawFieldDate = values[fieldDateKey] || fv('204') || fv('879') || fv('1238') || fv('1732') || fieldToday
+  const fieldDate = String(rawFieldDate).match(/^(\d{4}-\d{2}-\d{2})(?:$|[T\s])/)?.[1] || fieldToday
   const perfRange = screen === 'field-activity-perf'
     ? resolvePerfDateRange(fieldPerfPreset, fieldToday, { date: fieldDate, fromDate: fv('1737'), toDate: fv('1740') })
     : { fromDate: fieldDate, toDate: fieldDate }

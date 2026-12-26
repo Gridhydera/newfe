@@ -442,7 +442,11 @@ function buildPersonTimeline({ summary = null, routeData = null, visits = [], le
 }
 
 function resolvePerfDateRange(preset, todayStr, custom = {}) {
-  const base = /^\d{4}-\d{2}-\d{2}$/.test(String(todayStr || '')) ? todayStr : new Date().toISOString().slice(0, 10)
+  const toIsoDay = (value) => {
+    const match = String(value || '').trim().match(/^(\d{4}-\d{2}-\d{2})(?:$|[T\s])/)
+    return match ? match[1] : ''
+  }
+  const base = toIsoDay(todayStr) || new Date().toISOString().slice(0, 10)
   const addDays = (dateStr, delta) => {
     const d = new Date(`${dateStr}T12:00:00Z`)
     d.setUTCDate(d.getUTCDate() + delta)
@@ -461,12 +465,12 @@ function resolvePerfDateRange(preset, todayStr, custom = {}) {
     return { fromDate: addDays(base, -6), toDate: base }
   }
   if (preset === 'date') {
-    const picked = /^\d{4}-\d{2}-\d{2}$/.test(String(custom.date || '')) ? custom.date : base
+    const picked = toIsoDay(custom.date) || base
     return { fromDate: picked, toDate: picked }
   }
   if (preset === 'range') {
-    const fromDate = /^\d{4}-\d{2}-\d{2}$/.test(String(custom.fromDate || '')) ? custom.fromDate : base
-    const toDate = /^\d{4}-\d{2}-\d{2}$/.test(String(custom.toDate || '')) ? custom.toDate : fromDate
+    const fromDate = toIsoDay(custom.fromDate) || base
+    const toDate = toIsoDay(custom.toDate) || fromDate
     return { fromDate, toDate }
   }
   return { fromDate: base, toDate: base }
