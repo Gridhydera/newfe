@@ -1,7 +1,10 @@
 import DateTimeFilterInput from "../../../components/DateTimeFilterInput"
 
 export default function RcFilters({ ui }) {
-  const rangeVal = ui.value("reports-359", "6")
+  const rawRange = String(ui.value("reports-359", "6") || "6").trim()
+  const rangeVal = ["today", "yesterday", "lastweek", "3", "6", "12", "all", "custom"].includes(rawRange.toLowerCase())
+    ? rawRange.toLowerCase()
+    : "6"
   const selectedState = ui.value("reports-386", "All states")
   const stateOptions = Array.isArray(ui.reportsMeta?.states) ? ui.reportsMeta.states : []
   const allEmployees = Array.isArray(ui.reportsMeta?.employees) ? ui.reportsMeta.employees : []

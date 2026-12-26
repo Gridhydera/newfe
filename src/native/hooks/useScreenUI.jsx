@@ -6159,7 +6159,8 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (key === 'reports-179') return String(reportsCatalog.length || (user?.roleCode === 'Admin' ? 17 : 16))
         if (key === 'reports-427') {
           const rangeLabels = { today: 'Today', yesterday: 'Yesterday', lastweek: 'Last 7 days', '3': 'Last 3 months', '6': 'Last 6 months', '12': 'Last 12 months', all: 'All time' }
-          const rangeText = rptRange === 'custom' && rptFrom && rptTo ? `${rptFrom} – ${rptTo}` : (rangeLabels[rptRange] || `Last ${rptRange} months`)
+          const rk = String(rptRange || '6').toLowerCase()
+          const rangeText = rk === 'custom' && rptFrom && rptTo ? `${rptFrom} – ${rptTo}` : (rangeLabels[rk] || 'Last 6 months')
           return `${rptOwner || 'All engineers'} · ${rptState || 'All states'} · ${rangeText}`
         }
         if (reportsLive) {

@@ -54,17 +54,26 @@ export default function ContentRpt({ ui }) {
                   return `${r.id} ${r.name} ${r.description}`.toLowerCase().includes(q)
                 })
                 .map((r) => (
-                  <button
+                  <div
                     key={r.id}
-                    type="button"
-                    className="v7libcard"
+                    className="v7libi"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => ui.openReportViewer && ui.openReportViewer(r.id, r.name)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault()
+                        ui.openReportViewer && ui.openReportViewer(r.id, r.name)
+                      }
+                    }}
                   >
-                    <span className="v7libn">{String(r.id).padStart(2, "0")}</span>
-                    <b>{r.name}</b>
-                    <span>{r.description}</span>
-                    <em>Open report ›</em>
-                  </button>
+                    <div className="n">{String(r.id).padStart(2, "0")}</div>
+                    <div className="b">
+                      <b>{r.name}</b>
+                      <small>{r.description}</small>
+                      <span className="rv-open">Open report ›</span>
+                    </div>
+                  </div>
                 ))
             : data.divItem3.map((row) => renderDivItem3[row[0]](ui, row))}
         </div>
