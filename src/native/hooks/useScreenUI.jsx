@@ -3773,6 +3773,21 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (d.tdlv) { router.push('/leave?from=today'); return }
       if (d.tdcal) { router.push('/people?tab=leave&from=today'); return }
       if (key === 'today-293' || key === 'today-310') { router.push('/people?tab=att&from=today'); return }
+      if (key === 'today-326') {
+        const emp = support.today?.data?.absences?.[0]?.employee
+        const phone = String(emp?.phone || '').replace(/[^\d+]/g, '')
+        if (!phone) { Toast('No phone number saved for this employee.'); return }
+        if (typeof window !== 'undefined') window.location.href = `tel:${phone}`
+        return
+      }
+      if (key === 'today-334' || d.tdabs !== undefined) {
+        const emp = support.today?.data?.absences?.[0]?.employee
+        if (!emp?.id) { Toast('No employee currently marked absent.'); return }
+        apiRequest('/attendance/mark-absent', { method: 'POST', body: { employeeId: emp.id, date: support.today?.data?.date, reason: 'Marked absent from Today' } })
+          .then(() => Promise.all([support.today.refresh(), Toast(`Marked ${emp.fullName || 'employee'} absent.`)]))
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not mark absent.'))
+        return
+      }
       if (key === 'today-330') {
         const employee = support.today?.data?.absences?.[0]?.employee
         if (!employee?.id) { Toast('No employee currently needs a check-in reminder.'); return }
@@ -3877,6 +3892,10 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (screen === 'tasks-detail' && key === 'tasks-detail-210') {
       if (!taskDetail?.id) { Toast('Task details are still loading.'); return }
       support.task.remind(taskDetail.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.'))
+      return
+    }
+    if (screen === 'lead-followups' && key === 'lead-followups-176') {
+      navigate('/lead/new')
       return
     }
     if (screen === 'lead-followups' && d.fu) {
@@ -4646,10 +4665,10 @@ export function useScreenUI(screen, metadata, support = {}) {
           await people.update(employee.id, {
             ...input,
             workEmail: email,
-            reportingManagerId: input.reportingManagerId || undefined,
-            departmentId: input.departmentId || undefined,
-            designationId: input.designationId || undefined,
-            employmentTypeId: input.employmentTypeId || undefined,
+            reportingManagerId: input.reportingManagerId || null,
+            departmentId: input.departmentId || null,
+            designationId: input.designationId || null,
+            employmentTypeId: input.employmentTypeId || null,
           })
           Toast('Employee details updated.')
         },
@@ -6740,7 +6759,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         ...(people.length ? people.map((person, index) => {
           const initials = String(person.name || '').split(/\s+/).filter(Boolean).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
           const colors = ['#3B82F6', '#6B5BD6', '#B45309', '#0E7490', '#BE185D']
-          return <tr className="v4row" key={person.id || person.name} onClick={() => navigate(`people/person=${encodeURIComponent(person.name)}`)}>
+          return <tr className="v4row" key={person.id || person.name} onClick={() => navigate(person.id ? `/people/${encodeURIComponent(person.id)}` : '/people')}>
             <td><span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}><span className="avt" style={{ background: colors[index % colors.length], width: 22, height: 22, fontSize: 8 }}>{initials}</span><b>{person.name}</b></span></td>
             <td>{person.state || '—'}</td><td className="r">{person.leads}</td><td className="r">{person.proposals}</td><td className="r">{person.won}</td><td className="r">{person.winRate} %</td><td className="r">{person.visits}</td>
           </tr>
@@ -6927,6 +6946,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         return taskRows.map(({ task, lead, dueDate, owner, stage }, index) => {
           const dueStatus = dueDate < new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) ? 'overdue' : ''
           const rowKey = task.id || lead.id
+          const isPersistedTask = Boolean(task?.id && !String(task.id).startsWith('scheduled-'))
           const counts = resolveFollowUpActivityCounts(task, lead, followUpRemindSent[rowKey] || 0)
           const busy = followUpRemindBusyId === rowKey
           const sendReminder = async (event) => {
@@ -6945,7 +6965,39 @@ export function useScreenUI(screen, metadata, support = {}) {
               FollowUpRemindBusyId('')
             }
           }
-          return <tr key={task.id} className="rw" onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td>{index + 1}</td><td><b>{lead.companyName}</b><span className="sub">{lead.code || lead.id} · {lead.city || '—'}</span></td><td>{owner}</td><td>{stage}</td><td>{label('fuels', lead.fuelId)} · {crmRecords.monthlyConsumption(lead) ?? '—'}</td><td className={dueStatus}>{dateFor(dueDate)}</td><td>{dateFor(task.updatedAt || task.createdAt)}</td><td>{counts.comments || '—'}</td><td>{counts.reminders || '—'}</td><td><button type="button" className="btn sm" disabled={busy || !canUseAction(user, 'leads', 'write')} onClick={sendReminder}>{busy ? 'Sending…' : 'Remind'}</button></td></tr>
+          const completeFollowUp = async (event) => {
+            event.stopPropagation()
+            if (busy || !isPersistedTask) return
+            FollowUpRemindBusyId(rowKey)
+            try {
+              await support.lead.completeTask(task.id, task.version)
+              Toast(`Completed follow-up for ${lead.companyName || 'lead'} — next follow-up scheduled by stage.`)
+            } catch (err) {
+              Toast(err?.payload?.error?.message || err?.message || 'Could not complete follow-up task.')
+            } finally {
+              FollowUpRemindBusyId('')
+            }
+          }
+          return <tr key={task.id} className="rw" onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}>
+            <td>{index + 1}</td>
+            <td><b>{lead.companyName}</b><span className="sub">{lead.code || lead.id} · {lead.city || '—'}</span></td>
+            <td>{owner}</td>
+            <td>{stage}</td>
+            <td>{label('fuels', lead.fuelId)} · {crmRecords.monthlyConsumption(lead) ?? '—'}</td>
+            <td className={dueStatus}>{dateFor(dueDate)}</td>
+            <td>{dateFor(task.updatedAt || task.createdAt)}</td>
+            <td>{counts.comments || '—'}</td>
+            <td>{counts.reminders || '—'}</td>
+            <td>
+              <div style={{ display: 'inline-flex', gap: 4, flexWrap: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
+                <button type="button" className="btn sm" disabled={busy || !canUseAction(user, 'leads', 'write')} onClick={sendReminder}>{busy ? '…' : 'Remind'}</button>
+                {isPersistedTask && (
+                  <button type="button" className="btn pri sm" disabled={busy || !canUseAction(user, 'tasks', 'write')} onClick={completeFollowUp}>Done</button>
+                )}
+                <button type="button" className="btn sm" onClick={() => navigate(isPersistedTask ? `/reminders?taskId=${encodeURIComponent(task.id)}` : `/reminders?leadId=${encodeURIComponent(lead.id)}`)}>Thread</button>
+              </div>
+            </td>
+          </tr>
         })
       }
       const records = leadListRecords()
@@ -7293,9 +7345,10 @@ export function useScreenUI(screen, metadata, support = {}) {
   }
   const dashTrend = (metric, money = false) => {
     if (!metric) return dashboardLoading ? '…' : '—'
-    if (metric.previous === 0) return '—'
-    const arrow = metric.percent >= 0 ? '▲' : '▼'
-    return `${arrow} ${Math.abs(metric.percent)} %`
+    const pct = metric.percent ?? metric.changePercent
+    if (metric.previous === 0 || metric.previous == null || pct == null || !Number.isFinite(Number(pct))) return '—'
+    const arrow = pct >= 0 ? '▲' : '▼'
+    return `${arrow} ${Math.abs(Number(pct))} %`
   }
   const dashPeriodLabel = () => {
     if (!dashboard?.period?.from || !dashboard?.period?.to) return dashboardLoading ? 'Loading current period…' : 'Period unavailable'
@@ -7897,13 +7950,10 @@ export function useScreenUI(screen, metadata, support = {}) {
         const inLon = visit.checkInLongitude ?? visit.longitude
         const inMapsUrl = hasCoordinate(inLat) && hasCoordinate(inLon) ? `https://www.google.com/maps?q=${encodeURIComponent(`${Number(inLat).toFixed(5)},${Number(inLon).toFixed(5)}`)}` : ''
         push(`${visit.id}-check-in`, 'visit', `Checked in at site${visit.manualPin ? ' (Manual pin)' : ''}`, [distance, visit.checkInAddress, visit.outsideRadiusReason].filter(Boolean).join(' · '), visit.checkInAt || visit.createdAt, visit.createdBy, visit.employeeName || employee?.fullName, inMapsUrl ? { mapsUrl: inMapsUrl } : null)
-        if (visit.checkOutAt) {
+                if (visit.checkOutAt) {
           const outcome = visit.outcomeName || (support.lead?.options?.['visit-outcomes'] || []).find((row) => row.id === visit.outcomeId)?.name || visit.outcome || ''
           const attachmentCount = Array.isArray(visit.attachmentIds) ? visit.attachmentIds.length : 0
-          const outLat = visit.checkOutLocation?.latitude
-          const outLon = visit.checkOutLocation?.longitude
-          const outMapsUrl = hasCoordinate(outLat) && hasCoordinate(outLon) ? `https://www.google.com/maps?q=${encodeURIComponent(`${Number(outLat).toFixed(5)},${Number(outLon).toFixed(5)}`)}` : ''
-          push(`${visit.id}-check-out`, 'visit', 'Checked out from site', [outcome, visit.objectiveResult || visit.objective, visit.nextStepText, visit.checkOutLocation?.address, visit.notes, attachmentCount ? `${attachmentCount} attachment${attachmentCount === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '), visit.checkOutAt, visit.updatedBy || visit.createdBy, visit.employeeName || employee?.fullName, outMapsUrl ? { mapsUrl: outMapsUrl } : null)
+          push(`${visit.id}-check-out`, 'visit', 'Checked out from site', [outcome, visit.objectiveResult || visit.objective, visit.nextStepText, visit.notes, attachmentCount ? `${attachmentCount} attachment${attachmentCount === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '), visit.checkOutAt, visit.updatedBy || visit.createdBy, visit.employeeName || employee?.fullName)
         }
       }
       for (const log of related.contacts || []) {
@@ -7920,33 +7970,8 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (support.lead?.loading && !support.lead?.detail) return <div className="note">Loading lead activity…</div>
       if (!events.length) return <div className="note">No activity recorded for this lead.</div>
       return events.map((event) => <div className="tl" key={event.id}>
-        <div className={`dot ${['visit', 'contact', 'task'].includes(event.type) ? 'task' : event.type === 'note' || event.type === 'comment' ? 'note' : ''}`} />
-        <div><div className="t">
-          {event.extra?.task ? (
-            <>
-              <a href={`/task/${encodeURIComponent(event.extra.task.id)}`} className="v6tl" onClick={(ev) => { ev.preventDefault(); navigate(`/task/${encodeURIComponent(event.extra.task.id)}`) }}><b>{event.title}</b></a>
-              {event.description ? ` — ${event.description} ` : ' '}
-              <span className={`pill ${event.extra.isDone ? 'active' : 'hold'}`}>{event.extra.isDone ? 'Done' : 'Open'}</span>
-              {!event.extra.isDone && canUseAction(user, 'tasks', 'write') ? (
-                <button
-                  type="button"
-                  className="btn sm"
-                  style={{ marginLeft: 8, padding: '2px 8px', fontSize: 11 }}
-                  onClick={() => support.lead.completeTask(event.extra.task.id, event.extra.task.version).then(() => Toast('Task completed and synced')).catch((err) => Toast(err?.payload?.error?.message || err?.message || 'Could not complete task.'))}
-                >
-                  ✓ Mark done
-                </button>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <b>{event.title}</b>{event.description ? ` — ${event.description}` : ''}
-              {event.extra?.mapsUrl ? <> · <a href={event.extra.mapsUrl} target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a></> : null}
-              {event.extra?.fileId ? <> · <a href={apiUrl(`/files/${encodeURIComponent(event.extra.fileId)}/download`)} download>{event.extra.fileName || 'Download'}</a></> : null}
-              {Array.isArray(event.extra?.files) && event.extra.files.length > 0 ? <> · {event.extra.files.slice(-3).map((f, idx) => <a key={`${f.fileId}-${idx}`} href={apiUrl(`/files/${encodeURIComponent(f.fileId)}/download`)} download style={{ marginRight: 6 }}>{String(f.format || 'FILE').toUpperCase()} ⬇</a>)}</> : null}
-            </>
-          )}
-        </div>
+        <div className={`dot ${['visit', 'contact'].includes(event.type) ? 'task' : event.type === 'note' || event.type === 'comment' ? 'note' : ''}`} />
+        <div><div className="t"><b>{event.title}</b>{event.description ? ` — ${event.description}` : ''}</div>
           <div className="m">{formatDateTime(event.at)} · {event.actorName}</div>
         </div>
       </div>)

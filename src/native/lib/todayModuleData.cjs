@@ -92,11 +92,11 @@ function makeTodayValues(data, user, loading, error) {
     'today-419': `Team tasks overdue · ${dueTasks.filter((task) => task.dueDate < data.date).length}`,
     'today-478': `Team follow-ups due · ${followups.length}`,
     'today-605': `Team today · ${(data.attendance || []).length}`,
-    'today-612': String(late.length),
-    'today-633': String(absent.length),
-    'today-645': String(attendanceSummary.onLeave || 0),
-    'today-657': '0',
-    'today-699': '0',
+    'today-613': String(late.length),
+    'today-634': String(absent.length),
+    'today-646': String(attendanceSummary.onLeave || 0),
+    'today-658': '0',
+    'today-700': '0',
   }
   leaveRequests.slice(0, 1).forEach((row) => { values['today-251'] = byEmployee({ employee: data.employees?.find((employee) => employee.id === row.employeeId) }); values['today-252'] = leaveText(row); values['today-254'] = row.reason || '' })
   appeals.slice(0, 1).forEach((row) => { values['today-271'] = byEmployee({ employee: data.employees?.find((employee) => employee.id === row.employeeId) }); values['today-272'] = ` appealed a rejected ${data.leaveTypes?.find((item) => item.id === row.leaveTypeId)?.name || 'leave request'}`; values['today-274'] = row.appealReason || row.reason || 'Appeal awaiting review' })
@@ -170,8 +170,8 @@ function makeTodayValues(data, user, loading, error) {
   const fieldEmployeeIds = new Set((data.activeVisits || []).map((visit) => visit.employeeId))
   const fieldRows = attendanceRows.filter((row) => fieldEmployeeIds.has(row.employee?.id))
   const officeRows = attendanceRows.filter((row) => row.result?.checkInAt && !row.result?.checkOutAt && ['present','late'].includes(row.result?.status) && !fieldEmployeeIds.has(row.employee?.id))
-  values['today-657'] = String(fieldRows.length)
-  values['today-699'] = String(officeRows.length)
+  values['today-658'] = String(fieldRows.length)
+  values['today-700'] = String(officeRows.length)
   const populatePeople = (rows, slots) => rows.slice(0, slots.length).forEach((row, index) => {
     const [initialsKey, nameKey, timeKey] = slots[index]
     const name = employeeName(row)

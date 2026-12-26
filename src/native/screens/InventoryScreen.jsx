@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest } from '../../lib/api'
+import { buildApiUrl } from '../../lib/apiUrl'
 import { getAuthIdentity } from '../../lib/authIdentity'
 import fieldActivityData from '../lib/fieldActivityData.cjs'
 import AppSide from './inventory/AppSide'
@@ -133,10 +134,11 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
       const t = totals.get(id) || {}
       const perWh = visibleWarehouses.map((w) => num(stockByWh[String(w.id)]?.get(id)?.onHand))
       const onHand = perWh.reduce((a, b) => a + b, 0)
-      const reorderAt = reorder.filter((r) => String(r.itemId) === id && (whFilter === 'all' || String(r.warehouseId) === whFilter)).reduce((a, r) => a + num(r.reorderLevel ?? r.level ?? r.minimum), 0)
+      const whEntry = whFilter !== 'all' ? stockByWh[whFilter]?.get(id) : null
+      const reorderAt = reorder.filter((r) => String(r.itemId) === id && (whFilter === 'all' || String(r.warehouseId) === whFilter)).reduce((a, r) => a + num(r.minimumQuantity ?? r.reorderLevel ?? r.level ?? r.minimum), 0)
       const avg = num(t.averageCost)
-      const reserved = num(t.reserved)
-      const inTransit = num(t.inTransit)
+      const reserved = whEntry ? num(whEntry.reserved) : num(t.reserved)
+      const inTransit = whEntry ? num(whEntry.inTransit) : num(t.inTransit)
       return {
         id, item, perWh, onHand, reserved, inTransit, available: onHand - reserved, reorderAt, avg, value: onHand * avg,
         category: catById.get(String(item.categoryId))?.name || item.categoryName || '—',
@@ -205,10 +207,18 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
     if (!lines.length) return setError('Select at least one item.')
     if (lines.some((l) => !l.quantity || (form !== 'adj' && l.quantity < 0))) return setError('Enter valid quantities for all lines.')
     const body = { lines }
-    if (form === 'xfer') { body.sourceWarehouseId = fWh; body.destinationWarehouseId = fDest } else body.warehouseId = fWh
-    if (form === 'grn') body.vendorId = fVendor
-    if (form === 'issue') body.leadId = fLead
-    if (fReason.trim()) body.reason = fReason.trim()
+    if (form === 'xfer') { body.sourceWarehouseId = fWh; body.destinationWarehouseId = fDest; if (fReason.trim()) body.reason = fReason.trim() }
+    else body.warehouseId = fWh
+    if (form === 'grn') {
+      body.vendorId = fVendor
+      body.receivedDate = new Date().toISOString().slice(0, 10)
+      if (fReason.trim()) body.notes = fReason.trim()
+    } else if (form === 'issue') {
+      body.leadId = fLead
+      if (fReason.trim()) body.notes = fReason.trim()
+    } else if (form !== 'xfer' && fReason.trim()) {
+      body.reason = fReason.trim()
+    }
     void run(async () => { await apiRequest(FORM_ENDPOINTS[form], { method: 'POST', body }); setForm(''); setFReason(''); setFLines([]) }, `${FORM_TITLES[form]} saved.`)
   }
   const submitReturn = (e) => {
@@ -226,7 +236,7 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
     if (!podMove || !podReceiver.trim()) return setError('Receiver name is required.')
     if (!podFile) return setError('Photo or signature file is required for proof of delivery.')
     void run(async () => {
-      const fd = new FormData(); fd.append('file', podFile)
+      const fd = new FormData(); fd.append('file', podFile); fd.append('purpose', 'pod')
       const uploaded = await apiRequest('/files', { method: 'POST', body: fd })
       const fileId = uploaded?.data?.id || uploaded?.id
       if (!fileId) throw new Error('File upload did not return a file ID.')
@@ -542,7 +552,21 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
                     {['pending', 'requested', 'approved'].includes(s) && <button type="button" className="btn sm" disabled={busy} onClick={() => act(m, 'cancel')}>Cancel</button>}
                     {manager && m.type === 'issue' && s === 'approved' && <button type="button" className="btn sm" onClick={() => setDispatch(m)}>Dispatch</button>}
                     {m.type === 'issue' && ['dispatched', 'delivered'].includes(s) && (
-                      <a className="btn sm" href={`/api/v1/inventory/movements/${encodeURIComponent(m.id)}/challan`} target="_blank" rel="noreferrer">Download challan PDF</a>
+                      <button
+                        type="button"
+                        className="btn sm"
+                        disabled={busy}
+                        onClick={() => run(async () => {
+                          const res = await apiRequest(`/inventory/movements/${encodeURIComponent(m.id)}/challan`)
+                          const job = res?.data ?? res
+                          const fid = job?.resultFileId || job?.fileId
+                          if (fid && typeof window !== 'undefined') {
+                            window.open(buildApiUrl(`/files/${encodeURIComponent(fid)}/download`), '_blank', 'noopener,noreferrer')
+                          }
+                        }, 'Challan PDF ready.')}
+                      >
+                        Download challan PDF
+                      </button>
                     )}
                     {m.type === 'issue' && s === 'dispatched' && (
                       <button type="button" className="btn sm" onClick={() => setPodMove(m)}>Record delivery</button>

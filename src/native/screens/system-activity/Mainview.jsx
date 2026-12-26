@@ -9,7 +9,7 @@ export default function Mainview({ ui }) {
   const byActor = new Map()
   for (const ev of allEvents) {
     const key = ev.actorName || "System"
-    const prev = byActor.get(key) || { name: key, role: ev.roleCode || "—", office: ev.officeName || "—", total: 0, creates: 0, updates: 0, deletes: 0 }
+    const prev = byActor.get(key) || { actorId: ev.actorId || "", name: key, role: ev.roleCode || "—", office: ev.officeName || "—", total: 0, creates: 0, updates: 0, deletes: 0 }
     prev.total += 1
     if (/create|check-in|start/i.test(ev.actionCode)) prev.creates += 1
     else if (/delete|remove|purge|stop/i.test(ev.actionCode)) prev.deletes += 1
@@ -128,7 +128,16 @@ export default function Mainview({ ui }) {
                 {personRows.length === 0 ? (
                   <tr><td colSpan={7} style={{ color: "var(--muted)" }}>No user activity recorded</td></tr>
                 ) : personRows.map((row) => (
-                  <tr key={row.name}>
+                  <tr
+                    key={row.name}
+                    style={{ cursor: row.actorId ? "pointer" : undefined }}
+                    title={row.actorId ? `View full-day activity for ${row.name}` : undefined}
+                    onClick={() => {
+                      if (!row.actorId) return
+                      ui.change("system-activity-308", row.actorId)
+                      ui.activate("system-activity-219")
+                    }}
+                  >
                     <td><b>{row.name}</b></td>
                     <td>{row.role}</td>
                     <td>{row.office}</td>

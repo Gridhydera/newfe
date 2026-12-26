@@ -209,8 +209,12 @@ export default function SettingsTimingsScreen({ shell = false , contentOnly = fa
 
   const content = (
     <div className="wrap">
-          <div className="hd"><div><h1>Set<em>tings.</em></h1><div className="sub">Company-wide settings for Grid. Changes are recorded in System Activity.</div></div></div>
-          <div className="tabs"><a href="#" data-v4tab="general" onClick={(e) => { e.preventDefault(); navigate?.('/admin/settings') }}><span>⚙</span>General</a><a href="#" data-v4tab="roles" onClick={(e) => { e.preventDefault(); navigate?.('/admin/users-permissions') }}><span>♢</span>Roles &amp; permissions</a><a href="#" data-v4tab="reporting-timings" className="active"><span>◷</span>Reporting timings</a><a href="#" data-v4tab="leave" onClick={(e) => { e.preventDefault(); navigate?.('settings-leave') }}><span>▦</span>Leave policy</a><a href="#" data-v4tab="notifications" onClick={(e) => { e.preventDefault(); navigate?.('settings-notif') }}><span>♧</span>Notifications</a><a href="#" data-v4tab="email-whatsapp" onClick={(e) => { e.preventDefault(); navigate?.('settings-channels') }}><span>◉</span>Email &amp; WhatsApp</a><a href="#" data-v4tab="offices" onClick={(e) => { e.preventDefault(); navigate?.('/admin/offices') }}><span>▤</span>Offices</a></div>
+          {!contentOnly && (
+            <>
+              <div className="hd"><div><h1>Set<em>tings.</em></h1><div className="sub">Company-wide settings for Grid. Changes are recorded in System Activity.</div></div></div>
+              <div className="tabs"><a href="#" data-v4tab="general" onClick={(e) => { e.preventDefault(); navigate?.('/admin/settings') }}><span>⚙</span>General</a><a href="#" data-v4tab="roles" onClick={(e) => { e.preventDefault(); navigate?.('/admin/users-permissions') }}><span>♢</span>Roles &amp; permissions</a><a href="#" data-v4tab="reporting-timings" className="active"><span>◷</span>Reporting timings</a><a href="#" data-v4tab="leave" onClick={(e) => { e.preventDefault(); navigate?.('settings-leave') }}><span>▦</span>Leave policy</a><a href="#" data-v4tab="notifications" onClick={(e) => { e.preventDefault(); navigate?.('settings-notif') }}><span>♧</span>Notifications</a><a href="#" data-v4tab="email-whatsapp" onClick={(e) => { e.preventDefault(); navigate?.('settings-channels') }}><span>◉</span>Email &amp; WhatsApp</a><a href="#" data-v4tab="offices" onClick={(e) => { e.preventDefault(); navigate?.('/admin/offices') }}><span>▤</span>Offices</a></div>
+            </>
+          )}
 
           <section className="panel timing-panel">
             <h3>Reporting timings for each person</h3>

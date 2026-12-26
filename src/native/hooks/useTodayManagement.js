@@ -13,7 +13,9 @@ export function useTodayManagement(screen, routeKey = '', officeId = '') {
   const dataRef = useRef(null)
   dataRef.current = data
   const seqRef = useRef(0)
-  const mutationEpoch = useMutationEpoch(['/today', '/leads', '/tasks', '/visits', '/follow-ups'])
+  const coreMutationEpoch = useMutationEpoch(['/today', '/leads', '/tasks', '/visits', '/follow-ups'])
+  const extraMutationEpoch = useMutationEpoch(['/attendance', '/leave', '/item-requests', '/inventory', '/announcements'])
+  const mutationEpoch = coreMutationEpoch + extraMutationEpoch
   const [loading, setLoading] = useState(screen === 'today')
   const [error, setError] = useState('')
   const refresh = useCallback(async (overrideOfficeId) => {

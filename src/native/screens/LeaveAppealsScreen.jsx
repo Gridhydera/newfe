@@ -447,7 +447,7 @@ function LeaveWorkspace() {
     setBusy(true)
     setError('')
     try {
-      await apiRequest(`/holidays/${encodeURIComponent(hol.id)}`, { method: 'DELETE' })
+      await apiRequest(`/holidays/${encodeURIComponent(hol.id)}?version=${encodeURIComponent(hol.version ?? 1)}`, { method: 'DELETE' })
       setNotice('Holiday removed.')
       await loadAll()
     } catch (err) {
@@ -647,7 +647,7 @@ function LeaveWorkspace() {
                   }
                   const togglePin = async () => {
                     try {
-                      await apiRequest(`/comments/${encodeURIComponent(c.id)}/pin`, { method: 'POST', body: { pinned: !c.pinned, version: c.version ?? 1 } })
+                      await apiRequest(`/comments/${encodeURIComponent(c.id)}/pin`, { method: 'PATCH', body: { pinned: !c.pinned, version: c.version ?? 1 } })
                       await refreshComments()
                     } catch (err) { setError(err?.payload?.error?.message || err?.message || 'Could not update pin.') }
                   }
@@ -939,7 +939,7 @@ function LeaveWorkspace() {
                       <td><b>{h.name}</b></td>
                       <td>{h.optional ? 'Optional' : 'Mandatory'}</td>
                       <td>
-                        <button type="button" className="btn sm" onClick={() => { setHolEditId(h.id); setHolEditVersion(h.version ?? 0); setHolDate(h.date); setHolName(h.name); setHolOptional(Boolean(h.optional)) }}>Edit</button>{' '}
+                        <button type="button" className="btn sm" onClick={() => { setHolEditId(h.id); setHolEditVersion(h.version ?? 1); setHolDate(h.date); setHolName(h.name); setHolOptional(Boolean(h.optional)); setHolOfficeId(Array.isArray(h.officeIds) && h.officeIds.length === 1 ? String(h.officeIds[0]) : '') }}>Edit</button>{' '}
                         <button type="button" className="btn sm" disabled={busy} onClick={() => deleteHoliday(h)}>Remove</button>
                       </td>
                     </tr>
