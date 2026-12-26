@@ -15,6 +15,7 @@ test('reportsHelpers maps period, filters, card keys, cell formatting, and chart
   const payload = helpers.buildReportRunPayload({ period: '3', stateLabel: 'Telangana', ownerLabel: 'Sneha Verma' })
   assert.equal(payload.period, 'last3')
   assert.deepEqual(payload.filters, { state: 'Telangana', owner: 'Sneha Verma' })
+  assert.equal(helpers.buildReportRunPayload({ period: 'all' }).period, 'all')
 
   assert.equal(helpers.formatReportCell(0.425, 'pct'), '42.5%')
   assert.equal(helpers.formatReportCell(125000, 'inr'), '₹1,25,000')

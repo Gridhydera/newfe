@@ -1,31 +1,33 @@
 function buildReportRunPayload({ period = 'all', fromDate = '', toDate = '', stateLabel = '', ownerLabel = '' } = {}) {
   const payload = {}
   const pMap = {
+    all: 'all',
     today: 'today',
     yesterday: 'yesterday',
     week: 'thisweek',
+    thisweek: 'thisweek',
     lastweek: 'lastweek',
     month: 'thismonth',
+    thismonth: 'thismonth',
     lastmonth: 'lastmonth',
     '3': 'last3',
+    last3: 'last3',
     '6': 'custom',
     '12': 'custom',
     custom: 'custom',
   }
-  const normalized = pMap[String(period || 'all').toLowerCase()]
-  if (normalized) {
-    payload.period = normalized
-    if (normalized === 'custom') {
-      const end = toDate ? String(toDate).slice(0, 10) : new Date().toISOString().slice(0, 10)
-      let start = fromDate ? String(fromDate).slice(0, 10) : ''
-      if (!start) {
-        const d = new Date(`${end}T12:00:00Z`)
-        d.setUTCMonth(d.getUTCMonth() - (String(period) === '12' ? 12 : 6))
-        start = d.toISOString().slice(0, 10)
-      }
-      payload.fromDate = start
-      payload.toDate = end
+  const normalized = pMap[String(period || 'all').toLowerCase()] || 'all'
+  payload.period = normalized
+  if (normalized === 'custom') {
+    const end = toDate ? String(toDate).slice(0, 10) : new Date().toISOString().slice(0, 10)
+    let start = fromDate ? String(fromDate).slice(0, 10) : ''
+    if (!start) {
+      const d = new Date(`${end}T12:00:00Z`)
+      d.setUTCMonth(d.getUTCMonth() - (String(period) === '12' ? 12 : 6))
+      start = d.toISOString().slice(0, 10)
     }
+    payload.fromDate = start
+    payload.toDate = end
   }
   const filters = {}
   if (stateLabel && stateLabel !== 'All states' && stateLabel !== 'all') filters.state = stateLabel
