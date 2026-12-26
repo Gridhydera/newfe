@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { routeFor, useNativeShell } from './NativeContext'
 import { warmScreen } from './NativeScreen'
 import { canAccessModule, moduleForRoute } from '../lib/roleAccess'
@@ -31,6 +31,14 @@ export function isSidebarItemActive(v4, name) {
 
 function PersistentSidebar({ name }) {
   const { user, navCounts, router, navigate, Account } = useNativeShell()
+  const [mobileOpen, setMobileOpen] = useState(false)
+  useEffect(() => { setMobileOpen(false) }, [name])
+  useEffect(() => {
+    if (!mobileOpen) return undefined
+    const onKey = (e) => { if (e.key === 'Escape') setMobileOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mobileOpen])
   const fullName = user?.fullName || ''
   const initials = fullName.trim().split(/\s+/).filter(Boolean).map((p) => p[0]).join('').slice(0, 2).toUpperCase()
   const roleCode = user?.roleCode || ''
@@ -54,6 +62,7 @@ function PersistentSidebar({ name }) {
       onClick: (event) => {
         event.preventDefault()
         event.stopPropagation()
+        setMobileOpen(false)
         navigate(v4)
       },
     }
@@ -66,10 +75,35 @@ function PersistentSidebar({ name }) {
   }
 
   return (
-    <aside className="side native-persistent-side" aria-label="Primary sidebar">
-      <div className="brand">
-        <img className="v11lock" alt="Clear Energy · Grid" src="/assets/89cf749235ef1a9bbc.png" />
+    <>
+      <div className="native-mobile-bar">
+        <button
+          type="button"
+          className="native-mobile-menu-btn"
+          aria-label="Open menu"
+          aria-expanded={mobileOpen}
+          onClick={() => setMobileOpen((v) => !v)}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M3 6h18M3 12h18M3 18h18" />
+          </svg>
+          <span>Menu</span>
+        </button>
+        <img className="native-mobile-brand" alt="Clear Energy · Grid" src="/assets/89cf749235ef1a9bbc.png" />
       </div>
+      {mobileOpen && <div className="native-side-backdrop" aria-hidden="true" onClick={() => setMobileOpen(false)} />}
+      <aside className={mobileOpen ? 'side native-persistent-side is-open' : 'side native-persistent-side'} aria-label="Primary sidebar">
+        <div className="brand">
+          <img className="v11lock" alt="Clear Energy · Grid" src="/assets/89cf749235ef1a9bbc.png" />
+          <button
+            type="button"
+            className="native-side-close"
+            aria-label="Close menu"
+            onClick={() => setMobileOpen(false)}
+          >
+            ×
+          </button>
+        </div>
       <nav className="nav" id="nav" aria-label="Grid menu">
         <a {...navLinkProps('today')} data-r="today" title="Opens the Today tab">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -232,6 +266,7 @@ function PersistentSidebar({ name }) {
         </div>
       </div>
     </aside>
+    </>
   )
 }
 
