@@ -235,13 +235,20 @@ export function useVendorManagement(screen, vendorId) {
       .map((q) => q.categoryName),
   ].filter(Boolean))
 
+  const totalBoqHeads = (masters.itemCategories || []).length || 13
+  const missingHeadNames = (masters.itemCategories || [])
+    .map((c) => c.name || c.code)
+    .filter((name) => name && !coveredHeads.has(name))
+
   const kpis = {
     totalVendors: vendors.length,
     activeVendors: activeVendorIds.size,
     blacklistedVendors: vendors.length - activeVendorIds.size,
     totalQuotes: allQuotes.length,
     boqHeadsCovered: coveredHeads.size,
+    totalBoqHeads,
     coveredHeadNames: [...coveredHeads],
+    missingHeadNames,
     multiQuoteItems: Object.values(
       allQuotes.reduce((acc, q) => {
         const k = q.itemId || q.itemName

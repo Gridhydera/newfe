@@ -441,6 +441,22 @@ export function useScreenUI(screen, metadata, support = {}) {
     }
   }
 
+  const openRaisePoDialog = (presetVendorId = '', presetItemId = '', presetRate = '') => {
+    const vSup = support.vendor
+    if (!vSup) return
+    Dialog({
+      kind: 'purchase-order',
+      vendors: vSup.vendors || [],
+      items: vSup.items || [],
+      presetVendorId,
+      presetItemId,
+      presetRate,
+      onCreated: (po) => {
+        vSup.refresh()
+        Toast(`Purchase Order ${po?.code || ''} created with linked delivery task.`)
+      },
+    })
+  }
   const openKpiDrawer = (keyBase, defaultTitle = '') => {
     const leadRows = Array.isArray(reportsLive?.leadPipeline?.data) ? reportsLive.leadPipeline.data : []
     const visitRows = Array.isArray(reportsLive?.siteCheckins?.data) ? reportsLive.siteCheckins.data : []
@@ -3992,20 +4008,7 @@ export function useScreenUI(screen, metadata, support = {}) {
           },
         })
       }
-      const openRaisePoDialog = (presetVendorId = '', presetItemId = '', presetRate = '') => {
-        Dialog({
-          kind: 'purchase-order',
-          vendors: vSup.vendors || [],
-          items: vSup.items || [],
-          presetVendorId,
-          presetItemId,
-          presetRate,
-          onCreated: (po) => {
-            vSup.refresh()
-            Toast(`Purchase Order ${po?.code || ''} created with linked delivery task.`)
-          },
-        })
-      }
+      // Top-level openRaisePoDialog handles purchase-order modal
       const openUploadVendorDocDialog = (vid) => {
         if (!vid) return
         Dialog({
@@ -4608,6 +4611,168 @@ export function useScreenUI(screen, metadata, support = {}) {
     return true
   }
   function rows(key, fragment) {
+    if (screen === 'vendor-page' && key === 'vendor-page-378' && support.vendor) {
+      const v = support.vendor.detail || {}
+      const contacts = Array.isArray(v.contacts) && v.contacts.length
+        ? v.contacts
+        : (v.contactName || v.phone || v.email ? [{ id: 'primary', name: v.contactName || v.name, role: v.designation || 'Primary contact', phone: v.phone || '—', email: v.email || '—', purpose: 'Quotations & POs' }] : [])
+      if (support.vendor.loading && !v.id) {
+        return <tr><td colSpan={6} className="muted" style={{ padding: '14px', textAlign: 'center' }}>Loading contacts…</td></tr>
+      }
+      if (!contacts.length) {
+        return <tr><td colSpan={6} className="muted" style={{ padding: '14px', textAlign: 'center' }}>No contacts recorded for this vendor.</td></tr>
+      }
+      return contacts.map((c, idx) => (
+        <tr key={c.id || idx}>
+          <td><b>{c.name || '—'}</b></td>
+          <td>{c.role || c.designation || '—'}</td>
+          <td className="mono">{c.phone || '—'}</td>
+          <td>{c.email || '—'}</td>
+          <td>{c.purpose || c.notes || '—'}</td>
+          <td></td>
+        </tr>
+      ))
+    }
+    if (screen === 'vendor-page' && key === 'vendor-page-519' && support.vendor) {
+      const quotes = Array.isArray(support.vendor.detailQuotes) ? support.vendor.detailQuotes : []
+      if (support.vendor.loading && !support.vendor.detail?.id) {
+        return <tr><td colSpan={5} className="muted" style={{ padding: '14px', textAlign: 'center' }}>Loading quoted items…</td></tr>
+      }
+      if (!quotes.length) {
+        return <tr><td colSpan={5} className="muted" style={{ padding: '14px', textAlign: 'center' }}>No quotations recorded for this vendor yet.</td></tr>
+      }
+      return quotes.map((q, idx) => (
+        <tr key={q.id || idx}>
+          <td><b>{q.itemName || q.item?.name || 'Quoted item'}</b></td>
+          <td className="r mono">{q.unitPrice != null ? `₹${Number(q.unitPrice).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—'}</td>
+          <td>{q.validUntil ? String(q.validUntil).slice(0, 10) : '—'}</td>
+          <td><span className={q.isL1 ? 'pill active' : 'pill'}>{q.isL1 ? 'L1' : (q.referenceNumber || 'Quoted')}</span></td>
+          <td>{q.updatedAt ? String(q.updatedAt).slice(0, 10) : '—'}</td>
+        </tr>
+      ))
+    }
+    if (screen === 'vendors' && key === 'vendors-342' && support.vendor) {
+      const vSup = support.vendor
+      const children = Children.toArray(fragment?.props?.children)
+      const addRow = children.find((c) => c?.props?.['data-native-key'] === 'vendors-344') || null
+      if (vSup.loading && !vSup.vendors.length && !vSup.allQuotes.length) {
+        return <>{addRow}<tr><td colSpan={16} className="muted" style={{ padding: '18px', textAlign: 'center' }}>Loading vendors &amp; quotations…</td></tr></>
+      }
+      const qSearch = String(value('vendors-214', '') || '').trim().toLowerCase()
+      const qCat = String(value('vendors-216', 'All categories (BOQ heads)') || '')
+      const qStatus = String(value('vendors-250', 'All statuses') || '')
+      const onlyMulti = Boolean(state.forms.vendors?.['vendors-multi-only'])
+      const vendorById = new Map((vSup.vendors || []).map((v) => [v.id, v]))
+      const quotedVendorIds = new Set()
+      const quoteRows = (vSup.allQuotes || []).map((q) => {
+        const v = vendorById.get(q.vendorId) || q.vendor || {}
+        if (v.id) quotedVendorIds.add(v.id)
+        const itemObj = (vSup.items || []).find((it) => it.id === q.itemId) || q.item || {}
+        const status = v.status || (v.active === false ? 'Blacklisted' : 'Active')
+        return {
+          id: q.id,
+          vendorId: v.id || q.vendorId,
+          itemId: q.itemId || itemObj.id || '',
+          itemName: q.itemName || itemObj.name || v.service || 'Quotation item',
+          categoryName: q.categoryName || itemObj.categoryName || v.categoryName || '—',
+          vendorName: v.name || q.vendorName || '—',
+          city: v.city || '—',
+          contact: [v.contactName, v.phone].filter(Boolean).join(' · ') || '—',
+          email: v.email || '—',
+          leadTime: q.leadTimeDays != null ? `${q.leadTimeDays} days` : (q.leadTime || '—'),
+          paymentTerm: q.paymentTerm || q.paymentTerms || '—',
+          price: Number(q.unitPrice ?? q.price ?? 0),
+          quoteRef: q.referenceNumber || q.quoteNumber || '—',
+          notes: q.notes || q.remarks || '—',
+          validUntil: q.validUntil ? String(q.validUntil).slice(0, 10) : '—',
+          status,
+          lastPo: (vSup.purchaseOrders || []).find((po) => po.vendorId === (v.id || q.vendorId))?.code || '—',
+          gstin: v.gstin || '—',
+        }
+      })
+      const unquotedVendors = (vSup.vendors || [])
+        .filter((v) => !quotedVendorIds.has(v.id))
+        .map((v) => ({
+          id: `v-${v.id}`,
+          vendorId: v.id,
+          itemId: '',
+          itemName: v.service || v.categoryName || 'Vendor profile',
+          categoryName: v.categoryName || '—',
+          vendorName: v.name || '—',
+          city: v.city || '—',
+          contact: [v.contactName, v.phone].filter(Boolean).join(' · ') || '—',
+          email: v.email || '—',
+          leadTime: '—',
+          paymentTerm: '—',
+          price: null,
+          quoteRef: '—',
+          notes: v.notes || '—',
+          validUntil: '—',
+          status: v.status || (v.active === false ? 'Blacklisted' : 'Active'),
+          lastPo: (vSup.purchaseOrders || []).find((po) => po.vendorId === v.id)?.code || '—',
+          gstin: v.gstin || '—',
+        }))
+      const itemCounts = quoteRows.reduce((acc, r) => {
+        const k = r.itemId || r.itemName
+        if (k) acc[k] = (acc[k] || 0) + 1
+        return acc
+      }, {})
+      const filtered = [...quoteRows, ...unquotedVendors].filter((r) => {
+        if (qCat && qCat !== 'All categories (BOQ heads)' && r.categoryName !== qCat) return false
+        if (qStatus && qStatus !== 'All statuses' && String(r.status).toLowerCase() !== qStatus.toLowerCase()) return false
+        if (onlyMulti && (itemCounts[r.itemId || r.itemName] || 0) < 2) return false
+        if (qSearch) {
+          const hay = `${r.itemName} ${r.categoryName} ${r.vendorName} ${r.city} ${r.email} ${r.gstin}`.toLowerCase()
+          if (!hay.includes(qSearch)) return false
+        }
+        return true
+      })
+      if (!filtered.length) {
+        return <>{addRow}<tr><td colSpan={16} className="muted" style={{ padding: '20px', textAlign: 'center' }}>No vendors or quotations match these filters.</td></tr></>
+      }
+      return (
+        <>
+          {addRow}
+          {filtered.map((r) => {
+            const tone = String(r.status).toLowerCase() === 'active' ? 'v4st ok' : String(r.status).toLowerCase() === 'blacklisted' ? 'v4st' : 'v4st pend'
+            return (
+              <tr key={r.id}>
+                <td><b>{r.itemName}</b></td>
+                <td>{r.categoryName}</td>
+                <td>
+                  {r.vendorId ? (
+                    <a href={`/vendor/${encodeURIComponent(r.vendorId)}`} onClick={(e) => { e.preventDefault(); navigate(`/vendor/${encodeURIComponent(r.vendorId)}`) }}>
+                      <b>{r.vendorName}</b>
+                    </a>
+                  ) : (
+                    <b>{r.vendorName}</b>
+                  )}
+                </td>
+                <td>{r.city}</td>
+                <td>{r.contact}</td>
+                <td>{r.email}</td>
+                <td>{r.leadTime}</td>
+                <td>{r.paymentTerm}</td>
+                <td className="r mono">{r.price != null ? `₹${r.price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—'}</td>
+                <td className="mono">{r.quoteRef}</td>
+                <td>{r.notes}</td>
+                <td className="mono">{r.validUntil}</td>
+                <td><span className={tone}>{r.status}</span></td>
+                <td className="mono">{r.lastPo}</td>
+                <td className="mono">{r.gstin}</td>
+                <td>
+                  {r.vendorId && (
+                    <button type="button" className="btn sm" onClick={() => navigate(`/vendor/${encodeURIComponent(r.vendorId)}`)}>
+                      Open
+                    </button>
+                  )}
+                </td>
+              </tr>
+            )
+          })}
+        </>
+      )
+    }
     if (screen === 'people-org' && key === 'people-org-250') {
       if (orgChartLoading && !orgChart.length) return <li className="muted">Loading organisation chart…</li>
       if (orgChartError) return <li className="native-error">{orgChartError}</li>
@@ -6529,11 +6694,75 @@ export function useScreenUI(screen, metadata, support = {}) {
           if (ruleForStage) return ` +${ruleForStage.intervalDays} d`
         }
       }
+      if (screen === 'vendor-page' && support.vendor) {
+        const v = support.vendor.detail || {}
+        const quotes = Array.isArray(support.vendor.detailQuotes) ? support.vendor.detailQuotes : []
+        const docs = Array.isArray(support.vendor.detailDocuments) ? support.vendor.detailDocuments : []
+        const perf = support.vendor.detailPerformance || {}
+        const bank = support.vendor.detailBank || {}
+        const pos = (support.vendor.purchaseOrders || []).filter((po) => po.vendorId === v.id)
+        const totalPoVal = pos.reduce((s, po) => s + Number(po.totalAmount || po.amount || 0), 0)
+        const openPos = pos.filter((po) => !['received', 'cancelled', 'closed'].includes(String(po.status || '').toLowerCase()))
+        const expiringDocs = docs.filter((d) => d.expiresOn && Date.parse(d.expiresOn) - Date.now() <= 45 * 86400000)
+        if (key === 'vendor-page-163') return v.code || v.id || 'Vendor'
+        if (key === 'vendor-page-165') return v.name || (support.vendor.loading ? 'Loading vendor…' : 'Vendor')
+        if (key === 'vendor-page-167') return v.status || (v.active === false ? 'Blacklisted' : 'Active')
+        if (key === 'vendor-page-169') return v.categoryName || v.service || 'Vendor'
+        if (key === 'vendor-page-225') return String(quotes.length)
+        if (key === 'vendor-page-229') return quotes.length ? `${quotes.length} active quotation${quotes.length === 1 ? '' : 's'}` : 'No quotations yet'
+        if (key === 'vendor-page-233') return totalPoVal ? `₹${Math.round(totalPoVal).toLocaleString('en-IN')}` : '₹0'
+        if (key === 'vendor-page-237') return `${pos.length} PO${pos.length === 1 ? '' : 's'} · ${openPos.length} open`
+        if (key === 'vendor-page-241') return perf.onTimeDeliveryRate != null ? `${Math.round(perf.onTimeDeliveryRate)} %` : '—'
+        if (key === 'vendor-page-245') return perf.totalDeliveries ? `${perf.lateDeliveries || 0} late of ${perf.totalDeliveries} deliveries` : 'No deliveries recorded'
+        if (key === 'vendor-page-251') return String(perf.qualityRejections ?? 0)
+        if (key === 'vendor-page-259') return String(expiringDocs.length)
+        if (key === 'vendor-page-263') return expiringDocs.length ? expiringDocs.map((d) => d.name || d.documentTypeName || 'Document').slice(0, 3).join(' · ') : `${docs.length} document${docs.length === 1 ? '' : 's'} on file`
+        if (key === 'vendor-page-284') return v.legalName || v.name || '—'
+        if (key === 'vendor-page-289') return v.vendorTypeName || v.vendorType || '—'
+        if (key === 'vendor-page-293') return Array.isArray(v.brands) ? (v.brands.join(' · ') || '—') : (v.brands || '—')
+        if (key === 'vendor-page-297') return v.yearEstablished ? String(v.yearEstablished) : '—'
+        if (key === 'vendor-page-301') return v.gstin || '—'
+        if (key === 'vendor-page-302') return v.gstin ? ' ✓' : ''
+        if (key === 'vendor-page-307') return v.pan || '—'
+        if (key === 'vendor-page-312') return v.msmeNumber || '—'
+        if (key === 'vendor-page-313') return v.msmeCategory ? ` · ${v.msmeCategory}` : ''
+        if (key === 'vendor-page-318') return v.cin || '—'
+        if (key === 'vendor-page-325') return [v.address, v.city].filter(Boolean).join(', ') || '—'
+        if (key === 'vendor-page-329') return v.warehouseAddress || '—'
+        if (key === 'vendor-page-333') return Array.isArray(v.deliveryAreas) ? (v.deliveryAreas.join(', ') || '—') : (v.deliveryAreas || '—')
+        if (key === 'vendor-page-337') return v.website || '—'
+        if (key === 'vendor-page-341') return v.supplyNature || '—'
+        if (key === 'vendor-page-349') return v.createdAt ? String(v.createdAt).slice(0, 10) : '—'
+        if (key === 'vendor-page-353') return v.gstin ? 'GSTIN recorded' : '—'
+        if (key === 'vendor-page-449') return v.paymentTermName || v.paymentTerms || '—'
+        if (key === 'vendor-page-457') return v.leadTimeDays != null ? `${v.leadTimeDays} days` : '—'
+        if (key === 'vendor-page-461') return v.moq || '—'
+        if (key === 'vendor-page-465') return v.priceValidity || '—'
+        if (key === 'vendor-page-469') return v.freightTerms || '—'
+        if (key === 'vendor-page-475') return v.warranty || '—'
+        if (key === 'vendor-page-479') return v.afterSales || '—'
+        if (key === 'vendor-page-483') return v.returnsPolicy || '—'
+        if (key === 'vendor-page-487') return v.rateContract || '—'
+        if (key === 'vendor-page-491') return v.agreementDate || '—'
+        if (key === 'vendor-page-495') return v.insurance || '—'
+        if (key === 'vendor-page-671') return perf.onTimeDeliveryRate != null ? `${Math.round(perf.onTimeDeliveryRate)} %` : '—'
+        if (key === 'vendor-page-675') return `${perf.qualityRejections ?? 0} in 12 months`
+        if (key === 'vendor-page-679') return perf.avgResponseDays != null ? `${perf.avgResponseDays} days` : '—'
+        if (key === 'vendor-page-683') return perf.l1Count != null ? `L1 on ${perf.l1Count} items` : '—'
+        if (key === 'vendor-page-687') return perf.disputes || 'None'
+        if (key === 'vendor-page-702') return bank.bankName || '—'
+        if (key === 'vendor-page-706') return bank.accountNumberMasked || bank.accountNumber || '—'
+      }
       if (screen === 'vendors' && support.vendor?.kpis) {
         const k = support.vendor.kpis
         if (key === 'vendors-176') return String(k.totalVendors)
         if (key === 'vendors-180') return `${k.activeVendors} active · ${k.blacklistedVendors} blacklisted`
-        if (key === 'vendors-184') return `${k.boqHeadsCovered} / 13`
+        if (key === 'vendors-184') return `${k.boqHeadsCovered} / ${k.totalBoqHeads || 13}`
+        if (key === 'vendors-188') {
+          const miss = Array.isArray(k.missingHeadNames) ? k.missingHeadNames : []
+          if (!miss.length) return 'All BOQ heads have an active vendor'
+          return `no vendor yet: ${miss.slice(0, 5).join(', ')}${miss.length > 5 ? ` (+${miss.length - 5} more)` : ''}`
+        }
         if (key === 'vendors-194') return String(k.multiQuoteItems)
         if (key === 'vendors-204') return String(k.posThisMonth)
         if (key === 'vendors-208') return k.posThisMonth ? `${k.posThisMonth} purchase order${k.posThisMonth === 1 ? '' : 's'} recorded` : 'No POs recorded this month'
@@ -6758,6 +6987,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     proposalLogo: support.proposalLogo || '',
     proposalActions: support.proposalActions || null,
     vendorSupport: support.vendor || null,
+    openRaisePoForVendor: (vid, itemId = '', rate = '') => openRaisePoDialog(vid || '', itemId || '', rate || ''),
     proposalRows: () => support.proposalCalculation?.savingsComparison?.rows || [],
     itemApprovals: support.itemApprovals,
     itemApprovalQuoteItems: () => {
