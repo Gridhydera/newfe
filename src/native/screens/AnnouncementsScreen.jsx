@@ -26,6 +26,7 @@ function AnnouncementsShellBody({ ui }) {
   const [scheduleTargetId, setScheduleTargetId] = useState("")
   const [scheduleAt, setScheduleAt] = useState("")
   const [readStatusById, setReadStatusById] = useState({})
+  const [deliveriesById, setDeliveriesById] = useState({})
 
   const unwrapList = (res) => {
     const v = res?.data ?? res
@@ -148,25 +149,43 @@ function AnnouncementsShellBody({ ui }) {
     }
   }
 
+  const handleTogglePin = async (row) => {
+    try {
+      await apiRequest(`/announcements/${encodeURIComponent(row.id)}`, {
+        method: "PATCH",
+        body: { pinned: !row.pinned, version: Number(row.version || 1) },
+      })
+      ui.notify?.(row.pinned ? "Announcement unpinned." : "Announcement pinned.")
+      await loadAnnouncements()
+    } catch (err) {
+      ui.notify?.(err?.payload?.error?.message || err?.message || "Could not update pin.")
+    }
+  }
+
   const handleMarkRead = async (row) => {
     try {
       await apiRequest(`/announcements/${encodeURIComponent(row.id)}/read`, { method: "POST", body: {} })
-      ui.notify?.("Marked as read.")
+      ui.notify?.("Announcement acknowledged.")
       await loadAnnouncements()
     } catch (err) {
-      ui.notify?.(err?.payload?.error?.message || err?.message || "Could not mark announcement read.")
+      ui.notify?.(err?.payload?.error?.message || err?.message || "Could not acknowledge announcement.")
     }
   }
 
   const handleToggleReadStatus = async (row) => {
     if (readStatusById[row.id]) {
       setReadStatusById((prev) => { const next = { ...prev }; delete next[row.id]; return next })
+      setDeliveriesById((prev) => { const next = { ...prev }; delete next[row.id]; return next })
       return
     }
     try {
-      const res = await apiRequest(`/announcements/${encodeURIComponent(row.id)}/read-status?page=1&pageSize=200`)
+      const [res, delRes] = await Promise.all([
+        apiRequest(`/announcements/${encodeURIComponent(row.id)}/read-status?page=1&pageSize=200`),
+        apiRequest(`/announcements/${encodeURIComponent(row.id)}/deliveries?page=1&pageSize=200`).catch(() => null),
+      ])
       const recipients = unwrapList(res)
       setReadStatusById((prev) => ({ ...prev, [row.id]: recipients }))
+      setDeliveriesById((prev) => ({ ...prev, [row.id]: delRes ? unwrapList(delRes) : [] }))
     } catch (err) {
       ui.notify?.(err?.payload?.error?.message || err?.message || "Could not load read status.")
     }
@@ -187,10 +206,13 @@ function AnnouncementsShellBody({ ui }) {
   const publishedCount = rows.filter((r) => String(r.status || "").toLowerCase() === "published").length
   const scheduledCount = rows.filter((r) => String(r.status || "").toLowerCase() === "scheduled").length
   const draftCount = rows.filter((r) => String(r.status || "draft").toLowerCase() === "draft").length
-  const visibleRows = rows.filter((r) => {
-    if (statusFilter === "all") return true
-    return String(r.status || "draft").toLowerCase() === statusFilter
-  })
+  const visibleRows = rows
+    .filter((r) => {
+      if (statusFilter === "all") return true
+      return String(r.status || "draft").toLowerCase() === statusFilter
+    })
+    .slice()
+    .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))
   const empById = new Map(employees.map((e) => [e.id, e.fullName || e.name]))
 
   return (
@@ -308,6 +330,13 @@ function AnnouncementsShellBody({ ui }) {
               <button className="btn pri sm" type="submit" disabled={saving}>{saving ? "Creating…" : "Save draft"}</button>
               <button className="btn sm" type="button" onClick={() => setShowForm(false)}>Cancel</button>
             </div>
+            {(title.trim() || content.trim()) && (
+              <div className="note" style={{ marginTop: 8, fontSize: 12.5 }}>
+                <div style={{ fontWeight: 700, marginBottom: 4 }}>Live preview · {(channels || []).join(" · ") || "No channel"}</div>
+                <div><b>{title || "Untitled announcement"}</b></div>
+                <div style={{ whiteSpace: "pre-wrap", marginTop: 2 }}>{content || "Message preview appears here…"}</div>
+              </div>
+            )}
           </form>
         </div>
       )}
@@ -342,11 +371,19 @@ function AnnouncementsShellBody({ ui }) {
           const stLow = st.toLowerCase()
           const stCap = st.charAt(0).toUpperCase() + st.slice(1)
           const recipients = readStatusById[row.id]
+          const deliveries = deliveriesById[row.id] || []
           const readCount = Array.isArray(recipients) ? recipients.filter((r) => r.readAt).length : null
+          const channelStats = ["App", "Email", "WhatsApp"].map((ch) => {
+            const list = deliveries.filter((d) => d.channel === ch)
+            if (!list.length) return null
+            const ok = list.filter((d) => ["delivered", "accepted", "read"].includes(d.status)).length
+            return `${ch}: ${ok}/${list.length}`
+          }).filter(Boolean)
           return (
             <div key={row.id} className="anc">
               <div style={{ width: "100%" }}>
                 <h4>
+                  {row.pinned && <span className="lockb" style={{ marginRight: 6 }}>Pinned</span>}
                   {row.title}
                   <span className={`ast ${stCap}`} style={{ marginLeft: 8 }}>{stCap}</span>
                 </h4>
@@ -358,6 +395,11 @@ function AnnouncementsShellBody({ ui }) {
                     <span key={ch} className={`chn ${ch}`}>{ch}</span>
                   ))}
                   <span style={{ marginLeft: "auto", display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
+                    {isAdmin && (
+                      <button type="button" className="btn sm" onClick={() => handleTogglePin(row)}>
+                        {row.pinned ? "Unpin" : "Pin"}
+                      </button>
+                    )}
                     {isAdmin && stLow === "draft" && (
                       <>
                         <button type="button" className="btn pri sm" onClick={() => handlePublish(row)}>Publish now</button>
@@ -372,11 +414,11 @@ function AnnouncementsShellBody({ ui }) {
                     )}
                     {stLow === "published" && (
                       <>
-                        <button type="button" className="btn sm" onClick={() => handleMarkRead(row)}>Mark read</button>
+                        <button type="button" className="btn sm" onClick={() => handleMarkRead(row)}>Acknowledge</button>
                         {isAdmin && (
                           <>
                             <button type="button" className="btn sm" onClick={() => handleToggleReadStatus(row)}>
-                              {recipients ? "Hide read status" : "Read status"}
+                              {recipients ? "Hide tracking" : "Read & channel status"}
                             </button>
                             <button type="button" className="btn sm" onClick={() => handleRemindUnread(row)}>Remind unread</button>
                           </>
@@ -394,8 +436,13 @@ function AnnouncementsShellBody({ ui }) {
                 )}
                 {Array.isArray(recipients) && (
                   <div className="note" style={{ marginTop: 8, fontSize: 12 }}>
-                    <b>Read status:</b> {readCount} of {recipients.length} read ·{" "}
-                    {recipients.map((rec) => `${empById.get(rec.employeeId) || rec.employeeId} (${rec.readAt ? "Read" : "Unread"})`).join(", ") || "No recipients"}
+                    <div>
+                      <b>Acknowledged:</b> {readCount} of {recipients.length}
+                      {channelStats.length ? ` · Delivery: ${channelStats.join(" · ")}` : ""}
+                    </div>
+                    <div style={{ marginTop: 3 }}>
+                      {recipients.map((rec) => `${empById.get(rec.employeeId) || rec.employeeId} (${rec.readAt ? "Read" : "Unread"})`).join(", ") || "No recipients"}
+                    </div>
                   </div>
                 )}
               </div>

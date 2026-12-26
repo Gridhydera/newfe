@@ -2,12 +2,27 @@ import AppSide from "./lead-detail/AppSide"
 import Quick from "./lead-detail/Quick"
 import V11box from "./lead-detail/V11box"
 import Stack from "./lead-detail/Stack"
+import { useCallback, useEffect, useState } from "react"
+import { apiRequest } from "../../lib/api"
+import { buildApiUrl } from "../../lib/apiUrl"
 import NextGenCommentBox from "../components/NextGenCommentBox"
 import SendReminderModal from "../components/SendReminderModal"
 import { renderDivItem3, renderDtItem4, renderDtItem5, renderDivItem11 } from "./lead-detail/rows"
 import data from "./lead-detail/data.json"
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
 export default function LeadDetailScreen({ ui }) {
+  const leadId = ui.leadDetailObj?.id || ""
+  const [leadReminders, setLeadReminders] = useState([])
+  const loadLeadReminders = useCallback(() => {
+    if (!ui.hasLiveLead || !leadId) { setLeadReminders([]); return }
+    apiRequest(`/reminders?entityType=leads&entityId=${encodeURIComponent(leadId)}&page=1&pageSize=100`)
+      .then((res) => {
+        const v = res?.data ?? res
+        setLeadReminders(Array.isArray(v) ? v : Array.isArray(v?.items) ? v.items : [])
+      })
+      .catch(() => setLeadReminders([]))
+  }, [ui.hasLiveLead, leadId])
+  useEffect(() => { loadLeadReminders() }, [loadLeadReminders])
   return (
     <div className="native-document native-outer" data-native-screen="lead-detail">
       <section
@@ -388,6 +403,7 @@ export default function LeadDetailScreen({ ui }) {
                       entityType="leads"
                       entityId={ui.leadDetailObj.id}
                       employees={ui.leadEmployees || []}
+                      reminders={leadReminders}
                       user={ui.currentUser}
                       notify={ui.notify}
                       title="Comments"
@@ -414,6 +430,7 @@ export default function LeadDetailScreen({ ui }) {
                     employees={ui.leadEmployees || []}
                     user={ui.currentUser}
                     notify={ui.notify}
+                    onSent={loadLeadReminders}
                   />
                   {ui.text("lead-detail-813", "\n    ")}
                 </div>

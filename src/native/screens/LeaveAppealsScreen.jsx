@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest } from '../../lib/api'
+import { buildApiUrl } from '../../lib/apiUrl'
 import { formatDateTime } from '../../lib/dateTime'
 import { getAuthIdentity } from '../../lib/authIdentity'
 import fieldActivityData from '../lib/fieldActivityData.cjs'
@@ -131,6 +132,7 @@ function LeaveWorkspace() {
 
   // Review & comments
   const [decisionNote, setDecisionNote] = useState('')
+  const [appealFiles, setAppealFiles] = useState([])
   const [comments, setComments] = useState([])
   const [commentsLoading, setCommentsLoading] = useState(false)
   const [commentText, setCommentText] = useState('')
@@ -335,8 +337,23 @@ function LeaveWorkspace() {
       } else if (decisionNote.trim()) {
         body.note = decisionNote.trim()
       }
+      if (action === 'appeal' && appealFiles.length) {
+        const uploadedIds = []
+        for (const f of appealFiles) {
+          const fd = new FormData()
+          fd.append('file', f)
+          fd.append('purpose', 'leave-appeal-proof')
+          fd.append('entityType', 'leave-requests')
+          fd.append('entityId', reqRow.id)
+          const up = await apiRequest('/files', { method: 'POST', body: fd })
+          const fid = (up?.data ?? up)?.id
+          if (fid) uploadedIds.push(fid)
+        }
+        if (uploadedIds.length) body.attachmentIds = uploadedIds
+      }
       await apiRequest(`/leave/requests/${encodeURIComponent(reqRow.id)}/${action}`, { method: 'POST', body })
       setDecisionNote('')
+      setAppealFiles([])
       setNotice(`Leave request updated (${action}).`)
       await loadAll()
     } catch (err) {
@@ -568,6 +585,15 @@ function LeaveWorkspace() {
               <div className="dbox ap">
                 <h4>{selectedRequest.employeeName} has appealed the rejection</h4>
                 {selectedRequest.appealReason && <p style={{ fontStyle: 'italic' }}>“{selectedRequest.appealReason}”</p>}
+                {Array.isArray(selectedRequest.attachmentIds) && selectedRequest.attachmentIds.length > 0 && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                    {selectedRequest.attachmentIds.map((fid, i) => (
+                      <a key={fid} className="btn sm" href={buildApiUrl(`/files/${encodeURIComponent(fid)}/download`)} target="_blank" rel="noopener noreferrer">
+                        📎 Proof {i + 1}
+                      </a>
+                    ))}
+                  </div>
+                )}
                 <textarea className="inp" rows={2} placeholder={`Note to ${firstName} (optional)`} value={decisionNote} onChange={(e) => setDecisionNote(e.target.value)} style={{ width: '100%' }} />
                 <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
                   <button type="button" className="btn green" disabled={busy} onClick={() => runRequestAction(selectedRequest, 'reapprove')}>✓ Re-approve leave</button>
@@ -610,11 +636,39 @@ function LeaveWorkspace() {
                 <dt>Reason</dt><dd style={{ fontStyle: 'italic' }}>{selectedRequest.reason || '—'}</dd>
                 <dt>Applied on</dt><dd>{selectedRequest.createdAt ? formatDateTime(selectedRequest.createdAt) : '—'}</dd>
                 <dt>Approver</dt><dd>{selectedRequest.approvedName || selectedRequest.managerName || '—'}</dd>
+                {Array.isArray(selectedRequest.attachmentIds) && selectedRequest.attachmentIds.length > 0 && (
+                  <>
+                    <dt>Attachments</dt>
+                    <dd style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {selectedRequest.attachmentIds.map((fid, i) => (
+                        <a key={fid} className="btn sm" href={buildApiUrl(`/files/${encodeURIComponent(fid)}/download`)} target="_blank" rel="noopener noreferrer">
+                          📎 Proof {i + 1}
+                        </a>
+                      ))}
+                    </dd>
+                  </>
+                )}
               </dl>
               {(canCancelNow || canAppealNow) && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 12, paddingTop: 12, borderTop: '1px solid #F1ECDD' }}>
                   {canAppealNow && (
-                    <input type="text" className="inp" placeholder="Reason for appeal (required)…" value={decisionNote} onChange={(e) => setDecisionNote(e.target.value)} style={{ flex: '1 1 220px' }} />
+                    <>
+                      <input type="text" className="inp" placeholder="Reason for appeal (required)…" value={decisionNote} onChange={(e) => setDecisionNote(e.target.value)} style={{ flex: '1 1 220px' }} />
+                      <label className="btn sm" style={{ cursor: 'pointer' }}>
+                        📎 {appealFiles.length ? `${appealFiles.length} file${appealFiles.length === 1 ? '' : 's'}` : 'Attach proof'}
+                        <input
+                          type="file"
+                          multiple
+                          hidden
+                          accept="image/*,.pdf,.docx"
+                          onChange={(e) => {
+                            const picked = Array.from(e.target.files || [])
+                            if (picked.length) setAppealFiles(picked.slice(0, 5))
+                            e.target.value = ''
+                          }}
+                        />
+                      </label>
+                    </>
                   )}
                   {canCancelNow && <button type="button" className="btn sm" disabled={busy} onClick={() => runRequestAction(selectedRequest, 'cancel')}>Cancel request</button>}
                   {canAppealNow && <button type="button" className="btn pri sm" disabled={busy} onClick={() => runRequestAction(selectedRequest, 'appeal')}>Submit appeal</button>}
