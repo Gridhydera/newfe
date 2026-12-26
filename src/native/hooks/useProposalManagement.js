@@ -373,6 +373,41 @@ export function useProposalManagement(screen) {
 
   useEffect(() => {
     if (screen !== 'proposal') return
+    const daily = String(values['proposal-445'] || '').trim()
+    const hours = String(values['proposal-440'] || '').trim()
+    const hasCapacity = equipmentRows.some((r) => Number(r.capacity) > 0)
+    if (!((daily && Number(daily) > 0 && hours && Number(hours) > 0) || hasCapacity)) {
+      setPhysicalSizing(null)
+      return
+    }
+    let current = true
+    const timer = setTimeout(() => {
+      apiRequest('/proposals/sizing-preview', {
+        method: 'POST',
+        body: {
+          ...(daily && Number(daily) > 0 ? { dailyConsumption: daily } : {}),
+          ...(hours && Number(hours) > 0 ? { operatingHoursPerDay: hours } : {}),
+          ...(selectedFuel?.id ? { fuelId: selectedFuel.id } : {}),
+          fuelCode: selectedFuel ? normalizeFuelCode(selectedFuel) : 'FO',
+          ...(values['proposal-170'] ? { industry: /asphalt|hot\s*mix/i.test(String(values['proposal-170'])) ? 'asphalt' : 'other' } : {}),
+          equipment: equipmentRows
+            .filter((r) => r.eq || r.other || Number(r.capacity) > 0)
+            .map((r) => ({
+              otherName: String(r.eq === 'Other equipment (type it)' ? (r.other || r.eq) : (r.eq || r.other || 'Equipment')).trim(),
+              ...(Number(r.capacity) > 0 ? { capacity: Number(r.capacity) } : {}),
+              unit: String(r.unit || 'TPH'),
+              qty: Number(r.qty || 1),
+            })),
+        },
+      })
+        .then((res) => { if (current) setPhysicalSizing(unwrap(res)) })
+        .catch(() => {})
+    }, 250)
+    return () => { current = false; clearTimeout(timer) }
+  }, [screen, values['proposal-445'], values['proposal-440'], values['proposal-170'], selectedFuel, equipmentRows])
+
+  useEffect(() => {
+    if (screen !== 'proposal') return
     const fuel = selectedFuel
     const template = lookups.templates.find((row) => row.active !== false) || lookups.templates[0]
     const daily = String(values['proposal-445'] || '').trim()
@@ -413,24 +448,22 @@ export function useProposalManagement(screen) {
       if (values['proposal-440']) body.operatingHoursPerDay = String(values['proposal-440'])
       if (values['proposal-499'] !== undefined && values['proposal-499'] !== '') body.customerFuelPrice = String(values['proposal-499'])
       if (values['proposal-506'] !== undefined && values['proposal-506'] !== '') body.discount = String(values['proposal-506'])
+      if (equipmentRows.some((r) => r.eq || r.other)) {
+        body.equipment = equipmentRows
+          .filter((r) => r.eq || r.other)
+          .map((r) => ({
+            otherName: String(r.eq === 'Other equipment (type it)' ? (r.other || r.eq) : (r.eq || r.other)).trim(),
+            ...(r.capacity ? { capacity: String(r.capacity).trim() } : {}),
+            ...(r.make ? { make: String(r.make).trim() } : {}),
+            specifications: {
+              ...(r.qty ? { qty: String(r.qty) } : {}),
+              ...(r.unit ? { unit: String(r.unit) } : {}),
+            },
+          }))
+      }
       if (boqItems.length > 0) body.boq = boqItems
       setError('')
       const seq = ++calcSeqRef.current
-      if (daily && Number(daily) > 0 && values['proposal-440'] && Number(values['proposal-440']) > 0) {
-        apiRequest('/proposals/sizing-preview', {
-          method: 'POST',
-          body: {
-            dailyConsumption: daily,
-            operatingHoursPerDay: String(values['proposal-440']),
-            fuelCode: normalizeFuelCode(selectedFuel),
-            ...(values['proposal-170'] ? { industry: /asphalt|hot\s*mix/i.test(String(values['proposal-170'])) ? 'asphalt' : 'other' } : {}),
-          },
-        })
-          .then((res) => { if (current && seq === calcSeqRef.current) setPhysicalSizing(unwrap(res)) })
-          .catch(() => {})
-      } else {
-        setPhysicalSizing(null)
-      }
       apiRequest('/proposals/calculation-preview', { method: 'POST', body })
         .then((response) => {
           if (current && seq === calcSeqRef.current) {
@@ -450,7 +483,7 @@ export function useProposalManagement(screen) {
         })
     }, 300)
     return () => { current = false; clearTimeout(timer) }
-  }, [screen, fingerprint, lookups, lead, selectedPriceBasisId])
+  }, [screen, fingerprint, lookups, lead, selectedPriceBasisId, equipmentRows])
 
   const saveProposal = useCallback(async (overrides = {}) => {
     const template = lookups.templates.find((row) => row.active !== false) || lookups.templates[0]
@@ -462,12 +495,13 @@ export function useProposalManagement(screen) {
     setError('')
     setSaveNotice('')
     try {
+      const effectiveLeadId = activeLeadId || lead?.id || ''
       const body = {
         templateId: template.id,
         companyName,
-        ...(leadId ? { leadId } : {}),
+        ...(effectiveLeadId ? { leadId: effectiveLeadId } : {}),
         ...(lead?.plantTypeId ? { plantTypeId: lead.plantTypeId } : {}),
-        ...(values['proposal-116'] ? { shortName: String(values['proposal-116']).trim() } : {}),
+        ...(values['proposal-115'] ? { shortName: String(values['proposal-115']).trim() } : {}),
         ...(values['proposal-122'] ? { attention: String(values['proposal-122']).trim() } : {}),
         ...(values['proposal-127'] ? { address: String(values['proposal-127']).trim() } : {}),
         ...(selectedFuel?.id ? { fuelId: selectedFuel.id } : {}),
@@ -526,7 +560,7 @@ export function useProposalManagement(screen) {
     } finally {
       setSaving(false)
     }
-  }, [lookups, values, lead, leadId, selectedFuel, selectedPriceBasisId, logoFileId, boqItems, equipmentRows])
+  }, [lookups, values, lead, activeLeadId, selectedFuel, selectedPriceBasisId, logoFileId, boqItems, equipmentRows, lastSavedProposalId, lastSavedVersion])
 
   const uploadLogo = useCallback((file) => {
     if (!file || typeof FileReader === 'undefined') return
@@ -552,13 +586,13 @@ export function useProposalManagement(screen) {
   }, [])
 
   const applySizing = useCallback(() => {
-    const s = calculation?.sizing
+    const s = calculation?.sizing || physicalSizing
     if (!s || typeof dispatch !== 'function') return false
     dispatch({ type: 'field', screen: 'proposal', key: 'proposal-558', value: String(s.cylinders ?? '') })
     dispatch({ type: 'field', screen: 'proposal', key: 'proposal-565', value: String(s.vaporisers ?? '') })
     dispatch({ type: 'field', screen: 'proposal', key: 'proposal-572', value: String(s.areaText ?? '') })
     return true
-  }, [calculation, dispatch])
+  }, [calculation, physicalSizing, dispatch])
 
   const _legacyResetBoqStandard = useCallback(() => {
     const s = calculation?.sizing
@@ -852,9 +886,9 @@ export function useProposalManagement(screen) {
 
   const openSavedProposal = useCallback((p, asCopy = false) => {
     if (!p) return
-    const setField = (key, val) => dispatch({ type: 'set', screen: 'proposal', key, value: val ?? '' })
+    const setField = (key, val) => dispatch({ type: 'field', screen: 'proposal', key, value: val ?? '' })
     setField('proposal-110', p.companyName || '')
-    setField('proposal-116', p.shortName || deriveShortName(p.companyName))
+    setField('proposal-115', p.shortName || deriveShortName(p.companyName))
     setField('proposal-122', p.attention || '')
     setField('proposal-127', p.address || '')
     setField('proposal-440', p.operatingHoursPerDay ?? '')

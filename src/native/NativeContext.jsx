@@ -28,6 +28,7 @@ const targets = {
   'lead-followups': '/lead/follow-ups',
   'leave-appeals': '/leave',
   announcements: '/announcements',
+  notes: '/notes',
   'reporting-timings': '/admin/reporting-timings',
   people: '/people',
   proposal: '/proposal',

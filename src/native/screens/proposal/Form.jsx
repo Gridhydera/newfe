@@ -51,7 +51,7 @@ export default function Form({ ui }) {
               type={"text"}
               id={"ref"}
               placeholder={(() => {
-                const sn = String(ui.value("proposal-116", "") || ui.value("proposal-110", "") || "COMPANY").toUpperCase().replace(/[^A-Z0-9]/g, "") || "COMPANY"
+                const sn = String(ui.value("proposal-115", "") || ui.value("proposal-110", "") || "COMPANY").toUpperCase().replace(/[^A-Z0-9]/g, "") || "COMPANY"
                 const yr = String(ui.value("proposal-953", "") || new Date().toISOString()).slice(0, 4)
                 return `CE/${sn}/LPG/${yr}-01`
               })()}

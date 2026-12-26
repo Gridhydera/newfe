@@ -214,6 +214,21 @@ export function useVendorManagement(screen, vendorId) {
     return unwrap(res)
   }, [refresh])
 
+  const ratePurchaseOrder = useCallback(async (poId, payload) => {
+    const res = await apiRequest(`/purchase-orders/${encodeURIComponent(poId)}/ratings`, { method: 'POST', body: payload })
+    refresh()
+    return unwrap(res)
+  }, [refresh])
+
+  const mergeItem = useCallback(async (targetId, duplicateItemId) => {
+    const res = await apiRequest(`/items/${encodeURIComponent(targetId)}/merge`, {
+      method: 'POST',
+      body: { duplicateItemId },
+    })
+    refresh()
+    return unwrap(res)
+  }, [refresh])
+
   const exportVendors = useCallback(async (format = 'csv') => {
     const res = await apiRequest('/vendors/export', { method: 'POST', body: { format } })
     const job = unwrap(res)
@@ -221,47 +236,76 @@ export function useVendorManagement(screen, vendorId) {
     return job
   }, [])
 
+  const activeQuotes = allQuotes.filter((q) => !q.superseded)
   const activeVendorIds = new Set(
     vendors
       .filter((v) => String(v.status || 'Active').toLowerCase() !== 'blacklisted')
       .map((v) => v.id),
   )
-  const coveredHeads = new Set([
+  const vendorCatNameById = new Map((masters.vendorCategories || []).map((c) => [c.id, c.name || c.code]))
+  const itemCatNameById = new Map((masters.itemCategories || []).map((c) => [c.id, c.name || c.code]))
+  const itemById = new Map((items || []).map((it) => [it.id, it]))
+  const resolveCategoryName = (idOrName) =>
+    vendorCatNameById.get(idOrName) || itemCatNameById.get(idOrName) || (typeof idOrName === 'string' && !/^[0-9a-f-]{20,}$/i.test(idOrName) ? idOrName : '')
+
+  const coveredHeadList = [
     ...vendors
       .filter((v) => activeVendorIds.has(v.id))
-      .flatMap((v) => (v.categoryName ? [v.categoryName] : Array.isArray(v.categoryIds) ? v.categoryIds : [])),
-    ...allQuotes
+      .flatMap((v) => {
+        const names = []
+        if (v.categoryName) names.push(v.categoryName)
+        if (Array.isArray(v.categoryIds)) {
+          for (const cid of v.categoryIds) {
+            const resolved = resolveCategoryName(cid)
+            if (resolved) names.push(resolved)
+          }
+        }
+        return names
+      }),
+    ...activeQuotes
       .filter((q) => activeVendorIds.has(q.vendorId || q.vendor?.id))
-      .map((q) => q.categoryName),
-  ].filter(Boolean))
+      .map((q) => q.categoryName || resolveCategoryName(itemById.get(q.itemId)?.categoryId)),
+  ].filter(Boolean)
 
-  const totalBoqHeads = (masters.itemCategories || []).length || 13
-  const missingHeadNames = (masters.itemCategories || [])
+  const coveredHeads = new Set(coveredHeadList)
+  const coveredLower = new Set(coveredHeadList.map((n) => String(n).trim().toLowerCase()))
+  const boqMasterHeads = (masters.vendorCategories || []).length
+    ? masters.vendorCategories
+    : (masters.itemCategories || [])
+  const totalBoqHeads = boqMasterHeads.length || 13
+  const missingHeadNames = boqMasterHeads
     .map((c) => c.name || c.code)
-    .filter((name) => name && !coveredHeads.has(name))
+    .filter((name) => name && !coveredLower.has(String(name).trim().toLowerCase()))
+
+  const multiQuoteItems = Object.values(
+    activeQuotes.reduce((acc, q) => {
+      const k = q.itemId || q.itemName
+      const vid = q.vendorId || q.vendor?.id || q.id
+      if (k) {
+        if (!acc[k]) acc[k] = new Set()
+        acc[k].add(vid)
+      }
+      return acc
+    }, {}),
+  ).filter((set) => set.size >= 2).length
 
   const kpis = {
     totalVendors: vendors.length,
     activeVendors: activeVendorIds.size,
     blacklistedVendors: vendors.length - activeVendorIds.size,
-    totalQuotes: allQuotes.length,
-    boqHeadsCovered: coveredHeads.size,
+    totalQuotes: activeQuotes.length,
+    boqHeadsCovered: boqMasterHeads.length ? Math.max(0, totalBoqHeads - missingHeadNames.length) : coveredHeads.size,
     totalBoqHeads,
     coveredHeadNames: [...coveredHeads],
     missingHeadNames,
-    multiQuoteItems: Object.values(
-      allQuotes.reduce((acc, q) => {
-        const k = q.itemId || q.itemName
-        if (k) acc[k] = (acc[k] || 0) + 1
-        return acc
-      }, {}),
-    ).filter((c) => c >= 2).length,
+    multiQuoteItems,
     posThisMonth: purchaseOrders.length,
   }
 
   return {
     vendors,
     allQuotes,
+    activeQuotes,
     kpis,
     items,
     itemsTotal,
@@ -283,6 +327,8 @@ export function useVendorManagement(screen, vendorId) {
     compareItems,
     exportComparison,
     createPurchaseOrder,
+    ratePurchaseOrder,
+    mergeItem,
     exportVendors,
   }
 }

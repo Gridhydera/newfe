@@ -33,7 +33,7 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
   const [priceBasis, setPriceBasis] = useState(null)
   const [priceBasisError, setPriceBasisError] = useState('')
   const [detail, setDetail] = useState(null)
-  const [related, setRelated] = useState({ estimate: null, score: null, timeline: [], tasks: [], followUps: [], contacts: [], visits: [], notes: [], comments: [] })
+  const [related, setRelated] = useState({ estimate: null, score: null, timeline: [], tasks: [], followUps: [], contacts: [], visits: [], notes: [], comments: [], proposals: [] })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [contactError, setContactError] = useState('')
@@ -169,7 +169,7 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
     setContactError('')
     setVisitError('')
     try {
-      const [leadResponse, estimateResponse, scoreResponse, timelineResponse, tasksResponse, followUpsResponse, contactsResponse, visitsResponse, notesResponse, commentsResponse] = await Promise.all([
+      const [leadResponse, estimateResponse, scoreResponse, timelineResponse, tasksResponse, followUpsResponse, contactsResponse, visitsResponse, notesResponse, commentsResponse, proposalsResponse] = await Promise.all([
         apiRequest(`/leads/${encodeURIComponent(id)}`),
         apiRequest(`/leads/${encodeURIComponent(id)}/estimate`).catch((cause) => ({ calculationStatus: 'unavailable', calculationError: cause?.payload?.error?.message || cause?.message || 'Calculation unavailable' })),
         apiRequest(`/leads/${encodeURIComponent(id)}/score`).catch(() => null),
@@ -180,6 +180,7 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
         apiRequest(`/visits?page=1&pageSize=200&leadId=${encodeURIComponent(id)}`).catch((cause) => { if (activeSessionRef.current.startsWith(`${startedActor}|`)) setVisitError(cause?.payload?.error?.message || cause?.message || 'Could not load site visits.'); return null }),
         apiRequest(`/notes?${new URLSearchParams({ entityType: 'leads', entityId: id, page: '1', pageSize: '200' })}`).catch(() => null),
         apiRequest(`/comments?${new URLSearchParams({ entityType: 'leads', entityId: id, page: '1', pageSize: '200' })}`).catch(() => null),
+        apiRequest(`/proposals?${new URLSearchParams({ leadId: id, page: '1', pageSize: '100' })}`).catch(() => null),
       ])
       if (!activeSessionRef.current.startsWith(`${startedActor}|`)) return null
       const lead = unwrap(leadResponse)
@@ -196,7 +197,7 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
       setRelated({
         estimate: unwrap(estimateResponse), score: unwrap(scoreResponse),
         timeline: asList(unwrap(timelineResponse)), tasks: asList(unwrap(tasksResponse)),
-        followUps: asList(unwrap(followUpsResponse)), contacts: asList(contactsResponse), visits: visitsWithAttachments, notes: asList(unwrap(notesResponse)), comments: asList(unwrap(commentsResponse)),
+        followUps: asList(unwrap(followUpsResponse)), contacts: asList(contactsResponse), visits: visitsWithAttachments, notes: asList(unwrap(notesResponse)), comments: asList(unwrap(commentsResponse)), proposals: asList(unwrap(proposalsResponse)),
       })
       return lead
     } catch (cause) {
@@ -300,6 +301,13 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
   }, [])
   const addNote = useCallback(async (id, text) => { const result = await call('/notes', 'POST', { entityType: 'leads', entityId: id, text, internal: true }); await loadDetail(id); return result }, [call, loadDetail])
   const addComment = useCallback(async (id, text) => { const result = await call('/comments', 'POST', { entityType: 'leads', entityId: id, text, internal: true }); await loadDetail(id); return result }, [call, loadDetail])
+  const completeTask = useCallback(async (taskId, version, id = leadId) => {
+    const result = await call(`/tasks/${encodeURIComponent(taskId)}/complete`, 'POST', { version })
+    segmentCacheRef.current.clear()
+    if (id && id !== 'example') await loadDetail(id)
+    onMutate?.(['leads', 'tasks', 'today'])
+    return result
+  }, [call, leadId, loadDetail, onMutate])
   const remove = useCallback(async (id, version) => {
     const result = await call(`/leads/${encodeURIComponent(id)}?version=${encodeURIComponent(version)}`, 'DELETE')
     deletedLeadIdRef.current = String(id)
@@ -354,5 +362,5 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
   const importCommit = useCallback((body) => call('/leads/import/commit', 'POST', body), [call])
   const importTemplate = useCallback((params = {}) => apiRequest(`/leads/import/template?${new URLSearchParams(params)}`), [])
 
-  return useMemo(() => ({ leads, options, employees, states, fieldPolicy, followUpTasks, summary, priceBasis, priceBasisError, detail, related, loading, error, contactError, visitError, loadList, loadOptions, loadDetail, refresh, save, changeStage, changeOwner, changeFollowUp, logFollowUp, logContact, uploadContactAttachment, deleteContactAttachment, addNote, addComment, remove, previewEstimate, getDuplicate, changeSiteLocation, checkIn, checkOut, saveVisitOutcome, uploadVisitAttachment, exportLeads, uploadImportFile, importPreview, importCommit, importTemplate }), [leads, options, employees, states, fieldPolicy, followUpTasks, summary, priceBasis, priceBasisError, detail, related, loading, error, contactError, visitError, loadList, loadOptions, loadDetail, refresh, save, changeStage, changeOwner, changeFollowUp, logFollowUp, logContact, uploadContactAttachment, deleteContactAttachment, addNote, addComment, remove, previewEstimate, getDuplicate, changeSiteLocation, checkIn, checkOut, saveVisitOutcome, uploadVisitAttachment, exportLeads, uploadImportFile, importPreview, importCommit, importTemplate])
+  return useMemo(() => ({ leads, options, employees, states, fieldPolicy, followUpTasks, summary, priceBasis, priceBasisError, detail, related, loading, error, contactError, visitError, loadList, loadOptions, loadDetail, refresh, save, changeStage, changeOwner, changeFollowUp, logFollowUp, logContact, uploadContactAttachment, deleteContactAttachment, addNote, addComment, completeTask, remove, previewEstimate, getDuplicate, changeSiteLocation, checkIn, checkOut, saveVisitOutcome, uploadVisitAttachment, exportLeads, uploadImportFile, importPreview, importCommit, importTemplate }), [leads, options, employees, states, fieldPolicy, followUpTasks, summary, priceBasis, priceBasisError, detail, related, loading, error, contactError, visitError, loadList, loadOptions, loadDetail, refresh, save, changeStage, changeOwner, changeFollowUp, logFollowUp, logContact, uploadContactAttachment, deleteContactAttachment, addNote, addComment, completeTask, remove, previewEstimate, getDuplicate, changeSiteLocation, checkIn, checkOut, saveVisitOutcome, uploadVisitAttachment, exportLeads, uploadImportFile, importPreview, importCommit, importTemplate])
 }

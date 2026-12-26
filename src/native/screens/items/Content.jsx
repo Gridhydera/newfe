@@ -105,7 +105,7 @@ export default function Content({ ui }) {
       </div>
       {ui.text("items-235", "\n  ")}
       <div className={ui.className("items-236", "mchips")} style={{ gap: "6px" }} data-native-key="items-236">
-        {data.spanItem3.map((row) => renderSpanItem3[row[0]](ui, row))}
+        {ui.rows("items-236", <>{data.spanItem3.map((row) => renderSpanItem3[row[0]](ui, row))}</>)}
       </div>
       {ui.text("items-307", "\n  ")}
       <div className={ui.className("items-308", "toolbar")} data-native-key="items-308">
@@ -127,7 +127,7 @@ export default function Content({ ui }) {
           value={ui.value("items-313", "All categories")}
           onChange={(event) => ui.change("items-313", event.target.value, event)}
         >
-          {data.option4.map((row) => renderOption4[row[0]](ui, row))}
+          {ui.rows("items-313", <>{data.option4.map((row) => renderOption4[row[0]](ui, row))}</>)}
         </select>
         <select
           className={ui.className("items-350", "select")}
@@ -136,7 +136,7 @@ export default function Content({ ui }) {
           value={ui.value("items-350", "All sub-categories")}
           onChange={(event) => ui.change("items-350", event.target.value, event)}
         >
-          {data.option5.map((row) => renderOption5[row[0]](ui, row))}
+          {ui.rows("items-350", <>{data.option5.map((row) => renderOption5[row[0]](ui, row))}</>)}
         </select>
         {ui.text("items-371", "\n    ")}
         <span
@@ -187,25 +187,30 @@ export default function Content({ ui }) {
           {ui.text("items-29715", " items")}
         </span>
         <span className={ui.className("items-29716", "v7pgn")} data-native-key="items-29716">
-          <button
-            type={"button"}
-            data-v7pg={"-1"}
-            disabled={ui.disabled("items-29717", true)}
-            data-native-key="items-29717"
-            onClick={(event) => ui.activate("items-29717", event)}
-          >
-            {ui.text("items-29718", "‹ Prev")}
-          </button>
-          <button
-            type={"button"}
-            data-v7pg={"0"}
-            className={ui.className("items-29719", "on")}
-            data-native-key="items-29719"
-            onClick={(event) => ui.activate("items-29719", event)}
-          >
-            {ui.text("items-29720", "1")}
-          </button>
-          {data.buttonItem9.map((row) => renderButtonItem9[row[0]](ui, row))}
+          {ui.rows(
+            "items-29716",
+            <>
+              <button
+                type={"button"}
+                data-v7pg={"-1"}
+                disabled={ui.disabled("items-29717", true)}
+                data-native-key="items-29717"
+                onClick={(event) => ui.activate("items-29717", event)}
+              >
+                {ui.text("items-29718", "‹ Prev")}
+              </button>
+              <button
+                type={"button"}
+                data-v7pg={"0"}
+                className={ui.className("items-29719", "on")}
+                data-native-key="items-29719"
+                onClick={(event) => ui.activate("items-29719", event)}
+              >
+                {ui.text("items-29720", "1")}
+              </button>
+              {data.buttonItem9.map((row) => renderButtonItem9[row[0]](ui, row))}
+            </>,
+          )}
         </span>
       </div>
       {ui.text("items-29729", "\n  ")}

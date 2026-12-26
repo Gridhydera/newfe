@@ -108,7 +108,7 @@ export default function LeadDetailScreen({ ui }) {
             {ui.text("lead-detail-181", "\n")}
             <div className={ui.className("lead-detail-182", "content")} data-native-key="lead-detail-182">
               {ui.text("lead-detail-183", "\n  ")}
-              <div className={ui.className("lead-detail-184", "stepper")} data-native-key="lead-detail-184">
+              <div className={ui.className("lead-detail-184", "stepper")} style={{ position: "relative" }} data-native-key="lead-detail-184">
                 {ui.leadStageSteps().map((stage) => (
                   <div
                     key={stage.id}
@@ -129,6 +129,39 @@ export default function LeadDetailScreen({ ui }) {
                     <span className="d">{stage.marker}</span>
                   </div>
                 ))}
+                {ui.leadClosedStages?.().length > 0 && (
+                  <div style={{ position: "relative", display: "flex", alignItems: "stretch" }} onClick={(event) => event.stopPropagation()}>
+                    <button
+                      type="button"
+                      className={`step${ui.leadClosedStages().some((s) => s.state === "cur") ? " cur" : ""}`}
+                      style={{ flex: "0 0 auto", minWidth: "46px", padding: "8px 12px", cursor: "pointer", border: 0, background: "transparent" }}
+                      title="Won / Lost / On Hold"
+                      aria-haspopup="menu"
+                      aria-expanded={Boolean(ui.stageOverflowOpen)}
+                      onClick={() => ui.toggleStageOverflow?.()}
+                    >
+                      {ui.leadClosedStages().find((s) => s.state === "cur")?.name || "⋯"}
+                      <span className="d">{ui.leadClosedStages().find((s) => s.state === "cur")?.marker || "more"}</span>
+                    </button>
+                    {ui.stageOverflowOpen && (
+                      <div className="dropdown v4dd" role="menu" style={{ position: "absolute", right: 0, top: "100%", zIndex: 40, minWidth: 165 }}>
+                        {ui.leadClosedStages().map((stage) => (
+                          <button
+                            key={stage.id}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              ui.closeStageOverflow?.()
+                              ui.changeLeadStage(stage.id)
+                            }}
+                          >
+                            {stage.name}{stage.state === "cur" ? " ✓" : ""}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
               {ui.text("lead-detail-213", "\n  ")}
               <Quick ui={ui} />
@@ -198,6 +231,7 @@ export default function LeadDetailScreen({ ui }) {
                         data-native-key="lead-detail-340"
                       >
                         {data.dtItem5.map((row) => renderDtItem5[row[0]](ui, row))}
+                        {ui.leadConsumptionNotesRow?.()}
                       </dl>
                     </div>
                     {ui.text("lead-detail-373", "\n      ")}

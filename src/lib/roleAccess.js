@@ -57,7 +57,9 @@ export function canAccessModule(user, moduleCode, action = 'read') {
   if (roleCode === 'admin') return true
   if (!user || !moduleCode || ADMIN_ONLY_MODULES.has(moduleCode)) return false
   const grants = Array.isArray(user.modulePermissions) ? user.modulePermissions : []
-  const grant = grants.find((item) => item.moduleCode === moduleCode) || (moduleCode === 'field' ? grants.find((item) => item.moduleCode === 'visits') : undefined)
+  const grant = grants.find((item) => item.moduleCode === moduleCode)
+    || (moduleCode === 'field' ? grants.find((item) => item.moduleCode === 'visits') : undefined)
+    || (moduleCode === 'notes' ? grants.find((item) => item.moduleCode === 'leads' || item.moduleCode === 'tasks') : undefined)
   return Boolean(grant && Array.isArray(grant.actions) && grant.actions.includes(action))
 }
 

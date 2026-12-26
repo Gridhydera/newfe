@@ -27,8 +27,24 @@ export default function ProposalScreen({ ui }) {
             {ui.text("proposal-48", "\n      ")}
             <div data-native-key="proposal-49">
               <div className={ui.className("proposal-50", "crumb")} id={"crumb"} data-native-key="proposal-50">
-                {ui.text("proposal-51", "Workspace › ")}
-                <b data-native-key="proposal-52">{ui.text("proposal-53", "Proposals")}</b>
+                {ui.proposalLead ? (
+                  <>
+                    <a href="/today" onClick={(e) => { e.preventDefault(); ui.navigate?.('/today') }}>Workspace</a>
+                    {" › "}
+                    <a href="/lead" onClick={(e) => { e.preventDefault(); ui.navigate?.('/lead') }}>Leads</a>
+                    {" › "}
+                    <a href={`/lead/${encodeURIComponent(ui.proposalLead.id)}`} onClick={(e) => { e.preventDefault(); ui.navigate?.(`/lead/${encodeURIComponent(ui.proposalLead.id)}`) }}>
+                      {ui.proposalLead.code || ui.proposalLead.companyName || ui.proposalLead.id}
+                    </a>
+                    {" › "}
+                    <b data-native-key="proposal-52">Proposal</b>
+                  </>
+                ) : (
+                  <>
+                    {ui.text("proposal-51", "Workspace › ")}
+                    <b data-native-key="proposal-52">{ui.text("proposal-53", "Proposals")}</b>
+                  </>
+                )}
               </div>
               <h1 id={"pageTitle"} data-native-key="proposal-54">
                 {ui.heading("proposal-55", "Proposal builder")}
@@ -507,28 +523,41 @@ export default function ProposalScreen({ ui }) {
               {ui.text("proposal-1105", "\n        ")}
               <div className={ui.className("proposal-1106", "saved")} id={"savedList"} data-native-key="proposal-1106">
                 {Array.isArray(ui.proposalActions?.savedProposals) && ui.proposalActions.savedProposals.length > 0 ? (
-                  ui.proposalActions.savedProposals.map((p) => (
-                    <div key={p.id} className="card item">
-                      <div className="who">
-                        <b>
-                          {p.companyName || "Untitled"}
-                          {p.leadId ? <span className="lead">{p.leadId}</span> : null}
-                        </b>
-                        <span>
-                          {[p.model === "epc" ? "EPC" : "Zero capex", p.referenceNumber, p.proposalDate].filter(Boolean).join(" · ")}
-                        </span>
+                  ui.proposalActions.savedProposals.map((p) => {
+                    const matchedLead = p.leadId ? (ui.proposalActions?.leadsList || []).find((l) => String(l.id) === String(p.leadId)) : null
+                    const leadLabel = matchedLead?.code || (ui.proposalLead?.id === p.leadId ? ui.proposalLead.code : '') || p.leadId
+                    const files = Array.isArray(p.generatedFiles) ? p.generatedFiles : []
+                    return (
+                      <div key={p.id} className="card item">
+                        <div className="who">
+                          <b>
+                            {p.companyName || "Untitled"}
+                            {p.leadId ? (
+                              <a
+                                href={`/lead/${encodeURIComponent(p.leadId)}`}
+                                className="lead"
+                                onClick={(ev) => { ev.preventDefault(); ui.navigate?.(`/lead/${encodeURIComponent(p.leadId)}`) }}
+                              >
+                                {leadLabel}
+                              </a>
+                            ) : null}
+                          </b>
+                          <span>
+                            {[p.model === "epc" ? "EPC" : "Zero capex", p.referenceNumber, p.proposalDate, files.length ? `${files.length} file${files.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")}
+                          </span>
+                        </div>
+                        <button type="button" className="btn small" onClick={() => ui.proposalActions.openSavedProposal(p)}>
+                          Open
+                        </button>
+                        <button type="button" className="btn small ghost" onClick={() => ui.proposalActions.copySavedProposal(p)}>
+                          Copy as new
+                        </button>
+                        <button type="button" className="btn small ghost danger" onClick={() => ui.proposalActions.deleteSavedProposal(p)}>
+                          Delete
+                        </button>
                       </div>
-                      <button type="button" className="btn small" onClick={() => ui.proposalActions.openSavedProposal(p)}>
-                        Open
-                      </button>
-                      <button type="button" className="btn small ghost" onClick={() => ui.proposalActions.copySavedProposal(p)}>
-                        Copy as new
-                      </button>
-                      <button type="button" className="btn small ghost danger" onClick={() => ui.proposalActions.deleteSavedProposal(p)}>
-                        Delete
-                      </button>
-                    </div>
-                  ))
+                    )
+                  })
                 ) : (
                   <div className={ui.className("proposal-1107", "card empty")} data-native-key="proposal-1107">
                     {ui.text("proposal-1108", "No saved proposals yet. Use Save proposal on the New proposal tab.")}

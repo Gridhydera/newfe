@@ -17,7 +17,7 @@ export default function Pick({ ui }) {
             value={ui.value("vendor-form-361", "Cylinders & LPG")}
             onChange={(event) => ui.change("vendor-form-361", event.target.value, event)}
           >
-            {data.option5.map((row) => renderOption5[row[0]](ui, row))}
+            {ui.rows("vendor-form-361", <>{data.option5.map((row) => renderOption5[row[0]](ui, row))}</>)}
           </select>
         </div>
         {ui.text("vendor-form-396", "\n            ")}
@@ -32,7 +32,7 @@ export default function Pick({ ui }) {
             value={ui.value("vendor-form-400", "0")}
             onChange={(event) => ui.change("vendor-form-400", event.target.value, event)}
           >
-            {data.option6.map((row) => renderOption6[row[0]](ui, row))}
+            {ui.rows("vendor-form-400", <>{data.option6.map((row) => renderOption6[row[0]](ui, row))}</>)}
           </select>
         </div>
         {ui.text("vendor-form-419", "\n            ")}
@@ -72,7 +72,7 @@ export default function Pick({ ui }) {
       </div>
       {ui.text("vendor-form-431", "\n          ")}
       <ul id={"pkItems"} data-native-key="vendor-form-432">
-        {data.listItem7.map((row) => renderListItem7[row[0]](ui, row))}
+        {ui.rows("vendor-form-432", <>{data.listItem7.map((row) => renderListItem7[row[0]](ui, row))}</>)}
       </ul>
       <div className={ui.className("vendor-form-514", "v8other-item")} data-native-key="vendor-form-514">
         <span className={ui.className("vendor-form-515", "muted")} data-native-key="vendor-form-515">

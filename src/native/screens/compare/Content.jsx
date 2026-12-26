@@ -1,12 +1,31 @@
 import { useEffect, useMemo, useState } from "react"
+import { useRouter } from "next/router"
+import { apiRequest } from "../../../lib/api"
+import { buildApiUrl } from "../../../lib/apiUrl"
 
 export default function Content({ ui }) {
+  const router = useRouter()
   const vSup = ui.vendorSupport
-  const items = useMemo(() => (Array.isArray(vSup?.items) ? vSup.items : []), [vSup?.items])
+  const items = useMemo(
+    () => (Array.isArray(vSup?.items) ? vSup.items.filter((it) => it.active !== false && it.status !== "merged") : []),
+    [vSup?.items],
+  )
   const vendors = useMemo(() => (Array.isArray(vSup?.vendors) ? vSup.vendors : []), [vSup?.vendors])
-  const allQuotes = useMemo(() => (Array.isArray(vSup?.allQuotes) ? vSup.allQuotes : []), [vSup?.allQuotes])
+  const eligibleVendors = useMemo(
+    () => vendors.filter((v) => String(v.status || "Active").toLowerCase() !== "blacklisted"),
+    [vendors],
+  )
+  const allQuotes = useMemo(
+    () => (Array.isArray(vSup?.activeQuotes) ? vSup.activeQuotes : (Array.isArray(vSup?.allQuotes) ? vSup.allQuotes.filter((q) => !q.superseded) : [])),
+    [vSup?.activeQuotes, vSup?.allQuotes],
+  )
+  const unitById = useMemo(() => new Map((vSup?.masters?.units || []).map((u) => [u.id, u.code || u.name])), [vSup?.masters?.units])
+  const catById = useMemo(() => new Map((vSup?.masters?.itemCategories || []).map((c) => [c.id, c.name || c.code])), [vSup?.masters?.itemCategories])
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), [])
 
   const defaultItemId = useMemo(() => {
+    const queryItemId = typeof router.query?.itemId === "string" ? router.query.itemId : ""
+    if (queryItemId && items.some((it) => it.id === queryItemId)) return queryItemId
     const counts = allQuotes.reduce((acc, q) => {
       if (q.itemId) acc[q.itemId] = (acc[q.itemId] || 0) + 1
       return acc
@@ -15,7 +34,7 @@ export default function Content({ ui }) {
     if (multi) return multi.id
     const anyQuoted = items.find((it) => (counts[it.id] || 0) >= 1)
     return anyQuoted?.id || items[0]?.id || ""
-  }, [items, allQuotes])
+  }, [router.query?.itemId, items, allQuotes])
 
   const [selectedItemId, setSelectedItemId] = useState("")
   const [vendorId, setVendorId] = useState("")
@@ -25,34 +44,79 @@ export default function Content({ ui }) {
   const [leadTimeDays, setLeadTimeDays] = useState("")
   const [validUntil, setValidUntil] = useState("")
   const [paymentTerms, setPaymentTerms] = useState("Against PI")
+  const [productNote, setProductNote] = useState("")
+  const [quoteFile, setQuoteFile] = useState(null)
   const [savingQuote, setSavingQuote] = useState(false)
+  const [raisingBatchPo, setRaisingBatchPo] = useState(false)
   const [onlyMulti, setOnlyMulti] = useState(false)
+  const [serverRow, setServerRow] = useState(null)
 
   useEffect(() => {
+    const qId = typeof router.query?.itemId === "string" ? router.query.itemId : ""
+    if (qId && items.some((it) => it.id === qId)) {
+      setSelectedItemId(qId)
+      return
+    }
     if (!selectedItemId && defaultItemId) setSelectedItemId(defaultItemId)
-  }, [selectedItemId, defaultItemId])
+  }, [router.query?.itemId, selectedItemId, defaultItemId, items])
 
   const selectedItem = items.find((it) => it.id === selectedItemId) || items[0] || null
   const vendorById = useMemo(() => new Map(vendors.map((v) => [v.id, v])), [vendors])
 
+  useEffect(() => {
+    if (!selectedItem?.id || !vSup?.compareItems) {
+      setServerRow(null)
+      return
+    }
+    let alive = true
+    vSup.compareItems([selectedItem.id])
+      .then((rows) => {
+        if (alive) setServerRow(Array.isArray(rows) ? rows[0] || null : null)
+      })
+      .catch(() => {
+        if (alive) setServerRow(null)
+      })
+    return () => { alive = false }
+  }, [selectedItem?.id, allQuotes.length])
+
   const itemQuotes = useMemo(() => {
     if (!selectedItem) return []
-    return allQuotes
-      .filter((q) => q.itemId === selectedItem.id || q.itemName === selectedItem.name)
+    const source = Array.isArray(serverRow?.quotes) && serverRow.itemId === selectedItem.id
+      ? serverRow.quotes
+      : allQuotes.filter((q) => q.itemId === selectedItem.id || q.itemName === selectedItem.name)
+    return source
+      .filter((q) => !q.superseded)
       .map((q) => {
-        const v = vendorById.get(q.vendorId) || q.vendor || {}
+        const vid = q.vendorId || q.parentId || q.vendor?.id
+        const v = vendorById.get(vid) || q.vendor || {}
+        const price = Number(q.unitPrice ?? q.price ?? 0)
+        const gst = q.gstPercent != null && q.gstPercent !== "" ? Number(q.gstPercent) : 18
+        const validStr = q.validUntil ? String(q.validUntil).slice(0, 10) : ""
+        const expired = q.expired != null ? Boolean(q.expired) : Boolean(validStr && validStr < todayIso)
+        const blacklisted = q.blacklisted != null ? Boolean(q.blacklisted) : String(q.status || v.status || "Active").toLowerCase() === "blacklisted"
+        const eligible = q.eligible != null ? Boolean(q.eligible) : (!expired && !blacklisted && price > 0)
         return {
           ...q,
+          vendorId: vid,
           vendorObj: v,
-          vendorName: v.name || q.vendorName || "Vendor",
-          price: Number(q.unitPrice ?? q.price ?? 0),
+          vendorName: q.vendorName || v.name || "Vendor",
+          price,
+          gstPercent: gst,
+          landedPrice: q.landedPrice != null ? Number(q.landedPrice) : Number((price * (1 + gst / 100)).toFixed(2)),
+          fileId: q.fileId || q.attachmentIds?.[0] || "",
+          productNote: q.productNote || q.notes || "",
+          expired,
+          blacklisted,
+          eligible,
         }
       })
-      .sort((a, b) => a.price - b.price)
-  }, [allQuotes, selectedItem, vendorById])
+      .sort((a, b) => (a.eligible === b.eligible ? a.price - b.price : a.eligible ? -1 : 1))
+  }, [serverRow, allQuotes, selectedItem, vendorById, todayIso])
 
-  const minPrice = itemQuotes.length ? itemQuotes[0].price : 0
-  const maxPrice = itemQuotes.length ? itemQuotes[itemQuotes.length - 1].price : 0
+  const eligibleQuotes = useMemo(() => itemQuotes.filter((q) => q.eligible), [itemQuotes])
+  const l1Quote = eligibleQuotes[0] || null
+  const minPrice = l1Quote ? l1Quote.price : 0
+  const maxPrice = eligibleQuotes.length > 1 ? eligibleQuotes[eligibleQuotes.length - 1].price : minPrice
   const spreadAbs = Math.max(0, maxPrice - minPrice)
   const spreadPct = minPrice > 0 ? ((spreadAbs / minPrice) * 100).toFixed(1) : "0.0"
 
@@ -73,19 +137,37 @@ export default function Content({ ui }) {
     }
     setSavingQuote(true)
     try {
+      let uploadedFileId = ""
+      let uploadedFileName = ""
+      if (quoteFile) {
+        const fd = new FormData()
+        fd.append("file", quoteFile)
+        fd.append("purpose", "quotation")
+        const up = await apiRequest("/files", { method: "POST", body: fd })
+        const f = up?.data ?? up
+        if (f?.id) {
+          uploadedFileId = f.id
+          uploadedFileName = quoteFile.name
+        }
+      }
       await vSup.addQuote(vendorId, {
         itemId: selectedItem.id,
-        unitPrice: priceNum,
+        unitId: selectedItem.unitId || vSup.masters?.units?.[0]?.id,
+        unitPrice: String(priceNum),
         gstPercent: Number(gstPercent || 18),
-        moq: Number(moq || 1),
-        ...(leadTimeDays ? { leadTimeDays: Number(leadTimeDays) } : {}),
+        minimumOrderQuantity: String(Number(moq || 1)),
+        ...(leadTimeDays ? { leadTimeDays: String(Number(leadTimeDays)) } : {}),
         ...(validUntil ? { validUntil } : {}),
-        paymentTerms,
+        ...(paymentTerms ? { paymentTerms } : {}),
+        ...(productNote.trim() ? { productNote: productNote.trim(), notes: productNote.trim() } : {}),
+        ...(uploadedFileId ? { fileId: uploadedFileId, attachmentIds: [uploadedFileId], quotationFile: uploadedFileName } : {}),
       })
       setUnitPrice("")
       setLeadTimeDays("")
       setValidUntil("")
-      ui.notify?.("Vendor quote saved.")
+      setProductNote("")
+      setQuoteFile(null)
+      ui.notify?.("Vendor quote saved (any older quote from this vendor for this item is superseded in history).")
     } catch (err) {
       ui.notify?.(err?.payload?.error?.message || err?.message || "Could not save quote.")
     } finally {
@@ -93,23 +175,30 @@ export default function Content({ ui }) {
     }
   }
 
-  // Comparative statement matrix across quoted items
+  // Comparative statement matrix across quoted items (active, non-expired, non-blacklisted for L1)
   const comparative = useMemo(() => {
     const byItem = new Map()
     const vendorCols = new Map()
     for (const q of allQuotes) {
       const iKey = q.itemId || q.itemName
       if (!iKey) continue
-      const v = vendorById.get(q.vendorId) || q.vendor || {}
-      const vId = v.id || q.vendorId || v.name
+      const vid = q.vendorId || q.parentId || q.vendor?.id
+      const v = vendorById.get(vid) || q.vendor || {}
+      const vId = v.id || vid || v.name
+      if (String(q.status || v.status || "Active").toLowerCase() === "blacklisted") continue
+      const validStr = q.validUntil ? String(q.validUntil).slice(0, 10) : ""
+      if (validStr && validStr < todayIso) continue
       if (vId) vendorCols.set(vId, v.name || q.vendorName || "Vendor")
+      const itemObj = items.find((x) => x.id === q.itemId)
       const entry = byItem.get(iKey) || {
         itemId: q.itemId,
-        itemName: q.itemName || items.find((x) => x.id === q.itemId)?.name || "Item",
-        categoryName: q.categoryName || "—",
+        itemName: q.itemName || itemObj?.name || "Item",
+        unitId: q.unitId || itemObj?.unitId || "",
+        categoryName: q.categoryName || catById.get(itemObj?.categoryId) || "—",
         quotesByVendor: new Map(),
       }
       const p = Number(q.unitPrice ?? q.price ?? 0)
+      if (!Number.isFinite(p) || p <= 0) continue
       const prev = entry.quotesByVendor.get(vId)
       if (prev == null || p < prev) entry.quotesByVendor.set(vId, p)
       byItem.set(iKey, entry)
@@ -120,7 +209,77 @@ export default function Content({ ui }) {
       rows,
       vendors: Array.from(vendorCols.entries()).map(([id, name]) => ({ id, name })),
     }
-  }, [allQuotes, vendorById, items, onlyMulti])
+  }, [allQuotes, vendorById, items, catById, onlyMulti, todayIso])
+
+  const handleDownloadComparative = async () => {
+    const itemIds = comparative.rows.map((r) => r.itemId).filter(Boolean)
+    if (!itemIds.length) {
+      ui.notify?.("No quoted items available to export.")
+      return
+    }
+    try {
+      await vSup.exportComparison(itemIds, "xlsx")
+      ui.notify?.("Comparative statement Excel downloaded.")
+    } catch (err) {
+      ui.notify?.(err?.payload?.error?.message || err?.message || "Could not download Excel comparative statement.")
+    }
+  }
+
+  const handleRaisePosToL1PerLine = async () => {
+    if (!comparative.rows.length || !vSup?.createPurchaseOrder) return
+    const byVendor = new Map()
+    for (const row of comparative.rows) {
+      if (!row.itemId) continue
+      let bestVendorId = null
+      let bestPrice = Infinity
+      for (const [vid, price] of row.quotesByVendor.entries()) {
+        if (price < bestPrice) {
+          bestPrice = price
+          bestVendorId = vid
+        }
+      }
+      if (bestVendorId && Number.isFinite(bestPrice)) {
+        if (!byVendor.has(bestVendorId)) byVendor.set(bestVendorId, [])
+        byVendor.get(bestVendorId).push({
+          itemId: row.itemId,
+          quantity: 1,
+          unitId: row.unitId || vSup.masters?.units?.[0]?.id,
+          unitPrice: bestPrice,
+          description: row.itemName,
+        })
+      }
+    }
+    if (!byVendor.size) {
+      ui.notify?.("No eligible L1 quotes available to raise POs.")
+      return
+    }
+    setRaisingBatchPo(true)
+    const createdCodes = []
+    const errors = []
+    try {
+      for (const [vid, lines] of byVendor.entries()) {
+        try {
+          const po = await vSup.createPurchaseOrder({ vendorId: vid, lines })
+          createdCodes.push(po?.code || vendorById.get(vid)?.name || vid)
+        } catch (err) {
+          const vName = vendorById.get(vid)?.name || vid
+          errors.push(`${vName}: ${err?.payload?.error?.message || err?.message || "failed"}`)
+        }
+      }
+      if (createdCodes.length && !errors.length) {
+        ui.notify?.(`Created ${createdCodes.length} L1 PO${createdCodes.length === 1 ? "" : "s"} (${createdCodes.join(", ")}) with delivery tasks.`)
+      } else if (createdCodes.length && errors.length) {
+        ui.notify?.(`Created ${createdCodes.length} PO(s); skipped ${errors.join("; ")}`)
+      } else {
+        ui.notify?.(errors.join("; ") || "Could not raise L1 POs.")
+      }
+    } finally {
+      setRaisingBatchPo(false)
+    }
+  }
+
+  const selectedUnitLabel = selectedItem?.unitName || unitById.get(selectedItem?.unitId) || "unit"
+  const selectedCatLabel = selectedItem?.categoryName || catById.get(selectedItem?.categoryId) || "—"
 
   return (
     <div className={ui.className("compare-184", "content")} data-native-key="compare-184">
@@ -145,7 +304,7 @@ export default function Content({ ui }) {
               ) : (
                 items.map((it) => (
                   <option key={it.id} value={it.id}>
-                    {it.name} {it.code ? `(${it.code})` : ""}
+                    {it.name} {it.sku || it.code ? `(${it.sku || it.code})` : ""}
                   </option>
                 ))
               )}
@@ -162,42 +321,71 @@ export default function Content({ ui }) {
             <>
               <div className="qgrid">
                 {itemQuotes.map((q, idx) => {
-                  const isL1 = idx === 0
-                  const diff = q.price - minPrice
-                  const diffPct = minPrice > 0 ? ((diff / minPrice) * 100).toFixed(1) : "0.0"
-                  const gstAmt = q.gstPercent != null ? q.price * (1 + Number(q.gstPercent) / 100) : null
+                  const isL1 = Boolean(l1Quote && q.id === l1Quote.id)
+                  const diff = q.diffVsL1 != null ? Number(q.diffVsL1) : (minPrice > 0 ? q.price - minPrice : 0)
+                  const diffPct = q.diffVsL1Pct != null ? Number(q.diffVsL1Pct).toFixed(1) : (minPrice > 0 ? ((diff / minPrice) * 100).toFixed(1) : "0.0")
+                  const isMuted = q.expired || q.blacklisted
                   return (
-                    <div key={q.id || idx} className={isL1 ? "qcard l1" : "qcard"}>
+                    <div
+                      key={q.id || idx}
+                      className={isL1 ? "qcard l1" : "qcard"}
+                      style={isMuted ? { opacity: 0.55, filter: "grayscale(0.6)" } : undefined}
+                    >
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                         <b>{q.vendorName}</b>
-                        {isL1 && <span className="pill active">L1 · lowest</span>}
+                        {isL1 ? (
+                          <span className="pill active">L1 · lowest</span>
+                        ) : q.expired ? (
+                          <span className="pill">Expired</span>
+                        ) : q.blacklisted ? (
+                          <span className="pill">Blacklisted</span>
+                        ) : null}
                       </div>
                       <div style={{ fontSize: 22, fontWeight: 700, margin: "8px 0 10px" }}>
                         ₹{q.price.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
-                        <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}> / {selectedItem?.unitName || "unit"}</span>
+                        <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}> / {selectedUnitLabel}</span>
                       </div>
                       <dl className="kv">
-                        <dt>GST</dt>
-                        <dd>{q.gstPercent != null ? `${q.gstPercent}% → ₹${gstAmt.toLocaleString("en-IN", { maximumFractionDigits: 2 })}` : "—"}</dd>
+                        <dt>GST &amp; landed</dt>
+                        <dd>{q.gstPercent}% → ₹{q.landedPrice.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</dd>
                         <dt>vs L1</dt>
-                        <dd style={{ color: isL1 ? "inherit" : "#B42318", fontWeight: isL1 ? 400 : 600 }}>
-                          {isL1 ? "—" : `+₹${diff.toLocaleString("en-IN", { maximumFractionDigits: 2 })} (+${diffPct}%)`}
+                        <dd style={{ color: isL1 || isMuted ? "inherit" : "#B42318", fontWeight: isL1 ? 400 : 600 }}>
+                          {isL1 ? "—" : minPrice > 0 ? `+₹${diff.toLocaleString("en-IN", { maximumFractionDigits: 2 })} (+${diffPct}%)` : "—"}
                         </dd>
                         <dt>MOQ</dt>
-                        <dd>{q.moq ?? "—"}</dd>
+                        <dd>{q.minimumOrderQuantity ?? q.moq ?? "—"}</dd>
                         <dt>Lead time</dt>
                         <dd>{q.leadTimeDays != null ? `${q.leadTimeDays} days` : "—"}</dd>
                         <dt>Valid till</dt>
-                        <dd>{q.validUntil ? String(q.validUntil).slice(0, 10) : "—"}</dd>
+                        <dd>{q.validUntil ? String(q.validUntil).slice(0, 10) : "—"}{q.expired ? " (expired)" : ""}</dd>
                         <dt>Terms</dt>
                         <dd>{q.paymentTerms || q.paymentTerm || "—"}</dd>
+                        <dt>Last PO price</dt>
+                        <dd>{q.lastPoPrice != null ? `₹${Number(q.lastPoPrice).toLocaleString("en-IN", { maximumFractionDigits: 2 })}${q.lastPoCode ? ` (${q.lastPoCode})` : ""}` : "—"}</dd>
+                        <dt>Rating</dt>
+                        <dd>{q.vendorRating != null ? `${Number(q.vendorRating).toFixed(1)}★ / 5` : "Not rated"}</dd>
+                        <dt>Quotation</dt>
+                        <dd>
+                          {q.fileId ? (
+                            <a href={buildApiUrl(`/files/${encodeURIComponent(q.fileId)}/download`)} target="_blank" rel="noopener noreferrer">
+                              {q.quotationFile || "Download quotation"}
+                            </a>
+                          ) : (q.quotationFile || q.referenceNumber || "—")}
+                        </dd>
+                        {q.productNote ? (
+                          <>
+                            <dt>Product note</dt>
+                            <dd>{q.productNote}</dd>
+                          </>
+                        ) : null}
                       </dl>
                       <div style={{ display: "flex", gap: 6, marginTop: 12 }}>
                         <button
                           type="button"
                           className={isL1 ? "btn pri sm" : "btn sm"}
                           style={{ flex: 1 }}
-                          onClick={() => ui.openRaisePoForVendor && ui.openRaisePoForVendor(q.vendorObj?.id || q.vendorId, selectedItem?.id || '', q.price || '')}
+                          disabled={q.blacklisted}
+                          onClick={() => ui.openRaisePoForVendor && ui.openRaisePoForVendor(q.vendorObj?.id || q.vendorId, selectedItem?.id || "", q.price || "")}
                         >
                           Raise PO
                         </button>
@@ -211,7 +399,7 @@ export default function Content({ ui }) {
                   )
                 })}
               </div>
-              {itemQuotes.length >= 2 && (
+              {eligibleQuotes.length >= 2 && (
                 <div
                   style={{
                     marginTop: 12,
@@ -222,7 +410,7 @@ export default function Content({ ui }) {
                     fontSize: 12.5,
                   }}
                 >
-                  Spread between L1 and L{itemQuotes.length} is{" "}
+                  Spread between L1 and L{eligibleQuotes.length} is{" "}
                   <b>₹{spreadAbs.toLocaleString("en-IN", { maximumFractionDigits: 2 })} ({spreadPct}%)</b>.
                 </div>
               )}
@@ -236,17 +424,17 @@ export default function Content({ ui }) {
             <h3 className="v11h" style={{ marginTop: 0 }}>Item</h3>
             <dl className="kv">
               <dt>SKU</dt>
-              <dd>{selectedItem?.code || "—"}</dd>
+              <dd>{selectedItem?.sku || selectedItem?.code || "—"}</dd>
               <dt>HSN</dt>
-              <dd>{selectedItem?.hsnCode || "—"}</dd>
+              <dd>{selectedItem?.hsnCode || selectedItem?.hsn || "—"}</dd>
               <dt>Unit</dt>
-              <dd>{selectedItem?.unitName || "—"}</dd>
-              <dt>Purchase cost</dt>
+              <dd>{selectedUnitLabel}</dd>
+              <dt>Zoho ref. cost</dt>
               <dd>{selectedItem?.purchaseCost != null ? `₹${Number(selectedItem.purchaseCost).toLocaleString("en-IN")}` : "—"}</dd>
               <dt>Selling price</dt>
               <dd>{selectedItem?.sellingPrice != null ? `₹${Number(selectedItem.sellingPrice).toLocaleString("en-IN")}` : "—"}</dd>
               <dt>Category</dt>
-              <dd>{selectedItem?.categoryName || "—"}</dd>
+              <dd>{selectedCatLabel}</dd>
             </dl>
           </div>
 
@@ -257,7 +445,7 @@ export default function Content({ ui }) {
                 <label>Vendor</label>
                 <select className="sel" value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
                   <option value="">Select vendor…</option>
-                  {vendors.map((v) => (
+                  {eligibleVendors.map((v) => (
                     <option key={v.id} value={v.id}>{v.name}</option>
                   ))}
                 </select>
@@ -292,6 +480,14 @@ export default function Content({ ui }) {
                     <option value="45 days">45 days</option>
                   </select>
                 </div>
+              </div>
+              <div className="fl">
+                <label>Product note (make, model, certificates)</label>
+                <input className="inp" type="text" placeholder="Optional note…" value={productNote} onChange={(e) => setProductNote(e.target.value)} />
+              </div>
+              <div className="fl">
+                <label>Quotation file (PDF or photo)</label>
+                <input className="inp" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={(e) => setQuoteFile(e.target.files?.[0] || null)} />
               </div>
               <button className="btn pri" type="submit" disabled={savingQuote}>
                 {savingQuote ? "Saving…" : "Save quote"}
@@ -407,33 +603,17 @@ export default function Content({ ui }) {
               type="button"
               className="btn sm"
               disabled={comparative.rows.length === 0}
-              onClick={() => {
-                const header = ["Item", "Category", ...comparative.vendors.map((v) => v.name)]
-                const lines = [header.map((h) => `"${String(h).replace(/"/g, '""')}"`).join(",")]
-                for (const row of comparative.rows) {
-                  const vals = [row.itemName, row.categoryName, ...comparative.vendors.map((v) => row.quotesByVendor.get(v.id) ?? "")]
-                  lines.push(vals.map((val) => `"${String(val).replace(/"/g, '""')}"`).join(","))
-                }
-                const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" })
-                const url = URL.createObjectURL(blob)
-                const a = document.createElement("a")
-                a.href = url
-                a.download = "comparative_statement.csv"
-                document.body.appendChild(a)
-                a.click()
-                a.remove()
-                URL.revokeObjectURL(url)
-              }}
+              onClick={handleDownloadComparative}
             >
-              ↓ Download comparative statement
+              ↓ Download comparative statement (Excel)
             </button>
             <button
               type="button"
               className="btn pri sm"
-              disabled={!itemQuotes.length}
-              onClick={() => itemQuotes[0] && ui.openRaisePoForVendor && ui.openRaisePoForVendor(itemQuotes[0].vendorObj?.id || itemQuotes[0].vendorId, selectedItem?.id || '', itemQuotes[0].price || '')}
+              disabled={comparative.rows.length === 0 || raisingBatchPo}
+              onClick={handleRaisePosToL1PerLine}
             >
-              Raise PO to L1
+              {raisingBatchPo ? "Raising L1 POs…" : "Raise POs to L1 per line"}
             </button>
           </div>
         </div>

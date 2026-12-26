@@ -110,6 +110,9 @@ export function useScreenUI(screen, metadata, support = {}) {
     leadFormMap = useRef(null),
     leadFormMapLayers = useRef({ marker: null, radius: null, accuracy: null }),
     [visitPosition, VisitPosition] = useState(null),
+    [visitAddress, VisitAddress] = useState(''),
+    [visitManualMode, VisitManualMode] = useState(false),
+    [stageOverflowOpen, StageOverflowOpen] = useState(false),
     leadSiteMapNode = useRef(null),
     leadSiteMap = useRef(null),
     leadSiteMapLayers = useRef({ site: null, current: null, checkout: null, radius: null, accuracy: null }),
@@ -294,6 +297,22 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (!leadSiteMap.current) leadSiteMap.current = new maps.Map(node, { center: current || checkout || site, zoom: 15, mapTypeControl: false, streetViewControl: false, fullscreenControl: true })
       const map = leadSiteMap.current
       const layer = leadSiteMapLayers.current
+      if (layer.clickListener) {
+        maps.event.removeListener(layer.clickListener)
+        layer.clickListener = null
+      }
+      if (visitManualMode) {
+        layer.clickListener = map.addListener('click', (event) => {
+          const lat = event?.latLng?.lat?.()
+          const lng = event?.latLng?.lng?.()
+          if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            VisitPosition({ latitude: lat, longitude: lng, manualPin: true })
+            VisitManualMode(false)
+            VisitLocationMessage('Manual pin placed on map (flagged for manager review).')
+            reverseGeocodePosition(lat, lng).then((addr) => { if (addr) VisitAddress(addr) })
+          }
+        })
+      }
       if (site) {
         if (!layer.site) layer.site = new maps.Marker({ map, position: site, title: 'Saved lead site pin', label: { text: 'S', color: '#fff', fontWeight: '700' }, icon: { path: maps.SymbolPath.CIRCLE, scale: 9, fillColor: '#C8183A', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 }, zIndex: 2 })
         else { layer.site.setPosition(site); layer.site.setMap(map) }
@@ -328,7 +347,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (!cancelled) console.error('[Grid Maps] Could not render the lead site/current location map. Check that the Maps JavaScript API is enabled and the frontend key allows this domain.', cause?.message || cause)
     })
     return () => { cancelled = true }
-  }, [screen, support.lead?.detail?.siteLatitude, support.lead?.detail?.siteLongitude, support.lead?.fieldPolicy?.siteRadiusMetres, support.lead?.related?.visits, visitPosition?.latitude, visitPosition?.longitude, visitPosition?.accuracyMetres])
+  }, [screen, support.lead?.detail?.siteLatitude, support.lead?.detail?.siteLongitude, support.lead?.fieldPolicy?.siteRadiusMetres, support.lead?.related?.visits, visitPosition?.latitude, visitPosition?.longitude, visitPosition?.accuracyMetres, visitManualMode])
   useEffect(() => {
     for (const element of document.querySelectorAll('[data-crm-folded]')) element.removeAttribute('data-crm-folded')
     for (const [key, folded] of Object.entries(state.folded || {})) {
@@ -463,10 +482,11 @@ export function useScreenUI(screen, metadata, support = {}) {
   const openRaisePoDialog = (presetVendorId = '', presetItemId = '', presetRate = '') => {
     const vSup = support.vendor
     if (!vSup) return
+    const eligibleVendors = (vSup.vendors || []).filter((v) => String(v.status || 'Active').toLowerCase() !== 'blacklisted')
     Dialog({
       kind: 'purchase-order',
-      vendors: vSup.vendors || [],
-      items: vSup.items || [],
+      vendors: eligibleVendors,
+      items: (vSup.items || []).filter((it) => it.active !== false && it.status !== 'merged'),
       presetVendorId,
       presetItemId,
       presetRate,
@@ -475,6 +495,151 @@ export function useScreenUI(screen, metadata, support = {}) {
         Toast(`Purchase Order ${po?.code || ''} created with linked delivery task.`)
       },
     })
+  }
+  const openAddQuoteForItem = (presetVendorId = '', presetItemId = '') => {
+    const vSup = support.vendor
+    if (!vSup) return
+    const masters = vSup.masters || {}
+    Dialog({
+      kind: 'form',
+      title: 'Add Vendor Quotation',
+      submitLabel: 'Save quote',
+      fields: [
+        ...(!presetVendorId
+          ? [{
+              name: 'Vendor',
+              key: 'vendorId',
+              type: 'select',
+              required: true,
+              options: (vSup.vendors || []).filter((v) => String(v.status || 'Active').toLowerCase() !== 'blacklisted').map((v) => ({ value: v.id, label: v.name })),
+            }]
+          : []),
+        ...(!presetItemId
+          ? [{
+              name: 'Item',
+              key: 'itemId',
+              type: 'select',
+              required: true,
+              options: (vSup.items || []).filter((it) => it.active !== false && it.status !== 'merged').slice(0, 300).map((it) => ({ value: it.id, label: it.name })),
+            }]
+          : []),
+        { name: 'Unit price (₹ before GST)', key: 'unitPrice', type: 'number', required: true },
+        { name: 'GST %', key: 'gstPercent', type: 'number', value: '18' },
+        { name: 'MOQ', key: 'minimumOrderQuantity', type: 'number', value: '1' },
+        { name: 'Lead time (days)', key: 'leadTimeDays', type: 'number', value: '5' },
+        { name: 'Payment terms', key: 'paymentTerms', type: 'text', value: 'Against PI' },
+        { name: 'Valid till', key: 'validUntil', type: 'date' },
+        { name: 'Note about the product (make, model, certificates)', key: 'productNote', type: 'text' },
+      ],
+      onSave: async (input) => {
+        const vid = presetVendorId || input.vendorId
+        const itemId = presetItemId || input.itemId
+        const pickedItem = (vSup.items || []).find((it) => it.id === itemId)
+        await vSup.addQuote(vid, {
+          itemId,
+          unitId: pickedItem?.unitId || masters.units?.[0]?.id,
+          unitPrice: String(input.unitPrice),
+          gstPercent: Number(input.gstPercent ?? 18),
+          ...(input.minimumOrderQuantity ? { minimumOrderQuantity: String(input.minimumOrderQuantity) } : {}),
+          leadTimeDays: String(input.leadTimeDays || '5'),
+          ...(input.paymentTerms ? { paymentTerms: input.paymentTerms } : {}),
+          ...(input.validUntil ? { validUntil: input.validUntil } : {}),
+          ...(input.productNote ? { productNote: input.productNote, notes: input.productNote } : {}),
+        })
+        Toast('Quotation saved (any previous quote from this vendor for this item is superseded in history).')
+      },
+    })
+  }
+  const openMergeItemDialog = (survivingItem) => {
+    const vSup = support.vendor
+    if (!vSup || !survivingItem?.id) return
+    const candidates = (vSup.items || [])
+      .filter((it) => it.id !== survivingItem.id && it.active !== false && it.status !== 'merged')
+      .sort((a, b) => {
+        const base = String(survivingItem.name || '').toLowerCase().slice(0, 12)
+        const aMatch = String(a.name || '').toLowerCase().includes(base) ? 0 : 1
+        const bMatch = String(b.name || '').toLowerCase().includes(base) ? 0 : 1
+        return aMatch - bMatch || String(a.name || '').localeCompare(String(b.name || ''))
+      })
+    if (!candidates.length) {
+      Toast('No other active items available to merge.')
+      return
+    }
+    Dialog({
+      kind: 'form',
+      title: `Merge duplicate into "${survivingItem.name}"`,
+      submitLabel: 'Merge duplicate',
+      fields: [
+        {
+          name: 'Duplicate item to absorb (quotes, POs & Zoho IDs move to surviving item)',
+          key: 'duplicateItemId',
+          type: 'select',
+          required: true,
+          options: candidates.slice(0, 300).map((it) => ({ value: it.id, label: `${it.name}${it.sku ? ` (${it.sku})` : ''}` })),
+        },
+      ],
+      onSave: async (input) => {
+        const res = await vSup.mergeItem(survivingItem.id, input.duplicateItemId)
+        support.itemApprovals?.refresh?.()
+        Toast(`Merged duplicate into "${survivingItem.name}" (${res?.reassigned?.quotes ?? 0} quotes moved).`)
+      },
+    })
+  }
+  const getFilteredItemsData = () => {
+    const approval = support.itemApprovals
+    const vSup = support.vendor
+    const rawItems = (approval?.items?.length ? approval.items : vSup?.items || [])
+    const categories = approval?.categories?.length ? approval.categories : vSup?.masters?.itemCategories || []
+    const subcategories = approval?.subcategories?.length ? approval.subcategories : vSup?.masters?.itemSubcategories || []
+    const units = approval?.units?.length ? approval.units : vSup?.masters?.units || []
+    const activeQuotes = (vSup?.activeQuotes || (vSup?.allQuotes || []).filter((q) => !q.superseded))
+    const vendorById = new Map((vSup?.vendors || []).map((v) => [v.id, v]))
+    const todayIso = new Date().toISOString().slice(0, 10)
+    const quotesByItem = new Map()
+    for (const q of activeQuotes) {
+      const k = q.itemId
+      if (!k) continue
+      if (!quotesByItem.has(k)) quotesByItem.set(k, [])
+      quotesByItem.get(k).push(q)
+    }
+    const onlyActive = state.forms.items?.['items-only-active'] !== false
+    const onlyMulti = Boolean(state.forms.items?.['items-only-multi'])
+    const searchQ = String(value('items-311', '') || '').trim().toLowerCase()
+    const catFilter = String(value('items-313', 'All categories') || 'All categories')
+    const subFilter = String(value('items-350', 'All sub-categories') || 'All sub-categories')
+    const catObj = catFilter && catFilter !== 'All categories'
+      ? categories.find((c) => c.id === catFilter || String(c.name || '').toLowerCase() === catFilter.toLowerCase())
+      : null
+    const subObj = subFilter && subFilter !== 'All sub-categories'
+      ? subcategories.find((s) => s.id === subFilter || String(s.name || '').toLowerCase() === subFilter.toLowerCase())
+      : null
+    const catById = new Map(categories.map((c) => [c.id, c]))
+    const subById = new Map(subcategories.map((s) => [s.id, s]))
+    const unitById = new Map(units.map((u) => [u.id, u]))
+    const baseItems = rawItems.filter((it) => it.status !== 'merged' && (!onlyActive || (it.active !== false && it.status !== 'inactive')))
+    const filtered = baseItems.filter((it) => {
+      if (catObj && it.categoryId !== catObj.id) return false
+      if (subObj && it.subcategoryId !== subObj.id) return false
+      const iQuotes = quotesByItem.get(it.id) || []
+      if (onlyMulti) {
+        const distinctVendors = new Set(iQuotes.map((q) => q.vendorId || q.vendor?.id || q.id))
+        if (distinctVendors.size < 2) return false
+      }
+      if (searchQ) {
+        const hay = `${it.name || ''} ${it.sku || ''} ${it.hsnCode || it.hsn || ''} ${it.make || ''} ${catById.get(it.categoryId)?.name || ''} ${subById.get(it.subcategoryId)?.name || ''}`.toLowerCase()
+        if (!hay.includes(searchQ)) return false
+      }
+      return true
+    })
+    const quotedItemCount = baseItems.filter((it) => (quotesByItem.get(it.id) || []).length > 0).length
+    const multiQuotedItemCount = baseItems.filter((it) => new Set((quotesByItem.get(it.id) || []).map((q) => q.vendorId || q.vendor?.id || q.id)).size >= 2).length
+    const normCounts = baseItems.reduce((acc, it) => {
+      const norm = String(it.name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 3).join(' ')
+      if (norm.length >= 6) acc[norm] = (acc[norm] || 0) + 1
+      return acc
+    }, {})
+    const probableDuplicates = Object.values(normCounts).filter((c) => c >= 2).length
+    return { baseItems, filtered, categories, subcategories, catById, subById, unitById, quotesByItem, vendorById, todayIso, catObj, quotedItemCount, multiQuotedItemCount, probableDuplicates }
   }
   const openKpiDrawer = (keyBase, defaultTitle = '') => {
     const leadRows = Array.isArray(reportsLive?.leadPipeline?.data) ? reportsLive.leadPipeline.data : []
@@ -1004,16 +1169,16 @@ export function useScreenUI(screen, metadata, support = {}) {
   function leadScopeActive(scope) { return leadScopes.includes(scope) }
   const lastLeadListKeyRef = useRef('')
   useEffect(() => {
-    if (!openLeadMenuId) return undefined
-    const close = () => OpenLeadMenuId('')
-    const onKey = (event) => { if (event.key === 'Escape') OpenLeadMenuId('') }
+    if (!openLeadMenuId && !stageOverflowOpen) return undefined
+    const close = () => { OpenLeadMenuId(''); StageOverflowOpen(false) }
+    const onKey = (event) => { if (event.key === 'Escape') { OpenLeadMenuId(''); StageOverflowOpen(false) } }
     window.addEventListener('click', close)
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('click', close)
       window.removeEventListener('keydown', onKey)
     }
-  }, [openLeadMenuId])
+  }, [openLeadMenuId, stageOverflowOpen])
   useEffect(() => {
     if (screen !== 'lead-detail') return
     field('lead-detail', 'lead-detail-709', undefined)
@@ -1127,6 +1292,51 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (key === 'tasks-new-244') return String(task.dueDate || '').slice(0, 10)
       if (key === 'tasks-new-248') return task.leadId || ''
       if (key === 'tasks-new-360') return task.description || ''
+    }
+    if (screen === 'vendor-page' && key === 'vendor-page-768' && support.vendor?.detail) {
+      return support.vendor.detail.notes || ''
+    }
+    if (screen === 'vendor-form' && router.query.vendorId && support.vendor?.detail?.id) {
+      const v = support.vendor.detail
+      const m = support.vendor.masters || {}
+      const catName = v.categoryName || (Array.isArray(v.categoryIds) ? (m.vendorCategories || []).find((c) => c.id === v.categoryIds[0])?.name : '') || ''
+      const typeName = v.vendorTypeName || (m.vendorTypes || []).find((t) => t.id === v.vendorTypeId)?.name || ''
+      const stateName = v.stateName || (m.states || []).find((s) => s.id === v.stateId)?.name || ''
+      const isAdminUser = user?.roleCode === 'Admin'
+      const bank = support.vendor.detailBank || v.bankDetails || null
+      const bankLine = isAdminUser && bank ? [bank.bankName, bank.accountNumber, bank.ifsc].filter(Boolean).join(' · ') : ''
+      const editMap = {
+        'vendor-form-192': v.name || '',
+        'vendor-form-199': catName || fallback || 'Pipeline & fittings',
+        'vendor-form-245': typeName || fallback || 'Manufacturer / OEM',
+        'vendor-form-261': v.gstin || '',
+        'vendor-form-266': v.pan || '',
+        'vendor-form-271': v.udyam || v.msmeNumber || '',
+        'vendor-form-276': v.approvalNotes || '',
+        'vendor-form-281': v.establishedYear || v.yearEstablished ? String(v.establishedYear || v.yearEstablished) : '',
+        'vendor-form-286': Array.isArray(v.brands) ? v.brands.join(', ') : (v.brands || ''),
+        'vendor-form-291': Array.isArray(v.deliveryAreas) ? v.deliveryAreas.join(', ') : (v.deliveryAreas || ''),
+        'vendor-form-296': v.address || '',
+        'vendor-form-301': v.city || '',
+        'vendor-form-305': stateName || fallback || 'Telangana',
+        'vendor-form-317': v.contactName || '',
+        'vendor-form-321': v.designation || '',
+        'vendor-form-325': v.phone || '',
+        'vendor-form-330': v.email || '',
+        'vendor-form-334': v.alternatePhone || '',
+        'vendor-form-338': v.website || '',
+        'vendor-form-563': v.creditLimit != null ? String(v.creditLimit) : '',
+        'vendor-form-568': v.priceValidity || '',
+        'vendor-form-573': v.freightTerms || v.minimumOrderQuantity || '',
+        'vendor-form-578': [v.warrantyTerms, v.afterSalesTerms].filter(Boolean).join(' · '),
+        'vendor-form-583': v.returnTerms || '',
+        'vendor-form-588': v.leadTimeDays != null ? String(v.leadTimeDays) : '',
+        'vendor-form-593': v.paymentTerms || fallback || 'Against PI',
+        'vendor-form-608': v.status || 'Active',
+        'vendor-form-623': bankLine,
+        'vendor-form-635': v.notes || '',
+      }
+      if (Object.prototype.hasOwnProperty.call(editMap, key)) return editMap[key]
     }
     if (screen === 'dashboard' && ['dashboard-193', 'dashboard-194'].includes(key)) {
       const current = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
@@ -2230,11 +2440,13 @@ export function useScreenUI(screen, metadata, support = {}) {
       <div className="vm-state">{support.lead?.visitError ? support.lead.visitError : activeVisit ? `Checked in · ${activeVisit.checkInAt ? formatDateTime(activeVisit.checkInAt) : 'time unavailable'}` : lastVisit ? `Last visit · ${lastVisit.checkInAt ? formatDateTime(lastVisit.checkInAt) : 'time unavailable'}` : 'Not checked in'}</div>
       {support.lead?.visitError ? <button type="button" className="btn sm" onClick={() => support.lead.loadDetail(support.lead.detail?.id).catch(() => {})}>Retry loading visits</button> : null}
       {displayedPosition && !support.lead?.visitError ? <div className="vm-meta" style={{ display: 'grid', gap: 7, padding: 10, border: '1px solid var(--border)', borderRadius: 9, background: '#fff' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}><span className="muted">Coordinates</span><span className="mono">{displayedCoordinates}</span></div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}><span className="muted">Accuracy</span><span>{displayedPosition.accuracyMetres != null ? `±${Math.round(displayedPosition.accuracyMetres)} m` : '—'}</span></div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}><span className="muted">Coordinates</span><span className="mono">{displayedCoordinates}{displayedPosition.manualPin ? <span className="pill hold" style={{ marginLeft: 6 }}>Manual pin</span> : null}</span></div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}><span className="muted">Accuracy</span><span>{displayedPosition.manualPin ? 'Pinned manually' : displayedPosition.accuracyMetres != null ? `±${Math.round(displayedPosition.accuracyMetres)} m` : '—'}</span></div>
+        {visitAddress ? <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}><span className="muted">Detected street</span><span style={{ textAlign: 'right' }}>{visitAddress}</span></div> : null}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}><span className="muted">Site address</span><span style={{ textAlign: 'right' }}>{siteAddress || 'No site address saved'}</span></div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8 }}><span className="muted">From site pin</span><span>{distance == null ? '—' : `${Math.round(distance)} m`}</span></div>
-        {isInsideRadius == null ? <small className="muted">{hasSitePin ? 'The workspace radius is checked when you check in.' : 'Save a site pin to compare your location.'}</small> : <div style={{ padding: '6px 8px', borderRadius: 7, background: isInsideRadius ? '#e5f1ea' : '#fff0e8', color: isInsideRadius ? 'var(--green,#1E5B3E)' : '#a64b18', fontWeight: 700 }}>{isInsideRadius ? `✓ Inside the ${radius} m check-in radius` : `${Math.round(distance)} m away · a reason will be required`}</div>}
+        {isInsideRadius == null ? <small className="muted">{hasSitePin ? 'The workspace radius is checked when you check in.' : 'Save a site pin to compare your location.'}</small> : <div style={{ padding: '6px 8px', borderRadius: 7, background: isInsideRadius ? '#e5f1ea' : '#fff0e8', color: isInsideRadius ? 'var(--green,#1E5B3E)' : '#a64b18', fontWeight: 700 }}>{isInsideRadius ? `✓ Inside the ${radius} m check-in radius` : `${Math.round(distance)} m away · a reason is required to check in`}</div>}
+        {isInsideRadius === false && !activeVisit ? <label className="field" style={{ marginTop: 4 }}>Reason for checking in outside {radius} m<input className="input" placeholder="e.g. Met customer at their corporate office / gate on another road" value={value('lead-detail-live-outside-reason', '')} onChange={(event) => change('lead-detail-live-outside-reason', event.target.value, event)} /></label> : null}
       </div> : null}
       {support.lead?.visitError ? null : activeVisit ? <div style={{ display: 'grid', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -2282,7 +2494,10 @@ export function useScreenUI(screen, metadata, support = {}) {
         : <>
           {!user?.employeeId ? <div className="note" role="status">Your login account is not linked to an employee profile. Ask an administrator to link this account in People before checking in.</div> : null}
           {visitLocationMessage ? <small className="note" role="status">{visitLocationMessage}</small> : null}
-          <button type="button" className="btn" aria-busy={visitDetecting} disabled={visitDetecting || visitSubmitting || !canUseAction(user, 'field', 'write')} onClick={detectVisitLocation}>{visitDetecting ? 'Detecting location…' : visitPosition ? '📍 Detect my location again' : '📍 Detect my location'}</button>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <button type="button" className="btn" aria-busy={visitDetecting} disabled={visitDetecting || visitSubmitting || !canUseAction(user, 'field', 'write')} onClick={detectVisitLocation}>{visitDetecting ? 'Detecting location…' : visitPosition ? '📍 Detect my location again' : '📍 Detect my location'}</button>
+            {googleMapsApiKey && hasSitePin ? <button type="button" className="btn sm" disabled={visitSubmitting || !canUseAction(user, 'field', 'write')} onClick={() => { VisitManualMode((m) => !m); Toast(visitManualMode ? 'Manual pin cancelled.' : 'Click the map to drop your manual check-in pin (flagged for manager).') }}>{visitManualMode ? 'Cancel manual pin' : '📌 Pin manually on map'}</button> : null}
+          </div>
           {hasSitePin ? <button type="button" className="btn primary" disabled={support.lead?.loading || visitDetecting || visitSubmitting || visitPinSaving || !visitPosition || !canUseAction(user, 'field', 'write')} onClick={() => checkInLead()}>{visitSubmitting ? 'Checking in…' : 'Check in'}</button> : <div className="note">
             Save the customer site pin before checking in.
             {visitPosition ? <button type="button" className="btn sm" disabled={visitPinSaving || visitSubmitting || !canUseAction(user, 'field', 'write')} onClick={saveDetectedSitePin}>{visitPinSaving ? 'Saving site pin…' : 'Use detected location as site pin'}</button> : null}
@@ -2418,21 +2633,36 @@ export function useScreenUI(screen, metadata, support = {}) {
     date.setUTCDate(date.getUTCDate() + days)
     return date.toISOString().slice(0, 10)
   }
+  async function reverseGeocodePosition(latitude, longitude) {
+    if (!googleMapsApiKey || !Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude))) return ''
+    try {
+      const maps = await loadGoogleMapsApi()
+      const geocoder = new maps.Geocoder()
+      return await new Promise((resolve) => {
+        geocoder.geocode({ location: { lat: Number(latitude), lng: Number(longitude) } }, (results, status) => {
+          resolve(status === 'OK' && results?.[0]?.formatted_address ? results[0].formatted_address : '')
+        })
+      })
+    } catch { return '' }
+  }
   async function detectVisitLocation({ checkInWhenInside = false } = {}) {
     if (!canUseAction(user, 'field', 'write')) { Toast('Your role does not allow this action.'); return }
     VisitDetecting(true)
     VisitLocationMessage('')
+    VisitAddress('')
+    VisitManualMode(false)
     try {
       const position = await getCurrentPosition()
       VisitPosition(position)
       VisitLocationMessage('')
+      reverseGeocodePosition(position.latitude, position.longitude).then((addr) => { if (addr) VisitAddress(addr) })
       const lead = support.lead?.detail
       const radius = Number(support.lead?.fieldPolicy?.siteRadiusMetres)
       const hasSitePin = hasCoordinate(lead?.siteLatitude) && hasCoordinate(lead?.siteLongitude)
       if (checkInWhenInside && hasSitePin && Number.isFinite(radius) && radius > 0 && visitDistanceFromPin(position) <= radius) await checkInLead(position, true)
     } catch (cause) {
       VisitPosition(null)
-      VisitLocationMessage(cause?.message || 'Could not read your location.')
+      VisitLocationMessage(`${cause?.message || 'Could not read your location.'} You can use "Pin manually on map" instead (flagged manual for your manager).`)
     } finally {
       VisitDetecting(false)
     }
@@ -2529,18 +2759,29 @@ export function useScreenUI(screen, metadata, support = {}) {
     visitSubmittingRef.current = true
     VisitSubmitting(true)
     try {
-      try { await support.lead.checkIn({ leadId: lead.id, ...position }) }
+      const inlineReason = String(value('lead-detail-live-outside-reason', '') || '').trim()
+      const basePayload = {
+        leadId: lead.id,
+        ...position,
+        ...(visitAddress ? { address: visitAddress } : {}),
+        ...(position.manualPin ? { manualPin: true, locationSource: 'manual' } : {}),
+        ...(inlineReason ? { outsideRadiusReason: inlineReason } : {}),
+      }
+      try { await support.lead.checkIn(basePayload) }
       catch (cause) {
         if (!/radius|outside|reason/i.test(cause?.payload?.error?.message || cause?.message || '')) throw cause
-        const outsideRadiusReason = globalThis.prompt?.('You are outside the site radius. Enter a reason to check in:')?.trim()
+        const outsideRadiusReason = inlineReason || globalThis.prompt?.('You are outside the site radius. Enter a reason to check in:')?.trim()
         if (!outsideRadiusReason) return
-        await support.lead.checkIn({ leadId: lead.id, ...position, outsideRadiusReason })
+        await support.lead.checkIn({ ...basePayload, outsideRadiusReason })
       }
       VisitPosition(null)
+      VisitAddress('')
+      VisitManualMode(false)
+      field(screen, 'lead-detail-live-outside-reason', '')
       VisitCollapsed(false)
       VisitLocationMessage('')
       FieldRefreshEpoch((n) => n + 1)
-      Toast('Checked in at site')
+      Toast(position.manualPin ? 'Checked in at site (manual pin flagged)' : 'Checked in at site')
     } catch (cause) { Toast(cause?.payload?.error?.message || cause?.message || 'Could not check in.') }
     finally { visitSubmittingRef.current = false; VisitSubmitting(false) }
   }
@@ -2584,7 +2825,11 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (uploadedFiles.length) VisitFiles([])
       let position
       VisitDetecting(true)
-      try { position = await getCurrentPosition() }
+      try {
+        position = await getCurrentPosition()
+        const checkoutAddr = await reverseGeocodePosition(position.latitude, position.longitude)
+        if (checkoutAddr) position = { ...position, address: checkoutAddr }
+      }
       catch (cause) {
         const locationUnavailableReason = globalThis.prompt?.(`Could not read your location (${cause.message}). Enter a reason to check out:`)?.trim()
         if (!locationUnavailableReason) { await support.lead.loadDetail(support.lead.detail?.id); return }
@@ -2611,9 +2856,14 @@ export function useScreenUI(screen, metadata, support = {}) {
     const phone = String(lead?.phone || '').trim()
     const phoneDigits = phone.replace(/\D/g, '')
     const phoneWithCountry = phoneDigits.length === 10 ? `91${phoneDigits}` : phoneDigits
+    const latestProposal = (support.lead?.related?.proposals || [])
+      .slice()
+      .sort((a, b) => Date.parse(b.updatedAt || b.createdAt || 0) - Date.parse(a.updatedAt || a.createdAt || 0))[0]
+    const proposalRef = latestProposal?.referenceNumber || latestProposal?.code || ''
+    const refPart = proposalRef ? ` (Proposal ref: ${proposalRef})` : ''
     if (kind === 'tel') return phone ? `tel:${phone.startsWith('+') ? '+' : ''}${phoneDigits.length === 10 ? `91${phoneDigits}` : phoneDigits}` : undefined
-    if (kind === 'whatsapp') return phone ? `https://wa.me/${phoneWithCountry}?text=${encodeURIComponent(`Hello ${lead.contactName || 'there'}, this is ${user?.fullName || ''} from Clear Energy about ${lead.companyName || 'your enquiry'}.`)}` : undefined
-    if (kind === 'email') return lead?.email ? `mailto:${lead.email}` : undefined
+    if (kind === 'whatsapp') return phone ? `https://wa.me/${phoneWithCountry}?text=${encodeURIComponent(`Hello ${lead.contactName || 'there'}, this is ${user?.fullName || ''} from Clear Energy regarding ${lead.companyName || 'your enquiry'}${refPart}.`)}` : undefined
+    if (kind === 'email') return lead?.email ? `mailto:${lead.email}?subject=${encodeURIComponent(`Clear Energy — ${lead.companyName || 'LPG Proposal'}${proposalRef ? ` (${proposalRef})` : ''}`)}` : undefined
     return undefined
   }
   function leadDetailText(key, fallback) {
@@ -2787,7 +3037,8 @@ export function useScreenUI(screen, metadata, support = {}) {
       return { ...row, value, width: `${value == null ? 0 : Math.max(0, Math.min(100, value / row.maximum * 100))}%` }
     })
   }
-  function leadStageSteps() {
+  function leadStageData() {
+    const lead = support.lead?.detail
     const stages = (leadOptions?.['lead-stages'] || [])
       .filter((stage) => stage.active !== false)
       .slice()
@@ -2802,12 +3053,51 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (aIndex >= 0 || bIndex >= 0) return (aIndex < 0 ? 999 : aIndex) - (bIndex < 0 ? 999 : bIndex)
       return aName.localeCompare(bName)
     })
-    const currentIndex = stages.findIndex((stage) => stage.id === support.lead?.detail?.stageId)
-    return stages.map((stage, index) => ({
-      ...stage,
-      state: index === currentIndex ? 'cur' : currentIndex >= 0 && index < currentIndex ? 'done' : '',
-      marker: index === currentIndex ? 'now' : currentIndex >= 0 && index < currentIndex ? '✓' : '—',
-    }))
+    const reachedMap = { ...(lead?.stageHistory || {}) }
+    if (lead?.createdAt && stages[0] && !reachedMap[stages[0].id]) {
+      reachedMap[stages[0].id] = String(lead.createdAt).slice(0, 10)
+    }
+    for (const ev of support.lead?.related?.timeline || []) {
+      const nextStageId = ev?.changes?.after?.stageId
+      if (nextStageId && ev.createdAt && !reachedMap[nextStageId]) {
+        reachedMap[nextStageId] = String(ev.createdAt).slice(0, 10)
+      }
+    }
+    if (lead?.stageId && !reachedMap[lead.stageId]) {
+      reachedMap[lead.stageId] = String(lead.updatedAt || lead.createdAt || '').slice(0, 10)
+    }
+    const formatShortDay = (iso) => {
+      if (!iso) return ''
+      const d = new Date(`${String(iso).slice(0, 10)}T12:00:00Z`)
+      return Number.isFinite(d.getTime()) ? d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' }) : String(iso).slice(0, 10)
+    }
+    const isOverflowStage = (stage) => {
+      const key = String(stage.code || stage.name || '').trim().toLowerCase()
+      return stage.closesLead === true || ['won', 'lost', 'on hold', 'on-hold', 'hold'].includes(key)
+    }
+    const pipeline = stages.filter((s) => !isOverflowStage(s))
+    const overflow = stages.filter((s) => isOverflowStage(s))
+    const currentPipelineIndex = pipeline.findIndex((stage) => stage.id === lead?.stageId)
+    const decorate = (stage, index, inPipeline) => {
+      const isCur = stage.id === lead?.stageId
+      const isDone = inPipeline && currentPipelineIndex >= 0 && index < currentPipelineIndex
+      const reached = formatShortDay(reachedMap[stage.id])
+      return {
+        ...stage,
+        state: isCur ? 'cur' : isDone ? 'done' : '',
+        marker: reached || (isCur ? 'now' : isDone ? '✓' : '—'),
+      }
+    }
+    return {
+      pipeline: pipeline.map((s, i) => decorate(s, i, true)),
+      overflow: overflow.map((s, i) => decorate(s, i, false)),
+    }
+  }
+  function leadStageSteps() {
+    return leadStageData().pipeline
+  }
+  function leadClosedStages() {
+    return leadStageData().overflow
   }
   async function changeLeadStage(stageId) {
     const lead = support.lead?.detail
@@ -2816,12 +3106,28 @@ export function useScreenUI(screen, metadata, support = {}) {
       Toast('Your role does not allow this action.')
       return
     }
-    try {
-      await support.lead.changeStage(lead.id, stageId, lead.version)
-      Toast('Lead stage updated')
-    } catch (cause) {
-      Toast(cause?.payload?.error?.message || cause?.message || 'Could not update the lead stage.')
+    const targetStage = (leadOptions?.['lead-stages'] || []).find((row) => row.id === stageId)
+    const targetName = targetStage?.name || targetStage?.code || 'selected stage'
+    const isClosingOrHold = targetStage?.closesLead === true || ['won', 'lost', 'on hold', 'on-hold'].includes(String(targetName).toLowerCase())
+    const runMove = async () => {
+      try {
+        const updated = await support.lead.changeStage(lead.id, stageId, lead.version)
+        const nextFu = updated?.followUpDate ? String(updated.followUpDate).slice(0, 10) : ''
+        Toast(nextFu ? `Moved to ${targetName} · next follow-up suggested for ${nextFu}` : `Moved to ${targetName}`)
+      } catch (cause) {
+        Toast(cause?.payload?.error?.message || cause?.message || 'Could not update the lead stage.')
+      }
     }
+    if (isClosingOrHold) {
+      Dialog({
+        kind: 'confirm',
+        title: `Mark lead as ${targetName}?`,
+        message: `Move ${lead.companyName || 'this lead'} to ${targetName}?${targetStage?.closesLead ? ' Open follow-up tasks will be closed.' : ''}`,
+        onConfirm: runMove,
+      })
+      return
+    }
+    await runMove()
   }
   function save(title) {
     if (!canUseAction(user, moduleForScreen(screen), 'write')) {
@@ -3388,6 +3694,41 @@ export function useScreenUI(screen, metadata, support = {}) {
           setTimeout(() => URL.revokeObjectURL(url), 1000)
           Toast(`Downloaded ${fileName}`)
         })
+      return
+    }
+    if (screen === 'lead-detail' && ['lead-detail-216', 'lead-detail-309', 'lead-detail-220', 'lead-detail-312', 'lead-detail-224'].includes(key)) {
+      const lead = support.lead?.detail
+      if (!lead?.id) { Toast('Lead details are still loading.'); return }
+      const isCall = key === 'lead-detail-216' || key === 'lead-detail-309'
+      const isWa = key === 'lead-detail-220' || key === 'lead-detail-312'
+      const href = leadContactLink(isCall ? 'tel' : isWa ? 'whatsapp' : 'email')
+      if (!href) {
+        Toast(isCall || isWa ? 'No phone number saved on this lead.' : 'No email address saved on this lead.')
+        return
+      }
+      const channel = isCall ? 'Call' : isWa ? 'WhatsApp' : 'Email'
+      if (canUseAction(user, 'leads', 'write')) {
+        support.lead.logContact(lead.id, {
+          channel,
+          direction: 'Outgoing',
+          notes: `${channel} initiated from lead page (${isCall || isWa ? lead.phone : lead.email})`,
+        }).catch(() => {})
+      }
+      if (isCall) {
+        if (globalThis.navigator?.clipboard?.writeText && lead.phone) {
+          globalThis.navigator.clipboard.writeText(String(lead.phone)).catch(() => {})
+          Toast(`Calling ${lead.phone} (copied to clipboard) · logged to timeline`)
+        } else {
+          Toast(`Calling ${lead.phone} · logged to timeline`)
+        }
+        if (typeof window !== 'undefined') window.location.href = href
+      } else if (isWa) {
+        Toast('Opening WhatsApp · logged to timeline')
+        if (typeof window !== 'undefined') window.open(href, '_blank', 'noopener,noreferrer')
+      } else {
+        Toast(`Opening email to ${lead.email} · logged to timeline`)
+        if (typeof window !== 'undefined') window.location.href = href
+      }
       return
     }
     if (screen === 'lead-detail' && key === 'lead-detail-232') {
@@ -4364,7 +4705,7 @@ export function useScreenUI(screen, metadata, support = {}) {
           fields: [
             { name: 'Item name', key: 'name', type: 'text', required: true },
             { name: 'SKU', key: 'sku', type: 'text' },
-            { name: 'HSN', key: 'hsn', type: 'text' },
+            { name: 'HSN (4, 6 or 8 digits)', key: 'hsnCode', type: 'text' },
             {
               name: 'Category',
               key: 'categoryId',
@@ -4373,21 +4714,43 @@ export function useScreenUI(screen, metadata, support = {}) {
               options: (masters.itemCategories || []).map((c) => ({ value: c.id, label: c.name })),
             },
             {
+              name: 'Sub-category',
+              key: 'subcategoryId',
+              type: 'select',
+              options: (masters.itemSubcategories || []).map((s) => ({ value: s.id, label: s.name })),
+            },
+            {
               name: 'Unit',
               key: 'unitId',
               type: 'select',
               required: true,
               options: (masters.units || []).map((u) => ({ value: u.id, label: u.name || u.code })),
             },
+            { name: 'Reference purchase cost (₹)', key: 'purchaseCost', type: 'number', value: '1', required: true },
           ],
           onSave: async (input) => {
-            await apiRequest('/items', { method: 'POST', body: input })
+            const catId = input.categoryId || masters.itemCategories?.[0]?.id
+            const matchingSub =
+              (masters.itemSubcategories || []).find((s) => s.id === input.subcategoryId && s.categoryId === catId) ||
+              (masters.itemSubcategories || []).find((s) => s.categoryId === catId)
+            await apiRequest('/items', {
+              method: 'POST',
+              body: {
+                name: input.name,
+                categoryId: catId,
+                subcategoryId: matchingSub?.id || input.subcategoryId,
+                unitId: input.unitId || masters.units?.[0]?.id,
+                purchaseCost: String(Math.max(0.01, Number(input.purchaseCost || 1))),
+                ...(input.sku ? { sku: input.sku } : {}),
+                ...(input.hsnCode ? { hsnCode: input.hsnCode } : {}),
+              },
+            })
             vSup.refresh()
             Toast(`Item "${input.name}" added to master.`)
           },
         })
       }
-      const openAddQuoteDialog = (presetVendorId = '') => {
+      const openAddQuoteDialog = (presetVendorId = '', presetItemId = '') => {
         Dialog({
           kind: 'form',
           title: 'Add Vendor Quotation',
@@ -4402,28 +4765,39 @@ export function useScreenUI(screen, metadata, support = {}) {
                   options: (vSup.vendors || []).filter((v) => String(v.status || 'Active').toLowerCase() !== 'blacklisted').map((v) => ({ value: v.id, label: v.name })),
                 }]
               : []),
-            {
-              name: 'Item',
-              key: 'itemId',
-              type: 'select',
-              required: true,
-              options: (vSup.items || []).slice(0, 200).map((it) => ({ value: it.id, label: it.name })),
-            },
-            { name: 'Unit price (₹)', key: 'unitPrice', type: 'number', required: true },
+            ...(!presetItemId
+              ? [{
+                  name: 'Item',
+                  key: 'itemId',
+                  type: 'select',
+                  required: true,
+                  options: (vSup.items || []).filter((it) => it.active !== false && it.status !== 'merged').slice(0, 300).map((it) => ({ value: it.id, label: it.name })),
+                }]
+              : []),
+            { name: 'Unit price (₹ before GST)', key: 'unitPrice', type: 'number', required: true },
+            { name: 'GST %', key: 'gstPercent', type: 'number', value: '18' },
+            { name: 'MOQ', key: 'minimumOrderQuantity', type: 'number', value: '1' },
             { name: 'Lead time (days)', key: 'leadTimeDays', type: 'number', value: '5' },
+            { name: 'Payment terms', key: 'paymentTerms', type: 'text', value: 'Against PI' },
             { name: 'Valid till', key: 'validUntil', type: 'date' },
+            { name: 'Note about the product (make, model, certificates)', key: 'productNote', type: 'text' },
           ],
           onSave: async (input) => {
             const vid = presetVendorId || input.vendorId
-            const pickedItem = (vSup.items || []).find((it) => it.id === input.itemId)
+            const itemId = presetItemId || input.itemId
+            const pickedItem = (vSup.items || []).find((it) => it.id === itemId)
             await vSup.addQuote(vid, {
-              itemId: input.itemId,
+              itemId,
               unitId: pickedItem?.unitId || masters.units?.[0]?.id,
               unitPrice: String(input.unitPrice),
+              gstPercent: Number(input.gstPercent ?? 18),
+              ...(input.minimumOrderQuantity ? { minimumOrderQuantity: String(input.minimumOrderQuantity) } : {}),
               leadTimeDays: String(input.leadTimeDays || '5'),
+              ...(input.paymentTerms ? { paymentTerms: input.paymentTerms } : {}),
               ...(input.validUntil ? { validUntil: input.validUntil } : {}),
+              ...(input.productNote ? { productNote: input.productNote, notes: input.productNote } : {}),
             })
-            Toast('Quotation saved.')
+            Toast('Quotation saved (any previous quote from this vendor for this item is superseded in history).')
           },
         })
       }
@@ -4447,7 +4821,7 @@ export function useScreenUI(screen, metadata, support = {}) {
           ],
           onSave: async (input) => {
             const fd = new FormData()
-            fd.append('file', new Blob([`Vendor document metadata for ${vid}`], { type: 'text/plain' }), 'vendor-doc-record.txt')
+            fd.append('file', new Blob(['%PDF-1.4\n% Vendor document record\n%%EOF\n'], { type: 'application/pdf' }), 'vendor-doc-record.pdf')
             fd.append('purpose', 'vendor-document')
             const up = await apiRequest('/files', { method: 'POST', body: fd })
             const fileId = up?.data?.id || up?.id
@@ -4619,12 +4993,16 @@ export function useScreenUI(screen, metadata, support = {}) {
         const city = String(f['vendors-2368'] || '').trim()
         const contact = String(f['vendors-2370'] || '').trim()
         const email = String(f['vendors-2372'] || '').trim()
-        const leadTime = String(f['vendors-2374'] || '5 days').trim()
+        const leadTimeRaw = String(f['vendors-2374'] || '5').trim()
+        const leadDays = Number(leadTimeRaw.match(/\d+/)?.[0] || 5)
         const payTerms = String(f['vendors-2376'] || 'Against PI').trim()
         const priceRaw = String(f['vendors-2390'] || '').trim()
         const note = String(f['vendors-2398'] || '').trim()
         const validRaw = String(f['vendors-2400'] || '').trim()
-        const gstin = String(f['vendors-2410'] || '').trim()
+        const statusVal = String(f['vendors-2402'] || 'Active').trim()
+        const gstin = String(f['vendors-2410'] || '').trim().toUpperCase()
+        const fileId = String(f['vendors-inline-quote-file-id'] || '').trim()
+        const fileName = String(f['vendors-inline-quote-file-name'] || '').trim()
 
         if (!vendorName) {
           Toast('Enter a vendor name in the inline row before saving.')
@@ -4634,34 +5012,56 @@ export function useScreenUI(screen, metadata, support = {}) {
           Toast('Enter a valid positive item price.')
           return
         }
+        const normalizeDate = (raw) => {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw
+          const dmy = raw.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/)
+          return dmy ? `${dmy[3]}-${dmy[2]}-${dmy[1]}` : ''
+        }
+        const validUntilIso = normalizeDate(validRaw)
+        const phoneMatch = contact.match(/(\+?\d[\d\s-]{7,15})/)
+        const contactPhone = phoneMatch ? phoneMatch[1].trim() : ''
+        const contactName = contact.replace(contactPhone, '').replace(/[·,|/]+$/g, '').replace(/^[·,|/]+/g, '').trim()
         const catRow = (masters.vendorCategories || []).find((c) => c.name === catLabel) || masters.vendorCategories?.[0]
         const matchedItem = (vSup.items || []).find((i) => i.name.toLowerCase() === itemLabel.toLowerCase()) || vSup.items?.[0]
-        vSup.createVendor({
-          name: vendorName,
-          city,
-          ...(contact ? { contactName: contact } : {}),
-          ...(email ? { email } : {}),
-          ...(gstin ? { gstin } : {}),
-          vendorTypeId: masters.vendorTypes?.[0]?.id,
-          categoryIds: catRow ? [catRow.id] : [],
-          stateId: masters.states?.[0]?.id,
-        })
-          .then(async (created) => {
-            if (created?.id && matchedItem?.id && priceRaw) {
-              await vSup.addQuote(created.id, {
+        const existingVendor = (vSup.vendors || []).find(
+          (v) =>
+            String(v.name || '').trim().toLowerCase() === vendorName.toLowerCase() ||
+            (gstin && String(v.gstin || '').trim().toUpperCase() === gstin),
+        )
+        const saveFlow = existingVendor && matchedItem?.id && priceRaw
+          ? Promise.resolve(existingVendor)
+          : vSup.createVendor({
+              name: vendorName,
+              city,
+              ...(contactName ? { contactName } : {}),
+              ...(contactPhone ? { phone: contactPhone } : {}),
+              ...(email ? { email } : {}),
+              ...(gstin ? { gstin } : {}),
+              ...(payTerms ? { paymentTerms: payTerms } : {}),
+              leadTimeDays: leadDays,
+              status: statusVal || 'Active',
+              vendorTypeId: masters.vendorTypes?.[0]?.id,
+              categoryIds: catRow ? [catRow.id] : [],
+              stateId: masters.states?.[0]?.id,
+            })
+        saveFlow
+          .then(async (savedVendor) => {
+            if (savedVendor?.id && matchedItem?.id && priceRaw) {
+              await vSup.addQuote(savedVendor.id, {
                 itemId: matchedItem.id,
                 unitId: matchedItem.unitId || masters.units?.[0]?.id,
                 unitPrice: String(Number(priceRaw)),
-                leadTimeDays: leadTime,
+                leadTimeDays: String(leadDays),
                 ...(payTerms ? { paymentTerms: payTerms } : {}),
-                ...(note ? { productNote: note } : {}),
-                ...(validRaw && /^\d{4}-\d{2}-\d{2}$/.test(validRaw) ? { validUntil: validRaw } : {}),
+                ...(note ? { productNote: note, notes: note } : {}),
+                ...(fileId ? { fileId, attachmentIds: [fileId], quotationFile: fileName || 'quotation.pdf' } : {}),
+                ...(validUntilIso ? { validUntil: validUntilIso } : {}),
               })
             }
             for (const clearKey of ['vendors-2366', 'vendors-2368', 'vendors-2370', 'vendors-2372', 'vendors-2374', 'vendors-2390', 'vendors-2398', 'vendors-2400', 'vendors-2410', 'vendors-inline-quote-file-id', 'vendors-inline-quote-file-name']) {
               dispatch({ type: 'field', screen: 'vendors', key: clearKey, value: '' })
             }
-            Toast(`Vendor "${vendorName}" saved.`)
+            Toast(existingVendor ? `Quotation added for "${savedVendor.name}".` : `Vendor "${vendorName}" saved.`)
           })
           .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not save inline vendor.'))
         return
@@ -4739,6 +5139,20 @@ export function useScreenUI(screen, metadata, support = {}) {
           })
         return
       }
+      if (screen === 'items' && key === 'items-372') {
+        const nextMulti = !Boolean(state.forms.items?.['items-only-multi'])
+        dispatch({ type: 'field', screen: 'items', key: 'items-only-multi', value: nextMulti })
+        dispatch({ type: 'field', screen: 'items', key: 'items-page', value: 0 })
+        Toast(nextMulti ? 'Showing items with 2+ vendor quotes.' : 'Showing all items.')
+        return
+      }
+      if (screen === 'items' && key === 'items-374') {
+        const currentActive = state.forms.items?.['items-only-active'] !== false
+        dispatch({ type: 'field', screen: 'items', key: 'items-only-active', value: !currentActive })
+        dispatch({ type: 'field', screen: 'items', key: 'items-page', value: 0 })
+        Toast(!currentActive ? 'Showing active items only.' : 'Showing active and inactive items.')
+        return
+      }
       if (screen === 'items' && /^new item$/i.test(text.trim())) {
         openAddItemDialog()
         return
@@ -4795,27 +5209,181 @@ export function useScreenUI(screen, metadata, support = {}) {
         return
       }
       if (screen === 'vendor-form' && /^cancel$/i.test(text.trim())) {
-        router.push('/vendor')
+        router.push(router.query.vendorId ? `/vendor/${encodeURIComponent(String(router.query.vendorId))}` : '/vendor')
+        return
+      }
+      if (screen === 'vendor-form' && key === 'vendor-form-518') {
+        const newName = String(value('vendor-form-517', '') || '').trim()
+        if (newName.length < 2) {
+          Toast('Enter the new item name (at least 2 characters).')
+          return
+        }
+        const selectedCatLabel = String(value('vendor-form-361', '') || '')
+        const catObj = (masters.itemCategories || []).find((c) => c.id === selectedCatLabel || c.name === selectedCatLabel || selectedCatLabel.startsWith(`${c.name} (`)) || masters.itemCategories?.[0]
+        const selectedSubLabel = String(value('vendor-form-400', '') || '')
+        const catSubs = (masters.itemSubcategories || []).filter((s) => !catObj || s.categoryId === catObj.id)
+        const subObj = catSubs.find((s) => s.id === selectedSubLabel || s.name === selectedSubLabel || selectedSubLabel.startsWith(`${s.name} (`)) || catSubs[0]
+        const unitObj = (masters.units || [])[0]
+        const endpoint = user?.roleCode === 'Admin' ? '/items' : '/item-requests'
+        apiRequest(endpoint, {
+          method: 'POST',
+          body: {
+            name: newName,
+            categoryId: catObj?.id,
+            subcategoryId: subObj?.id,
+            unitId: unitObj?.id,
+            purchaseCost: '1',
+            ...(endpoint === '/item-requests' ? { origin: 'vendor-form' } : {}),
+          },
+        })
+          .then((res) => {
+            const created = res?.data ?? res
+            const curPicks = Array.isArray(state.forms['vendor-form']?.['vendor-form-selected-items']) ? state.forms['vendor-form']['vendor-form-selected-items'] : []
+            if (created?.id) {
+              dispatch({
+                type: 'field',
+                screen: 'vendor-form',
+                key: 'vendor-form-selected-items',
+                value: [...curPicks, { id: created.itemId || created.id, name: newName, cat: catObj?.name || '', sub: subObj?.name || '' }],
+              })
+            }
+            field('vendor-form', 'vendor-form-517', '')
+            vSup.refresh()
+            Toast(endpoint === '/items' ? `Item "${newName}" created and selected.` : `Item request for "${newName}" submitted for Admin approval.`)
+          })
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not create item.'))
         return
       }
       if (screen === 'vendor-form' && /save vendor/i.test(text)) {
-        const formVals = state.forms['vendor-form'] || {}
-        const name = String(Object.values(formVals).find((v) => typeof v === 'string' && v.trim().length > 1) || '').trim()
+        const readF = (k, def = '') => String(value(k, def) ?? '').trim()
+        const name = readF('vendor-form-192', '')
         if (!name) {
           Toast('Enter a vendor name before saving.')
           return
         }
-        vSup.createVendor({
+        const gstin = readF('vendor-form-261', '').toUpperCase()
+        if (gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) {
+          Toast('Invalid GSTIN format (expected 15 characters like 36AAAAA0000A1Z5).')
+          return
+        }
+        const catLabel = readF('vendor-form-199', '')
+        const typeLabel = readF('vendor-form-245', '')
+        const stateLabel = readF('vendor-form-305', '')
+        const catRow = (masters.vendorCategories || []).find((c) => c.id === catLabel || String(c.name || '').toLowerCase() === catLabel.toLowerCase()) || masters.vendorCategories?.[0]
+        const typeRow = (masters.vendorTypes || []).find((t) => t.id === typeLabel || String(t.name || '').toLowerCase() === typeLabel.toLowerCase()) || masters.vendorTypes?.[0]
+        const stateRow = (masters.states || []).find((s) => s.id === stateLabel || String(s.name || '').toLowerCase() === stateLabel.toLowerCase()) || masters.states?.[0]
+        const leadRaw = readF('vendor-form-588', '')
+        const leadDaysMatch = leadRaw.match(/\d+/)
+        const leadTimeDays = leadDaysMatch ? (leadRaw.toLowerCase().includes('week') || leadRaw.toLowerCase().includes('wk') ? Number(leadDaysMatch[0]) * 7 : Number(leadDaysMatch[0])) : undefined
+        const creditRaw = readF('vendor-form-563', '')
+        const creditNum = creditRaw && Number.isFinite(Number(creditRaw)) ? Number(creditRaw) : undefined
+        const brands = readF('vendor-form-286', '').split(/[,·;]/).map((s) => s.trim()).filter(Boolean)
+        const deliveryAreas = readF('vendor-form-291', '').split(/[,·;]/).map((s) => s.trim()).filter(Boolean)
+        const statusVal = readF('vendor-form-608', 'Active') || 'Active'
+        const bankRaw = readF('vendor-form-623', '')
+        let bankDetails
+        if (user?.roleCode === 'Admin' && bankRaw) {
+          const parts = bankRaw.split(/[·,|/]/).map((s) => s.trim()).filter(Boolean)
+          bankDetails = { bankName: parts[0] || bankRaw, accountNumber: parts[1] || '', ifsc: parts[2] || '' }
+        }
+        const pickedEntries = Array.isArray(state.forms['vendor-form']?.['vendor-form-selected-items']) ? state.forms['vendor-form']['vendor-form-selected-items'] : []
+        const selectedItemIds = [...new Set(pickedEntries.filter((p) => !p.isSubcategory && p.id).map((p) => p.id))]
+        const selectedSubcategoryIds = [...new Set(pickedEntries.filter((p) => p.isSubcategory && p.id).map((p) => p.id))]
+        const payload = {
           name,
-          vendorTypeId: masters.vendorTypes?.[0]?.id,
-          categoryIds: masters.vendorCategories?.[0]?.id ? [masters.vendorCategories[0].id] : [],
-          stateId: masters.states?.[0]?.id,
-        })
-          .then(() => {
-            Toast(`Vendor "${name}" saved.`)
-            router.push('/vendor')
+          vendorTypeId: typeRow?.id,
+          categoryIds: catRow ? [catRow.id] : [],
+          ...(stateRow?.id ? { stateId: stateRow.id } : {}),
+          ...(gstin ? { gstin } : {}),
+          ...(readF('vendor-form-266') ? { pan: readF('vendor-form-266').toUpperCase() } : {}),
+          ...(readF('vendor-form-271') ? { udyam: readF('vendor-form-271') } : {}),
+          ...(readF('vendor-form-276') ? { approvalNotes: readF('vendor-form-276') } : {}),
+          ...(readF('vendor-form-281') ? { establishedYear: readF('vendor-form-281') } : {}),
+          ...(brands.length ? { brands } : {}),
+          ...(deliveryAreas.length ? { deliveryAreas } : {}),
+          ...(readF('vendor-form-296') ? { address: readF('vendor-form-296') } : {}),
+          ...(readF('vendor-form-301') ? { city: readF('vendor-form-301') } : {}),
+          ...(readF('vendor-form-317') ? { contactName: readF('vendor-form-317') } : {}),
+          ...(readF('vendor-form-321') ? { designation: readF('vendor-form-321') } : {}),
+          ...(readF('vendor-form-325') ? { phone: readF('vendor-form-325') } : {}),
+          ...(readF('vendor-form-330') ? { email: readF('vendor-form-330') } : {}),
+          ...(readF('vendor-form-334') ? { alternatePhone: readF('vendor-form-334') } : {}),
+          ...(readF('vendor-form-338') ? { website: readF('vendor-form-338') } : {}),
+          ...(creditNum != null ? { creditLimit: creditNum } : {}),
+          ...(readF('vendor-form-568') ? { priceValidity: readF('vendor-form-568') } : {}),
+          ...(readF('vendor-form-573') ? { freightTerms: readF('vendor-form-573') } : {}),
+          ...(readF('vendor-form-578') ? { warrantyTerms: readF('vendor-form-578') } : {}),
+          ...(readF('vendor-form-583') ? { returnTerms: readF('vendor-form-583') } : {}),
+          ...(leadTimeDays != null ? { leadTimeDays } : {}),
+          ...(readF('vendor-form-593') ? { paymentTerms: readF('vendor-form-593') } : {}),
+          status: statusVal,
+          ...(bankDetails ? { bankDetails } : {}),
+          ...(readF('vendor-form-635') ? { notes: readF('vendor-form-635') } : {}),
+          ...(selectedItemIds.length ? { selectedItemIds } : {}),
+          ...(selectedSubcategoryIds.length ? { selectedSubcategoryIds } : {}),
+        }
+        const editId = router.query.vendorId ? String(router.query.vendorId) : ''
+        const saveOp = editId && vSup.detail?.id
+          ? vSup.updateVendor(editId, { ...payload, version: Number(vSup.detail.version) || 1 })
+          : vSup.createVendor(payload)
+        saveOp
+          .then(async (saved) => {
+            const priceVal = Number(readF('vendor-form-552', ''))
+            const productNote = readF('vendor-form-558', '')
+            const quoteFileId = String(state.forms['vendor-form']?.['vendor-form-quote-file-id'] || '')
+            const quoteFileName = String(state.forms['vendor-form']?.['vendor-form-quote-file-name'] || '')
+            const targetVendorId = saved?.id || editId
+            if (targetVendorId && Number.isFinite(priceVal) && priceVal > 0) {
+              const targetItemIds = selectedItemIds.length ? selectedItemIds : (vSup.items?.[0]?.id ? [vSup.items[0].id] : [])
+              for (const itemId of targetItemIds) {
+                const it = (vSup.items || []).find((x) => x.id === itemId)
+                await vSup.addQuote(targetVendorId, {
+                  itemId,
+                  unitId: it?.unitId || masters.units?.[0]?.id,
+                  unitPrice: String(priceVal),
+                  ...(leadTimeDays != null ? { leadTimeDays: String(leadTimeDays) } : {}),
+                  ...(readF('vendor-form-593') ? { paymentTerms: readF('vendor-form-593') } : {}),
+                  ...(productNote ? { productNote, notes: productNote } : {}),
+                  ...(quoteFileId ? { fileId: quoteFileId, attachmentIds: [quoteFileId], quotationFile: quoteFileName || 'quotation.pdf' } : {}),
+                })
+              }
+            }
+            Toast(editId ? `Vendor "${name}" updated.` : `Vendor "${name}" saved.`)
+            router.push(targetVendorId ? `/vendor/${encodeURIComponent(targetVendorId)}` : '/vendor')
           })
           .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not save vendor.'))
+        return
+      }
+      if (screen === 'vendor-page' && key === 'vendor-page-184') {
+        event?.preventDefault?.()
+        const phone = String(vSup.detail?.phone || '').replace(/[^\d+]/g, '')
+        if (!phone) { Toast('No phone number saved for this vendor.'); return }
+        if (typeof window !== 'undefined') window.location.href = `tel:${phone}`
+        return
+      }
+      if (screen === 'vendor-page' && key === 'vendor-page-188') {
+        event?.preventDefault?.()
+        const digits = String(vSup.detail?.phone || '').replace(/\D/g, '')
+        if (!digits) { Toast('No WhatsApp number saved for this vendor.'); return }
+        const intl = digits.length === 10 ? `91${digits}` : digits
+        const msg = encodeURIComponent(`Hello ${vSup.detail?.contactName || vSup.detail?.name || ''}, this is ${user?.fullName || 'Clear Energy'} from Clear Energy (Grid) regarding your quotation.`)
+        if (typeof window !== 'undefined') window.open(`https://wa.me/${intl}?text=${msg}`, '_blank', 'noopener')
+        return
+      }
+      if (screen === 'vendor-page' && key === 'vendor-page-192') {
+        event?.preventDefault?.()
+        const email = String(vSup.detail?.email || '').trim()
+        if (!email) { Toast('No email saved for this vendor.'); return }
+        if (typeof window !== 'undefined') window.location.href = `mailto:${email}?subject=${encodeURIComponent(`Clear Energy · Enquiry (${vSup.detail?.name || 'Vendor'})`)}`
+        return
+      }
+      if (screen === 'vendor-page' && key === 'vendor-page-772') {
+        const v = vSup.detail
+        if (!v?.id) return
+        const noteText = String(value('vendor-page-768', '') || '').trim()
+        vSup.updateVendor(v.id, { notes: noteText, version: Number(v.version) || 1 })
+          .then(() => Toast('Vendor note saved.'))
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not save note.'))
         return
       }
       if (screen === 'vendor-page' && (key === 'vendor-page-207' || /upload document/i.test(text))) {
@@ -5075,45 +5643,251 @@ export function useScreenUI(screen, metadata, support = {}) {
     return true
   }
   function rows(key, fragment) {
+    if (screen === 'vendor-form' && ['vendor-form-361', 'vendor-form-400', 'vendor-form-432', 'vendor-form-521'].includes(key) && support.vendor) {
+      const vSup = support.vendor
+      const cats = vSup.masters?.itemCategories || []
+      const subs = vSup.masters?.itemSubcategories || []
+      const allItems = (vSup.items || []).filter((it) => it.active !== false && it.status !== 'merged')
+      const countByCat = allItems.reduce((acc, it) => { if (it.categoryId) acc[it.categoryId] = (acc[it.categoryId] || 0) + 1; return acc }, {})
+      const countBySub = allItems.reduce((acc, it) => { if (it.subcategoryId) acc[it.subcategoryId] = (acc[it.subcategoryId] || 0) + 1; return acc }, {})
+      const catById = new Map(cats.map((c) => [c.id, c]))
+      const subById = new Map(subs.map((s) => [s.id, s]))
+      const selectedCatRaw = String(value('vendor-form-361', '') || '')
+      const activeCat = cats.find((c) => c.id === selectedCatRaw || c.name === selectedCatRaw || selectedCatRaw.startsWith(`${c.name} (`)) || cats[0]
+      const catSubs = subs.filter((s) => !activeCat || s.categoryId === activeCat.id)
+      const selectedSubRaw = String(value('vendor-form-400', '') || '')
+      const activeSub = catSubs.find((s) => s.id === selectedSubRaw || s.name === selectedSubRaw || selectedSubRaw.startsWith(`${s.name} (`)) || catSubs[0]
+      const searchQ = String(value('vendor-form-423', '') || '').trim().toLowerCase()
+      const storedPicks = Array.isArray(state.forms['vendor-form']?.['vendor-form-selected-items'])
+        ? state.forms['vendor-form']['vendor-form-selected-items']
+        : (router.query.vendorId && vSup.detail?.id
+            ? [
+                ...(vSup.detail.selectedItemIds || []).map((id) => {
+                  const it = allItems.find((x) => x.id === id)
+                  return it ? { id: it.id, name: it.name, cat: catById.get(it.categoryId)?.name || '', sub: subById.get(it.subcategoryId)?.name || '' } : null
+                }).filter(Boolean),
+                ...(vSup.detail.selectedSubcategoryIds || []).map((id) => {
+                  const s = subById.get(id)
+                  return s ? { id: s.id, isSubcategory: true, name: `All items in ${s.name}`, cat: catById.get(s.categoryId)?.name || '', sub: s.name } : null
+                }).filter(Boolean),
+              ]
+            : [])
+      const setPicks = (next) => dispatch({ type: 'field', screen: 'vendor-form', key: 'vendor-form-selected-items', value: next })
+      if (key === 'vendor-form-361') {
+        if (!cats.length) return fragment
+        return cats.map((c) => <option key={c.id} value={c.id}>{c.name} ({countByCat[c.id] || 0})</option>)
+      }
+      if (key === 'vendor-form-400') {
+        if (!catSubs.length) return <option value="">No sub-categories</option>
+        return catSubs.map((s) => <option key={s.id} value={s.id}>{s.name} ({countBySub[s.id] || 0})</option>)
+      }
+      if (key === 'vendor-form-432') {
+        const list = searchQ
+          ? allItems.filter((it) => `${it.name} ${it.sku || ''} ${catById.get(it.categoryId)?.name || ''} ${subById.get(it.subcategoryId)?.name || ''}`.toLowerCase().includes(searchQ)).slice(0, 80)
+          : allItems.filter((it) => (!activeCat || it.categoryId === activeCat.id) && (!activeSub || it.subcategoryId === activeSub.id))
+        const subPicked = activeSub && storedPicks.some((p) => p.isSubcategory && p.id === activeSub.id)
+        const toggleSubAll = () => {
+          if (!activeSub) return
+          if (subPicked) setPicks(storedPicks.filter((p) => !(p.isSubcategory && p.id === activeSub.id)))
+          else setPicks([...storedPicks, { id: activeSub.id, isSubcategory: true, name: `All ${list.length} items in ${activeSub.name}`, cat: activeCat?.name || '', sub: activeSub.name }])
+        }
+        const toggleItem = (it) => {
+          const exists = storedPicks.some((p) => !p.isSubcategory && p.id === it.id)
+          if (exists) setPicks(storedPicks.filter((p) => !(!p.isSubcategory && p.id === it.id)))
+          else setPicks([...storedPicks, { id: it.id, name: it.name, cat: catById.get(it.categoryId)?.name || '', sub: subById.get(it.subcategoryId)?.name || '' }])
+        }
+        return (
+          <>
+            {!searchQ && activeSub ? (
+              <li className={subPicked ? 'all it on' : 'all it'} onClick={toggleSubAll}>
+                <i>{subPicked ? '✓' : ''}</i>
+                <span>All {list.length} items in this sub-category</span>
+              </li>
+            ) : null}
+            {list.length ? list.map((it) => {
+              const on = storedPicks.some((p) => !p.isSubcategory && p.id === it.id)
+              return (
+                <li key={it.id} className={on ? 'it on' : 'it'} onClick={() => toggleItem(it)}>
+                  <i>{on ? '✓' : ''}</i>
+                  <span>{it.name}{searchQ ? <small className="muted"> · {catById.get(it.categoryId)?.name || ''} › {subById.get(it.subcategoryId)?.name || ''}</small> : null}</span>
+                </li>
+              )
+            }) : <li className="muted" style={{ padding: '8px' }}>No items match this selection.</li>}
+          </>
+        )
+      }
+      if (key === 'vendor-form-521') {
+        if (!storedPicks.length) return <span className="muted" style={{ fontSize: '12px' }}>No items picked yet — tick items above to add chips.</span>
+        return storedPicks.map((p) => (
+          <span
+            key={`${p.isSubcategory ? 'sub' : 'it'}-${p.id}`}
+            className="chip on"
+            onClick={() => setPicks(storedPicks.filter((x) => !(x.id === p.id && Boolean(x.isSubcategory) === Boolean(p.isSubcategory))))}
+          >
+            ✓ {p.name} <small>{[p.cat, p.sub].filter(Boolean).join(' › ')}</small>{' '}
+            <span className="x" title="Remove">✕</span>
+          </span>
+        ))
+      }
+    }
     if (screen === 'vendor-page' && key === 'vendor-page-378' && support.vendor) {
       const v = support.vendor.detail || {}
       const contacts = Array.isArray(v.contacts) && v.contacts.length
         ? v.contacts
-        : (v.contactName || v.phone || v.email ? [{ id: 'primary', name: v.contactName || v.name, role: v.designation || 'Primary contact', phone: v.phone || '—', email: v.email || '—', purpose: 'Quotations & POs' }] : [])
+        : (v.contactName || v.phone || v.email ? [{ id: 'primary', name: v.contactName || v.name, role: v.designation || 'Primary contact', phone: v.phone || '', email: v.email || '—', purpose: 'Quotations & POs' }] : [])
       if (support.vendor.loading && !v.id) {
         return <tr><td colSpan={6} className="muted" style={{ padding: '14px', textAlign: 'center' }}>Loading contacts…</td></tr>
       }
       if (!contacts.length) {
         return <tr><td colSpan={6} className="muted" style={{ padding: '14px', textAlign: 'center' }}>No contacts recorded for this vendor.</td></tr>
       }
-      return contacts.map((c, idx) => (
-        <tr key={c.id || idx}>
-          <td><b>{c.name || '—'}</b></td>
-          <td>{c.role || c.designation || '—'}</td>
-          <td className="mono">{c.phone || '—'}</td>
-          <td>{c.email || '—'}</td>
-          <td>{c.purpose || c.notes || '—'}</td>
-          <td></td>
-        </tr>
-      ))
+      return contacts.map((c, idx) => {
+        const digits = String(c.phone || '').replace(/[^\d+]/g, '')
+        const waDigits = digits.replace(/^\+/, '')
+        return (
+          <tr key={c.id || idx}>
+            <td><b>{c.name || '—'}</b></td>
+            <td>{c.role || c.designation || '—'}</td>
+            <td className="mono">{c.phone || '—'}</td>
+            <td>{c.email || '—'}</td>
+            <td>{c.purpose || c.notes || '—'}</td>
+            <td>
+              {digits ? (
+                <>
+                  <a className="ico" href={`tel:${digits}`} title={`Call ${c.phone}`}>📞</a>
+                  <a className="ico wa" href={`https://wa.me/${waDigits.length === 10 ? `91${waDigits}` : waDigits}`} target="_blank" rel="noopener noreferrer" title={`WhatsApp ${c.phone}`}>💬</a>
+                </>
+              ) : null}
+            </td>
+          </tr>
+        )
+      })
     }
     if (screen === 'vendor-page' && key === 'vendor-page-519' && support.vendor) {
       const quotes = Array.isArray(support.vendor.detailQuotes) ? support.vendor.detailQuotes : []
+      const itemById = new Map((support.vendor.items || []).map((it) => [it.id, it]))
       if (support.vendor.loading && !support.vendor.detail?.id) {
         return <tr><td colSpan={5} className="muted" style={{ padding: '14px', textAlign: 'center' }}>Loading quoted items…</td></tr>
       }
       if (!quotes.length) {
         return <tr><td colSpan={5} className="muted" style={{ padding: '14px', textAlign: 'center' }}>No quotations recorded for this vendor yet.</td></tr>
       }
-      return quotes.map((q, idx) => (
-        <tr key={q.id || idx}>
-          <td><b>{q.itemName || q.item?.name || 'Quoted item'}</b></td>
-          <td className="r mono">{q.unitPrice != null ? `₹${Number(q.unitPrice).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—'}</td>
-          <td>{q.validUntil ? String(q.validUntil).slice(0, 10) : '—'}</td>
-          <td><span className={q.isL1 ? 'pill active' : 'pill'}>{q.isL1 ? 'L1' : (q.referenceNumber || 'Quoted')}</span></td>
-          <td>{q.updatedAt ? String(q.updatedAt).slice(0, 10) : '—'}</td>
-        </tr>
+      return quotes.map((q, idx) => {
+        const item = itemById.get(q.itemId)
+        const fileId = q.fileId || q.attachmentIds?.[0]
+        return (
+          <tr key={q.id || idx} style={q.superseded ? { opacity: 0.55 } : undefined}>
+            <td>
+              <b>{q.itemName || item?.name || 'Quoted item'}</b>
+              {q.productNote ? <span className="sub">{q.productNote}</span> : null}
+            </td>
+            <td className="r mono">{q.unitPrice != null ? `₹${Number(q.unitPrice).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—'}</td>
+            <td className="mono">{q.validUntil ? String(q.validUntil).slice(0, 10) : '—'}</td>
+            <td>
+              <span className={q.superseded ? 'pill' : q.isL1 ? 'pill active' : 'pill'}>
+                {q.superseded ? 'Superseded' : q.isL1 ? 'L1' : (q.referenceNumber || 'Quoted')}
+              </span>
+              {fileId ? <> <a href={apiUrl(`/files/${encodeURIComponent(fileId)}/download`)} target="_blank" rel="noopener noreferrer" style={{ fontSize: '11px' }}>PDF</a></> : null}
+            </td>
+            <td className="mono">{q.updatedAt ? String(q.updatedAt).slice(0, 10) : '—'}</td>
+          </tr>
+        )
+      })
+    }
+    if (screen === 'vendor-page' && key === 'vendor-page-598' && support.vendor) {
+      const docTypes = support.vendor.masters?.documentTypes || []
+      const docs = Array.isArray(support.vendor.detailDocuments) ? support.vendor.detailDocuments : []
+      const todayIso = new Date().toISOString().slice(0, 10)
+      if (!docTypes.length && !docs.length) {
+        return <div className="muted">No documents uploaded yet.</div>
+      }
+      const rowsToShow = docTypes.length
+        ? docTypes.map((dt) => {
+            const match = docs.find((d) => d.documentTypeId === dt.id)
+            const exp = match?.expiresOn ? String(match.expiresOn).slice(0, 10) : ''
+            const expired = Boolean(exp && exp < todayIso)
+            const expiringSoon = Boolean(exp && !expired && Date.parse(exp) - Date.now() <= 30 * 86400000)
+            const meta = !match
+              ? (dt.mandatory ? '· missing (mandatory)' : '· not provided')
+              : expired
+                ? `· EXPIRED ${exp} ⚠ (blocks new POs)`
+                : expiringSoon
+                  ? `· expires ${exp} ⚠`
+                  : exp
+                    ? `· valid till ${exp}`
+                    : match.issuedOn
+                      ? `· verified ${String(match.issuedOn).slice(0, 10)}`
+                      : '· uploaded'
+            return { id: dt.id, on: Boolean(match) && !expired, label: dt.name, meta, fileId: match?.fileId || '' }
+          })
+        : docs.map((d) => ({ id: d.id, on: true, label: d.documentTypeName || d.name || 'Document', meta: d.expiresOn ? `· expires ${String(d.expiresOn).slice(0, 10)}` : '· uploaded', fileId: d.fileId || '' }))
+      return rowsToShow.map((row) => (
+        <div key={row.id}>
+          <span className={row.on ? 'cb on' : 'cb'}>{row.on ? '✓' : ' '}</span>
+          {row.label}{' '}
+          <span className="muted" style={{ fontSize: '11px' }}>{row.meta}</span>
+          {row.fileId ? <> <a href={apiUrl(`/files/${encodeURIComponent(row.fileId)}/download`)} target="_blank" rel="noopener noreferrer" style={{ fontSize: '11px' }}>Download</a></> : null}
+        </div>
       ))
+    }
+    if (screen === 'vendor-page' && key === 'vendor-page-725' && support.vendor) {
+      const v = support.vendor.detail || {}
+      const pos = (support.vendor.purchaseOrders || []).filter((po) => po.vendorId === v.id)
+      const ratings = support.vendor.detailPerformance?.ratings || []
+      if (!pos.length) {
+        return <div className="muted" style={{ fontSize: '12px' }}>No purchase orders recorded for this vendor yet.</div>
+      }
+      const openRatePo = (po) => {
+        Dialog({
+          kind: 'form',
+          title: `Rate PO close-out · ${po.code || po.id}`,
+          submitLabel: 'Save rating',
+          fields: [
+            { name: 'Rating (1–5)', key: 'rating', type: 'number', value: '5', required: true },
+            { name: 'Delivered on time?', key: 'onTime', type: 'select', value: 'yes', options: [{ value: 'yes', label: 'Yes — on time' }, { value: 'no', label: 'No — delayed' }] },
+            { name: 'Quality rejection?', key: 'qualityRejected', type: 'select', value: 'no', options: [{ value: 'no', label: 'No rejections' }, { value: 'yes', label: 'Yes — quality issue' }] },
+            { name: 'Quote response time (days)', key: 'responseDays', type: 'number', value: '1' },
+            { name: 'Dispute / claim?', key: 'dispute', type: 'select', value: 'no', options: [{ value: 'no', label: 'No dispute' }, { value: 'yes', label: 'Yes — dispute raised' }] },
+            { name: 'Close-out notes', key: 'notes', type: 'text' },
+          ],
+          onSave: async (input) => {
+            await support.vendor.ratePurchaseOrder(po.id, {
+              rating: Number(input.rating),
+              onTime: input.onTime !== 'no',
+              qualityRejected: input.qualityRejected === 'yes',
+              responseDays: Number(input.responseDays || 0),
+              dispute: input.dispute === 'yes',
+              ...(input.notes ? { notes: input.notes } : {}),
+            })
+            Toast(`Saved ${input.rating}★ close-out rating for ${po.code || 'PO'}.`)
+          },
+        })
+      }
+      return pos.map((po) => {
+        const poRating = ratings.find((r) => r.parentId === po.id)
+        const total = Number(po.grandTotal ?? po.totalAmount ?? po.subTotal ?? 0)
+        const isClosed = ['received', 'closed', 'completed'].includes(String(po.status || '').toLowerCase())
+        return (
+          <div className="tl" key={po.id}>
+            <div className={isClosed ? 'dot done' : 'dot task'}></div>
+            <div>
+              <div className="t">
+                <b>{po.code || po.id}</b> · {(po.lines || []).length} line{(po.lines || []).length === 1 ? '' : 's'} · ₹{Math.round(total).toLocaleString('en-IN')}{' '}
+                <span className={isClosed ? 'pill active' : 'pill hold'}>{po.status || 'draft'}</span>
+              </div>
+              <div className="m">
+                {po.expectedDeliveryDate ? `due ${String(po.expectedDeliveryDate).slice(0, 10)}` : (po.poDate || '')}
+                {poRating ? ` · rated ${poRating.rating}★` : (
+                  <>
+                    {' · '}
+                    <a href="#rate-po" onClick={(e) => { e.preventDefault(); openRatePo(po) }}>Rate PO</a>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      })
     }
     if (screen === 'vendors' && key === 'vendors-342' && support.vendor) {
       const vSup = support.vendor
@@ -5128,28 +5902,51 @@ export function useScreenUI(screen, metadata, support = {}) {
       const onlyMulti = Boolean(state.forms.vendors?.['vendors-multi-only'])
       const onlyPo = Boolean(state.forms.vendors?.['vendors-po-only'])
       const vendorById = new Map((vSup.vendors || []).map((v) => [v.id, v]))
+      const itemById = new Map((vSup.items || []).map((it) => [it.id, it]))
+      const vCatById = new Map((vSup.masters?.vendorCategories || []).map((c) => [c.id, c.name || c.code]))
+      const iCatById = new Map((vSup.masters?.itemCategories || []).map((c) => [c.id, c.name || c.code]))
+      const unitById = new Map((vSup.masters?.units || []).map((u) => [u.id, u.code || u.name]))
+      const resolveCat = (q, itemObj, v) =>
+        q?.categoryName ||
+        iCatById.get(itemObj?.categoryId) ||
+        v?.categoryName ||
+        (Array.isArray(v?.categoryIds) ? vCatById.get(v.categoryIds[0]) || iCatById.get(v.categoryIds[0]) : '') ||
+        'General'
+      const todayIso = new Date().toISOString().slice(0, 10)
+      const activeQuotes = (vSup.activeQuotes || (vSup.allQuotes || []).filter((q) => !q.superseded))
       const quotedVendorIds = new Set()
-      const quoteRows = (vSup.allQuotes || []).map((q) => {
+      const quoteRows = activeQuotes.map((q) => {
         const v = vendorById.get(q.vendorId) || q.vendor || {}
         if (v.id) quotedVendorIds.add(v.id)
-        const itemObj = (vSup.items || []).find((it) => it.id === q.itemId) || q.item || {}
-        const status = v.status || (v.active === false ? 'Blacklisted' : 'Active')
+        const itemObj = itemById.get(q.itemId) || q.item || {}
+        const status = q.status || v.status || (v.active === false ? 'Blacklisted' : 'Active')
+        const validUntil = q.validUntil ? String(q.validUntil).slice(0, 10) : ''
+        const expired = Boolean(validUntil && validUntil < todayIso)
+        const blacklisted = String(status).toLowerCase() === 'blacklisted'
+        const priceNum = Number(q.unitPrice ?? q.price ?? 0)
         return {
           id: q.id,
           vendorId: v.id || q.vendorId,
           itemId: q.itemId || itemObj.id || '',
           itemName: q.itemName || itemObj.name || v.service || 'Quotation item',
-          categoryName: q.categoryName || itemObj.categoryName || v.categoryName || '—',
+          unitLabel: unitById.get(q.unitId || itemObj.unitId) || 'No.',
+          categoryName: resolveCat(q, itemObj, v),
           vendorName: v.name || q.vendorName || '—',
           city: v.city || '—',
-          contact: [v.contactName, v.phone].filter(Boolean).join(' · ') || '—',
+          contactName: v.contactName || '',
+          phone: v.phone || '',
           email: v.email || '—',
-          leadTime: q.leadTimeDays != null ? `${q.leadTimeDays} days` : (q.leadTime || '—'),
-          paymentTerm: q.paymentTerm || q.paymentTerms || '—',
-          price: Number(q.unitPrice ?? q.price ?? 0),
-          quoteRef: q.referenceNumber || q.quoteNumber || '—',
-          notes: q.notes || q.remarks || '—',
-          validUntil: q.validUntil ? String(q.validUntil).slice(0, 10) : '—',
+          leadTime: q.leadTimeDays != null ? `${q.leadTimeDays} days` : (v.leadTimeDays != null ? `${v.leadTimeDays} days` : '—'),
+          leadTimeNum: Number(q.leadTimeDays ?? v.leadTimeDays ?? 999),
+          paymentTerm: q.paymentTerms || q.paymentTerm || v.paymentTerms || '—',
+          price: Number.isFinite(priceNum) && priceNum > 0 ? priceNum : null,
+          quoteRef: q.quotationFile || q.referenceNumber || q.quoteNumber || (q.fileId ? 'Quotation PDF' : '—'),
+          fileId: q.fileId || q.attachmentIds?.[0] || '',
+          notes: q.productNote || q.notes || q.remarks || '—',
+          validUntil: validUntil || '—',
+          expired,
+          blacklisted,
+          eligible: !expired && !blacklisted && Number.isFinite(priceNum) && priceNum > 0,
           status,
           lastPo: (vSup.purchaseOrders || []).find((po) => po.vendorId === (v.id || q.vendorId))?.code || '—',
           gstin: v.gstin || '—',
@@ -5161,80 +5958,250 @@ export function useScreenUI(screen, metadata, support = {}) {
           id: `v-${v.id}`,
           vendorId: v.id,
           itemId: '',
-          itemName: v.service || v.categoryName || 'Vendor profile',
-          categoryName: v.categoryName || '—',
+          itemName: v.service || resolveCat(null, null, v) || 'Vendor profile',
+          unitLabel: 'No.',
+          categoryName: resolveCat(null, null, v),
           vendorName: v.name || '—',
           city: v.city || '—',
-          contact: [v.contactName, v.phone].filter(Boolean).join(' · ') || '—',
+          contactName: v.contactName || '',
+          phone: v.phone || '',
           email: v.email || '—',
-          leadTime: '—',
-          paymentTerm: '—',
+          leadTime: v.leadTimeDays != null ? `${v.leadTimeDays} days` : '—',
+          leadTimeNum: Number(v.leadTimeDays ?? 999),
+          paymentTerm: v.paymentTerms || '—',
           price: null,
           quoteRef: '—',
+          fileId: '',
           notes: v.notes || '—',
           validUntil: '—',
+          expired: false,
+          blacklisted: String(v.status || 'Active').toLowerCase() === 'blacklisted',
+          eligible: false,
           status: v.status || (v.active === false ? 'Blacklisted' : 'Active'),
           lastPo: (vSup.purchaseOrders || []).find((po) => po.vendorId === v.id)?.code || '—',
           gstin: v.gstin || '—',
         }))
-      const itemCounts = quoteRows.reduce((acc, r) => {
-        const k = r.itemId || r.itemName
-        if (k) acc[k] = (acc[k] || 0) + 1
-        return acc
-      }, {})
-      const filtered = [...quoteRows, ...unquotedVendors].filter((r) => {
-        if (qCat && qCat !== 'All categories (BOQ heads)' && r.categoryName !== qCat) return false
+      const matchesFilter = (r) => {
+        if (qCat && qCat !== 'All categories (BOQ heads)' && r.categoryName.toLowerCase() !== qCat.toLowerCase()) return false
         if (qStatus && qStatus !== 'All statuses' && String(r.status).toLowerCase() !== qStatus.toLowerCase()) return false
-        if (onlyMulti && (itemCounts[r.itemId || r.itemName] || 0) < 2) return false
         if (onlyPo && (!r.lastPo || r.lastPo === '—')) return false
         if (qSearch) {
-          const hay = `${r.itemName} ${r.categoryName} ${r.vendorName} ${r.city} ${r.email} ${r.gstin}`.toLowerCase()
+          const hay = `${r.itemName} ${r.categoryName} ${r.vendorName} ${r.city} ${r.contactName} ${r.phone} ${r.email} ${r.gstin} ${r.notes}`.toLowerCase()
           if (!hay.includes(qSearch)) return false
         }
         return true
-      })
-      if (!filtered.length) {
+      }
+      const filteredQuotes = quoteRows.filter(matchesFilter)
+      const filteredUnquoted = onlyMulti ? [] : unquotedVendors.filter(matchesFilter)
+      const groupsByKey = new Map()
+      for (const r of filteredQuotes) {
+        const gKey = r.itemId || `name:${r.itemName.toLowerCase()}`
+        if (!groupsByKey.has(gKey)) groupsByKey.set(gKey, [])
+        groupsByKey.get(gKey).push(r)
+      }
+      const sortSpec = state.sort?.vendors
+      const sortCol = String(sortSpec?.column || '').toLowerCase()
+      const sortDir = sortSpec?.order === -1 ? -1 : 1
+      const entriesList = []
+      for (const [gKey, rowsInGroup] of groupsByKey.entries()) {
+        if (onlyMulti && rowsInGroup.length < 2) continue
+        const sortedQuotes = [...rowsInGroup].sort((a, b) =>
+          a.eligible === b.eligible ? (a.price ?? Infinity) - (b.price ?? Infinity) : a.eligible ? -1 : 1,
+        )
+        const leadRow = sortedQuotes[0]
+        entriesList.push({ gKey, rows: sortedQuotes, rep: leadRow })
+      }
+      for (const u of filteredUnquoted) {
+        entriesList.push({ gKey: u.id, rows: [u], rep: u })
+      }
+      if (sortCol) {
+        const valFor = (r) => {
+          if (sortCol.includes('item / service')) return r.itemName
+          if (sortCol.includes('category')) return r.categoryName
+          if (sortCol.includes('vendor')) return r.vendorName
+          if (sortCol.includes('city')) return r.city
+          if (sortCol.includes('contact')) return r.contactName || r.phone
+          if (sortCol.includes('email')) return r.email
+          if (sortCol.includes('lead time')) return r.leadTimeNum
+          if (sortCol.includes('payment')) return r.paymentTerm
+          if (sortCol.includes('price')) return r.price ?? Infinity
+          if (sortCol.includes('quotation')) return r.quoteRef
+          if (sortCol.includes('note')) return r.notes
+          if (sortCol.includes('valid')) return r.validUntil
+          if (sortCol.includes('status')) return r.status
+          if (sortCol.includes('last po')) return r.lastPo
+          if (sortCol.includes('gstin')) return r.gstin
+          return r.itemName
+        }
+        entriesList.sort((a, b) => {
+          const av = valFor(a.rep), bv = valFor(b.rep)
+          if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * sortDir
+          return String(av ?? '').localeCompare(String(bv ?? '')) * sortDir
+        })
+      }
+      if (!entriesList.length) {
         return <>{addRow}<tr><td colSpan={16} className="muted" style={{ padding: '20px', textAlign: 'center' }}>No vendors or quotations match these filters.</td></tr></>
+      }
+      const cleanPhone = (p) => String(p || '').replace(/[^\d+]/g, '')
+      const renderContactCell = (r) => {
+        const digits = cleanPhone(r.phone)
+        const waDigits = digits.replace(/^\+/, '')
+        return (
+          <td>
+            {r.contactName || (digits ? '' : '—')}
+            {digits ? (
+              <>
+                {' '}
+                <a className="ico" href={`tel:${digits}`} title={`Call ${r.phone}`} onClick={(e) => e.stopPropagation()}>📞</a>
+                <a className="ico wa" href={`https://wa.me/${waDigits.length === 10 ? `91${waDigits}` : waDigits}`} target="_blank" rel="noopener noreferrer" title={`WhatsApp ${r.phone}`} onClick={(e) => e.stopPropagation()}>💬</a>
+                <span className="sub mono">{r.phone}</span>
+              </>
+            ) : null}
+          </td>
+        )
+      }
+      const renderQuoteCell = (r) => (
+        <td className="mono">
+          {r.fileId ? (
+            <a href={apiUrl(`/files/${encodeURIComponent(r.fileId)}/download`)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+              {r.quoteRef}
+            </a>
+          ) : r.quoteRef !== '—' ? (
+            <a
+              href="#quote"
+              onClick={(e) => {
+                e.preventDefault()
+                Dialog({
+                  kind: 'quotation-preview',
+                  quote: { file: r.quoteRef, vendor: r.vendorName, item: r.itemName, price: r.price ?? '', gst: 18, unit: r.unitLabel, terms: r.paymentTerm, lead: r.leadTime, valid: r.validUntil, note: r.notes, gstin: r.gstin, fileId: r.fileId },
+                })
+              }}
+            >
+              {r.quoteRef}
+            </a>
+          ) : '—'}
+        </td>
+      )
+      const renderVendorRow = (r, { isSub = false, idx = 0, l1Price = null, isL1 = false } = {}) => {
+        const tone = String(r.status).toLowerCase() === 'active' ? 'v4st ok' : String(r.status).toLowerCase() === 'blacklisted' ? 'v4st' : 'v4st pend'
+        const diff = !isL1 && l1Price != null && r.price != null ? r.price - l1Price : null
+        const diffPct = diff != null && l1Price > 0 ? ((diff / l1Price) * 100).toFixed(1) : null
+        return (
+          <tr key={r.id} className={isSub ? (isL1 ? 'sub sel' : 'sub') : undefined}>
+            <td>
+              {isSub ? (
+                <>
+                  <span className="muted">↳ vendor {idx + 1}</span>
+                  <span className="sub">{r.categoryName} · per {r.unitLabel}</span>
+                </>
+              ) : (
+                <>
+                  <b>{r.itemName}</b>
+                  <span className="sub">{r.categoryName} · per {r.unitLabel}</span>
+                </>
+              )}
+            </td>
+            <td>{r.categoryName}</td>
+            <td>
+              {r.vendorId ? (
+                <a className="co" style={{ textDecoration: 'none' }} href={`/vendor/${encodeURIComponent(r.vendorId)}`} onClick={(e) => { e.preventDefault(); navigate(`/vendor/${encodeURIComponent(r.vendorId)}`) }}>
+                  <b>{r.vendorName}</b>
+                </a>
+              ) : (
+                <b>{r.vendorName}</b>
+              )}
+            </td>
+            <td>{r.city}</td>
+            {renderContactCell(r)}
+            <td className="mono" style={{ fontSize: '11.5px' }}>{r.email}</td>
+            <td>{r.leadTime}</td>
+            <td>{r.paymentTerm}</td>
+            <td className="r mono">
+              {r.price != null ? (
+                <>
+                  <b style={isL1 ? { color: 'var(--primary)' } : undefined}>₹{r.price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</b>
+                  {isSub && isL1 ? <span className="sub" style={{ color: 'var(--primary)' }}>L1 lowest</span> : null}
+                  {isSub && diff != null && diff > 0 ? <span className="sub muted">+₹{diff.toLocaleString('en-IN', { maximumFractionDigits: 2 })} (+{diffPct}%)</span> : null}
+                  {r.expired ? <span className="sub muted">Expired</span> : null}
+                </>
+              ) : '—'}
+            </td>
+            {renderQuoteCell(r)}
+            <td>{r.notes}</td>
+            <td className="mono">{r.validUntil}</td>
+            <td><span className={tone}>{r.status}</span></td>
+            <td className="mono">{r.lastPo}</td>
+            <td className="mono">{r.gstin}</td>
+            <td>
+              {r.vendorId && (
+                <button type="button" className="btn sm" onClick={() => navigate(`/vendor/${encodeURIComponent(r.vendorId)}`)}>
+                  Open
+                </button>
+              )}
+            </td>
+          </tr>
+        )
       }
       return (
         <>
           {addRow}
-          {filtered.map((r) => {
-            const tone = String(r.status).toLowerCase() === 'active' ? 'v4st ok' : String(r.status).toLowerCase() === 'blacklisted' ? 'v4st' : 'v4st pend'
-            return (
-              <tr key={r.id}>
-                <td><b>{r.itemName}</b></td>
-                <td>{r.categoryName}</td>
+          {entriesList.flatMap(({ gKey, rows: grp }) => {
+            if (grp.length < 2) return [renderVendorRow(grp[0])]
+            const openKey = `vendors-group-${gKey}`
+            const isOpen = Boolean(state.forms.vendors?.[openKey])
+            const eligible = grp.filter((r) => r.eligible)
+            const l1Row = eligible[0] || grp[0]
+            const maxRow = eligible.length > 1 ? eligible[eligible.length - 1] : grp[grp.length - 1]
+            const spread = l1Row?.price != null && maxRow?.price != null ? maxRow.price - l1Row.price : 0
+            const spreadPct = l1Row?.price > 0 ? ((spread / l1Row.price) * 100).toFixed(1) : '0.0'
+            const compareHref = l1Row.itemId ? `/vendor/compare?itemId=${encodeURIComponent(l1Row.itemId)}` : '/vendor/compare'
+            const groupHeader = (
+              <tr key={`grp-${gKey}`} className="grouprow">
                 <td>
-                  {r.vendorId ? (
-                    <a href={`/vendor/${encodeURIComponent(r.vendorId)}`} onClick={(e) => { e.preventDefault(); navigate(`/vendor/${encodeURIComponent(r.vendorId)}`) }}>
-                      <b>{r.vendorName}</b>
-                    </a>
-                  ) : (
-                    <b>{r.vendorName}</b>
-                  )}
+                  <b>{l1Row.itemName}</b>
+                  <span className="sub">{l1Row.categoryName} · per {l1Row.unitLabel}</span>
                 </td>
-                <td>{r.city}</td>
-                <td>{r.contact}</td>
-                <td>{r.email}</td>
-                <td>{r.leadTime}</td>
-                <td>{r.paymentTerm}</td>
-                <td className="r mono">{r.price != null ? `₹${r.price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—'}</td>
-                <td className="mono">{r.quoteRef}</td>
-                <td>{r.notes}</td>
-                <td className="mono">{r.validUntil}</td>
-                <td><span className={tone}>{r.status}</span></td>
-                <td className="mono">{r.lastPo}</td>
-                <td className="mono">{r.gstin}</td>
+                <td>{l1Row.categoryName}</td>
                 <td>
-                  {r.vendorId && (
-                    <button type="button" className="btn sm" onClick={() => navigate(`/vendor/${encodeURIComponent(r.vendorId)}`)}>
-                      Open
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className={isOpen ? 'btn sm ddbtn open' : 'btn sm ddbtn'}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      dispatch({ type: 'field', screen: 'vendors', key: openKey, value: !isOpen })
+                    }}
+                  >
+                    <span className="caret">{isOpen ? '▼' : '▶'}</span> {grp.length} vendors — compare
+                  </button>
+                </td>
+                <td colSpan={5} className="muted" style={{ fontSize: '11.5px' }}>
+                  Same item quoted by {grp.length} vendors · open the dropdown to see each vendor&apos;s line{spread > 0 ? ` · spread ₹${spread.toLocaleString('en-IN', { maximumFractionDigits: 2 })} (${spreadPct}%)` : ''}
+                </td>
+                <td className="r mono l1cell">
+                  <b style={{ color: 'var(--primary)' }}>
+                    {l1Row.price != null ? `₹${l1Row.price.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—'}
+                  </b>
+                  <span className="sub">L1 · {l1Row.vendorName}{l1Row.city && l1Row.city !== '—' ? ` (${l1Row.city})` : ''}</span>
+                </td>
+                <td colSpan={7}>
+                  <a
+                    href={compareHref}
+                    style={{ fontSize: '12px' }}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      navigate(compareHref)
+                    }}
+                  >
+                    Open full comparison ›
+                  </a>
                 </td>
               </tr>
             )
+            if (!isOpen) return [groupHeader]
+            return [
+              groupHeader,
+              ...grp.map((r, idx) => renderVendorRow(r, { isSub: true, idx, l1Price: l1Row.price, isL1: r.id === l1Row.id && r.eligible })),
+            ]
           })}
         </>
       )
@@ -5333,36 +6300,119 @@ export function useScreenUI(screen, metadata, support = {}) {
         </tr>
       })
     }
-    if (screen === 'items' && key === 'items-418') {
+    if (screen === 'items' && ['items-236', 'items-313', 'items-350', 'items-418', 'items-29716'].includes(key)) {
       const approval = support.itemApprovals
-      const vSup = support.vendor
-      const activeItems = (approval?.items || []).filter((item) => item.active !== false && item.status !== 'inactive')
-      const byId = (rows, id) => (rows || []).find((row) => row.id === id)
-      const money = (value) => value == null || value === '' ? '—' : `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-      const allQuotes = Array.isArray(vSup?.allQuotes) ? vSup.allQuotes : []
-      if (approval?.loading && !activeItems.length) return <tr><td colSpan="9" className="muted" style={{ textAlign: 'center', padding: 18 }}>Loading items…</td></tr>
-      if (!activeItems.length) return <tr><td colSpan="9" className="muted" style={{ textAlign: 'center', padding: 18 }}>No items in the item master yet.</td></tr>
-      return activeItems.map((item) => {
-        const category = byId(approval?.categories, item.categoryId)?.name || '—'
-        const subcategory = byId(approval?.subcategories, item.subcategoryId)?.name || '—'
-        const unit = byId(approval?.units, item.unitId)?.code || byId(approval?.units, item.unitId)?.name || '—'
-        const quotes = allQuotes.filter((q) => q.itemId === item.id || q.itemName === item.name).sort((a, b) => Number(a.unitPrice || 0) - Number(b.unitPrice || 0))
-        const l1 = quotes[0]
+      const d = getFilteredItemsData()
+      const pageSize = 50
+      const totalPages = Math.max(1, Math.ceil(d.filtered.length / pageSize))
+      const rawPage = Number(state.forms.items?.['items-page'] || 0)
+      const page = Math.min(Math.max(0, rawPage), totalPages - 1)
+      if (key === 'items-236') {
+        const countByCat = d.baseItems.reduce((acc, it) => { if (it.categoryId) acc[it.categoryId] = (acc[it.categoryId] || 0) + 1; return acc }, {})
+        const selectedCatId = d.catObj?.id || ''
+        return (
+          <>
+            <span
+              className={!selectedCatId ? 'chip on' : 'chip'}
+              role="button"
+              tabIndex={0}
+              onClick={() => { field('items', 'items-313', 'All categories'); field('items', 'items-350', 'All sub-categories'); dispatch({ type: 'field', screen: 'items', key: 'items-page', value: 0 }) }}
+            >
+              All <span className="cnt">{d.baseItems.length}</span>
+            </span>
+            {d.categories.map((c) => (
+              <span
+                key={c.id}
+                className={selectedCatId === c.id ? 'chip on' : 'chip'}
+                role="button"
+                tabIndex={0}
+                onClick={() => { field('items', 'items-313', c.id); field('items', 'items-350', 'All sub-categories'); dispatch({ type: 'field', screen: 'items', key: 'items-page', value: 0 }) }}
+              >
+                {c.name} <span className="cnt">{countByCat[c.id] || 0}</span>
+              </span>
+            ))}
+          </>
+        )
+      }
+      if (key === 'items-313') {
+        return (
+          <>
+            <option value="All categories">All categories</option>
+            {d.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </>
+        )
+      }
+      if (key === 'items-350') {
+        const subs = d.catObj ? d.subcategories.filter((s) => s.categoryId === d.catObj.id) : d.subcategories
+        return (
+          <>
+            <option value="All sub-categories">All sub-categories</option>
+            {subs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </>
+        )
+      }
+      if (key === 'items-29716') {
+        const go = (p) => dispatch({ type: 'field', screen: 'items', key: 'items-page', value: Math.min(Math.max(0, p), totalPages - 1) })
+        const pageNums = []
+        const startP = Math.max(0, Math.min(page - 2, totalPages - 5))
+        const endP = Math.min(totalPages, startP + 5)
+        for (let i = startP; i < endP; i++) pageNums.push(i)
+        return (
+          <>
+            <button type="button" disabled={page <= 0} onClick={() => go(page - 1)}>‹ Prev</button>
+            {pageNums.map((p) => (
+              <button key={p} type="button" className={p === page ? 'on' : undefined} onClick={() => go(p)}>{p + 1}</button>
+            ))}
+            <button type="button" disabled={page >= totalPages - 1} onClick={() => go(page + 1)}>Next ›</button>
+          </>
+        )
+      }
+      const money = (v) => v == null || v === '' ? '—' : `₹${Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      if (approval?.loading && !d.baseItems.length) return <tr><td colSpan="9" className="muted" style={{ textAlign: 'center', padding: 18 }}>Loading items…</td></tr>
+      if (!d.filtered.length) return <tr><td colSpan="9" className="muted" style={{ textAlign: 'center', padding: 18 }}>No items match these filters.</td></tr>
+      const pageItems = d.filtered.slice(page * pageSize, (page + 1) * pageSize)
+      const isAdminUser = user?.roleCode === 'Admin'
+      return pageItems.map((item) => {
+        const category = d.catById.get(item.categoryId)?.name || '—'
+        const subcategory = d.subById.get(item.subcategoryId)?.name || '—'
+        const unit = d.unitById.get(item.unitId)?.code || d.unitById.get(item.unitId)?.name || '—'
+        const itemQuotes = (d.quotesByItem.get(item.id) || []).map((q) => {
+          const v = d.vendorById.get(q.vendorId || q.vendor?.id)
+          const expired = Boolean(q.validUntil && String(q.validUntil).slice(0, 10) < d.todayIso)
+          const blacklisted = String(q.status || v?.status || 'Active').toLowerCase() === 'blacklisted'
+          return { ...q, eligible: !expired && !blacklisted && Number(q.unitPrice) > 0 }
+        }).sort((a, b) => (a.eligible === b.eligible ? Number(a.unitPrice || 0) - Number(b.unitPrice || 0) : a.eligible ? -1 : 1))
+        const l1 = itemQuotes.find((q) => q.eligible) || null
+        const mergedCount = Array.isArray(item.mergedZohoIds) ? item.mergedZohoIds.length : 0
         return <tr key={`api-item-${item.id}`} className="v7pgh" data-item-id={item.id}>
-          <td><span className="co">{item.name}</span><span className="sub mono">{item.sku || 'no SKU'} · HSN {item.hsnCode || '—'}</span></td>
+          <td>
+            <span className="co">{item.name}</span>
+            <span className="sub mono">
+              {item.sku || 'no SKU'} · HSN {item.hsnCode || item.hsn || '—'}
+              {mergedCount ? ` · ${mergedCount} merged Zoho ID${mergedCount === 1 ? '' : 's'}` : ''}
+            </span>
+          </td>
           <td>{category}<span className="sub">{subcategory}</span></td><td className="mono">{unit}</td>
           <td className="r mono">{money(item.purchaseCost)}</td><td className="r mono">{money(item.sellingPrice)}</td>
-          <td className="r">{quotes.length ? `${quotes.length} vendor${quotes.length === 1 ? '' : 's'}` : '—'}</td>
+          <td className="r">{itemQuotes.length ? `${itemQuotes.length} vendor${itemQuotes.length === 1 ? '' : 's'}` : '—'}</td>
           <td className="r mono">{l1?.unitPrice != null ? money(l1.unitPrice) : '—'}</td>
-          <td><span className="pill active">Active</span></td>
+          <td><span className={item.active === false ? 'pill' : 'pill active'}>{item.active === false ? 'Inactive' : 'Active'}</span></td>
           <td>
             <div style={{ display: 'inline-flex', gap: 4 }}>
               <button type="button" className="btn sm" onClick={() => navigate(`/vendor/compare?itemId=${encodeURIComponent(item.id)}`)}>
                 Compare
               </button>
+              <button type="button" className="btn sm" onClick={() => openAddQuoteForItem('', item.id)}>
+                + Quote
+              </button>
               {l1?.vendorId && (
                 <button type="button" className="btn pri sm" onClick={() => openRaisePoDialog(l1.vendorId, item.id, l1.unitPrice)}>
                   PO
+                </button>
+              )}
+              {isAdminUser && (
+                <button type="button" className="btn sm" title="Merge a duplicate item into this item" onClick={() => openMergeItemDialog(item)}>
+                  Merge
                 </button>
               )}
             </div>
@@ -5846,11 +6896,24 @@ export function useScreenUI(screen, metadata, support = {}) {
           const checkOutCoordinates = checkOutLatitude == null || checkOutLongitude == null ? '—' : `${Number(checkOutLatitude).toFixed(5)}, ${Number(checkOutLongitude).toFixed(5)}`
           const employeeName = visit.employeeName || support.lead.employees.find((employee) => employee.id === visit.employeeId || employee.employeeId === visit.employeeId)?.fullName || '—'
           const outcomeName = visit.outcomeName || label('visit-outcomes', visit.outcomeId) || visit.outcome || 'Not recorded'
+          const isManualPin = Boolean(visit.manualPin || visit.locationSource === 'manual')
           return <tr key={visit.id}>
-            <td className="nowrap">{dateFor(visit.checkInAt)}<span className="sub">{employeeName}{minutes == null ? ' · In progress' : ` · ${Math.floor(minutes / 60)} h ${minutes % 60} m`}</span></td>
-            <td className="mono nowrap">{visit.checkInAt ? new Date(visit.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}<span className="sub">{checkInCoordinates}</span></td>
-            <td className="mono nowrap">{visit.checkOutAt ? new Date(visit.checkOutAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}<span className="sub">{checkOutCoordinates}</span></td>
-            <td>{visit.distanceMetres == null ? visit.insideRadius ? 'On site' : '—' : `${Math.round(visit.distanceMetres)} m from pin${visit.insideRadius ? ' · inside radius' : ' · outside radius'}`}</td>
+            <td className="nowrap">{dateFor(visit.checkInAt)}<span className="sub">{employeeName}{minutes == null ? ' · In progress' : ` · ${Math.floor(minutes / 60)} h ${minutes % 60} m`}{isManualPin ? ' · Manual pin' : ''}</span></td>
+            <td className="mono nowrap">
+              {visit.checkInAt ? new Date(visit.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+              <span className="sub">
+                {checkInCoordinates !== '—' ? <a href={`https://www.google.com/maps?q=${encodeURIComponent(checkInCoordinates)}`} target="_blank" rel="noopener noreferrer" onClick={(ev) => ev.stopPropagation()}>{checkInCoordinates} ↗</a> : '—'}
+                {visit.checkInAddress ? ` · ${visit.checkInAddress}` : ''}
+              </span>
+            </td>
+            <td className="mono nowrap">
+              {visit.checkOutAt ? new Date(visit.checkOutAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+              <span className="sub">
+                {checkOutCoordinates !== '—' ? <a href={`https://www.google.com/maps?q=${encodeURIComponent(checkOutCoordinates)}`} target="_blank" rel="noopener noreferrer" onClick={(ev) => ev.stopPropagation()}>{checkOutCoordinates} ↗</a> : '—'}
+                {visit.checkOutLocation?.address ? ` · ${visit.checkOutLocation.address}` : ''}
+              </span>
+            </td>
+            <td>{visit.distanceMetres == null ? visit.insideRadius ? 'On site' : '—' : `${Math.round(visit.distanceMetres)} m from pin${visit.insideRadius ? ' · inside radius' : ' · outside radius'}`}{isManualPin ? <span className="sub">Manual pin flagged</span> : null}</td>
             <td>{outcomeName}<span className="sub">{visit.objectiveResult || visit.outsideRadiusReason || '—'}</span></td>
           </tr>
         })
@@ -6727,17 +7790,22 @@ export function useScreenUI(screen, metadata, support = {}) {
       const employees = support.lead?.employees || []
       const actorName = (actorId, fallback) => fallback || employees.find((employee) => employee.id === actorId || employee.userId === actorId || employee.employeeId === actorId)?.fullName || (actorId === user?.id ? user?.fullName : '') || 'Team member'
       const events = []
-      const push = (id, type, title, description, at, actorId, actor) => {
+      const push = (id, type, title, description, at, actorId, actor, extra = null) => {
         if (!at) return
-        events.push({ id: id || `${type}-${at}`, type, title, description: String(description || '').trim(), at, actorName: actorName(actorId, actor) })
+        events.push({ id: id || `${type}-${at}`, type, title, description: String(description || '').trim(), at, actorName: actorName(actorId, actor), extra })
       }
       for (const event of related.timeline || []) {
         const action = String(event.actionCode || '').toLowerCase()
         if (action === 'create') push(event.id, 'lead', 'Lead created', '', event.createdAt, event.actorId, event.actorName)
-        else if (action === 'update') {
+        else if (action === 'proposal-saved' || action === 'proposal-document') {
+          const ch = event.changes || {}
+          const labelText = action === 'proposal-document' ? `Proposal ${String(ch.format || '').toUpperCase()} generated` : 'Proposal saved'
+          const desc = [ch.referenceNumber, ch.fileName].filter(Boolean).join(' · ')
+          push(event.id, 'proposal', labelText, desc, event.createdAt, event.actorId, event.actorName, ch.fileId ? { fileId: ch.fileId, fileName: ch.fileName || 'Download file' } : null)
+        } else if (action === 'update') {
           const before = event.changes?.before || {}
           const after = event.changes?.after || {}
-          const ignored = new Set(['id', 'kind', 'organizationId', 'version', 'updatedAt', 'updatedBy', 'calculation', 'score', 'priorityBand'])
+          const ignored = new Set(['id', 'kind', 'organizationId', 'version', 'updatedAt', 'updatedBy', 'calculation', 'score', 'priorityBand', 'stageHistory'])
           const changed = Object.keys(after).filter((key) => !ignored.has(key) && JSON.stringify(before[key]) !== JSON.stringify(after[key]))
           if (!changed.length) continue
           const labels = { stageId: 'stage', ownerId: 'owner', followUpDate: 'next follow-up', siteLatitude: 'site pin', siteLongitude: 'site pin', siteAddress: 'site address', companyName: 'company', contactName: 'contact', phone: 'phone', email: 'email', notes: 'lead notes' }
@@ -6746,14 +7814,31 @@ export function useScreenUI(screen, metadata, support = {}) {
           push(event.id, 'lead', `Lead updated${description ? ` · ${description}` : ''}`, '', event.createdAt, event.actorId, event.actorName)
         }
       }
+      for (const task of related.tasks || []) {
+        const isDone = task.status === 'done' || Boolean(task.completedAt)
+        const assigneeName = (task.assigneeIds || []).map((id) => employees.find((e) => e.id === id)?.fullName).filter(Boolean).join(', ')
+        const desc = [task.dueDate ? `due ${String(task.dueDate).slice(0, 10)}` : '', assigneeName ? `assigned ${assigneeName}` : '', task.code].filter(Boolean).join(' · ')
+        push(`task-${task.id}`, 'task', `Task · ${task.title || 'Follow up'}`, desc, task.completedAt || task.updatedAt || task.createdAt, task.ownerId || task.createdBy, '', { task, isDone })
+      }
+      for (const prop of related.proposals || []) {
+        const files = Array.isArray(prop.generatedFiles) ? prop.generatedFiles : []
+        const desc = [prop.referenceNumber || prop.code, prop.model === 'epc' ? 'EPC' : 'Zero capex', files.length ? `${files.length} file${files.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')
+        push(`proposal-${prop.id}`, 'proposal', `Proposal · ${prop.companyName || 'Saved proposal'}`, desc, prop.lastGeneratedAt || prop.updatedAt || prop.createdAt, prop.ownerId || prop.createdBy, '', { proposal: prop, files })
+      }
       for (const visit of related.visits || []) {
         const employee = employees.find((row) => row.id === visit.employeeId || row.employeeId === visit.employeeId)
         const distance = visit.distanceMetres == null ? '' : `${Math.round(Number(visit.distanceMetres))} m from site pin${visit.insideRadius ? ' · inside radius' : ' · outside radius'}`
-        push(`${visit.id}-check-in`, 'visit', 'Checked in at site', [distance, visit.outsideRadiusReason].filter(Boolean).join(' · '), visit.checkInAt || visit.createdAt, visit.createdBy, visit.employeeName || employee?.fullName)
+        const inLat = visit.checkInLatitude ?? visit.latitude
+        const inLon = visit.checkInLongitude ?? visit.longitude
+        const inMapsUrl = hasCoordinate(inLat) && hasCoordinate(inLon) ? `https://www.google.com/maps?q=${encodeURIComponent(`${Number(inLat).toFixed(5)},${Number(inLon).toFixed(5)}`)}` : ''
+        push(`${visit.id}-check-in`, 'visit', `Checked in at site${visit.manualPin ? ' (Manual pin)' : ''}`, [distance, visit.checkInAddress, visit.outsideRadiusReason].filter(Boolean).join(' · '), visit.checkInAt || visit.createdAt, visit.createdBy, visit.employeeName || employee?.fullName, inMapsUrl ? { mapsUrl: inMapsUrl } : null)
         if (visit.checkOutAt) {
           const outcome = visit.outcomeName || (support.lead?.options?.['visit-outcomes'] || []).find((row) => row.id === visit.outcomeId)?.name || visit.outcome || ''
           const attachmentCount = Array.isArray(visit.attachmentIds) ? visit.attachmentIds.length : 0
-          push(`${visit.id}-check-out`, 'visit', 'Checked out from site', [outcome, visit.objectiveResult || visit.objective, visit.nextStepText, visit.notes, attachmentCount ? `${attachmentCount} attachment${attachmentCount === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '), visit.checkOutAt, visit.updatedBy || visit.createdBy, visit.employeeName || employee?.fullName)
+          const outLat = visit.checkOutLocation?.latitude
+          const outLon = visit.checkOutLocation?.longitude
+          const outMapsUrl = hasCoordinate(outLat) && hasCoordinate(outLon) ? `https://www.google.com/maps?q=${encodeURIComponent(`${Number(outLat).toFixed(5)},${Number(outLon).toFixed(5)}`)}` : ''
+          push(`${visit.id}-check-out`, 'visit', 'Checked out from site', [outcome, visit.objectiveResult || visit.objective, visit.nextStepText, visit.checkOutLocation?.address, visit.notes, attachmentCount ? `${attachmentCount} attachment${attachmentCount === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · '), visit.checkOutAt, visit.updatedBy || visit.createdBy, visit.employeeName || employee?.fullName, outMapsUrl ? { mapsUrl: outMapsUrl } : null)
         }
       }
       for (const log of related.contacts || []) {
@@ -6770,8 +7855,33 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (support.lead?.loading && !support.lead?.detail) return <div className="note">Loading lead activity…</div>
       if (!events.length) return <div className="note">No activity recorded for this lead.</div>
       return events.map((event) => <div className="tl" key={event.id}>
-        <div className={`dot ${['visit', 'contact'].includes(event.type) ? 'task' : event.type === 'note' || event.type === 'comment' ? 'note' : ''}`} />
-        <div><div className="t"><b>{event.title}</b>{event.description ? ` — ${event.description}` : ''}</div>
+        <div className={`dot ${['visit', 'contact', 'task'].includes(event.type) ? 'task' : event.type === 'note' || event.type === 'comment' ? 'note' : ''}`} />
+        <div><div className="t">
+          {event.extra?.task ? (
+            <>
+              <a href={`/task/${encodeURIComponent(event.extra.task.id)}`} className="v6tl" onClick={(ev) => { ev.preventDefault(); navigate(`/task/${encodeURIComponent(event.extra.task.id)}`) }}><b>{event.title}</b></a>
+              {event.description ? ` — ${event.description} ` : ' '}
+              <span className={`pill ${event.extra.isDone ? 'active' : 'hold'}`}>{event.extra.isDone ? 'Done' : 'Open'}</span>
+              {!event.extra.isDone && canUseAction(user, 'tasks', 'write') ? (
+                <button
+                  type="button"
+                  className="btn sm"
+                  style={{ marginLeft: 8, padding: '2px 8px', fontSize: 11 }}
+                  onClick={() => support.lead.completeTask(event.extra.task.id, event.extra.task.version).then(() => Toast('Task completed and synced')).catch((err) => Toast(err?.payload?.error?.message || err?.message || 'Could not complete task.'))}
+                >
+                  ✓ Mark done
+                </button>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <b>{event.title}</b>{event.description ? ` — ${event.description}` : ''}
+              {event.extra?.mapsUrl ? <> · <a href={event.extra.mapsUrl} target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a></> : null}
+              {event.extra?.fileId ? <> · <a href={apiUrl(`/files/${encodeURIComponent(event.extra.fileId)}/download`)} download>{event.extra.fileName || 'Download'}</a></> : null}
+              {Array.isArray(event.extra?.files) && event.extra.files.length > 0 ? <> · {event.extra.files.slice(-3).map((f, idx) => <a key={`${f.fileId}-${idx}`} href={apiUrl(`/files/${encodeURIComponent(f.fileId)}/download`)} download style={{ marginRight: 6 }}>{String(f.format || 'FILE').toUpperCase()} ⬇</a>)}</> : null}
+            </>
+          )}
+        </div>
           <div className="m">{formatDateTime(event.at)} · {event.actorName}</div>
         </div>
       </div>)
@@ -6842,6 +7952,15 @@ export function useScreenUI(screen, metadata, support = {}) {
       return ''
     },
     leadStageSteps,
+    leadClosedStages,
+    stageOverflowOpen,
+    toggleStageOverflow: () => StageOverflowOpen((open) => !open),
+    closeStageOverflow: () => StageOverflowOpen(false),
+    leadConsumptionNotesRow: () => {
+      const notes = String(support.lead?.detail?.consumptionNotes || '').trim()
+      if (!notes) return null
+      return <><dt>Fuel notes</dt><dd>{notes}</dd></>
+    },
     leadSegment: (() => {
       const lead = support.lead?.detail
       if (!lead) return ''
@@ -7013,8 +8132,27 @@ export function useScreenUI(screen, metadata, support = {}) {
     },
     file: async (key, files) => {
       if (!files?.[0]) return
-      field(screen, key, files[0].name)
-      Toast('Selected ' + files[0].name)
+      const picked = files[0]
+      field(screen, key, picked.name)
+      if (screen === 'vendor-form' && key === 'vendor-form-557') {
+        try {
+          const fd = new FormData()
+          fd.append('file', picked)
+          fd.append('purpose', 'quotation')
+          const up = await apiRequest('/files', { method: 'POST', body: fd })
+          const uploaded = up?.data ?? up
+          if (uploaded?.id) {
+            dispatch({ type: 'field', screen: 'vendor-form', key: 'vendor-form-quote-file-id', value: uploaded.id })
+            dispatch({ type: 'field', screen: 'vendor-form', key: 'vendor-form-quote-file-name', value: picked.name })
+            Toast(`Uploaded quotation "${picked.name}".`)
+            return
+          }
+        } catch (cause) {
+          Toast(cause?.payload?.error?.message || cause?.message || 'Could not upload quotation file.')
+          return
+        }
+      }
+      Toast('Selected ' + picked.name)
     },
     fold: (key, event) => {
       event?.preventDefault?.(); event?.stopPropagation?.()
@@ -7643,20 +8781,47 @@ export function useScreenUI(screen, metadata, support = {}) {
           if (ruleForStage) return ` +${ruleForStage.intervalDays} d`
         }
       }
+      if (screen === 'vendor-form' && key === 'vendor-form-430' && support.vendor) {
+        const cats = support.vendor.masters?.itemCategories || []
+        const subs = support.vendor.masters?.itemSubcategories || []
+        const allItems = (support.vendor.items || []).filter((it) => it.active !== false && it.status !== 'merged')
+        const searchQ = String(value('vendor-form-423', '') || '').trim().toLowerCase()
+        if (searchQ) {
+          const count = allItems.filter((it) => `${it.name} ${it.sku || ''}`.toLowerCase().includes(searchQ)).length
+          return `${count} match${count === 1 ? '' : 'es'} across ${allItems.length} items`
+        }
+        const selectedCatRaw = String(value('vendor-form-361', '') || '')
+        const activeCat = cats.find((c) => c.id === selectedCatRaw || c.name === selectedCatRaw || selectedCatRaw.startsWith(`${c.name} (`)) || cats[0]
+        const catSubs = subs.filter((s) => !activeCat || s.categoryId === activeCat.id)
+        const selectedSubRaw = String(value('vendor-form-400', '') || '')
+        const activeSub = catSubs.find((s) => s.id === selectedSubRaw || s.name === selectedSubRaw || selectedSubRaw.startsWith(`${s.name} (`)) || catSubs[0]
+        const count = allItems.filter((it) => (!activeCat || it.categoryId === activeCat.id) && (!activeSub || it.subcategoryId === activeSub.id)).length
+        return `${count} in ${activeSub?.name || activeCat?.name || 'selected category'}`
+      }
       if (screen === 'vendor-page' && support.vendor) {
         const v = support.vendor.detail || {}
-        const quotes = Array.isArray(support.vendor.detailQuotes) ? support.vendor.detailQuotes : []
+        const m = support.vendor.masters || {}
+        const quotes = (Array.isArray(support.vendor.detailQuotes) ? support.vendor.detailQuotes : []).filter((q) => !q.superseded)
         const docs = Array.isArray(support.vendor.detailDocuments) ? support.vendor.detailDocuments : []
         const perf = support.vendor.detailPerformance || {}
-        const bank = support.vendor.detailBank || {}
+        const isAdminUser = user?.roleCode === 'Admin'
+        const bank = isAdminUser ? (support.vendor.detailBank || v.bankDetails || {}) : {}
         const pos = (support.vendor.purchaseOrders || []).filter((po) => po.vendorId === v.id)
-        const totalPoVal = pos.reduce((s, po) => s + Number(po.totalAmount || po.amount || 0), 0)
+        const totalPoVal = pos.reduce((s, po) => s + Number(po.grandTotal || po.totalAmount || po.amount || 0), 0)
         const openPos = pos.filter((po) => !['received', 'cancelled', 'closed'].includes(String(po.status || '').toLowerCase()))
         const expiringDocs = docs.filter((d) => d.expiresOn && Date.parse(d.expiresOn) - Date.now() <= 45 * 86400000)
+        const resolvedCatName = v.categoryName || (Array.isArray(v.categoryIds) ? (m.vendorCategories || []).find((c) => c.id === v.categoryIds[0])?.name : '') || v.service || 'Vendor'
+        const resolvedTypeName = v.vendorTypeName || (m.vendorTypes || []).find((t) => t.id === v.vendorTypeId)?.name || v.vendorType || '—'
+        const avgRating = perf.averageRating != null ? Number(perf.averageRating) : null
+        const stars = avgRating != null ? '★'.repeat(Math.round(avgRating)) + '☆'.repeat(Math.max(0, 5 - Math.round(avgRating))) : '☆☆☆☆☆'
+        const historyEntries = Array.isArray(v.statusHistory) ? v.statusHistory : []
+        const historySummary = historyEntries.length
+          ? `Status changes: ${historyEntries.slice(-3).map((h) => `${h.status}${h.at ? ` (${String(h.at).slice(0, 10)})` : ''}${h.reason ? ` · ${h.reason}` : ''}`).join(' → ')}`
+          : `Status: ${v.status || 'Active'}${v.createdAt ? ` since ${String(v.createdAt).slice(0, 10)}` : ''}`
         if (key === 'vendor-page-163') return v.code || v.id || 'Vendor'
         if (key === 'vendor-page-165') return v.name || (support.vendor.loading ? 'Loading vendor…' : 'Vendor')
         if (key === 'vendor-page-167') return v.status || (v.active === false ? 'Blacklisted' : 'Active')
-        if (key === 'vendor-page-169') return v.categoryName || v.service || 'Vendor'
+        if (key === 'vendor-page-169') return resolvedCatName
         if (key === 'vendor-page-225') return String(quotes.length)
         if (key === 'vendor-page-229') return quotes.length ? `${quotes.length} active quotation${quotes.length === 1 ? '' : 's'}` : 'No quotations yet'
         if (key === 'vendor-page-233') return totalPoVal ? `₹${Math.round(totalPoVal).toLocaleString('en-IN')}` : '₹0'
@@ -7667,40 +8832,64 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (key === 'vendor-page-259') return String(expiringDocs.length)
         if (key === 'vendor-page-263') return expiringDocs.length ? expiringDocs.map((d) => d.name || d.documentTypeName || 'Document').slice(0, 3).join(' · ') : `${docs.length} document${docs.length === 1 ? '' : 's'} on file`
         if (key === 'vendor-page-284') return v.legalName || v.name || '—'
-        if (key === 'vendor-page-289') return v.vendorTypeName || v.vendorType || '—'
+        if (key === 'vendor-page-289') return resolvedTypeName
         if (key === 'vendor-page-293') return Array.isArray(v.brands) ? (v.brands.join(' · ') || '—') : (v.brands || '—')
-        if (key === 'vendor-page-297') return v.yearEstablished ? String(v.yearEstablished) : '—'
+        if (key === 'vendor-page-297') return v.establishedYear || v.yearEstablished ? String(v.establishedYear || v.yearEstablished) : '—'
         if (key === 'vendor-page-301') return v.gstin || '—'
-        if (key === 'vendor-page-302') return v.gstin ? ' ✓' : ''
+        if (key === 'vendor-page-302') return v.gstin ? ' ✓ verified' : ''
         if (key === 'vendor-page-307') return v.pan || '—'
-        if (key === 'vendor-page-312') return v.msmeNumber || '—'
+        if (key === 'vendor-page-312') return v.udyam || v.msmeNumber || '—'
         if (key === 'vendor-page-313') return v.msmeCategory ? ` · ${v.msmeCategory}` : ''
         if (key === 'vendor-page-318') return v.cin || '—'
         if (key === 'vendor-page-325') return [v.address, v.city].filter(Boolean).join(', ') || '—'
-        if (key === 'vendor-page-329') return v.warehouseAddress || '—'
+        if (key === 'vendor-page-329') return v.worksAddress || v.warehouseAddress || '—'
         if (key === 'vendor-page-333') return Array.isArray(v.deliveryAreas) ? (v.deliveryAreas.join(', ') || '—') : (v.deliveryAreas || '—')
         if (key === 'vendor-page-337') return v.website || '—'
-        if (key === 'vendor-page-341') return v.supplyNature || '—'
+        if (key === 'vendor-page-341') return v.natureOfSupply || v.supplyNature || '—'
         if (key === 'vendor-page-349') return v.createdAt ? String(v.createdAt).slice(0, 10) : '—'
-        if (key === 'vendor-page-353') return v.gstin ? 'GSTIN recorded' : '—'
+        if (key === 'vendor-page-353') return v.gstin ? 'GSTIN unique ✓' : '—'
         if (key === 'vendor-page-449') return v.paymentTermName || v.paymentTerms || '—'
+        if (key === 'vendor-page-453') return v.creditLimit != null && Number(v.creditLimit) > 0 ? `₹${Number(v.creditLimit).toLocaleString('en-IN')}` : '—'
         if (key === 'vendor-page-457') return v.leadTimeDays != null ? `${v.leadTimeDays} days` : '—'
-        if (key === 'vendor-page-461') return v.moq || '—'
+        if (key === 'vendor-page-461') return v.minimumOrderQuantity || v.moq || '—'
         if (key === 'vendor-page-465') return v.priceValidity || '—'
         if (key === 'vendor-page-469') return v.freightTerms || '—'
-        if (key === 'vendor-page-475') return v.warranty || '—'
-        if (key === 'vendor-page-479') return v.afterSales || '—'
-        if (key === 'vendor-page-483') return v.returnsPolicy || '—'
+        if (key === 'vendor-page-475') return v.warrantyTerms || v.warranty || '—'
+        if (key === 'vendor-page-479') return v.afterSalesTerms || v.afterSales || '—'
+        if (key === 'vendor-page-483') return v.returnTerms || v.returnsPolicy || '—'
         if (key === 'vendor-page-487') return v.rateContract || '—'
-        if (key === 'vendor-page-491') return v.agreementDate || '—'
-        if (key === 'vendor-page-495') return v.insurance || '—'
-        if (key === 'vendor-page-671') return perf.onTimeDeliveryRate != null ? `${Math.round(perf.onTimeDeliveryRate)} %` : '—'
+        if (key === 'vendor-page-491') return v.agreementNda || v.agreementDate || '—'
+        if (key === 'vendor-page-495') return v.insuranceDetails || v.insurance || '—'
+        if (key === 'vendor-page-666') return stars
+        if (key === 'vendor-page-667') return avgRating != null ? ` ${avgRating.toFixed(1)} / 5` : ' Not rated yet'
+        if (key === 'vendor-page-671') return perf.onTimeDeliveryRate != null ? `${Math.round(perf.onTimeDeliveryRate)} % (${(perf.totalDeliveries || 0) - (perf.lateDeliveries || 0)} of ${perf.totalDeliveries || 0})` : '—'
         if (key === 'vendor-page-675') return `${perf.qualityRejections ?? 0} in 12 months`
-        if (key === 'vendor-page-679') return perf.avgResponseDays != null ? `${perf.avgResponseDays} days` : '—'
-        if (key === 'vendor-page-683') return perf.l1Count != null ? `L1 on ${perf.l1Count} items` : '—'
-        if (key === 'vendor-page-687') return perf.disputes || 'None'
-        if (key === 'vendor-page-702') return bank.bankName || '—'
-        if (key === 'vendor-page-706') return bank.accountNumberMasked || bank.accountNumber || '—'
+        if (key === 'vendor-page-679') return perf.avgResponseDays != null ? `avg ${perf.avgResponseDays} days` : '—'
+        if (key === 'vendor-page-683') return perf.l1Count != null ? `L1 on ${perf.l1Count} item${perf.l1Count === 1 ? '' : 's'}` : '—'
+        if (key === 'vendor-page-687') return perf.disputes ? `${perf.disputes} dispute${perf.disputes === 1 ? '' : 's'}` : 'None'
+        if (key === 'vendor-page-702') return isAdminUser ? (bank.bankName || '—') : 'Admin only'
+        if (key === 'vendor-page-707' || key === 'vendor-page-706') return isAdminUser ? (bank.accountNumberMasked || bank.accountNumber || '—') : 'Masked (Admin only)'
+        if (key === 'vendor-page-712') return isAdminUser ? (bank.ifsc || '—') : 'Masked (Admin only)'
+        if (key === 'vendor-page-716') return isAdminUser ? (bank.pennyDropVerified || bank.verifiedAt ? `penny-drop ✓ ${String(bank.verifiedAt || '').slice(0, 10)}` : 'Pending verification') : 'Admin only'
+        if (key === 'vendor-page-722') return `${pos.length} PO${pos.length === 1 ? '' : 's'}`
+        if (key === 'vendor-page-771') return historySummary
+      }
+      if (screen === 'items' && support.vendor) {
+        const d = getFilteredItemsData()
+        const pageSize = 50
+        const totalPages = Math.max(1, Math.ceil(d.filtered.length / pageSize))
+        const page = Math.min(Math.max(0, Number(state.forms.items?.['items-page'] || 0)), totalPages - 1)
+        const start = d.filtered.length ? page * pageSize + 1 : 0
+        const end = Math.min(d.filtered.length, (page + 1) * pageSize)
+        if (key === 'items-182') return String(d.baseItems.length)
+        if (key === 'items-186') return `${d.baseItems.length} active in item master`
+        if (key === 'items-192') return String(d.categories.length)
+        if (key === 'items-200') return String(d.quotedItemCount)
+        if (key === 'items-204') return `${d.multiQuotedItemCount} with 2 or more vendors`
+        if (key === 'items-208') return String(d.probableDuplicates)
+        if (key === 'items-378') return d.filtered.length === d.baseItems.length ? `all ${d.baseItems.length} items` : `${d.filtered.length} of ${d.baseItems.length} items`
+        if (key === 'items-29711') return d.filtered.length ? `${start}–${end}` : '0'
+        if (key === 'items-29714') return String(d.filtered.length)
       }
       if (screen === 'vendors' && support.vendor?.kpis) {
         const k = support.vendor.kpis
@@ -7738,7 +8927,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         const savings = result?.savingsComparison
         if (key === 'proposal-67') return String(support.proposalActions?.savedProposals?.length || 0)
         if (key === 'proposal-82' && lead) {
-          return `Loaded from lead ${lead.code || lead.id} · ${lead.companyName || lead.customerName || ''}`
+          return `Filled from lead ${lead.code || lead.id} · ${lead.companyName || lead.customerName || ''}`
         }
         // Derived operation line
         const dailyNum = Number(value('proposal-445', ''))

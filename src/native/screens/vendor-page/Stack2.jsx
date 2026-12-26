@@ -33,7 +33,7 @@ export default function Stack2({ ui }) {
           style={{ gridTemplateColumns: "1fr" }}
           data-native-key="vendor-page-598"
         >
-          {data.divItem10.map((row) => renderDivItem10[row[0]](ui, row))}
+          {ui.rows("vendor-page-598", <>{data.divItem10.map((row) => renderDivItem10[row[0]](ui, row))}</>)}
         </div>
         {ui.text("vendor-page-649", "\n        ")}
         <div

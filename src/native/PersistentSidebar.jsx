@@ -183,6 +183,13 @@ function PersistentSidebar({ name }) {
           </svg>
           Announcements
         </a>
+        <a {...navLinkProps('notes')} data-r="notes" title="Standalone workspace notes (not tied to a lead)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 4h16v14l-4 4H4z" />
+            <path d="M8 9h8M8 13h6" />
+          </svg>
+          Notes
+        </a>
         <a {...navLinkProps('reports')} data-r="" title="Opens the Reports tab">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M3 3v18h18" />
