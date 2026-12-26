@@ -21,9 +21,18 @@ export default function Flags({ ui }) {
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
           {flags.map((flag) => (
-            <div key={flag.id} style={{ padding: "8px 10px", borderRadius: "8px", background: "#FFFBEB", border: "1px solid #FDE68A", fontSize: "12.5px" }}>
+            <div key={flag.id} className="flag" style={{ padding: "8px 10px", borderRadius: "8px", background: "#FFFBEB", border: "1px solid #FDE68A", fontSize: "12.5px" }}>
               <div style={{ fontWeight: 600, color: "#92400E" }}>{flag.title}</div>
               <div style={{ color: "#78350F", marginTop: "2px" }}>{flag.detail}</div>
+              {flag.employeeId && (
+                <a
+                  href="#"
+                  style={{ display: "inline-block", marginTop: "4px", fontSize: "12px", fontWeight: 600 }}
+                  onClick={(e) => { e.preventDefault(); ui.openFieldPersonOnMap?.(flag.employeeId) }}
+                >
+                  See on map →
+                </a>
+              )}
             </div>
           ))}
         </div>

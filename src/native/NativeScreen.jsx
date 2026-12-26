@@ -133,6 +133,7 @@ function RolesPage({ shell = false, workspaceChild = false, active = true }) {
 const LEAD_LIST_SCREENS = new Set(['leads', 'leads-retail', 'leads-teaas'])
 const TASK_VIEW_SCREENS = TASK_WORKSPACE_SCREENS
 const PEOPLE_VIEW_SCREENS = new Set(['people', 'people-cards', 'people-cal', 'people-att', 'people-leave', 'people-org'])
+const FIELD_VIEW_SCREENS = new Set(['field-activity', 'field-activity-checkins', 'field-activity-report', 'field-activity-perf'])
 function LeadPage({ name }) {
   const { router, dispatch } = useNative()
   const { leadSupport } = useContext(ModuleSupportContext)
@@ -242,7 +243,7 @@ export default function NativeScreen({ target }) {
   ) : LEAD_SCREENS.has(name) ? (
     <LeadPage name={name} />
   ) : (
-    <Page key={TASK_VIEW_SCREENS.has(name) ? 'tasks-view-shell' : PEOPLE_VIEW_SCREENS.has(name) ? 'people-view-shell' : name} name={name} support={{ task: taskSupport, people: peopleSupport }} shell={useSharedShell} />
+    <Page key={TASK_VIEW_SCREENS.has(name) ? 'tasks-view-shell' : PEOPLE_VIEW_SCREENS.has(name) ? 'people-view-shell' : FIELD_VIEW_SCREENS.has(name) ? 'field-activity-view-shell' : name} name={name} support={{ task: taskSupport, people: peopleSupport }} shell={useSharedShell} />
   )
   return (
     <>

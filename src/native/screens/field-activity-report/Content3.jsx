@@ -3,12 +3,21 @@ import { renderHeaderCell13, renderTableRow14 } from "./rows"
 import data from "./data.json"
 
 export default function Content3({ ui }) {
+  const weeklyOff = ui.fieldDayReportWeeklyOff
   return (
     <div
       className={ui.className("field-activity-report-1250", "content")}
       id={"repBody"}
       data-native-key="field-activity-report-1250"
     >
+      {weeklyOff && (
+        <section className="card">
+          <div className="empty">
+            <b>Weekly off · {weeklyOff.label}</b>
+            No regular duty scheduled for this date. Any ad-hoc check-ins or visits logged on this day still appear below.
+          </div>
+        </section>
+      )}
       {ui.text("field-activity-report-1251", "\n    ")}
       <section
         className={ui.className("field-activity-report-1252", "card v11box")}

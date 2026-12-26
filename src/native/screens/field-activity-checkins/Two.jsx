@@ -5,7 +5,9 @@ export default function Two({ ui }) {
 
   const statusPill = (row) => {
     if (row.isLeave) return { cls: "pill st-off", label: "On leave" }
-    if (row.isLate) return { cls: "pill st-idle", label: "Late" }
+    if (row.isOff) return { cls: "pill st-off", label: "Weekly off" }
+    if (row.markedAbsent) return { cls: "pill st-miss", label: "Absent" }
+    if (row.isLate) return { cls: "pill st-idle", label: row.lateMinutes ? `Late · ${row.lateMinutes} m` : "Late" }
     if (row.checkedIn) return { cls: "pill st-in", label: "Checked in" }
     return { cls: "pill st-miss", label: "Not checked in" }
   }
@@ -34,7 +36,7 @@ export default function Two({ ui }) {
             id={"ciOfficeTag"}
             data-native-key="field-activity-checkins-990"
           >
-            {ui.text("field-activity-checkins-991", "0 inside · office radius")}
+            {ui.text("field-activity-checkins-991", "0 inside · 120 m office radius")}
           </span>
         </div>
         <div id={"ciOffice"} data-native-key="field-activity-checkins-994">
@@ -50,21 +52,25 @@ export default function Two({ ui }) {
                 ? [
                     `In ${fmtTime(row.checkInAt)}`,
                     row.checkOutAt ? `Out ${fmtTime(row.checkOutAt)}` : null,
-                    row.insideRadius === false ? `Outside radius${row.outsideRadiusReason ? ` (${row.outsideRadiusReason})` : ""}` : row.insideRadius === true ? "Inside radius" : null,
+                    row.insideRadius === false ? `Outside ${row.officeRadiusMetres || 120} m radius${row.outsideRadiusReason ? ` (${row.outsideRadiusReason})` : ""}` : row.insideRadius === true ? `Inside ${row.officeRadiusMetres || 120} m radius` : null,
                     row.locationUnavailableReason ? `No GPS (${row.locationUnavailableReason})` : null,
                   ].filter(Boolean).join(" · ")
-                : "No check-in recorded"
+                : row.markedAbsent
+                  ? `Marked absent${row.absentReason ? ` · ${row.absentReason}` : ""}`
+                  : row.isOff
+                    ? "Weekly off / holiday"
+                    : "No check-in recorded"
               return (
-                <div key={row.employeeId} className="cirow">
-                  <span className="av st-in">{initials}</span>
+                <div key={row.employeeId} className={`crow${row.isLate || (!row.checkedIn && !row.isLeave && !row.isOff) ? " hl" : ""}`}>
+                  <span className={`av s ${row.isLate ? "st-late" : row.checkedIn ? "st-in" : row.isLeave || row.isOff ? "st-leave" : "st-miss"}`}>{initials}</span>
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div className="pname">{row.name} <span style={{ fontWeight: 400, color: "var(--muted)", fontSize: "12px" }}>· {row.roleName}</span></div>
                     <div className="prole">{row.officeName} · Mgr: {row.managerName}</div>
                     <div style={{ fontSize: "11.5px", color: "var(--grey)", marginTop: "2px" }}>{locDetail}</div>
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
-                    <span className={pill.cls}>{pill.label}</span>
-                    {!row.checkedIn && !row.isLeave && (
+                  <span className={pill.cls}>{pill.label}</span>
+                  <div className="acts">
+                    {!row.checkedIn && !row.isLeave && !row.isOff && (
                       <>
                         <button
                           type="button"
@@ -72,15 +78,15 @@ export default function Two({ ui }) {
                           disabled={ui.fieldRemindBusyId === row.employeeId}
                           onClick={() => ui.sendCheckinReminder?.(row)}
                         >
-                          {ui.fieldRemindBusyId === row.employeeId ? "Sending…" : "Remind"}
+                          {ui.fieldRemindBusyId === row.employeeId ? "Sending…" : "WhatsApp"}
                         </button>
                         <button
                           type="button"
-                          className="btn sm"
-                          title="Backend absent-marking API is not available yet"
+                          className="btn sm warn"
+                          disabled={row.markedAbsent || ui.fieldAbsentBusyId === row.employeeId}
                           onClick={() => ui.markCheckinAbsent?.(row)}
                         >
-                          Absent
+                          {ui.fieldAbsentBusyId === row.employeeId ? "Marking…" : row.markedAbsent ? "Absent" : "Mark absent"}
                         </button>
                       </>
                     )}
@@ -132,8 +138,8 @@ export default function Two({ ui }) {
               const pillCls = row.activeVisitCustomer ? "pill st-visit" : row.trackingStatus === "live" ? "pill st-travel" : row.trackingStatus === "stationary" ? "pill st-idle" : "pill st-off"
               const pillTxt = row.activeVisitCustomer ? `On visit · ${row.activeVisitCustomer}` : row.trackingStatus
               return (
-                <div key={row.employeeId} className="cirow">
-                  <span className="av st-visit">{initials}</span>
+                <div key={row.employeeId} className="crow f">
+                  <span className={`av s ${row.activeVisitCustomer ? "st-visit" : row.trackingStatus === "live" ? "st-travel" : "st-off"}`}>{initials}</span>
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div className="pname">{row.name} <span style={{ fontWeight: 400, color: "var(--muted)", fontSize: "12px" }}>· {row.officeName}</span></div>
                     <div className="prole">{gpsLabel}</div>
@@ -142,6 +148,36 @@ export default function Two({ ui }) {
                     </div>
                   </div>
                   <span className={pillCls}>{pillTxt}</span>
+                  <span className="t">{fmtTime(row.checkInAt)}</span>
+                  <div className="acts">
+                    <button
+                      type="button"
+                      className="btn sm"
+                      onClick={() => ui.openFieldPersonOnMap?.(row.employeeId)}
+                    >
+                      Map
+                    </button>
+                    {!row.checkedIn && !row.isLeave && !row.isOff && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn sm"
+                          disabled={ui.fieldRemindBusyId === row.employeeId}
+                          onClick={() => ui.sendCheckinReminder?.(row)}
+                        >
+                          {ui.fieldRemindBusyId === row.employeeId ? "Sending…" : "Remind"}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn sm warn"
+                          disabled={row.markedAbsent || ui.fieldAbsentBusyId === row.employeeId}
+                          onClick={() => ui.markCheckinAbsent?.(row)}
+                        >
+                          {row.markedAbsent ? "Absent" : "Mark absent"}
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
               )
             })

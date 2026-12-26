@@ -75,25 +75,10 @@ export default function Content4({ ui }) {
           data-native-key="field-activity-perf-1742"
         ></span>
         {ui.text("field-activity-perf-1743", "\n        ")}
-        <label className={ui.className("field-activity-perf-1744", "pff")} data-native-key="field-activity-perf-1744">
+        <span className="pfmut" style={{ fontSize: "12px", fontWeight: 500 }}>
           {ui.text("field-activity-perf-1745", "Viewing as ")}
-          <select
-            id={"pfAs"}
-            data-native-key="field-activity-perf-1746"
-            value={ui.value("field-activity-perf-1746", "admin")}
-            onChange={(event) => ui.change("field-activity-perf-1746", event.target.value, event)}
-          >
-            <option data-native-key="field-activity-perf-1747">
-              {ui.text("field-activity-perf-1748", "Admin · Rajender Reddy")}
-            </option>
-            <option data-native-key="field-activity-perf-1749">
-              {ui.text("field-activity-perf-1750", "Manager · Dhiraj")}
-            </option>
-            <option data-native-key="field-activity-perf-1751">
-              {ui.text("field-activity-perf-1752", "Member · Sneha Verma")}
-            </option>
-          </select>
-        </label>
+          <b style={{ color: "var(--charcoal)" }}>{ui.text("field-activity-perf-1748", ui.identity?.("name") || "Current user")}</b>
+        </span>
         {ui.text("field-activity-perf-1753", "\n      ")}
       </div>
       {ui.text("field-activity-perf-1754", "\n      ")}
@@ -137,15 +122,9 @@ export default function Content4({ ui }) {
             <option data-native-key="field-activity-perf-1774" value="">
               {ui.text("field-activity-perf-1775", "All managers")}
             </option>
-            <option data-native-key="field-activity-perf-1776" value={ui.fieldActivityManagerValue(0)}>
-              {ui.text("field-activity-perf-1777", "Dhiraj")}
-            </option>
-            <option data-native-key="field-activity-perf-1778" value={ui.fieldActivityManagerValue(1)}>
-              {ui.text("field-activity-perf-1779", "Priya")}
-            </option>
-            <option data-native-key="field-activity-perf-1780" value={ui.fieldActivityManagerValue(2)}>
-              {ui.text("field-activity-perf-1781", "Rajender Reddy")}
-            </option>
+            {(ui.fieldActivityFilterOptions?.managers || []).map((m) => (
+              <option key={m.id} value={m.id}>{m.name}</option>
+            ))}
           </select>
         </label>
         {ui.text("field-activity-perf-1782", "\n        ")}

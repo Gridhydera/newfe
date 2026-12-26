@@ -999,7 +999,7 @@ export default function FieldActivityScreen({ ui }) {
               </section>
               {ui.text("field-activity-283", "\n        ")}
               <section
-                className={ui.className("field-activity-284", "alerts")}
+                className={ui.className("field-activity-284", (ui.fieldAttentionItems || []).length ? "alerts" : "alerts ok")}
                 aria-label={"Alerts"}
                 data-native-key="field-activity-284"
               >
@@ -1032,33 +1032,28 @@ export default function FieldActivityScreen({ ui }) {
                       data-native-key="field-activity-290"
                     ></path>
                   </svg>
-                  {ui.text("field-activity-291", "2 need attention")}
+                  {ui.text("field-activity-291", "0 need attention")}
                 </span>
                 {ui.text("field-activity-292", "\n          ")}
-                <button
-                  className={ui.className("field-activity-293", "ab")}
-                  data-id={"kiran"}
-                  data-scroll={"map"}
-                  type={"button"}
-                  data-native-key="field-activity-293"
-                  onClick={(event) => ui.activate("field-activity-293", event)}
-                >
-                  {ui.text(
-                    "field-activity-294",
-                    "Anil · stopped 22 min at B.N. Reddy Nagar, no customer nearby",
-                  )}
-                </button>
-                {ui.text("field-activity-295", "\n          ")}
-                <button
-                  className={ui.className("field-activity-296", "ab")}
-                  data-id={"suresh"}
-                  data-scroll={"map"}
-                  type={"button"}
-                  data-native-key="field-activity-296"
-                  onClick={(event) => ui.activate("field-activity-296", event)}
-                >
-                  {ui.text("field-activity-297", "Priya · no location since 11:48")}
-                </button>
+                {(ui.fieldAttentionItems || []).length === 0 ? (
+                  <span style={{ fontSize: "12.5px", color: "var(--muted)" }}>
+                    {ui.fieldActivityLiveMapProps?.loading ? "Checking live status…" : "No unplanned stops or signal gaps right now."}
+                  </span>
+                ) : (ui.fieldAttentionItems || []).map((item, idx) => (
+                  <button
+                    key={`${item.employeeId}-${idx}`}
+                    className="ab"
+                    data-id={item.employeeId}
+                    data-scroll="map"
+                    type="button"
+                    onClick={() => {
+                      ui.selectFieldEmployee?.(item.employeeId)
+                      document.getElementById("mapPanel")?.scrollIntoView({ behavior: "smooth", block: "nearest" })
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                ))}
                 {ui.text("field-activity-298", "\n        ")}
               </section>
               {ui.text("field-activity-299", "\n        ")}
@@ -1473,7 +1468,7 @@ export default function FieldActivityScreen({ ui }) {
                   >
                     {ui.text(
                       "field-activity-658",
-                      "Drawn map for this mockup. In Grid it shows real streets from Google Maps or Mappls, with the same pins, routes and radius circles on top.",
+                      "Live street map powered by Google Maps with employee pins, selected route, numbered customer stops, and 200 m customer radius circles.",
                     )}
                   </div>
                   {ui.text("field-activity-659", "\n          ")}
@@ -1634,472 +1629,48 @@ export default function FieldActivityScreen({ ui }) {
                   <div
                     role={"list"}
                     data-native-key="field-activity-706"
-                    onClick={(event) => ui.activate("field-activity-706", event)}
                   >
-                    <div
-                      className={ui.className("field-activity-707", "tli ")}
-                      role={"listitem"}
-                      data-native-key="field-activity-707"
-                      onClick={(event) => ui.activate("field-activity-707", event)}
-                    >
-                      <div
-                        className={ui.className("field-activity-708", "t")}
-                        data-native-key="field-activity-708"
-                      >
-                        {ui.text("field-activity-709", "08:47")}
+                    {!(ui.fieldPersonTimeline || []).length ? (
+                      <div style={{ padding: "12px 0", fontSize: "12.5px", color: "var(--muted)" }}>
+                        {ui.fieldActivityLiveMapProps?.loading ? "Loading timeline…" : "No check-ins, drives, or customer visits recorded for this date."}
                       </div>
-                      <div
-                        className={ui.className("field-activity-710", "rail")}
-                        data-native-key="field-activity-710"
-                      >
-                        <span
-                          className={ui.className("field-activity-711", "dot")}
-                          style={{ background: "#C9A14A", borderRadius: "5px" }}
-                          data-native-key="field-activity-711"
-                        ></span>
-                        <span
-                          className={ui.className("field-activity-712", "line ")}
-                          style={{}}
-                          data-native-key="field-activity-712"
-                        ></span>
-                      </div>
-                      {ui.text("field-activity-713", "\n      ")}
-                      <div
-                        className={ui.className("field-activity-714", "body")}
-                        data-native-key="field-activity-714"
-                      >
+                    ) : (ui.fieldPersonTimeline || []).map((step, idx, arr) => {
+                      const isLast = idx === arr.length - 1
+                      const dotStyle = step.kind === "checkin"
+                        ? { background: "#C9A14A", borderRadius: "5px" }
+                        : step.kind === "travel"
+                          ? { background: "#fff", border: "2px solid #2F5D8A", transform: "scale(.7)" }
+                          : step.kind === "stop"
+                            ? { background: "#C08A1E", color: "#fff" }
+                            : { background: "#1B5E3F", color: "#fff", ...(step.live ? { animation: "livepulse 2s infinite" } : {}) }
+                      const chipStyle = step.kind === "travel"
+                        ? { background: "#E4ECF5", color: "#2F5D8A" }
+                        : step.kind === "stop"
+                          ? { background: "#FBF3DD", color: "#7A5F14" }
+                          : step.live
+                            ? { background: "#1B5E3F", color: "#fff" }
+                            : { background: "#E6EFEA", color: "#1B5E3F" }
+                      return (
                         <div
-                          className={ui.className("field-activity-715", "row")}
-                          data-native-key="field-activity-715"
+                          key={step.id}
+                          className={step.active ? "tli now" : "tli"}
+                          role="listitem"
                         >
-                          <div
-                            className={ui.className("field-activity-716", "ti")}
-                            style={{}}
-                            data-native-key="field-activity-716"
-                          >
-                            {ui.text("field-activity-717", "Checked in")}
+                          <div className="t">{step.timeLabel}</div>
+                          <div className="rail">
+                            <span className="dot" style={dotStyle}>{step.badge || ""}</span>
+                            <span className={step.kind === "travel" ? "line dash" : "line"} style={isLast ? { background: "transparent" } : undefined}></span>
+                          </div>
+                          <div className="body">
+                            <div className="row">
+                              <div className="ti" style={step.kind === "travel" ? { color: "#2F5D8A" } : step.kind === "stop" ? { color: "#7A5F14" } : undefined}>{step.title}</div>
+                              {step.chip && <span className="tchip" style={chipStyle}>{step.chip}</span>}
+                            </div>
+                            {step.subtitle && <div className="sub">{step.subtitle}</div>}
                           </div>
                         </div>
-                        <div
-                          className={ui.className("field-activity-718", "sub")}
-                          data-native-key="field-activity-718"
-                        >
-                          {ui.text("field-activity-719", "Office · Mansoorabad (inside office radius)")}
-                        </div>
-                      </div>
-                    </div>
-                    <div
-                      className={ui.className("field-activity-720", "tli ")}
-                      role={"listitem"}
-                      data-native-key="field-activity-720"
-                      onClick={(event) => ui.activate("field-activity-720", event)}
-                    >
-                      <div
-                        className={ui.className("field-activity-721", "t")}
-                        data-native-key="field-activity-721"
-                      >
-                        {ui.text("field-activity-722", "09:14")}
-                      </div>
-                      <div
-                        className={ui.className("field-activity-723", "rail")}
-                        data-native-key="field-activity-723"
-                      >
-                        <span
-                          className={ui.className("field-activity-724", "dot")}
-                          style={{ background: "#fff", border: "2px solid #2F5D8A", transform: "scale(.7)" }}
-                          data-native-key="field-activity-724"
-                        ></span>
-                        <span
-                          className={ui.className("field-activity-725", "line dash")}
-                          style={{}}
-                          data-native-key="field-activity-725"
-                        ></span>
-                      </div>
-                      {ui.text("field-activity-726", "\n      ")}
-                      <div
-                        className={ui.className("field-activity-727", "body")}
-                        data-native-key="field-activity-727"
-                      >
-                        <div
-                          className={ui.className("field-activity-728", "row")}
-                          data-native-key="field-activity-728"
-                        >
-                          <div
-                            className={ui.className("field-activity-729", "ti")}
-                            style={{ color: "#2F5D8A" }}
-                            data-native-key="field-activity-729"
-                          >
-                            {ui.text("field-activity-730", "Travel")}
-                          </div>
-                          <span
-                            className={ui.className("field-activity-731", "tchip")}
-                            style={{ background: "#E4ECF5", color: "#2F5D8A" }}
-                            data-native-key="field-activity-731"
-                          >
-                            {ui.text("field-activity-732", "24 min")}
-                          </span>
-                        </div>
-                        <div
-                          className={ui.className("field-activity-733", "sub")}
-                          data-native-key="field-activity-733"
-                        >
-                          {ui.text("field-activity-734", "6.2 km · 09:14 – 09:38")}
-                        </div>
-                      </div>
-                    </div>
-                    <div
-                      className={ui.className("field-activity-735", "tli ")}
-                      role={"listitem"}
-                      data-native-key="field-activity-735"
-                      onClick={(event) => ui.activate("field-activity-735", event)}
-                    >
-                      <div
-                        className={ui.className("field-activity-736", "t")}
-                        data-native-key="field-activity-736"
-                      >
-                        {ui.text("field-activity-737", "09:38")}
-                      </div>
-                      <div
-                        className={ui.className("field-activity-738", "rail")}
-                        data-native-key="field-activity-738"
-                      >
-                        <span
-                          className={ui.className("field-activity-739", "dot")}
-                          style={{ background: "#1B5E3F", color: "#fff" }}
-                          data-native-key="field-activity-739"
-                        >
-                          {ui.text("field-activity-740", "1")}
-                        </span>
-                        <span
-                          className={ui.className("field-activity-741", "line ")}
-                          style={{}}
-                          data-native-key="field-activity-741"
-                        ></span>
-                      </div>
-                      {ui.text("field-activity-742", "\n      ")}
-                      <div
-                        className={ui.className("field-activity-743", "body")}
-                        data-native-key="field-activity-743"
-                      >
-                        <div
-                          className={ui.className("field-activity-744", "row")}
-                          data-native-key="field-activity-744"
-                        >
-                          <div
-                            className={ui.className("field-activity-745", "ti")}
-                            style={{}}
-                            data-native-key="field-activity-745"
-                          >
-                            {ui.text("field-activity-746", "Nilachal Bakery · Vanasthalipuram")}
-                          </div>
-                          <span
-                            className={ui.className("field-activity-747", "tchip")}
-                            style={{ background: "#E6EFEA", color: "#1B5E3F" }}
-                            data-native-key="field-activity-747"
-                          >
-                            {ui.text("field-activity-748", "43 min on site")}
-                          </span>
-                        </div>
-                        <div
-                          className={ui.className("field-activity-749", "sub")}
-                          data-native-key="field-activity-749"
-                        >
-                          {ui.text("field-activity-750", "Arrived 09:38 · left 10:21")}
-                        </div>
-                      </div>
-                    </div>
-                    <div
-                      className={ui.className("field-activity-751", "tli ")}
-                      role={"listitem"}
-                      data-native-key="field-activity-751"
-                      onClick={(event) => ui.activate("field-activity-751", event)}
-                    >
-                      <div
-                        className={ui.className("field-activity-752", "t")}
-                        data-native-key="field-activity-752"
-                      >
-                        {ui.text("field-activity-753", "10:21")}
-                      </div>
-                      <div
-                        className={ui.className("field-activity-754", "rail")}
-                        data-native-key="field-activity-754"
-                      >
-                        <span
-                          className={ui.className("field-activity-755", "dot")}
-                          style={{ background: "#fff", border: "2px solid #2F5D8A", transform: "scale(.7)" }}
-                          data-native-key="field-activity-755"
-                        ></span>
-                        <span
-                          className={ui.className("field-activity-756", "line dash")}
-                          style={{}}
-                          data-native-key="field-activity-756"
-                        ></span>
-                      </div>
-                      {ui.text("field-activity-757", "\n      ")}
-                      <div
-                        className={ui.className("field-activity-758", "body")}
-                        data-native-key="field-activity-758"
-                      >
-                        <div
-                          className={ui.className("field-activity-759", "row")}
-                          data-native-key="field-activity-759"
-                        >
-                          <div
-                            className={ui.className("field-activity-760", "ti")}
-                            style={{ color: "#2F5D8A" }}
-                            data-native-key="field-activity-760"
-                          >
-                            {ui.text("field-activity-761", "Travel")}
-                          </div>
-                          <span
-                            className={ui.className("field-activity-762", "tchip")}
-                            style={{ background: "#E4ECF5", color: "#2F5D8A" }}
-                            data-native-key="field-activity-762"
-                          >
-                            {ui.text("field-activity-763", "37 min")}
-                          </span>
-                        </div>
-                        <div
-                          className={ui.className("field-activity-764", "sub")}
-                          data-native-key="field-activity-764"
-                        >
-                          {ui.text("field-activity-765", "8.9 km · 10:21 – 10:58")}
-                        </div>
-                      </div>
-                    </div>
-                    <div
-                      className={ui.className("field-activity-766", "tli ")}
-                      role={"listitem"}
-                      data-native-key="field-activity-766"
-                      onClick={(event) => ui.activate("field-activity-766", event)}
-                    >
-                      <div
-                        className={ui.className("field-activity-767", "t")}
-                        data-native-key="field-activity-767"
-                      >
-                        {ui.text("field-activity-768", "10:58")}
-                      </div>
-                      <div
-                        className={ui.className("field-activity-769", "rail")}
-                        data-native-key="field-activity-769"
-                      >
-                        <span
-                          className={ui.className("field-activity-770", "dot")}
-                          style={{ background: "#1B5E3F", color: "#fff" }}
-                          data-native-key="field-activity-770"
-                        >
-                          {ui.text("field-activity-771", "2")}
-                        </span>
-                        <span
-                          className={ui.className("field-activity-772", "line ")}
-                          style={{}}
-                          data-native-key="field-activity-772"
-                        ></span>
-                      </div>
-                      {ui.text("field-activity-773", "\n      ")}
-                      <div
-                        className={ui.className("field-activity-774", "body")}
-                        data-native-key="field-activity-774"
-                      >
-                        <div
-                          className={ui.className("field-activity-775", "row")}
-                          data-native-key="field-activity-775"
-                        >
-                          <div
-                            className={ui.className("field-activity-776", "ti")}
-                            style={{}}
-                            data-native-key="field-activity-776"
-                          >
-                            {ui.text("field-activity-777", "City Care Clinic · Nagole")}
-                          </div>
-                          <span
-                            className={ui.className("field-activity-778", "tchip")}
-                            style={{ background: "#E6EFEA", color: "#1B5E3F" }}
-                            data-native-key="field-activity-778"
-                          >
-                            {ui.text("field-activity-779", "1 h 04 m on site")}
-                          </span>
-                        </div>
-                        <div
-                          className={ui.className("field-activity-780", "sub")}
-                          data-native-key="field-activity-780"
-                        >
-                          {ui.text("field-activity-781", "Arrived 10:58 · left 12:02")}
-                        </div>
-                      </div>
-                    </div>
-                    <div
-                      className={ui.className("field-activity-782", "tli ")}
-                      role={"listitem"}
-                      data-native-key="field-activity-782"
-                      onClick={(event) => ui.activate("field-activity-782", event)}
-                    >
-                      <div
-                        className={ui.className("field-activity-783", "t")}
-                        data-native-key="field-activity-783"
-                      >
-                        {ui.text("field-activity-784", "12:02")}
-                      </div>
-                      <div
-                        className={ui.className("field-activity-785", "rail")}
-                        data-native-key="field-activity-785"
-                      >
-                        <span
-                          className={ui.className("field-activity-786", "dot")}
-                          style={{ background: "#fff", border: "2px solid #2F5D8A", transform: "scale(.7)" }}
-                          data-native-key="field-activity-786"
-                        ></span>
-                        <span
-                          className={ui.className("field-activity-787", "line dash")}
-                          style={{}}
-                          data-native-key="field-activity-787"
-                        ></span>
-                      </div>
-                      {ui.text("field-activity-788", "\n      ")}
-                      <div
-                        className={ui.className("field-activity-789", "body")}
-                        data-native-key="field-activity-789"
-                      >
-                        <div
-                          className={ui.className("field-activity-790", "row")}
-                          data-native-key="field-activity-790"
-                        >
-                          <div
-                            className={ui.className("field-activity-791", "ti")}
-                            style={{ color: "#2F5D8A" }}
-                            data-native-key="field-activity-791"
-                          >
-                            {ui.text("field-activity-792", "Travel")}
-                          </div>
-                          <span
-                            className={ui.className("field-activity-793", "tchip")}
-                            style={{ background: "#E4ECF5", color: "#2F5D8A" }}
-                            data-native-key="field-activity-793"
-                          >
-                            {ui.text("field-activity-794", "39 min")}
-                          </span>
-                        </div>
-                        <div
-                          className={ui.className("field-activity-795", "sub")}
-                          data-native-key="field-activity-795"
-                        >
-                          {ui.text("field-activity-796", "6.3 km · 12:02 – 12:41")}
-                        </div>
-                      </div>
-                    </div>
-                    <div
-                      className={ui.className("field-activity-797", "tli ")}
-                      role={"listitem"}
-                      data-native-key="field-activity-797"
-                      onClick={(event) => ui.activate("field-activity-797", event)}
-                    >
-                      <div
-                        className={ui.className("field-activity-798", "t")}
-                        data-native-key="field-activity-798"
-                      >
-                        {ui.text("field-activity-799", "12:41")}
-                      </div>
-                      <div
-                        className={ui.className("field-activity-800", "rail")}
-                        data-native-key="field-activity-800"
-                      >
-                        <span
-                          className={ui.className("field-activity-801", "dot")}
-                          style={{ background: "#1B5E3F", color: "#fff", animation: "livepulse 2s infinite" }}
-                          data-native-key="field-activity-801"
-                        >
-                          {ui.text("field-activity-802", "3")}
-                        </span>
-                        <span
-                          className={ui.className("field-activity-803", "line ")}
-                          style={{}}
-                          data-native-key="field-activity-803"
-                        ></span>
-                      </div>
-                      {ui.text("field-activity-804", "\n      ")}
-                      <div
-                        className={ui.className("field-activity-805", "body")}
-                        data-native-key="field-activity-805"
-                      >
-                        <div
-                          className={ui.className("field-activity-806", "row")}
-                          data-native-key="field-activity-806"
-                        >
-                          <div
-                            className={ui.className("field-activity-807", "ti")}
-                            style={{}}
-                            data-native-key="field-activity-807"
-                          >
-                            {ui.text("field-activity-808", "Vasavi Ladies Hostel · Kothapet")}
-                          </div>
-                          <span
-                            className={ui.className("field-activity-809", "tchip")}
-                            style={{ background: "#1B5E3F", color: "#fff" }}
-                            data-native-key="field-activity-809"
-                          >
-                            {ui.text("field-activity-810", "34 min · live")}
-                          </span>
-                        </div>
-                        <div
-                          className={ui.className("field-activity-811", "sub")}
-                          data-native-key="field-activity-811"
-                        >
-                          {ui.text("field-activity-812", "Arrived 12:41 · still on site")}
-                        </div>
-                      </div>
-                    </div>
-                    <div
-                      className={ui.className("field-activity-813", "tli ")}
-                      role={"listitem"}
-                      data-native-key="field-activity-813"
-                      onClick={(event) => ui.activate("field-activity-813", event)}
-                    >
-                      <div
-                        className={ui.className("field-activity-814", "t")}
-                        data-native-key="field-activity-814"
-                      >
-                        {ui.text("field-activity-815", "14:00")}
-                      </div>
-                      <div
-                        className={ui.className("field-activity-816", "rail")}
-                        data-native-key="field-activity-816"
-                      >
-                        <span
-                          className={ui.className("field-activity-817", "dot")}
-                          style={{ background: "#fff", border: "2px dashed #8A847C" }}
-                          data-native-key="field-activity-817"
-                        ></span>
-                        <span
-                          className={ui.className("field-activity-818", "line ")}
-                          style={{ background: "transparent" }}
-                          data-native-key="field-activity-818"
-                        ></span>
-                      </div>
-                      {ui.text("field-activity-819", "\n      ")}
-                      <div
-                        className={ui.className("field-activity-820", "body")}
-                        data-native-key="field-activity-820"
-                      >
-                        <div
-                          className={ui.className("field-activity-821", "row")}
-                          data-native-key="field-activity-821"
-                        >
-                          <div
-                            className={ui.className("field-activity-822", "ti")}
-                            style={{ color: "#4A453F" }}
-                            data-native-key="field-activity-822"
-                          >
-                            {ui.text("field-activity-823", "Next: Maryadha Ramana · Dilsukhnagar")}
-                          </div>
-                        </div>
-                        <div
-                          className={ui.className("field-activity-824", "sub")}
-                          data-native-key="field-activity-824"
-                        >
-                          {ui.text("field-activity-825", "Planned visit · 3.1 km away")}
-                        </div>
-                      </div>
-                    </div>
+                      )
+                    })}
                   </div>
                   {ui.text("field-activity-826", "\n    ")}
                   <div
@@ -2108,7 +1679,6 @@ export default function FieldActivityScreen({ ui }) {
                   >
                     <button
                       className={ui.className("field-activity-828", "btn")}
-                      data-toast={"Calls Ravi Kumar — sample person, no real number in this mockup."}
                       type={"button"}
                       data-native-key="field-activity-828"
                       onClick={(event) => ui.activate("field-activity-828", event)}
@@ -2117,9 +1687,6 @@ export default function FieldActivityScreen({ ui }) {
                     </button>
                     <button
                       className={ui.className("field-activity-830", "btn")}
-                      data-toast={
-                        "Opens a WhatsApp chat with Ravi Kumar — sample person, no real number in this mockup."
-                      }
                       type={"button"}
                       data-native-key="field-activity-830"
                       onClick={(event) => ui.activate("field-activity-830", event)}

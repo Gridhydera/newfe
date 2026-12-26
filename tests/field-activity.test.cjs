@@ -242,3 +242,36 @@ test('useLeadManagement notifies field and visits mutation subscribers on visit 
     assert.ok(line && line.includes("onMutate?.(['leads', 'field', 'visits'])"), `Expected ${fn} to notify field/visits subscribers`)
   }
 })
+
+test('buildPersonTimeline combines check-in, drives, numbered visits, unplanned stops, and highlights active replay item', () => {
+  const { buildPersonTimeline, formatTravelToSiteLabel } = require('../src/native/lib/fieldActivityData.cjs')
+  const timeline = buildPersonTimeline({
+    summary: {
+      employeeId: 'e1',
+      attendance: { checkInAt: '2026-12-20T03:30:00.000Z', officeName: 'Mansoorabad', insideRadius: true },
+    },
+    routeData: {
+      travel: [{ from: '2026-12-20T03:45:00.000Z', to: '2026-12-20T04:10:00.000Z', minutes: 25, distanceKm: 6.2 }],
+      visits: [{ id: 'v1', leadId: 'l1', customerName: 'Alpha Dairy', checkInAt: '2026-12-20T04:10:00.000Z', checkOutAt: '2026-12-20T04:50:00.000Z', travelMinutesToSite: 25, travelDistanceKmToSite: 6.2 }],
+      stops: [{ from: '2026-12-20T05:00:00.000Z', to: '2026-12-20T05:20:00.000Z', minutes: 20 }],
+    },
+    replayTimestampMs: Date.parse('2026-12-20T04:30:00.000Z'),
+  })
+  assert.deepEqual(timeline.map((t) => t.kind), ['checkin', 'travel', 'visit', 'stop'])
+  assert.equal(timeline[2].badge, '1')
+  assert.equal(timeline[2].active, true)
+  assert.equal(formatTravelToSiteLabel({ travelMinutesToSite: 25, travelDistanceKmToSite: 6.2 }), '25 min · 6.2 km')
+})
+
+test('Field Activity runtime handles presets (d.pre), downloads before unported guard, KPI tiles, and preserves view shell', () => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const hookSrc = fs.readFileSync(path.resolve(__dirname, '../src/native/hooks/useScreenUI.jsx'), 'utf8')
+  const screenSrc = fs.readFileSync(path.resolve(__dirname, '../src/native/NativeScreen.jsx'), 'utf8')
+  assert.match(hookSrc, /const preset = d\.pre \|\| d\.p/)
+  assert.match(hookSrc, /if \(d\.kpi\) \{[\s\S]*?View\('field-activity-checkins'\)/)
+  const pdfIdx = hookSrc.indexOf("screen.startsWith('field-activity') && (d.act === 'pdf'")
+  const unportedIdx = hookSrc.indexOf("kind: 'unported'")
+  assert.ok(pdfIdx > 0 && unportedIdx > pdfIdx, 'Field Activity Excel/PDF export must run before the generic unported export dialog')
+  assert.match(screenSrc, /FIELD_VIEW_SCREENS\.has\(name\) \? 'field-activity-view-shell'/)
+})

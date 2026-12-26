@@ -39,8 +39,10 @@ const STATUS_COLORS = {
 
 export default function FieldActivityLiveMap({
   locations = [],
+  offices = [],
   selectedEmployeeId = '',
   routeData = null,
+  siteRadiusMetres = 200,
   replayProgress = 1000,
   isReplaying = false,
   loading = false,
@@ -52,6 +54,8 @@ export default function FieldActivityLiveMap({
   const containerRef = useRef(null)
   const mapRef = useRef(null)
   const markersRef = useRef(new Map())
+  const officeMarkersRef = useRef([])
+  const customerOverlaysRef = useRef([])
   const routeLineRef = useRef(null)
   const replayMarkerRef = useRef(null)
   const stopMarkersRef = useRef([])
@@ -92,6 +96,37 @@ export default function FieldActivityLiveMap({
     mapRef.current.setZoom(Math.max(2, Math.min(20, currentZoom + delta)))
   }, [zoomSignal])
 
+  // Office markers
+  useEffect(() => {
+    if (!mapReady || !mapRef.current || !globalThis.google?.maps) return
+    const maps = globalThis.google.maps
+    officeMarkersRef.current.forEach((m) => m.setMap(null))
+    officeMarkersRef.current = []
+
+    for (const office of offices || []) {
+      if (!isValidCoord(office)) continue
+      const pos = { lat: Number(office.latitude), lng: Number(office.longitude) }
+      officeMarkersRef.current.push(
+        new maps.Marker({
+          map: mapRef.current,
+          position: pos,
+          title: `Office · ${office.name || office.code || 'Office'} (${Number(office.geofenceRadiusMetres || 120)} m radius)`,
+          label: { text: 'O', color: '#FFFFFF', fontSize: '10px', fontWeight: '700' },
+          icon: {
+            path: maps.SymbolPath.CIRCLE,
+            scale: 9,
+            fillColor: '#0E4A3B',
+            fillOpacity: 1,
+            strokeColor: '#C9A14A',
+            strokeWeight: 2,
+          },
+          zIndex: 20,
+        }),
+      )
+    }
+  }, [mapReady, offices])
+
+  // Employee live pins
   useEffect(() => {
     if (!mapReady || !mapRef.current || !globalThis.google?.maps) return
     const maps = globalThis.google.maps
@@ -113,13 +148,14 @@ export default function FieldActivityLiveMap({
       const title = `${loc.name || 'Employee'} · ${status} · ${updatedStr}`
 
       let marker = markersRef.current.get(loc.employeeId)
+      const isSelected = loc.employeeId === selectedEmployeeId
       const icon = {
         path: maps.SymbolPath.CIRCLE,
-        scale: loc.employeeId === selectedEmployeeId ? 11 : 9,
+        scale: isSelected ? 12 : 9,
         fillColor: STATUS_COLORS[status] || STATUS_COLORS.offline,
         fillOpacity: 1,
-        strokeColor: loc.employeeId === selectedEmployeeId ? '#111827' : '#FFFFFF',
-        strokeWeight: loc.employeeId === selectedEmployeeId ? 3 : 2,
+        strokeColor: isSelected ? '#111827' : '#FFFFFF',
+        strokeWeight: isSelected ? 3 : 2,
       }
       if (!marker) {
         marker = new maps.Marker({
@@ -128,6 +164,7 @@ export default function FieldActivityLiveMap({
           title,
           label: { text: labelText, color: '#FFFFFF', fontSize: '10px', fontWeight: '700' },
           icon,
+          zIndex: isSelected ? 200 : 100,
         })
         marker.addListener('click', () => onSelectEmployee?.(loc.employeeId))
         markersRef.current.set(loc.employeeId, marker)
@@ -135,6 +172,7 @@ export default function FieldActivityLiveMap({
         marker.setPosition(position)
         marker.setTitle(title)
         marker.setIcon(icon)
+        marker.setZIndex(isSelected ? 200 : 100)
       }
     }
 
@@ -145,7 +183,12 @@ export default function FieldActivityLiveMap({
       }
     }
 
-    if (validLocations.length > 0 && !selectedEmployeeId && markersRef.current.size === validLocations.length) {
+    const selectedLoc = selectedEmployeeId ? validLocations.find((l) => l.employeeId === selectedEmployeeId) : null
+    const hasRoutePoints = (routeData?.points || []).filter(isValidCoord).length > 0
+    if (selectedLoc && !hasRoutePoints) {
+      mapRef.current.panTo({ lat: Number(selectedLoc.latitude), lng: Number(selectedLoc.longitude) })
+      if ((mapRef.current.getZoom() || 11) < 13) mapRef.current.setZoom(13)
+    } else if (validLocations.length > 0 && !selectedEmployeeId && markersRef.current.size === validLocations.length) {
       const bounds = new maps.LatLngBounds()
       validLocations.forEach((loc) => bounds.extend({ lat: Number(loc.latitude), lng: Number(loc.longitude) }))
       if (validLocations.length === 1) {
@@ -155,8 +198,9 @@ export default function FieldActivityLiveMap({
         mapRef.current.fitBounds(bounds)
       }
     }
-  }, [mapReady, locations, selectedEmployeeId, onSelectEmployee])
+  }, [mapReady, locations, selectedEmployeeId, routeData, onSelectEmployee])
 
+  // Numbered customer stops, 200 m radius circles, and unplanned stop markers
   useEffect(() => {
     if (!mapReady || !mapRef.current || !globalThis.google?.maps) return
     const maps = globalThis.google.maps
@@ -164,18 +208,71 @@ export default function FieldActivityLiveMap({
     routeLineRef.current = null
     stopMarkersRef.current.forEach((m) => m.setMap(null))
     stopMarkersRef.current = []
+    customerOverlaysRef.current.forEach((o) => o.setMap(null))
+    customerOverlaysRef.current = []
 
     const pts = (routeData?.points || []).filter(isValidCoord)
-    if (pts.length > 0) {
-      const fullPath = pts.map((p) => ({ lat: Number(p.latitude), lng: Number(p.longitude) }))
-      const bounds = new maps.LatLngBounds()
-      fullPath.forEach((pt) => bounds.extend(pt))
-      if (fullPath.length === 1) {
-        mapRef.current.setCenter(fullPath[0])
+    const rawStops = Array.isArray(routeData?.customerStops) && routeData.customerStops.length
+      ? routeData.customerStops
+      : (routeData?.visits || []).map((v, idx) => ({
+          number: idx + 1,
+          customerName: v.customerName || v.leadId || `Stop ${idx + 1}`,
+          latitude: v.siteLatitude ?? v.latitude,
+          longitude: v.siteLongitude ?? v.longitude,
+          radiusMetres: routeData?.siteRadiusMetres || siteRadiusMetres || 200,
+          inProgress: !v.checkOutAt && v.status === 'active',
+        }))
+    const validCustomerStops = rawStops.filter(isValidCoord)
+
+    const bounds = new maps.LatLngBounds()
+    let boundCount = 0
+    pts.forEach((p) => { bounds.extend({ lat: Number(p.latitude), lng: Number(p.longitude) }); boundCount += 1 })
+    validCustomerStops.forEach((s) => { bounds.extend({ lat: Number(s.latitude), lng: Number(s.longitude) }); boundCount += 1 })
+
+    if (boundCount > 0) {
+      if (boundCount === 1) {
+        mapRef.current.setCenter(bounds.getCenter())
         mapRef.current.setZoom(14)
       } else {
         mapRef.current.fitBounds(bounds)
       }
+    }
+
+    for (const stop of validCustomerStops) {
+      const center = { lat: Number(stop.latitude), lng: Number(stop.longitude) }
+      const radius = Number(stop.radiusMetres || siteRadiusMetres || 200)
+      if (typeof maps.Circle === 'function') {
+        customerOverlaysRef.current.push(
+          new maps.Circle({
+            map: mapRef.current,
+            center,
+            radius,
+            strokeColor: '#1B5E3F',
+            strokeOpacity: 0.75,
+            strokeWeight: 1.5,
+            fillColor: '#1B5E3F',
+            fillOpacity: 0.08,
+            clickable: false,
+          }),
+        )
+      }
+      customerOverlaysRef.current.push(
+        new maps.Marker({
+          map: mapRef.current,
+          position: center,
+          title: `#${stop.number} ${stop.customerName || 'Customer'} (${radius} m radius)${stop.inProgress ? ' · On site now' : ''}`,
+          label: { text: String(stop.number), color: '#FFFFFF', fontSize: '10px', fontWeight: '700' },
+          icon: {
+            path: maps.SymbolPath.CIRCLE,
+            scale: 10,
+            fillColor: stop.inProgress ? '#0F3D27' : '#1B5E3F',
+            fillOpacity: 1,
+            strokeColor: '#FFFFFF',
+            strokeWeight: 2,
+          },
+          zIndex: 150,
+        }),
+      )
     }
 
     for (const stop of routeData?.stops || []) {
@@ -187,16 +284,44 @@ export default function FieldActivityLiveMap({
           title: `Unplanned stop · ${Math.round(Number(stop.minutes || 0))} min`,
           icon: {
             path: maps.SymbolPath.CIRCLE,
-            scale: 6,
+            scale: 7,
             fillColor: '#C08A1E',
             fillOpacity: 1,
             strokeColor: '#FFFFFF',
-            strokeWeight: 1.5,
+            strokeWeight: 2,
           },
+          zIndex: 140,
         }),
       )
     }
-  }, [mapReady, routeData])
+  }, [mapReady, routeData, siteRadiusMetres])
+
+  // Route polyline and replay marker (time-proportional so dot pauses at stationary stops)
+  const pts = (routeData?.points || []).filter(isValidCoord)
+  const ratio = Math.max(0, Math.min(1, Number(replayProgress ?? 1000) / 1000))
+  let activeReplayPoint = null
+  let visiblePts = pts
+  if (pts.length >= 2 && (isReplaying || ratio < 1)) {
+    const firstMs = Date.parse(pts[0].timestamp || pts[0].capturedAt)
+    const lastMs = Date.parse(pts[pts.length - 1].timestamp || pts[pts.length - 1].capturedAt)
+    if (Number.isFinite(firstMs) && Number.isFinite(lastMs) && lastMs > firstMs) {
+      const targetMs = firstMs + ratio * (lastMs - firstMs)
+      let idx = 0
+      for (let i = 0; i < pts.length; i += 1) {
+        const ms = Date.parse(pts[i].timestamp || pts[i].capturedAt)
+        if (ms <= targetMs) idx = i
+        else break
+      }
+      visiblePts = pts.slice(0, idx + 1)
+      activeReplayPoint = pts[idx]
+    } else {
+      const endIdx = Math.min(pts.length - 1, Math.max(0, Math.round(ratio * (pts.length - 1))))
+      visiblePts = pts.slice(0, endIdx + 1)
+      activeReplayPoint = pts[endIdx]
+    }
+  } else if (pts.length === 1) {
+    activeReplayPoint = pts[0]
+  }
 
   useEffect(() => {
     const maps = globalThis.google?.maps
@@ -206,11 +331,7 @@ export default function FieldActivityLiveMap({
     replayMarkerRef.current?.setMap(null)
     replayMarkerRef.current = null
 
-    const pts = (routeData?.points || []).filter(isValidCoord)
-    if (!pts.length) return
-    const ratio = Math.max(0, Math.min(1, Number(replayProgress ?? 1000) / 1000))
-    const endIdx = Math.min(pts.length - 1, Math.max(0, Math.round(ratio * (pts.length - 1))))
-    const visiblePts = pts.slice(0, endIdx + 1)
+    if (!visiblePts.length) return
     const path = visiblePts.map((p) => ({ lat: Number(p.latitude), lng: Number(p.longitude) }))
     routeLineRef.current = new maps.Polyline({
       map: mapRef.current,
@@ -225,7 +346,7 @@ export default function FieldActivityLiveMap({
       replayMarkerRef.current = new maps.Marker({
         map: mapRef.current,
         position: head,
-        title: `Replay · ${headPoint?.timestamp || headPoint?.capturedAt ? new Date(headPoint.timestamp || headPoint.capturedAt).toLocaleTimeString() : ''}`,
+        title: `Replay · ${headPoint?.timestamp || headPoint?.capturedAt ? new Date(headPoint.timestamp || headPoint.capturedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}`,
         icon: {
           path: maps.SymbolPath.CIRCLE,
           scale: 9,
@@ -240,6 +361,9 @@ export default function FieldActivityLiveMap({
   }, [mapReady, routeData, replayProgress, isReplaying])
 
   const validCount = (locations || []).filter(isValidCoord).length
+  const replayClockLabel = (isReplaying || ratio < 1) && activeReplayPoint
+    ? new Date(activeReplayPoint.timestamp || activeReplayPoint.capturedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : ''
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%', minHeight: 420 }}>
@@ -249,6 +373,14 @@ export default function FieldActivityLiveMap({
         aria-label="Field activity live map"
         style={{ width: '100%', height: '100%', minHeight: 420, background: '#E7ECE8' }}
       />
+      {replayClockLabel && (
+        <div
+          className="replaytime"
+          style={{ display: 'block' }}
+        >
+          Replay · {replayClockLabel}
+        </div>
+      )}
       {(mapError || error) && (
         <div
           role="alert"

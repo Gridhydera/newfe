@@ -1015,7 +1015,7 @@ export const renderButtonItem19 = [
     <button
       key={row[1]}
       data-pre={"today"}
-      className={ui.className("field-activity-perf-" + row[1], "on")}
+      className={ui.className("field-activity-perf-" + row[1], ui.fieldPerfPreset === "today" ? "on" : "")}
       type={"button"}
       data-native-key={"field-activity-perf-" + row[1]}
       onClick={(event) => ui.activate("field-activity-perf-" + row[1], event)}
@@ -1027,6 +1027,7 @@ export const renderButtonItem19 = [
     <button
       key={row[1]}
       data-pre={row[2]}
+      className={ui.className("field-activity-perf-" + row[1], ui.fieldPerfPreset === row[2] ? "on" : "")}
       type={"button"}
       data-native-key={"field-activity-perf-" + row[1]}
       onClick={(event) => ui.activate("field-activity-perf-" + row[1], event)}

@@ -214,10 +214,11 @@
 @media (max-width:900px){.native-field .app{grid-template-columns:1fr}.native-field .side{display:none}.native-field .two{grid-template-columns:1fr}}
 @media print{
   @page{size:A4 landscape;margin:12mm}
+  .native-persistent-side,.native-mobile-bar,.native-side-backdrop{display:none!important}
   .native-field{background:#fff}
-  .native-field .side,.native-field .pane:not(#p-report),.native-field #p-report .seg,.native-field #p-report .hright,.native-field .toast,.native-field .mk,.native-field .flag a{display:none!important}
+  .native-field .side,.native-field .pane:not(.active),.native-field .seg,.native-field .hright,.native-field .toast,.native-field .mk,.native-field .flag a,.native-field .pfbar,.native-field .v11chev{display:none!important}
   .native-field .app{display:block;min-height:0}
-  .native-field #p-report{display:block!important}
+  .native-field .pane.active{display:block!important}
   .native-field .split{display:block}.native-field .split>*{margin-bottom:12px}
   .native-field .card,.native-field .flags,.native-field .rules{break-inside:avoid}
   .native-field .scroll{overflow:visible}
