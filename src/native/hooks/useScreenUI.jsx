@@ -334,7 +334,8 @@ export function useScreenUI(screen, metadata, support = {}) {
   const [reportsLive, setReportsLive] = useState(null)
   const [reportsMeta, setReportsMeta] = useState({ states: [], employees: [] })
   const [reportsLoading, setReportsLoading] = useState(false)
-  const [reportViewer, setReportViewer] = useState({ open: false, id: '', title: '', period: 'all', fromDate: '', toDate: '', loading: false, error: '', data: null, exporting: '' })
+  const [reportViewer, setReportViewer] = useState({ open: false, id: '', title: '', period: 'all', fromDate: '', toDate: '', criterion: null, loading: false, error: '', data: null, exporting: '' })
+  const [kpiDrawer, setKpiDrawer] = useState({ open: false, keyBase: null, title: '', subtitle: '', reportId: '1', criterion: null, rows: [], exporting: false })
   const rptSearch = value('reports-183', '')
   const rptRange = value('reports-359', '6')
   const rptFrom = value('reports-377', '')
@@ -343,18 +344,23 @@ export function useScreenUI(screen, metadata, support = {}) {
   const rptOwner = value('reports-402', 'All engineers')
   const [rptEpoch, setRptEpoch] = useState(0)
 
-  const runReportById = async (id, period = 'all', fromDate = '', toDate = '', stateLabel = '', ownerLabel = '') => {
+  const runReportById = async (id, period = 'all', fromDate = '', toDate = '', stateLabel = '', ownerLabel = '', criterion = null) => {
     const body = buildReportRunPayload({ period, fromDate, toDate, stateLabel, ownerLabel })
+    if (Array.isArray(criterion) && criterion.length) body.criterion = criterion
     const res = await apiRequest(`/reports/${encodeURIComponent(id)}/run`, { method: 'POST', body })
     return res?.data ?? res
   }
 
-  const openReportViewer = async (id, defaultTitle = '') => {
+  const openReportViewer = async (id, defaultTitle = '', options = {}) => {
     const meta = reportsCatalog.find((r) => String(r.id) === String(id))
     const title = meta?.name || defaultTitle || `Report ${id}`
-    setReportViewer({ open: true, id: String(id), title, period: 'all', fromDate: '', toDate: '', loading: true, error: '', data: null, exporting: '' })
+    const period = options.period || 'all'
+    const fromDate = options.fromDate || ''
+    const toDate = options.toDate || ''
+    const criterion = options.criterion || null
+    setReportViewer({ open: true, id: String(id), title, period, fromDate, toDate, criterion, loading: true, error: '', data: null, exporting: '' })
     try {
-      const data = await runReportById(id, 'all', '', '', rptState, rptOwner)
+      const data = await runReportById(id, period, fromDate, toDate, rptState, rptOwner, criterion)
       setReportViewer((s) => (s.open && s.id === String(id) ? { ...s, loading: false, data, title: data?.title || title } : s))
     } catch (err) {
       setReportViewer((s) => (s.open && s.id === String(id) ? { ...s, loading: false, error: err?.payload?.error?.message || err?.message || 'Could not load report.' } : s))
@@ -364,15 +370,16 @@ export function useScreenUI(screen, metadata, support = {}) {
   const changeReportViewerPeriod = async (period, fromDate = '', toDate = '') => {
     setReportViewer((s) => ({ ...s, period, fromDate, toDate, loading: true, error: '' }))
     try {
-      const data = await runReportById(reportViewer.id, period, fromDate, toDate, rptState, rptOwner)
+      const data = await runReportById(reportViewer.id, period, fromDate, toDate, rptState, rptOwner, reportViewer.criterion)
       setReportViewer((s) => ({ ...s, loading: false, data }))
     } catch (err) {
       setReportViewer((s) => ({ ...s, loading: false, error: err?.payload?.error?.message || err?.message || 'Could not run report.' }))
     }
   }
 
-  const triggerReportDownload = async (id, format, period, fromDate, toDate) => {
+  const triggerReportDownload = async (id, format, period, fromDate, toDate, criterion = null) => {
     const body = { ...buildReportRunPayload({ period, fromDate, toDate, stateLabel: rptState, ownerLabel: rptOwner }), format }
+    if (Array.isArray(criterion) && criterion.length) body.criterion = criterion
     const res = await apiRequest(`/reports/${encodeURIComponent(id)}/export`, { method: 'POST', body })
     const job = res?.data ?? res
     const fileId = job?.resultFileId || job?.fileId
@@ -385,12 +392,53 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (!reportViewer.id) return
     setReportViewer((s) => ({ ...s, exporting: format }))
     try {
-      await triggerReportDownload(reportViewer.id, format, reportViewer.period, reportViewer.fromDate, reportViewer.toDate)
+      await triggerReportDownload(reportViewer.id, format, reportViewer.period, reportViewer.fromDate, reportViewer.toDate, reportViewer.criterion)
     } catch (err) {
       Toast(err?.payload?.error?.message || err?.message || 'Export failed.')
     } finally {
       setReportViewer((s) => ({ ...s, exporting: '' }))
     }
+  }
+
+  const openKpiDrawer = (keyBase, defaultTitle = '') => {
+    const leadRows = Array.isArray(reportsLive?.leadPipeline?.data) ? reportsLive.leadPipeline.data : []
+    const visitRows = Array.isArray(reportsLive?.siteCheckins?.data) ? reportsLive.siteCheckins.data : []
+    let title = defaultTitle
+    let reportId = '1'
+    let criterion = null
+    let rows = leadRows
+    if (keyBase === 446) { title = 'Leads created'; criterion = null; rows = leadRows }
+    else if (keyBase === 457) { title = 'Proposals sent'; criterion = [['hasp', 'Yes']]; rows = leadRows.filter((r) => r.hasp === 'Yes') }
+    else if (keyBase === 468) { title = 'Won'; criterion = [['status', 'Won']]; rows = leadRows.filter((r) => r.status === 'Won') }
+    else if (keyBase === 479) { title = 'Win rate (proposals & won)'; criterion = [['hasp', 'Yes']]; rows = leadRows.filter((r) => r.hasp === 'Yes' || r.status === 'Won') }
+    else if (keyBase === 490) { title = 'Saving pipeline / yr'; criterion = [['status', 'Open']]; rows = leadRows.filter((r) => r.status === 'Open') }
+    else if (keyBase === 501) { title = 'Visits'; reportId = '6'; criterion = null; rows = visitRows }
+    else if (keyBase === 512) { title = 'Days to proposal'; criterion = [['hasp', 'Yes']]; rows = leadRows.filter((r) => r.c && r.pd) }
+    const subtitle = `${rptOwner || 'All engineers'} · ${rptState || 'All states'}`
+    setKpiDrawer({ open: true, keyBase, title, subtitle, reportId, criterion, rows, exporting: false })
+  }
+
+  const exportKpiDrawer = async () => {
+    if (!kpiDrawer.open) return
+    setKpiDrawer((s) => ({ ...s, exporting: true }))
+    try {
+      await triggerReportDownload(kpiDrawer.reportId, 'xlsx', rptRange, rptFrom, rptTo, kpiDrawer.criterion)
+    } catch (err) {
+      Toast(err?.payload?.error?.message || err?.message || 'Excel export failed.')
+    } finally {
+      setKpiDrawer((s) => ({ ...s, exporting: false }))
+    }
+  }
+
+  const openKpiInReport = () => {
+    const { reportId, title, criterion } = kpiDrawer
+    setKpiDrawer((s) => ({ ...s, open: false }))
+    void openReportViewer(reportId, reportId === '6' ? 'Site check-ins' : 'Lead pipeline', {
+      period: rptRange || '6',
+      fromDate: rptFrom,
+      toDate: rptTo,
+      criterion,
+    })
   }
 
   useEffect(() => {
@@ -6708,10 +6756,15 @@ export function useScreenUI(screen, metadata, support = {}) {
       })
     },
     reportViewer,
+    kpiDrawer,
     reportsLive,
     reportsMeta,
     reportsCatalog,
     openReportViewer,
+    openKpiDrawer,
+    closeKpiDrawer: () => setKpiDrawer((s) => ({ ...s, open: false })),
+    exportKpiDrawer,
+    openKpiInReport,
     closeReportViewer: () => setReportViewer((s) => ({ ...s, open: false })),
     changeReportViewerPeriod,
     exportReportViewer,

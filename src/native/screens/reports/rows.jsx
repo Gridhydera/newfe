@@ -107,7 +107,21 @@ export const renderOption6 = [
 
 export const renderDivItem7 = [
   (ui, row) => (
-    <div key={row[1]} className={ui.className("reports-" + row[1], "rk")} data-native-key={"reports-" + row[1]}>
+    <div
+      key={row[1]}
+      className={ui.className("reports-" + row[1], "rk")}
+      data-native-key={"reports-" + row[1]}
+      style={{ cursor: "pointer" }}
+      role="button"
+      tabIndex={0}
+      onClick={() => ui.openKpiDrawer && ui.openKpiDrawer(row[1], row[2])}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault()
+          ui.openKpiDrawer && ui.openKpiDrawer(row[1], row[2])
+        }
+      }}
+    >
       <div className={ui.className("reports-" + (row[1] + 1), "l")} data-native-key={"reports-" + (row[1] + 1)}>
         {ui.text("reports-" + (row[1] + 2), row[2])}
       </div>

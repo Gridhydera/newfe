@@ -1,5 +1,6 @@
 import AppShell from "./AppShell"
 import ReportViewerModal from "../../../components/ReportViewerModal"
+import ReportKpiDrawer from "../../../components/ReportKpiDrawer"
 
 export default function Reports({ ui }) {
   return (
@@ -12,6 +13,12 @@ export default function Reports({ ui }) {
         onClose={ui.closeReportViewer}
         onChangePeriod={ui.changeReportViewerPeriod}
         onExport={ui.exportReportViewer}
+      />
+      <ReportKpiDrawer
+        state={ui.kpiDrawer}
+        onClose={ui.closeKpiDrawer}
+        onExport={ui.exportKpiDrawer}
+        onOpenReport={ui.openKpiInReport}
       />
     </section>
   )
