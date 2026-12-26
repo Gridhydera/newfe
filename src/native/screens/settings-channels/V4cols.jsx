@@ -1,8 +1,85 @@
+import { useEffect, useState } from "react"
+import { apiRequest } from "../../../lib/api"
 import V4p from "./V4p"
 import { renderDivItem1 } from "./rows"
 import data from "./data.json"
 
 export default function V4cols({ ui }) {
+  const ch = ui.channelsState || {}
+  const [provider, setProvider] = useState(ch.emailProvider === "zoho_mail" ? "zoho_mail" : "smtp")
+  const [host, setHost] = useState(ch.emailHost || "")
+  const [port, setPort] = useState(String(ch.emailPort || 587))
+  const [secure, setSecure] = useState(Boolean(ch.emailSecure))
+  const [user, setUser] = useState(ch.emailUser || "")
+  const [password, setPassword] = useState("")
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (!ch.loaded) return
+    const nextProv = ch.emailProvider === "zoho_mail" || ch.emailProvider === "zoho" ? "zoho_mail" : "smtp"
+    setProvider(nextProv)
+    if (ch.emailHost) setHost(ch.emailHost)
+    if (ch.emailPort) setPort(String(ch.emailPort))
+    setSecure(Boolean(ch.emailSecure))
+    if (ch.emailUser) setUser(ch.emailUser)
+  }, [ch.loaded, ch.emailProvider, ch.emailHost, ch.emailPort, ch.emailSecure, ch.emailUser])
+
+  const selectProvider = (next) => {
+    setProvider(next)
+    if (next === "zoho_mail") {
+      if (!host || !host.includes("zoho")) setHost("smtp.zoho.in")
+      setPort("465")
+      setSecure(true)
+    } else {
+      if (host === "smtp.zoho.in" || host === "smtp.zoho.com") setHost("")
+      setPort("587")
+      setSecure(false)
+    }
+  }
+
+  const saveEmailConnection = async () => {
+    setSaving(true)
+    try {
+      const fromEmail = String(ui.value("settings-channels-234", "") || user).trim()
+      const res = await apiRequest("/settings/channels/email/credentials", {
+        method: "PUT",
+        body: {
+          provider,
+          credentialValues: {
+            host: host.trim(),
+            port: Number(port || (provider === "zoho_mail" ? 465 : 587)),
+            secure: Boolean(secure),
+            user: user.trim(),
+            ...(password ? { password } : {}),
+            ...(fromEmail ? { from: fromEmail } : {}),
+          },
+        },
+      })
+      const saved = res?.data || res || {}
+      setPassword("")
+      if (ui.setChannelsState) {
+        ui.setChannelsState((prev) => ({
+          ...prev,
+          emailConfigured: true,
+          emailProvider: saved.provider || provider,
+          emailHost: saved.host || host.trim(),
+          emailPort: saved.port || Number(port),
+          emailSecure: saved.secure ?? secure,
+          emailUser: saved.user || user.trim(),
+        }))
+      }
+      if (ui.notify) ui.notify(provider === "zoho_mail" ? "Zoho Mail SMTP connected." : "SMTP connection saved.")
+    } catch (err) {
+      if (ui.notify) ui.notify(err?.payload?.error?.message || err?.message || "Could not save email credentials.")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const emailStatusLabel = ch.emailConfigured
+    ? (ch.emailProvider === "zoho_mail" || ch.emailProvider === "zoho" ? "Connected · Zoho Mail" : "Connected · SMTP")
+    : "Not configured"
+
   return (
     <div className={ui.className("settings-channels-210", "v4cols")} data-native-key="settings-channels-210">
       <div className={ui.className("settings-channels-211", "panel v4p")} data-native-key="settings-channels-211">
@@ -34,42 +111,136 @@ export default function V4cols({ ui }) {
           )}
         </div>
         <div className={ui.className("settings-channels-219", "v4chips")} data-native-key="settings-channels-219">
-          <span className={ui.className("settings-channels-220", "v4st ok")} data-native-key="settings-channels-220">
-            {ui.text("settings-channels-221", "Connected")}
+          <span
+            className={ui.className("settings-channels-220", ch.emailConfigured ? "v4st ok" : "v4st pend")}
+            data-native-key="settings-channels-220"
+          >
+            {ch.loaded ? emailStatusLabel : ui.text("settings-channels-221", "Connected")}
           </span>
-          <span className={ui.className("settings-channels-222", "v4st ok")} data-native-key="settings-channels-222">
-            {ui.text("settings-channels-223", "SPF verified")}
-          </span>
-          <span className={ui.className("settings-channels-224", "v4st ok")} data-native-key="settings-channels-224">
-            {ui.text("settings-channels-225", "DKIM verified")}
-          </span>
+          {ch.emailUser && (
+            <span className="v4st" style={{ background: "var(--surface-2, #f5f3ef)" }}>
+              {ch.emailUser}
+            </span>
+          )}
         </div>
         <div className={ui.className("settings-channels-226", "v4grid")} data-native-key="settings-channels-226">
           {data.divItem1.map((row) => renderDivItem1[row[0]](ui, row))}
         </div>
-        <button
-          className={ui.className("settings-channels-243", "btn sm")}
-          data-v4test={"email"}
-          style={{ marginTop: "10px" }}
-          type={"button"}
-          data-native-key="settings-channels-243"
-          onClick={(event) => ui.activate("settings-channels-243", event)}
+        <div
+          style={{
+            marginTop: "14px",
+            paddingTop: "14px",
+            borderTop: "1px solid var(--border, rgba(16, 40, 29, 0.1))",
+          }}
         >
-          <svg
-            width={"12"}
-            height={"12"}
-            viewBox={"0 0 24 24"}
-            fill={"none"}
-            stroke={"currentColor"}
-            strokeWidth={"1.8"}
-            strokeLinecap={"round"}
-            strokeLinejoin={"round"}
-            data-native-key="settings-channels-244"
-          >
-            <path d={"M22 2 11 13M22 2l-7 20-4-9-9-4z"} data-native-key="settings-channels-245"></path>
-          </svg>
-          {ui.text("settings-channels-246", "Send a test email to me")}
-        </button>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap", marginBottom: "10px" }}>
+            <b style={{ fontSize: "12.5px" }}>Mail server connection</b>
+            <div style={{ display: "flex", gap: "6px" }}>
+              <button
+                type="button"
+                className={provider === "smtp" ? "btn pri sm" : "btn sm"}
+                onClick={() => selectProvider("smtp")}
+              >
+                SMTP
+              </button>
+              <button
+                type="button"
+                className={provider === "zoho_mail" ? "btn pri sm" : "btn sm"}
+                onClick={() => selectProvider("zoho_mail")}
+              >
+                Zoho Mail
+              </button>
+            </div>
+          </div>
+          {provider === "zoho_mail" && (
+            <div className="note" style={{ marginBottom: "10px" }}>
+              Connect your Zoho Mail account via SMTP (<code>smtp.zoho.in</code> or <code>smtp.zoho.com</code>). Use a Zoho App Password if 2FA is enabled.
+            </div>
+          )}
+          <div className="v4grid">
+            <div className="fl">
+              <label>SMTP Host</label>
+              <input
+                className="inp"
+                placeholder={provider === "zoho_mail" ? "smtp.zoho.in" : "smtp.example.com"}
+                value={host}
+                onChange={(e) => setHost(e.target.value)}
+              />
+            </div>
+            <div className="fl">
+              <label>Port &amp; Security</label>
+              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <input
+                  className="inp"
+                  type="number"
+                  style={{ width: "90px" }}
+                  value={port}
+                  onChange={(e) => setPort(e.target.value)}
+                />
+                <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", textTransform: "none", letterSpacing: 0, cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={secure}
+                    onChange={(e) => setSecure(e.target.checked)}
+                  />
+                  SSL / TLS
+                </label>
+              </div>
+            </div>
+            <div className="fl">
+              <label>{provider === "zoho_mail" ? "Zoho Mail Address" : "SMTP Username"}</label>
+              <input
+                className="inp"
+                type="email"
+                placeholder="grid@clearenergy.ai"
+                value={user}
+                onChange={(e) => setUser(e.target.value)}
+              />
+            </div>
+            <div className="fl">
+              <label>{provider === "zoho_mail" ? "Zoho App Password" : "SMTP Password"}</label>
+              <input
+                className="inp"
+                type="password"
+                placeholder={ch.emailConfigured ? "•••••••• (saved — leave blank to keep)" : "Enter password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "10px" }}>
+            <button
+              className="btn pri sm"
+              type="button"
+              disabled={saving}
+              onClick={saveEmailConnection}
+            >
+              {saving ? "Saving…" : provider === "zoho_mail" ? "Connect Zoho Mail" : "Save SMTP connection"}
+            </button>
+            <button
+              className={ui.className("settings-channels-243", "btn sm")}
+              data-v4test={"email"}
+              type={"button"}
+              data-native-key="settings-channels-243"
+              onClick={(event) => ui.activate("settings-channels-243", event)}
+            >
+              <svg
+                width={"12"}
+                height={"12"}
+                viewBox={"0 0 24 24"}
+                fill={"none"}
+                stroke={"currentColor"}
+                strokeWidth={"1.8"}
+                strokeLinecap={"round"}
+                strokeLinejoin={"round"}
+                data-native-key="settings-channels-244"
+              >
+                <path d={"M22 2 11 13M22 2l-7 20-4-9-9-4z"} data-native-key="settings-channels-245"></path>
+              </svg>
+              {ui.text("settings-channels-246", "Send a test email to me")}
+            </button>
+          </div>
+        </div>
       </div>
       <V4p ui={ui} />
     </div>

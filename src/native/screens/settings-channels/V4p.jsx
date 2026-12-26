@@ -58,11 +58,11 @@ export default function V4p({ ui }) {
         </div>
         <button
           type={"button"}
-          className={ui.className("settings-channels-281", "v4sw on")}
+          className={ui.className("settings-channels-281", ui.channelsState?.whatsappEnabled !== false ? "v4sw on" : "v4sw")}
           data-k={"channels.wa"}
-          data-sw={"1"}
+          data-sw={ui.channelsState?.whatsappEnabled !== false ? "1" : "0"}
           role={"switch"}
-          aria-checked={"true"}
+          aria-checked={ui.channelsState?.whatsappEnabled !== false ? "true" : "false"}
           aria-label={"Send WhatsApp messages"}
           data-native-key="settings-channels-281"
           onClick={(event) => ui.activate("settings-channels-281", event)}

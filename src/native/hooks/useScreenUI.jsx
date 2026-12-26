@@ -151,7 +151,40 @@ export function useScreenUI(screen, metadata, support = {}) {
     [sysActivityTab, SysActivityTab] = useState('log'),
     [sysNotifications, SysNotifications] = useState([]),
     [followUpSaving, FollowUpSaving] = useState(false),
+    [channelsState, ChannelsState] = useState({ loaded: false, version: 1, emailConfigured: false, emailProvider: 'smtp', emailHost: '', emailPort: 587, emailSecure: false, emailUser: '', whatsappConfigured: false, whatsappEnabled: true, templates: [], showNewTemplate: false }),
     [estimateMessage, EstimateMessage] = useState('Re-calculates as you type. Shown to the sales engineer only; the customer proposal is generated from the Proposal Builder.')
+  useEffect(() => {
+    if (screen !== 'settings-channels') return
+    let cancelled = false
+    Promise.all([
+      apiRequest('/settings/channels').catch(() => null),
+      apiRequest('/notification-templates?pageSize=100').catch(() => null),
+    ]).then(([chRes, tplRes]) => {
+      if (cancelled) return
+      const ch = chRes?.data || chRes || {}
+      const tpls = tplRes?.data || tplRes?.items || []
+      if (ch.senderName !== undefined) field('settings-channels', 'settings-channels-230', ch.senderName || '')
+      if (ch.fromEmail !== undefined) field('settings-channels', 'settings-channels-234', ch.fromEmail || '')
+      if (ch.replyToEmail !== undefined) field('settings-channels', 'settings-channels-238', ch.replyToEmail || '')
+      if (ch.footer !== undefined) field('settings-channels', 'settings-channels-242', ch.footer || '')
+      if (ch.sendingWindow !== undefined) field('settings-channels', 'settings-channels-285', ch.sendingWindow || '08:00 am – 09:00 pm')
+      ChannelsState((prev) => ({
+        ...prev,
+        loaded: true,
+        version: Number(ch.version || 1),
+        emailConfigured: Boolean(ch.emailConfigured),
+        emailProvider: ch.emailProvider || 'smtp',
+        emailHost: ch.emailHost || '',
+        emailPort: ch.emailPort || (ch.emailProvider === 'zoho_mail' ? 465 : 587),
+        emailSecure: ch.emailSecure ?? (ch.emailProvider === 'zoho_mail'),
+        emailUser: ch.emailUser || '',
+        whatsappConfigured: Boolean(ch.whatsappConfigured),
+        whatsappEnabled: ch.whatsappEnabled !== false,
+        templates: Array.isArray(tpls) ? tpls : [],
+      }))
+    })
+    return () => { cancelled = true }
+  }, [screen])
   useEffect(() => {
     if (['lead-detail', 'lead-form'].includes(screen) && !googleMapsApiKey && !googleMapsConfigErrorLogged) {
       console.error('[Grid Maps] NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is not configured. Add a Google Maps JavaScript API key to newfe/.env.local (or the deployed frontend environment), then restart or redeploy the frontend.')
@@ -3371,6 +3404,14 @@ export function useScreenUI(screen, metadata, support = {}) {
       return
     }
     if (screen === 'settings-channels') {
+      if (key === 'settings-channels-281') {
+        ChannelsState((prev) => ({ ...prev, whatsappEnabled: !prev.whatsappEnabled }))
+        return
+      }
+      if (key === 'settings-channels-380') {
+        ChannelsState((prev) => ({ ...prev, showNewTemplate: !prev.showNewTemplate }))
+        return
+      }
       if (key === 'settings-channels-405') {
         dispatch({ type: 'reset', screen: 'settings-channels' })
         Toast('Discarded unsaved channel changes.')
@@ -3378,21 +3419,28 @@ export function useScreenUI(screen, metadata, support = {}) {
       }
       if (key === 'settings-channels-407') {
         const body = {
-          senderName: String(value('settings-channels-229', 'Clear Energy Grid')).trim(),
-          sendFrom: String(value('settings-channels-233', 'grid@clearenergy.ai')).trim(),
-          repliesGoTo: String(value('settings-channels-237', 'support@clearenergy.ai')).trim(),
-          footerLine: String(value('settings-channels-241', 'Clear Energy · LB Nagar, Hyderabad')).trim(),
-          whatsappWindow: String(value('settings-channels-286', '08:00 am – 09:00 pm')).trim(),
+          senderName: String(value('settings-channels-230', 'Clear Energy Grid')).trim(),
+          fromEmail: String(value('settings-channels-234', 'grid@clearenergy.ai')).trim(),
+          replyToEmail: String(value('settings-channels-238', 'support@clearenergy.ai')).trim(),
+          footer: String(value('settings-channels-242', 'Clear Energy · LB Nagar, Hyderabad')).trim(),
+          whatsappEnabled: channelsState.whatsappEnabled !== false,
+          sendingWindow: String(value('settings-channels-285', '08:00 am – 09:00 pm')).trim(),
+          version: Number(channelsState.version || 1),
         }
-        apiRequest('/settings/channels', { method: 'PUT', body })
-          .then(() => Toast('Email & WhatsApp settings saved.'))
+        apiRequest('/settings/channels', { method: 'PATCH', body })
+          .then((res) => {
+            const saved = res?.data || res || {}
+            ChannelsState((prev) => ({ ...prev, version: Number(saved.version || (prev.version + 1)) }))
+            Toast('Email & WhatsApp settings saved.')
+          })
           .catch((err) => Toast(err?.payload?.error?.message || err?.message || 'Could not save channel settings.'))
         return
       }
       if (key === 'settings-channels-243' || key === 'settings-channels-292') {
         const channel = key === 'settings-channels-243' ? 'email' : 'whatsapp'
-        apiRequest('/settings/channels/test', { method: 'POST', body: { channel } })
-          .then(() => Toast(`Test ${channel} queued.`))
+        const recipient = String(user?.email || user?.workEmail || '').trim()
+        apiRequest(`/settings/channels/${channel}/test`, { method: 'POST', body: { recipient } })
+          .then(() => Toast(`Test ${channel} sent to ${recipient || 'your account'}.`))
           .catch((err) => Toast(err?.payload?.error?.message || err?.message || `Live ${channel} test requires provider configuration.`))
         return
       }
@@ -6619,6 +6667,9 @@ export function useScreenUI(screen, metadata, support = {}) {
     closeReportViewer: () => setReportViewer((s) => ({ ...s, open: false })),
     changeReportViewerPeriod,
     exportReportViewer,
+    channelsState,
+    setChannelsState: ChannelsState,
+    notify: Toast,
     openItemRequestForm: (origin = 'items') => openItemForm(origin),
     openSearch: () => Dialog({ kind: 'search', title: 'Search CRM' }),
   }
