@@ -59,7 +59,6 @@ export default function DivBlock({ ui }) {
     <div
       data-v4set={"channels"}
       data-native-key="settings-channels-209"
-      onClick={(event) => ui.activate("settings-channels-209", event)}
     >
       <V4cols ui={ui} />
       <div className={ui.className("settings-channels-296", "panel v4p")} data-native-key="settings-channels-296">

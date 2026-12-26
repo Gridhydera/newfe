@@ -3444,6 +3444,7 @@ export function useScreenUI(screen, metadata, support = {}) {
           .catch((err) => Toast(err?.payload?.error?.message || err?.message || `Live ${channel} test requires provider configuration.`))
         return
       }
+      return
     }
     if (screen === 'settings-leave') {
       if (key === 'settings-leave-572') {
@@ -6669,6 +6670,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     exportReportViewer,
     channelsState,
     setChannelsState: ChannelsState,
+    userEmail: user?.email || user?.workEmail || '',
     notify: Toast,
     openItemRequestForm: (origin = 'items') => openItemForm(origin),
     openSearch: () => Dialog({ kind: 'search', title: 'Search CRM' }),

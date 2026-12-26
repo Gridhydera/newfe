@@ -13,6 +13,13 @@ export default function V4cols({ ui }) {
   const [user, setUser] = useState(ch.emailUser || "")
   const [password, setPassword] = useState("")
   const [saving, setSaving] = useState(false)
+  const [testRecipient, setTestRecipient] = useState(ui.userEmail || "")
+  const [testing, setTesting] = useState(false)
+  const [testResult, setTestResult] = useState(null)
+
+  useEffect(() => {
+    if (!testRecipient && ui.userEmail) setTestRecipient(ui.userEmail)
+  }, [ui.userEmail, testRecipient])
 
   useEffect(() => {
     if (!ch.loaded) return
@@ -73,6 +80,33 @@ export default function V4cols({ ui }) {
       if (ui.notify) ui.notify(err?.payload?.error?.message || err?.message || "Could not save email credentials.")
     } finally {
       setSaving(false)
+    }
+  }
+
+  const sendTestEmail = async (e) => {
+    e?.stopPropagation?.()
+    const recipient = String(testRecipient || ui.userEmail || user || "").trim()
+    if (!recipient) {
+      setTestResult({ ok: false, message: "Enter a recipient email address to send a test mail." })
+      return
+    }
+    setTesting(true)
+    setTestResult(null)
+    try {
+      const res = await apiRequest("/settings/channels/email/test", {
+        method: "POST",
+        body: { recipient },
+      })
+      const out = res?.data || res || {}
+      const msg = `Test email sent to ${out.recipient || recipient}.`
+      setTestResult({ ok: true, message: msg })
+      if (ui.notify) ui.notify(msg)
+    } catch (err) {
+      const msg = err?.payload?.error?.message || err?.message || "Could not send test email."
+      setTestResult({ ok: false, message: msg })
+      if (ui.notify) ui.notify(msg)
+    } finally {
+      setTesting(false)
     }
   }
 
@@ -217,28 +251,61 @@ export default function V4cols({ ui }) {
             >
               {saving ? "Saving…" : provider === "zoho_mail" ? "Connect Zoho Mail" : "Save SMTP connection"}
             </button>
-            <button
-              className={ui.className("settings-channels-243", "btn sm")}
-              data-v4test={"email"}
-              type={"button"}
-              data-native-key="settings-channels-243"
-              onClick={(event) => ui.activate("settings-channels-243", event)}
-            >
-              <svg
-                width={"12"}
-                height={"12"}
-                viewBox={"0 0 24 24"}
-                fill={"none"}
-                stroke={"currentColor"}
-                strokeWidth={"1.8"}
-                strokeLinecap={"round"}
-                strokeLinejoin={"round"}
-                data-native-key="settings-channels-244"
+          </div>
+          <div
+            style={{
+              marginTop: "12px",
+              paddingTop: "12px",
+              borderTop: "1px dashed var(--border, rgba(16, 40, 29, 0.12))",
+            }}
+          >
+            <label style={{ display: "block", fontSize: "11px", fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--muted)", marginBottom: "6px" }}>
+              Send a test email
+            </label>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+              <input
+                className="inp"
+                type="email"
+                style={{ flex: "1 1 200px" }}
+                placeholder="recipient@clearenergy.ai"
+                value={testRecipient}
+                onChange={(e) => setTestRecipient(e.target.value)}
+              />
+              <button
+                className={ui.className("settings-channels-243", "btn sm")}
+                data-v4test={"email"}
+                type={"button"}
+                disabled={testing}
+                data-native-key="settings-channels-243"
+                onClick={sendTestEmail}
               >
-                <path d={"M22 2 11 13M22 2l-7 20-4-9-9-4z"} data-native-key="settings-channels-245"></path>
-              </svg>
-              {ui.text("settings-channels-246", "Send a test email to me")}
-            </button>
+                <svg
+                  width={"12"}
+                  height={"12"}
+                  viewBox={"0 0 24 24"}
+                  fill={"none"}
+                  stroke={"currentColor"}
+                  strokeWidth={"1.8"}
+                  strokeLinecap={"round"}
+                  strokeLinejoin={"round"}
+                  data-native-key="settings-channels-244"
+                >
+                  <path d={"M22 2 11 13M22 2l-7 20-4-9-9-4z"} data-native-key="settings-channels-245"></path>
+                </svg>
+                {testing ? "Sending…" : "Send test email"}
+              </button>
+            </div>
+            {testResult && (
+              <div
+                style={{
+                  marginTop: "8px",
+                  fontSize: "12px",
+                  color: testResult.ok ? "var(--primary, #1b5e3f)" : "var(--danger, #b42318)",
+                }}
+              >
+                {testResult.message}
+              </div>
+            )}
           </div>
         </div>
       </div>
