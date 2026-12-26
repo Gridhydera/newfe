@@ -18,6 +18,8 @@ export default function ContentRpt({ ui }) {
           state={ui.reportViewer}
           onClose={ui.closeReportViewer}
           onChangePeriod={ui.changeReportViewerPeriod}
+          onChangeFilter={ui.changeReportViewerFilter}
+          onResetFilters={ui.resetReportViewerFilters}
           onExport={ui.exportReportViewer}
           onClearCriterion={ui.clearReportCriterion}
         />

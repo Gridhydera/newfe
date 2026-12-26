@@ -10,7 +10,7 @@ const KPI_THEMES = [
   { bg: '#E2F0EE', accent: '#0F766E' },
 ]
 
-export default function ReportViewerModal({ state, onClose, onChangePeriod, onExport, onClearCriterion }) {
+export default function ReportViewerModal({ state, onClose, onChangePeriod, onChangeFilter, onResetFilters, onExport, onClearCriterion }) {
   const [chartTableIdx, setChartTableIdx] = useState(null)
   if (!state?.open) return null
   const run = state.data
@@ -18,6 +18,8 @@ export default function ReportViewerModal({ state, onClose, onChangePeriod, onEx
   const rows = Array.isArray(run?.data) ? run.data : []
   const kpis = Array.isArray(run?.kpis) ? run.kpis : []
   const charts = Array.isArray(run?.charts) ? run.charts : []
+  const filterFields = Array.isArray(run?.filterFields) ? run.filterFields : []
+  const activeFilters = state.filters || {}
   const reportNo = String(state.id || '').padStart(2, '0')
 
   const downloadCsv = (chart) => {
@@ -171,10 +173,25 @@ export default function ReportViewerModal({ state, onClose, onChangePeriod, onEx
               </label>
             </>
           )}
+          {filterFields.map((ff) => (
+            <label key={ff.key} style={{ minWidth: 150, display: 'grid', gap: 4, fontSize: 11, fontWeight: 700, color: '#1B5E3F', textTransform: 'uppercase' }}>
+              {ff.label}
+              <select
+                className="select"
+                value={activeFilters[ff.key] || ''}
+                onChange={(e) => onChangeFilter && onChangeFilter(ff.key, e.target.value)}
+              >
+                <option value="">All</option>
+                {(ff.options || []).map((opt) => (
+                  <option key={opt} value={opt}>{opt}</option>
+                ))}
+              </select>
+            </label>
+          ))}
           <button
             type="button"
             className="btn sm"
-            onClick={() => onChangePeriod('all', '', '')}
+            onClick={() => (onResetFilters ? onResetFilters() : onChangePeriod('all', '', ''))}
           >
             Reset
           </button>
