@@ -377,6 +377,16 @@ export function useScreenUI(screen, metadata, support = {}) {
     }
   }
 
+  const clearReportCriterion = async () => {
+    setReportViewer((s) => ({ ...s, criterion: null, loading: true, error: '' }))
+    try {
+      const data = await runReportById(reportViewer.id, reportViewer.period, reportViewer.fromDate, reportViewer.toDate, rptState, rptOwner, null)
+      setReportViewer((s) => ({ ...s, loading: false, data }))
+    } catch (err) {
+      setReportViewer((s) => ({ ...s, loading: false, error: err?.payload?.error?.message || err?.message || 'Could not run report.' }))
+    }
+  }
+
   const triggerReportDownload = async (id, format, period, fromDate, toDate, criterion = null) => {
     const body = { ...buildReportRunPayload({ period, fromDate, toDate, stateLabel: rptState, ownerLabel: rptOwner }), format }
     if (Array.isArray(criterion) && criterion.length) body.criterion = criterion
@@ -6765,6 +6775,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     closeKpiDrawer: () => setKpiDrawer((s) => ({ ...s, open: false })),
     exportKpiDrawer,
     openKpiInReport,
+    clearReportCriterion,
     closeReportViewer: () => setReportViewer((s) => ({ ...s, open: false })),
     changeReportViewerPeriod,
     exportReportViewer,

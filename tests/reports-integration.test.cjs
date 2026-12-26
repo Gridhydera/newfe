@@ -25,10 +25,12 @@ test('reportsHelpers maps period, filters, card keys, cell formatting, and chart
   assert.match(csv, /"New","5"/)
 })
 
-test('Reports.jsx and useScreenUI.jsx wire ReportViewerModal, live KPIs, and Excel/PDF exports', () => {
+test('Reports.jsx, ContentRpt.jsx and useScreenUI.jsx wire ReportViewerModal, ReportKpiDrawer, live KPIs, and Excel/PDF exports', () => {
   const rpt = fs.readFileSync(path.join(root, 'src/native/screens/reports/Reports.jsx'), 'utf8')
+  const contentRpt = fs.readFileSync(path.join(root, 'src/native/screens/reports/ContentRpt.jsx'), 'utf8')
   const ui = fs.readFileSync(path.join(root, 'src/native/hooks/useScreenUI.jsx'), 'utf8')
-  assert.match(rpt, /ReportViewerModal/)
+  assert.match(rpt, /ReportKpiDrawer/)
+  assert.match(contentRpt, /ReportViewerModal/)
   assert.match(ui, /\/reports\/\$\{encodeURIComponent\(id\)\}\/run/)
   assert.match(ui, /\/reports\/\$\{encodeURIComponent\(id\)\}\/export/)
   assert.match(ui, /reports-430[\s\S]*?'xlsx'/)

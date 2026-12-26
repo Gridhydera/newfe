@@ -6,10 +6,25 @@ import RcGrid3 from "./RcGrid3"
 import RcGrid4 from "./RcGrid4"
 import RcGrid5 from "./RcGrid5"
 import RcGridOne2 from "./RcGridOne2"
+import ReportViewerModal from "../../../components/ReportViewerModal"
 import { renderDivItem3, renderDivItem7, renderHeaderCell23, renderTableRow24 } from "./rows"
 import data from "./data.json"
 
 export default function ContentRpt({ ui }) {
+  if (ui.reportViewer?.open) {
+    return (
+      <div className={ui.className("reports-170", "content rpt")} data-native-key="reports-170">
+        <ReportViewerModal
+          state={ui.reportViewer}
+          onClose={ui.closeReportViewer}
+          onChangePeriod={ui.changeReportViewerPeriod}
+          onExport={ui.exportReportViewer}
+          onClearCriterion={ui.clearReportCriterion}
+        />
+      </div>
+    )
+  }
+
   return (
     <div className={ui.className("reports-170", "content rpt")} data-native-key="reports-170">
       {ui.text("reports-171", "\n  ")}

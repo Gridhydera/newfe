@@ -19,7 +19,11 @@ export default function AppMain({ ui }) {
               {ui.text("reports-154", "›")}
             </i>
             {ui.text("reports-155", " ")}
-            <b data-native-key="reports-156">{ui.text("reports-157", "Reports")}</b>
+            <b data-native-key="reports-156">
+              {ui.reportViewer?.open
+                ? `Reports › Report ${String(ui.reportViewer.id || "").padStart(2, "0")} · ${ui.reportViewer.title || ""}`
+                : ui.text("reports-157", "Reports")}
+            </b>
           </div>
           <h1 data-native-key="reports-158">{ui.heading("reports-159", "Reports & analytics")}</h1>
         </div>
