@@ -2599,19 +2599,27 @@ export function useScreenUI(screen, metadata, support = {}) {
     return new Promise((resolve, reject) => {
       if (!globalThis.isSecureContext) { reject(new Error('Location requires a secure HTTPS connection. Open Grid over HTTPS and allow location access for this site.')); return }
       if (!globalThis.navigator?.geolocation) { reject(new Error('This browser does not provide location services. Try a supported browser with device location enabled.')); return }
+      const toResult = (position) => ({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracyMetres: position.coords.accuracy })
+      const toError = (error) => new Error(
+        error?.code === 1
+          ? 'Location permission was denied. Allow location for this site in your browser settings, then tap Detect my location again.'
+          : error?.code === 2
+            ? 'Your device could not determine its location. Turn on device location services and try again.'
+            : error?.code === 3
+              ? 'Location detection timed out. Check device location services and try again.'
+              : error?.message || 'Could not read your location.'
+      )
       globalThis.navigator.geolocation.getCurrentPosition(
-        (position) => resolve({ latitude: position.coords.latitude, longitude: position.coords.longitude, accuracyMetres: position.coords.accuracy }),
+        (position) => resolve(toResult(position)),
         (error) => {
-          const reason = error?.code === 1
-            ? 'Location permission was denied. Allow location for this site in your browser settings, then tap Detect my location again.'
-            : error?.code === 2
-              ? 'Your device could not determine its location. Turn on device location services and try again.'
-              : error?.code === 3
-                ? 'Location detection timed out. Check device location services and try again.'
-                : error?.message || 'Could not read your location.'
-          reject(new Error(reason))
+          if (error?.code === 1) { reject(toError(error)); return }
+          globalThis.navigator.geolocation.getCurrentPosition(
+            (fallbackPos) => resolve(toResult(fallbackPos)),
+            (fallbackErr) => reject(toError(fallbackErr)),
+            { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 },
+          )
         },
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 },
       )
     })
   }
@@ -8575,6 +8583,7 @@ export function useScreenUI(screen, metadata, support = {}) {
           const scopeText = role === 'Admin' ? 'sees everyone' : role === 'Manager' ? 'sees team' : 'sees self'
           return `${role} · ${user?.fullName || 'Current user'} (${scopeText})`
         }
+        const employeeSelectionMatches = !!fieldManagerId && (fieldActivity?.summaries || []).some((row) => row.managerId === fieldManagerId)
         const matchingCount = buildPerformanceRows({
           summaries: fieldActivity?.summaries || [],
           visits: fieldActivity?.visits || [],
