@@ -6835,7 +6835,9 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (!value) return '—'
         const iso = String(value).slice(0, 10)
         const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
-        return m ? `${m[3]}-${m[2]}-${m[1]}` : iso
+        if (!m) return iso
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+        return `${m[3]}-${months[Number(m[2]) - 1] || m[2]}-${m[1]}`
       }
       const fmtNum = (v, digits = 0) => v == null || v === '' || !Number.isFinite(Number(v)) ? '—' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: digits })
       const fmtRs = (v) => v == null || v === '' || !Number.isFinite(Number(v)) ? '—' : `₹${Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`
@@ -6983,55 +6985,104 @@ export function useScreenUI(screen, metadata, support = {}) {
             Toast(err?.message || 'Estimate is not ready for this lead yet.')
           }
         }
-        const rowActionMenu = (lead) => {
+        const rowActionMenu = (lead, rowIndex = 0, totalRows = 0) => {
           const isOpen = openLeadMenuId === lead.id
-          return <td className="menu" style={{ position: 'relative' }} onClick={(event) => event.stopPropagation()}>
-            <button
-              type="button"
-              className="v4menu-b"
-              aria-label={`Actions for ${lead.companyName || lead.code || 'lead'}`}
-              aria-expanded={isOpen}
-              onClick={(event) => {
-                event.stopPropagation()
-                OpenLeadMenuId((cur) => cur === lead.id ? '' : lead.id)
-              }}
-            >
-              ⋯
-            </button>
-            {isOpen && (
-              <div className="dropdown v4dd" role="menu" style={{ position: 'absolute', right: 4, top: '100%', zIndex: 40, minWidth: 185 }} onClick={(event) => event.stopPropagation()}>
-                <button type="button" role="menuitem" onClick={() => { OpenLeadMenuId(''); navigate(`/lead/${encodeURIComponent(lead.id)}/edit`) }}>Edit</button>
-                <button type="button" role="menuitem" onClick={() => { OpenLeadMenuId(''); navigate(`/task/new?leadId=${encodeURIComponent(lead.id)}`) }}>Create follow-up task</button>
-                <button type="button" role="menuitem" onClick={() => { OpenLeadMenuId(''); navigate(`/lead/${encodeURIComponent(lead.id)}/proposal/new`) }}>Generate proposal</button>
-                <button type="button" role="menuitem" onClick={() => { OpenLeadMenuId(''); downloadRowEstimate(lead) }}>Download estimate</button>
-                {canUseAction(user, 'leads', 'delete') && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    style={{ color: 'var(--danger, #c62828)' }}
-                    onClick={() => {
-                      OpenLeadMenuId('')
-                      Dialog({
-                        kind: 'confirm',
-                        title: 'Move lead to trash?',
-                        message: `Move ${lead.companyName || 'this lead'} to Trash? Trash is retained for 30 days.`,
-                        onConfirm: async () => {
-                          await support.lead.remove(lead.id, lead.version)
-                          Toast('Lead moved to Trash')
-                        },
-                      })
-                    }}
-                  >
-                    Move to trash
-                  </button>
-                )}
-              </div>
-            )}
+          const openUp = totalRows >= 3 && rowIndex >= totalRows - 2
+          const phoneRaw = String(lead.phone || '').trim()
+          const digits = phoneRaw.replace(/\D/g, '')
+          const intlPhone = digits.length === 10 ? `91${digits}` : digits
+          const telPhone = digits ? `${phoneRaw.startsWith('+') ? '+' : digits.length === 10 ? '+91' : ''}${digits}` : ''
+          const firstName = String(lead.contactName || '').trim().split(/\s+/)[0] || 'contact'
+          const waMsg = `Hello ${lead.contactName || 'there'}, this is ${user?.fullName || ''} from Clear Energy about LPG for ${lead.companyName || 'your plant'}.`
+          const logRowOutreach = (channel) => {
+            if (!lead?.id || !canUseAction(user, 'leads', 'write')) return
+            support.lead?.logContact?.(lead.id, {
+              channel,
+              direction: 'Outgoing',
+              notes: `${channel} initiated from leads row menu (${lead.phone || ''})`,
+            })?.catch?.(() => {})
+          }
+          return <td onClick={(event) => event.stopPropagation()}>
+            <div className="menu">
+              <span
+                className="ico v4menu-b"
+                role="button"
+                tabIndex={0}
+                aria-haspopup="menu"
+                aria-expanded={isOpen}
+                aria-label={`Actions for ${lead.companyName || lead.code || 'lead'}`}
+                title="More actions"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  OpenLeadMenuId((cur) => cur === lead.id ? '' : lead.id)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    event.stopPropagation()
+                    OpenLeadMenuId((cur) => cur === lead.id ? '' : lead.id)
+                  } else if (event.key === 'Escape' && isOpen) {
+                    OpenLeadMenuId('')
+                  }
+                }}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="5" cy="12" r="1.6" fill="currentColor" />
+                  <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+                  <circle cx="19" cy="12" r="1.6" fill="currentColor" />
+                </svg>
+              </span>
+              {isOpen && (
+                <div className={openUp ? 'dropdown v4dd drop-up' : 'dropdown v4dd'} role="menu" onClick={(event) => event.stopPropagation()}>
+                  <div role="menuitem" tabIndex={0} onClick={() => { OpenLeadMenuId(''); navigate(`/lead/${encodeURIComponent(lead.id)}`) }}>Open lead page</div>
+                  <div role="menuitem" tabIndex={0} onClick={() => { OpenLeadMenuId(''); navigate(`/lead/${encodeURIComponent(lead.id)}/edit`) }}>Edit lead</div>
+                  <div role="menuitem" tabIndex={0} onClick={() => { OpenLeadMenuId(''); navigate(`/task/new?leadId=${encodeURIComponent(lead.id)}`) }}>Create follow-up task</div>
+                  <div role="menuitem" tabIndex={0} onClick={() => { OpenLeadMenuId(''); navigate(`/lead/${encodeURIComponent(lead.id)}/follow-ups`) }}>Open follow-up thread</div>
+                  <div role="menuitem" tabIndex={0} onClick={() => { OpenLeadMenuId(''); navigate(`/lead/${encodeURIComponent(lead.id)}/proposal/new`) }}>Generate proposal</div>
+                  <div role="menuitem" tabIndex={0} onClick={() => { OpenLeadMenuId(''); downloadRowEstimate(lead) }}>Download estimate</div>
+                  {digits ? (
+                    <>
+                      <hr />
+                      <a role="menuitem" href={`tel:${telPhone}`} onClick={() => { OpenLeadMenuId(''); logRowOutreach('Call') }}>Call {firstName}</a>
+                      <a role="menuitem" href={`https://wa.me/${intlPhone}?text=${encodeURIComponent(waMsg)}`} target="_blank" rel="noopener noreferrer" onClick={() => { OpenLeadMenuId(''); logRowOutreach('WhatsApp') }}>WhatsApp</a>
+                    </>
+                  ) : null}
+                  {canUseAction(user, 'leads', 'delete') && (
+                    <>
+                      <hr />
+                      <div
+                        role="menuitem"
+                        tabIndex={0}
+                        className="danger"
+                        onClick={() => {
+                          OpenLeadMenuId('')
+                          Dialog({
+                            kind: 'confirm',
+                            title: 'Move lead to trash?',
+                            message: `Move ${lead.companyName || 'this lead'} to Trash? Trash is retained for 30 days.`,
+                            onConfirm: async () => {
+                              await support.lead.remove(lead.id, lead.version)
+                              Toast('Lead moved to Trash')
+                            },
+                          })
+                        }}
+                      >
+                        Move to trash
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </td>
         }
         if (screen === 'leads-retail') return records.map((lead, index) => {
           const dueState = dueStateFor(lead)
-          return <tr key={lead.id} data-lid={lead.id} className={dueState || undefined} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}>
+          const score = scoreFor(lead)
+          const scoreNumber = Number(score)
+          const priority = priorityFor(lead)
+          const priorityClass = String(priority).toLowerCase() === 'high' ? 'pill hot' : String(priority).toLowerCase() === 'medium' ? 'pill warm' : 'pill cold'
+          return <tr key={lead.id} data-lid={lead.id} className={dueState || undefined} onClick={() => { OpenLeadMenuId(''); navigate(`/lead/${encodeURIComponent(lead.id)}`) }}>
             <td className="sno">{index + 1}</td>
             <td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td>
             <td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId, lead.stateName)}</span></td>
@@ -7039,19 +7090,23 @@ export function useScreenUI(screen, metadata, support = {}) {
             <td>{(lead.cylinderLines || []).map((line) => `${line.quantityPerMonth ?? line.cylindersPerMonth ?? line.quantity ?? ''} ${label('cylinder-types', line.cylinderTypeId, line.cylinderType)}`).filter((s) => s.trim() && s.trim() !== '—').join(' · ') || '—'}</td>
             <td>{(lead.cylinderLines || []).map((line) => line.brandId ? label('brands', line.brandId, line.otherBrandName) : (line.otherBrandName || line.supplierName)).filter((s) => s && s !== '—').join(' · ') || '—'}</td>
             <td className="r num">{fmtRs(lead.calculation?.annualRevenue)}</td>
-            <td className="r num">{scoreFor(lead)}<span className="sub">{priorityFor(lead)}</span></td>
-            <td><span className="pill stage">{stageFor(lead)}</span></td>
+            <td className="r num"><b>{score}</b>{Number.isFinite(scoreNumber) ? <span className="scorebar" aria-label={`Score ${score} of 100`}><i style={{ width: `${Math.max(0, Math.min(100, scoreNumber))}%` }} /></span> : null}{priority ? <span className={priorityClass}>{priority}</span> : null}</td>
+            <td className="nowrap"><span className="pill stage">{stageFor(lead)}</span></td>
             <td className={dueState === 'over' ? 'nowrap due-over' : dueState === 'today' ? 'nowrap due-today' : 'nowrap'}>{dateFor(lead.followUpDate)}{dueState ? <span className="sub">{dueState === 'over' ? 'overdue' : 'today'}</span> : null}</td>
-            <td>{ownerFor(lead)}</td>
-            {rowActionMenu(lead)}
+            <td>{ownerFor(lead)}<span className="sub">{label('states', lead.stateId, lead.stateName)}</span></td>
+            {rowActionMenu(lead, index, records.length)}
           </tr>
         })
         if (screen === 'leads-teaas') return records.map((lead, index) => {
           const dueState = dueStateFor(lead)
+          const score = scoreFor(lead)
+          const scoreNumber = Number(score)
+          const priority = priorityFor(lead)
+          const priorityClass = String(priority).toLowerCase() === 'high' ? 'pill hot' : String(priority).toLowerCase() === 'medium' ? 'pill warm' : 'pill cold'
           const steamT = String(lead.steamTariff || '').trim()
           const heatT = String(lead.heatTariff || '').trim()
           const tariffTxt = [steamT ? `₹${fmtNum(steamT)}/t` : '', heatT ? `₹${heatT}/Mcal` : ''].filter(Boolean).join(' · ') || '—'
-          return <tr key={lead.id} data-lid={lead.id} className={dueState || undefined} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}>
+          return <tr key={lead.id} data-lid={lead.id} className={dueState || undefined} onClick={() => { OpenLeadMenuId(''); navigate(`/lead/${encodeURIComponent(lead.id)}`) }}>
             <td className="sno">{index + 1}</td>
             <td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td>
             <td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId, lead.stateName)}</span></td>
@@ -7061,11 +7116,11 @@ export function useScreenUI(screen, metadata, support = {}) {
             <td>{label('fuels', lead.fuelId, lead.fuelName)}</td>
             <td>{tariffTxt}</td>
             <td className="r num">{fmtRs(lead.calculation?.monthlySavings)}</td>
-            <td className="r num">{scoreFor(lead)}<span className="sub">{priorityFor(lead)}</span></td>
-            <td><span className="pill stage">{stageFor(lead)}</span></td>
+            <td className="r num"><b>{score}</b>{Number.isFinite(scoreNumber) ? <span className="scorebar" aria-label={`Score ${score} of 100`}><i style={{ width: `${Math.max(0, Math.min(100, scoreNumber))}%` }} /></span> : null}{priority ? <span className={priorityClass}>{priority}</span> : null}</td>
+            <td className="nowrap"><span className="pill stage">{stageFor(lead)}</span></td>
             <td className={dueState === 'over' ? 'nowrap due-over' : dueState === 'today' ? 'nowrap due-today' : 'nowrap'}>{dateFor(lead.followUpDate)}{dueState ? <span className="sub">{dueState === 'over' ? 'overdue' : 'today'}</span> : null}</td>
-            <td>{ownerFor(lead)}</td>
-            {rowActionMenu(lead)}
+            <td>{ownerFor(lead)}<span className="sub">{label('states', lead.stateId, lead.stateName)}</span></td>
+            {rowActionMenu(lead, index, records.length)}
           </tr>
         })
         return records.map((lead, index) => {
@@ -7073,7 +7128,7 @@ export function useScreenUI(screen, metadata, support = {}) {
           const score = scoreFor(lead)
           const scoreNumber = Number(score)
           const priority = priorityFor(lead)
-          const priorityClass = String(priority).toLowerCase() === 'high' ? 'pill hot' : String(priority).toLowerCase() === 'medium' ? 'pill hold' : 'pill cold'
+          const priorityClass = String(priority).toLowerCase() === 'high' ? 'pill hot' : String(priority).toLowerCase() === 'medium' ? 'pill warm' : 'pill cold'
           const monthlyL = crmRecords.monthlyConsumption(lead)
           const hours = Number(lead.operatingHoursPerDay || 0)
           const days = Number(lead.workingDaysPerMonth || 30)
@@ -7081,22 +7136,32 @@ export function useScreenUI(screen, metadata, support = {}) {
           const kgph = lead.calculation?.lpgKgPerHour
           const savingPct = lead.calculation?.savingPercent
           const savingHr = lead.calculation?.hourlySavings
-          return <tr key={lead.id} data-lid={lead.id} className={dueState || undefined} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}>
+          const fuelUnit = lead.calculation?.fuelUnitCode || 'L'
+          return <tr key={lead.id} data-lid={lead.id} className={dueState || undefined} onClick={() => { OpenLeadMenuId(''); navigate(`/lead/${encodeURIComponent(lead.id)}`) }}>
             <td className="sno">{index + 1}</td>
             <td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td>
             <td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId, lead.stateName)}</span></td>
             <td>{label('plant-types', lead.plantTypeId, lead.plantTypeName || lead.otherPlantType)}</td>
             <td>{lead.contactName || '—'}<span className="sub">{lead.designation || ''}</span>{contactActions(lead)}</td>
-            <td>{label('fuels', lead.fuelId, lead.fuelName || lead.otherFuel)}</td>
-            <td className="r num">{fmtNum(monthlyL)}{lph != null && Number.isFinite(Number(lph)) ? <span className="sub">{fmtNum(lph, 0)} {lead.calculation?.fuelUnitCode || 'L'}/hr</span> : null}</td>
+            <td className="nowrap">
+              {label('fuels', lead.fuelId, lead.fuelName || lead.otherFuel)}
+              {lead.customerFuelPrice != null && lead.customerFuelPrice !== '' && Number(lead.customerFuelPrice) > 0 ? (
+                <span className="sub">₹{fmtNum(lead.customerFuelPrice)}/{fuelUnit} own price</span>
+              ) : null}
+            </td>
+            <td className="r num">{fmtNum(monthlyL)}{lph != null && Number.isFinite(Number(lph)) ? <span className="sub">{fmtNum(lph, 0)} {fuelUnit}/hr</span> : null}</td>
             <td className="r num">{lead.operatingHoursPerDay || '—'}</td>
             <td className="r num">{fmtNum(lead.calculation?.lpgKgPerMonth)}{kgph != null && Number.isFinite(Number(kgph)) ? <span className="sub">{fmtNum(kgph, 0)} kg/hr</span> : null}</td>
             <td className="r num">{fmtRs(lead.calculation?.monthlySavings)}{savingPct != null && Number.isFinite(Number(savingPct)) ? <span className="sub">{savingHr != null ? `${fmtRs(savingHr)}/hr · ` : ''}{Number(savingPct).toFixed(1)}%</span> : null}</td>
-            <td className="r num"><span title="Current lead score">{score}</span>{Number.isFinite(scoreNumber) ? <span className="scorebar" aria-label={`Score ${score} of 100`}><i style={{ width: `${Math.max(0, Math.min(100, scoreNumber))}%` }} /></span> : null}<span className="sub">{priority ? <span className={priorityClass}>{priority}</span> : ''}</span></td>
-            <td><span className="pill stage">{stageFor(lead)}</span></td>
+            <td className="r num">
+              <b title="Current lead score">{score}</b>
+              {Number.isFinite(scoreNumber) ? <span className="scorebar" aria-label={`Score ${score} of 100`}><i style={{ width: `${Math.max(0, Math.min(100, scoreNumber))}%` }} /></span> : null}
+              {priority ? <span className={priorityClass}>{priority}</span> : null}
+            </td>
+            <td className="nowrap"><span className="pill stage">{stageFor(lead)}</span></td>
             <td className={dueState === 'over' ? 'nowrap due-over' : dueState === 'today' ? 'nowrap due-today' : 'nowrap'}>{dateFor(lead.followUpDate)}{dueState ? <span className="sub">{dueState === 'over' ? 'overdue' : 'today'}</span> : null}</td>
-            <td>{ownerFor(lead)}</td>
-            {rowActionMenu(lead)}
+            <td>{ownerFor(lead)}<span className="sub">{label('states', lead.stateId, lead.stateName)}</span></td>
+            {rowActionMenu(lead, index, records.length)}
           </tr>
         })
       }

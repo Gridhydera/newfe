@@ -118,6 +118,24 @@ html,body,#__next{margin:0;min-height:100%;width:100%}body{background:#fff}.nati
 .native-field .nav .cnt,
 .native-activity .side .nav .cnt,
 .native-proposal .nav-item .cnt{margin-left:auto;padding:1px 6px;border-radius:99px;font-size:10.5px;font-weight:600}
+/* Restore compact outer.css pills, scorebar and row action dropdown inside SharedShell */
+.native-shared .native-outer .pill{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.03em;padding:2px 8px;border-radius:99px;border:1px solid transparent;white-space:nowrap;background:var(--soft);color:var(--charcoal)}
+.native-shared .native-outer .pill.hot{background:var(--terra-soft);color:var(--terracotta);border-color:#F1BFC7}
+.native-shared .native-outer .pill.warm,.native-shared .native-outer .pill.hold{background:var(--gold-soft);color:var(--amber);border-color:#E8D6A6}
+.native-shared .native-outer .pill.cold{background:var(--soft);color:var(--muted);border-color:var(--border)}
+.native-shared .native-outer .pill.won,.native-shared .native-outer .pill.active{background:var(--green-soft);color:var(--primary);border-color:#BFD6C9}
+.native-shared .native-outer .pill.lost{background:var(--soft);color:var(--muted);text-decoration:line-through}
+.native-shared .native-outer .pill.stage{background:var(--blue-soft);color:var(--blue);border-color:transparent}
+.native-shared .native-outer .pill.black{background:var(--red-soft);color:var(--red)}
+.native-outer td.num .scorebar{display:block;width:54px;height:5px;border-radius:3px;background:var(--soft);margin:4px 0 5px auto;overflow:hidden}
+.native-outer .menu .ico.v4menu-b{width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:var(--paper);color:var(--charcoal);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;margin-right:0;transition:border-color .15s,color .15s}
+.native-outer .menu .ico.v4menu-b:hover,.native-outer .menu .ico.v4menu-b[aria-expanded="true"]{border-color:var(--primary);color:var(--primary)}
+.native-outer .dropdown.v4dd{position:absolute;right:0;top:32px;background:var(--paper);border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(31,36,33,.14);min-width:210px;padding:6px;z-index:40;text-align:left}
+.native-outer .dropdown.v4dd.drop-up{top:auto;bottom:32px}
+.native-outer .dropdown.v4dd [role="menuitem"]{display:block;width:100%;padding:8px 12px;border:0;border-radius:7px;background:transparent;color:var(--charcoal);font:500 13px var(--font-body,'Inter',system-ui,sans-serif);text-align:left;cursor:pointer;text-decoration:none;box-sizing:border-box}
+.native-outer .dropdown.v4dd [role="menuitem"]:hover{background:var(--soft)}
+.native-outer .dropdown.v4dd [role="menuitem"].danger{color:var(--red)}
+.native-outer .dropdown.v4dd hr{border:0;border-top:1px solid var(--border);margin:5px 0}
 .native-shared .side .nav .nw,
 .native-outer .nav-item .nw,
 .native-field .nav .nw,
