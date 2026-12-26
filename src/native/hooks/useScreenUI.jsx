@@ -16,7 +16,7 @@ import { apiRequest } from '../../lib/api'
 import { io } from 'socket.io-client'
 import { apiUrl, socketOrigin } from '../../lib/apiUrl'
 import { canAccessModule, canUseAction, moduleForRoute, moduleForScreen } from '../../lib/roleAccess'
-import { buildLeadConsumptionFields, buildTeaasEstimateDisplay, decodeTeaasProposedFuels, parseLeadConsumption, parseLeadConsumptionRange, resolveTeaasProposedFuelIds, teaasCalculationMetrics } from '../lib/leadCalculationPayload'
+import { buildLeadConsumptionFields, buildTeaasEstimateDisplay, computeDerivedConsumption, decodeTeaasProposedFuels, parseLeadConsumption, parseLeadConsumptionRange, resolveTeaasProposedFuelIds, teaasCalculationMetrics, validateGstin } from '../lib/leadCalculationPayload'
 import { FOLLOW_UP_CADENCE_KEYS, buildFollowUpReminderPayload, resolveFollowUpActivityCounts } from '../lib/followUpHelpers'
 import { cylinderInputKey, findPriorityRuleBySegment, formatPriorityRubricRows, fuelInputKey } from '../lib/priorityHelpers'
 import { buildDashboardQueryParams } from '../lib/dashboardHelpers'
@@ -102,6 +102,9 @@ export function useScreenUI(screen, metadata, support = {}) {
     [leadFormLocationBusy, LeadFormLocationBusy] = useState(false),
     [leadFormLocationMessage, LeadFormLocationMessage] = useState(''),
     [leadFormPinAccuracy, LeadFormPinAccuracy] = useState(null),
+    [leadFormMapQuery, LeadFormMapQuery] = useState(''),
+    [leadFormGeocodeBusy, LeadFormGeocodeBusy] = useState(false),
+    [openLeadMenuId, OpenLeadMenuId] = useState(''),
     leadFormMapNode = useRef(null),
     leadFormMapNodeElement = useRef(null),
     leadFormMap = useRef(null),
@@ -1001,6 +1004,17 @@ export function useScreenUI(screen, metadata, support = {}) {
   function leadScopeActive(scope) { return leadScopes.includes(scope) }
   const lastLeadListKeyRef = useRef('')
   useEffect(() => {
+    if (!openLeadMenuId) return undefined
+    const close = () => OpenLeadMenuId('')
+    const onKey = (event) => { if (event.key === 'Escape') OpenLeadMenuId('') }
+    window.addEventListener('click', close)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('click', close)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [openLeadMenuId])
+  useEffect(() => {
     if (screen !== 'lead-detail') return
     field('lead-detail', 'lead-detail-709', undefined)
     field('lead-detail', 'lead-detail-879', undefined)
@@ -1022,7 +1036,11 @@ export function useScreenUI(screen, metadata, support = {}) {
       const findId = (kind, value) => (source[kind] || []).find((row) => row.id === value || row.name === value || row.code === value)?.id
       const stageId = filters.facets.leadStageId ? findId('lead-stages', filters.facets.leadStageId) : undefined
       if (stageId) params.stageId = stageId
-      const ownerId = filters.facets.leadOwnerId ? leadEmployees.find((row) => row.id === filters.facets.leadOwnerId || row.fullName === filters.facets.leadOwnerId)?.id : undefined
+      const ownerId = filters.facets.leadOwnerId === 'unassigned'
+        ? 'unassigned'
+        : filters.facets.leadOwnerId
+          ? leadEmployees.find((row) => row.id === filters.facets.leadOwnerId || row.fullName === filters.facets.leadOwnerId)?.id
+          : undefined
       if (ownerId) params.ownerId = ownerId
       const stateId = filters.facets.leadStateId ? leadStates.find((row) => row.id === filters.facets.leadStateId || row.name === filters.facets.leadStateId || row.code === filters.facets.leadStateId)?.id : undefined
       if (stateId) params.stateId = stateId
@@ -1284,7 +1302,19 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (lineMatch && screen === 'lead-form') {
       const index = Number(lineMatch[1]), property = lineMatch[2]
       const lines = values['lead-cylinder-lines'] || support.lead?.detail?.cylinderLines || []
-      const nextLines = lines.map((line, row) => row === index ? { ...line, [property]: next } : line)
+      const cylPrices = support.lead?.priceBasis?.cylinderPrices || []
+      const nextLines = lines.map((line, row) => {
+        if (row !== index) return line
+        const updated = { ...line, [property]: next }
+        if (property === 'cylinderTypeId') {
+          const prevPrice = cylPrices.find((p) => p.cylinderTypeId === line.cylinderTypeId)?.sellingPrice
+          const nextPrice = cylPrices.find((p) => p.cylinderTypeId === next)?.sellingPrice
+          if (nextPrice != null && (line.ourPrice === '' || line.ourPrice == null || Number(line.ourPrice) === Number(prevPrice))) {
+            updated.ourPrice = String(nextPrice)
+          }
+        }
+        return updated
+      })
       field(screen, 'lead-cylinder-lines', nextLines)
       return
     }
@@ -1304,21 +1334,65 @@ export function useScreenUI(screen, metadata, support = {}) {
       field(screen, 'lead-equipment', selectedLeadEquipment(next))
       field(screen, 'lead-form-737', '')
     }
+    if (screen === 'lead-form' && (key === 'lead-form-657' || key === 'lead-form-555')) {
+      field(screen, 'lead-daily-unit-id', '')
+      field(screen, 'lead-monthly-unit-id', '')
+    }
+    if (screen === 'lead-form' && key === 'lead-form-850') {
+      const suggestedDays = leadStageFollowUpDays(next)
+      if (suggestedDays != null && suggestedDays > 0) {
+        field(screen, 'lead-form-857', dateAfterDays(suggestedDays))
+      }
+    }
     const e = entries[key],
       f = fields.find((x) => x.key === key)
     if (
       e?.type === 'search' ||
+      e?.data?.f === 'q' ||
+      key === 'leads-retail-2819' ||
+      key === 'leads-teaas-3746' ||
       (screen === 'lead-followups' && key === 'lead-followups-217') ||
       /search|filter|^tq$|^ppq$|^ldq$|^saQ$/i.test(e?.id || '') ||
       /search/i.test(f?.label || '')
     )
       Filters((old) => ({ ...old, search: String(next) }))
-    if (module === 'leads' && support.lead && e?.id?.startsWith('ld')) {
+    const leadFilterId = e?.id?.startsWith('ld')
+      ? e.id
+      : ({ 'leads-247': 'ldState', 'leads-261': 'ldOwner', 'leads-287': 'ldStage', 'leads-309': 'ldFuel', 'leads-367': 'ldPlant', 'leads-491': 'ldPrio' })[key]
+    if (module === 'leads' && support.lead && leadFilterId) {
       const optionsById = { ldState: 'states', ldOwner: 'employees', ldStage: 'lead-stages', ldFuel: 'fuels', ldPlant: 'plant-types' }
-      const kind = optionsById[e.id]
-      const selected = kind === 'employees' ? leadEmployees.find((row) => row.id === next || row.fullName === next) : kind === 'states' ? leadStates.find((row) => row.id === next || row.name === next || row.code === next) : kind ? leadOptions?.[kind]?.find((row) => row.id === next || row.name === next || row.code === next) : null
-      const facetKey = { ldState: 'leadStateId', ldOwner: 'leadOwnerId', ldStage: 'leadStageId', ldFuel: 'leadFuelId', ldPlant: 'leadPlantTypeId', ldPrio: 'leadPriorityBand' }[e.id]
-      if (facetKey) Filters((old) => ({ ...old, facets: { ...old.facets, [facetKey]: selected?.id || (e.id === 'ldPrio' ? next : '') } }))
+      const kind = optionsById[leadFilterId]
+      const selected = kind === 'employees'
+        ? (next === 'unassigned' ? { id: 'unassigned' } : leadEmployees.find((row) => row.id === next || row.fullName === next))
+        : kind === 'states'
+          ? leadStates.find((row) => row.id === next || row.name === next || row.code === next)
+          : kind
+            ? leadOptions?.[kind]?.find((row) => row.id === next || row.name === next || row.code === next)
+            : null
+      const facetKey = { ldState: 'leadStateId', ldOwner: 'leadOwnerId', ldStage: 'leadStageId', ldFuel: 'leadFuelId', ldPlant: 'leadPlantTypeId', ldPrio: 'leadPriorityBand' }[leadFilterId]
+      if (facetKey) {
+        const nextFacetVal = selected?.id || (leadFilterId === 'ldPrio' ? next : '')
+        Filters((old) => {
+          const nextFacets = { ...old.facets, [facetKey]: nextFacetVal }
+          if (leadFilterId === 'ldOwner' && nextFacetVal && nextFacetVal !== 'unassigned') {
+            const empStates = leadEmployeeStateIds(selected)
+            if (empStates.size === 1) {
+              const autoStateId = [...empStates][0]
+              nextFacets.leadStateId = autoStateId
+              field(screen, 'leads-247', autoStateId)
+            }
+          }
+          if (leadFilterId === 'ldState' && nextFacetVal && old.facets.leadOwnerId && old.facets.leadOwnerId !== 'unassigned') {
+            const currentEmp = leadEmployees.find((row) => row.id === old.facets.leadOwnerId)
+            const empStates = currentEmp ? leadEmployeeStateIds(currentEmp) : new Set()
+            if (empStates.size > 0 && !empStates.has(nextFacetVal)) {
+              nextFacets.leadOwnerId = ''
+              field(screen, 'leads-261', '')
+            }
+          }
+          return { ...old, facets: nextFacets }
+        })
+      }
     }
     if (screen === 'lead-form' && ['lead-form-244', 'lead-form-555', 'lead-form-657'].includes(key) && next !== 'other') {
       if (key === 'lead-form-244') field(screen, 'lead-form-372', '')
@@ -1349,16 +1423,102 @@ export function useScreenUI(screen, metadata, support = {}) {
       fields.filter((f) => f.type !== 'file').map((f) => [f.label || f.id || f.key, value(f.key, f.initial)]),
     )
   }
+  function leadEmployeeStateIds(employee) {
+    const ids = new Set()
+    if (!employee) return ids
+    if (employee.stateId) ids.add(employee.stateId)
+    if (employee.officeStateId) ids.add(employee.officeStateId)
+    for (const lead of support.lead?.leads || []) {
+      if (lead.ownerId === employee.id && lead.stateId) ids.add(lead.stateId)
+    }
+    return ids
+  }
+  function leadStageFollowUpDays(stageCandidate) {
+    const stageId = leadOptionValue('lead-stages', stageCandidate)
+    const stage = (leadOptions?.['lead-stages'] || []).find((row) => row.id === stageId || row.name === stageCandidate || row.code === stageCandidate)
+    const rules = leadOptions?.['follow-up-rules'] || []
+    const matchedRule = stage ? rules.find((row) => row.stageId === stage.id && row.active !== false) : null
+    if (matchedRule && Number.isInteger(Number(matchedRule.intervalDays)) && Number(matchedRule.intervalDays) > 0) {
+      return Number(matchedRule.intervalDays)
+    }
+    if (stage && Number.isInteger(Number(stage.followUpDays)) && Number(stage.followUpDays) > 0) {
+      return Number(stage.followUpDays)
+    }
+    const defaults = { new: 2, contacted: 3, qualified: 7, 'site survey': 7, 'proposal sent': 3, negotiation: 2, 'on hold': 30 }
+    const key = String(stage?.name || stage?.code || stageCandidate || '').trim().toLowerCase()
+    return defaults[key] ?? null
+  }
+  function leadDerivedPlaceholders() {
+    const dailyRange = parseLeadConsumptionRange(value('lead-form-786', ''), value('lead-form-daily-max', support.lead?.detail?.dailyConsumptionMax || ''))
+    const monthlyRange = parseLeadConsumption(value('lead-form-801', ''))
+    const units = leadOptions?.units || []
+    const dailyUnit = units.find((row) => row.id === leadConsumptionUnit('daily'))
+    const monthlyUnit = units.find((row) => row.id === leadConsumptionUnit('monthly'))
+    const dailyCode = dailyUnit?.code || 'KL'
+    const monthlyCode = monthlyUnit?.code || 'L'
+    const baseCode = units.find((row) => row.id === dailyUnit?.baseUnitId)?.code || (String(dailyCode).toUpperCase() === 'KL' || String(dailyCode).toUpperCase() === 'L' ? 'L' : dailyCode)
+    const derived = computeDerivedConsumption({
+      dailyRange,
+      monthlyRange,
+      workingDays: value('lead-form-829', ''),
+      hoursPerDay: value('lead-form-824', ''),
+      dailyMultiplier: Number(dailyUnit?.conversionMultiplier || 1),
+      monthlyMultiplier: Number(monthlyUnit?.conversionMultiplier || 1),
+    })
+    const fmt = (n, digits = 0) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: digits })
+    return {
+      dailyPlaceholder: derived.derivedDaily != null ? `≈ ${fmt(derived.derivedDaily, 2)} ${dailyCode} (from monthly)` : `e.g. 1.8 or 1.8–2.2 ${dailyCode}`,
+      monthlyPlaceholder: derived.derivedMonthly != null ? `≈ ${fmt(derived.derivedMonthly, 0)} ${monthlyCode} (daily × days)` : `Blank → daily × working days`,
+      perHourHint: derived.perHourBase != null ? `Derived rate: ${fmt(derived.perHourBase, 1)} ${baseCode}/hr` : '',
+    }
+  }
+  function hasActiveLeadFilters() {
+    if (String(filters.search || '').trim()) return true
+    if (leadScopes.length > 0) return true
+    return Object.values(filters.facets || {}).some((val) => Boolean(val))
+  }
+  function clearLeadFilters() {
+    Filters((old) => ({ ...old, search: '', facets: {} }))
+    LeadScopes([])
+    ;['leads-245', 'leads-247', 'leads-261', 'leads-287', 'leads-309', 'leads-367', 'leads-491', 'leads-retail-2819', 'leads-teaas-3746'].forEach((k) => field(screen, k, ''))
+  }
+  function buildLeadExportParams() {
+    const params = {}
+    if (filters.search) params.search = filters.search
+    if (filters.facets.leadStateId) params.stateId = filters.facets.leadStateId
+    if (filters.facets.leadOwnerId) params.ownerId = filters.facets.leadOwnerId
+    if (filters.facets.leadStageId) params.stageId = filters.facets.leadStageId
+    if (filters.facets.leadFuelId) params.fuelId = filters.facets.leadFuelId
+    if (filters.facets.leadPlantTypeId) params.plantTypeId = filters.facets.leadPlantTypeId
+    if (filters.facets.leadPriorityBand) params.priorityBand = filters.facets.leadPriorityBand
+    const wanted = screen === 'leads' ? 'industrial' : screen === 'leads-retail' ? 'retail' : 'teaas'
+    const type = (support.lead?.options?.['lead-types'] || []).find((row) => {
+      const code = String(row.code || row.name || '').toLowerCase()
+      return wanted === 'industrial' ? code === 'ind' || code.includes('industrial') : wanted === 'teaas' ? code.includes('teaas') || code.includes('saas') : code.includes(wanted)
+    })
+    if (type?.id) params.leadTypeId = type.id
+    return params
+  }
   function leadOptionRows(kind, allLabel, includeOther = false) {
     if (!support.lead) return []
     let rows = kind === 'states' ? support.lead.states : kind === 'employees' ? support.lead.employees : support.lead.options?.[kind] || []
+    const isLeadListScreen = ['leads', 'leads-retail', 'leads-teaas'].includes(screen)
+    if (kind === 'employees' && isLeadListScreen && filters.facets.leadStateId) {
+      const matching = rows.filter((row) => row.active !== false && leadEmployeeStateIds(row).has(filters.facets.leadStateId))
+      if (matching.length > 0) rows = matching
+    }
     if (kind === 'equipment-types' && screen === 'lead-form') {
       const plantId = leadOptionValue('plant-types', value('lead-form-244', ''))
       const mappings = plantId ? (support.lead.options?.['plant-equipment-mappings']?.filter((mapping) => mapping.plantTypeId === plantId) || []) : []
       const allowed = new Set(mappings.map((mapping) => mapping.equipmentTypeId))
       if (plantId && allowed.size > 0) rows = rows.filter((row) => allowed.has(row.id))
     }
-    return <>{allLabel && <option key="all" value="">{allLabel}</option>}{rows.filter((row) => row.active !== false).map((row) => <option key={row.id} value={row.id}>{row.fullName || row.name || row.code}</option>)}{includeOther && <option value="other">Other — write the name below</option>}</>
+    return <>
+      {allLabel && <option key="all" value="">{allLabel}</option>}
+      {kind === 'employees' && isLeadListScreen && <option key="unassigned" value="unassigned">Unassigned</option>}
+      {rows.filter((row) => row.active !== false).map((row) => <option key={row.id} value={row.id}>{row.fullName || row.name || row.code}</option>)}
+      {includeOther && <option value="other">Other — write the name below</option>}
+    </>
   }
   function leadOptionValue(kind, candidate) {
     if (!support.lead || candidate == null) return candidate || ''
@@ -1503,9 +1663,21 @@ export function useScreenUI(screen, metadata, support = {}) {
     EstimateMessage('Calculating from the effective price basis…')
     const dailyRange = parseLeadConsumptionRange(value('lead-form-786', ''), value('lead-form-daily-max', support.lead?.detail?.dailyConsumptionMax || ''))
     const monthlyRange = parseLeadConsumption(value('lead-form-801', ''))
-    if (typeCode === 'industrial' && (!dailyRange || dailyRange.minimum <= 0 || dailyRange.maximum < dailyRange.minimum)) {
+    const unitsList = leadOptions?.units || []
+    const dailyUnitObj = unitsList.find((row) => row.id === leadConsumptionUnit('daily'))
+    const monthlyUnitObj = unitsList.find((row) => row.id === leadConsumptionUnit('monthly'))
+    const workingDaysNum = Number(value('lead-form-829', '') || 30)
+    const derivedDailyFromMonthly = !dailyRange && monthlyRange && monthlyRange.minimum > 0 && workingDaysNum > 0
+      ? (() => {
+          const factor = Number(monthlyUnitObj?.conversionMultiplier || 1) / Number(dailyUnitObj?.conversionMultiplier || 1)
+          const dVal = (monthlyRange.minimum * factor) / workingDaysNum
+          return dVal > 0 ? { minimum: dVal, maximum: dVal } : null
+        })()
+      : null
+    const effectiveDailyRange = dailyRange || derivedDailyFromMonthly
+    if (typeCode === 'industrial' && (!effectiveDailyRange || effectiveDailyRange.minimum <= 0 || effectiveDailyRange.maximum < effectiveDailyRange.minimum)) {
       Estimate(null)
-      EstimateMessage('Enter daily consumption as a positive value or an ordered range.')
+      EstimateMessage('Enter daily or monthly consumption as a positive value or an ordered range.')
       return
     }
     if (typeCode === 'industrial' && value('lead-form-801', '') && (!monthlyRange || monthlyRange.minimum <= 0)) {
@@ -1539,13 +1711,14 @@ export function useScreenUI(screen, metadata, support = {}) {
         }))
       support.lead.previewEstimate({
         companyName, sourceId, leadTypeId: leadType.id,
+        stageId: leadOptionValue('lead-stages', value('lead-form-850', '')) || undefined,
         phone: readPreview(/phone \/ mobile/i) || undefined,
         email: readPreview(/^email$/i) || undefined,
         designation: readPreview(/designation/i) || undefined,
         plantTypeId: leadOptionValue('plant-types', value('lead-form-244', '')) || undefined,
         fuelId: fuelId || undefined,
         ...(typeCode === 'industrial' ? {
-          ...buildLeadConsumptionFields({ daily: dailyRange, monthly: monthlyRange, dailyUnitId: leadConsumptionUnit('daily'), monthlyUnitId: leadConsumptionUnit('monthly') }),
+          ...buildLeadConsumptionFields({ daily: effectiveDailyRange, monthly: monthlyRange, dailyUnitId: leadConsumptionUnit('daily'), monthlyUnitId: leadConsumptionUnit('monthly') }),
           customerFuelPrice: value('lead-form-815', '') || undefined,
           operatingHoursPerDay: value('lead-form-824', '') || undefined,
           workingDaysPerMonth: value('lead-form-829', '') || undefined,
@@ -1779,7 +1952,11 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (expected && !(expected === 'industrial' ? typeValue === 'ind' || typeValue.includes('industrial') : expected === 'teaas' ? typeValue.includes('teaas') || typeValue.includes('saas') : typeValue.includes(expected))) return false
       if (filters.search && !JSON.stringify(lead).toLowerCase().includes(filters.search.toLowerCase())) return false
       if (filters.facets.leadStageId && lead.stageId !== filters.facets.leadStageId) return false
-      if (filters.facets.leadOwnerId && lead.ownerId !== filters.facets.leadOwnerId) return false
+      if (filters.facets.leadOwnerId === 'unassigned') {
+        if (lead.ownerId) return false
+      } else if (filters.facets.leadOwnerId && lead.ownerId !== filters.facets.leadOwnerId) {
+        return false
+      }
       if (filters.facets.leadStateId && lead.stateId !== filters.facets.leadStateId) return false
       if (filters.facets.leadFuelId && lead.fuelId !== filters.facets.leadFuelId) return false
       if (filters.facets.leadPlantTypeId && lead.plantTypeId !== filters.facets.leadPlantTypeId) return false
@@ -1792,11 +1969,44 @@ export function useScreenUI(screen, metadata, support = {}) {
       }
       return true
     }).slice().sort((a, b) => {
+      const sorting = state.sort.leads
+      const col = String(sorting?.column || '').replace(/[▾▴↕↑↓]/g, '').trim().toLowerCase()
+      const dir = sorting?.order === 1 ? 1 : -1
+      const numCmp = (x, y) => {
+        const nx = x != null && Number.isFinite(Number(x)) ? Number(x) : -1
+        const ny = y != null && Number.isFinite(Number(y)) ? Number(y) : -1
+        return (nx - ny) * dir
+      }
+      const strCmp = (x, y) => String(x || '').localeCompare(String(y || ''), 'en-IN', { sensitivity: 'base' }) * dir
+      const lookupName = (kind, id, fallback = '') => {
+        const list = kind === 'employees' ? leadEmployees : kind === 'states' ? leadStates : (options[kind] || [])
+        return list.find((row) => row.id === id)?.fullName || list.find((row) => row.id === id)?.name || fallback || ''
+      }
+      if (col && !/score/.test(col)) {
+        let diff = 0
+        if (/company|customer/.test(col)) diff = strCmp(a.companyName, b.companyName)
+        else if (/city|area/.test(col)) diff = strCmp(a.city, b.city)
+        else if (/plant|business|industry/.test(col)) diff = strCmp(lookupName('plant-types', a.plantTypeId, a.otherPlantType || lookupName('retail-business-types', a.retailBusinessTypeId)), lookupName('plant-types', b.plantTypeId, b.otherPlantType || lookupName('retail-business-types', b.retailBusinessTypeId)))
+        else if (/contact/.test(col)) diff = strCmp(a.contactName, b.contactName)
+        else if (/fuel/.test(col)) diff = strCmp(lookupName('fuels', a.fuelId, a.otherFuel), lookupName('fuels', b.fuelId, b.otherFuel))
+        else if (/monthly/.test(col)) diff = numCmp(crmRecords.monthlyConsumption(a), crmRecords.monthlyConsumption(b))
+        else if (/cylinders/.test(col)) diff = numCmp((a.cylinderLines || []).reduce((s, l) => s + (Number(l.quantityPerMonth ?? l.quantity ?? 0) || 0), 0), (b.cylinderLines || []).reduce((s, l) => s + (Number(l.quantityPerMonth ?? l.quantity ?? 0) || 0), 0))
+        else if (/hrs|hours/.test(col)) diff = numCmp(a.operatingHoursPerDay, b.operatingHoursPerDay)
+        else if (/lpg/.test(col)) diff = numCmp(a.calculation?.lpgKgPerMonth ?? a.lpgKgPerMonth, b.calculation?.lpgKgPerMonth ?? b.lpgKgPerMonth)
+        else if (/saving/.test(col)) diff = numCmp(a.calculation?.monthlySavings ?? a.monthlySavings, b.calculation?.monthlySavings ?? b.monthlySavings)
+        else if (/deal/.test(col)) diff = numCmp(a.calculation?.annualRevenue ?? a.annualRevenue, b.calculation?.annualRevenue ?? b.annualRevenue)
+        else if (/heat/.test(col)) diff = numCmp(a.calculation?.heatKcalPerHour, b.calculation?.heatKcalPerHour)
+        else if (/stage/.test(col)) diff = strCmp(lookupName('lead-stages', a.stageId), lookupName('lead-stages', b.stageId))
+        else if (/follow/.test(col)) diff = strCmp(a.followUpDate || '9999-99-99', b.followUpDate || '9999-99-99')
+        else if (/owner/.test(col)) diff = strCmp(lookupName('employees', a.ownerId, a.ownerName || 'Unassigned'), lookupName('employees', b.ownerId, b.ownerName || 'Unassigned'))
+        if (diff !== 0) return diff
+      }
       const sa = a.score ?? a.calculation?.score
       const sb = b.score ?? b.calculation?.score
       const na = sa != null && Number.isFinite(Number(sa)) ? Number(sa) : -1
       const nb = sb != null && Number.isFinite(Number(sb)) ? Number(sb) : -1
-      if (nb !== na) return nb - na
+      const scoreOrder = col && /score/.test(col) ? dir : -1
+      if (na !== nb) return (na - nb) * scoreOrder
       return String(a.companyName || '').localeCompare(String(b.companyName || ''), 'en-IN')
     })
   }
@@ -2111,11 +2321,61 @@ export function useScreenUI(screen, metadata, support = {}) {
       console.error('[Grid Maps] Could not use the current device location for the lead site pin.', errMsg)
     } finally { LeadFormLocationBusy(false) }
   }
+  async function searchLeadSiteAddress() {
+    const query = String(leadFormMapQuery || '').trim()
+    if (!query) { Toast('Enter an address or place name to search.'); return }
+    if (!googleMapsApiKey) { Toast('Google Maps API key is not configured.'); return }
+    LeadFormGeocodeBusy(true)
+    LeadFormLocationMessage('')
+    try {
+      const maps = await loadGoogleMapsApi()
+      const geocoder = new maps.Geocoder()
+      const results = await new Promise((resolve, reject) => {
+        geocoder.geocode({ address: query }, (res, status) => {
+          if (status === 'OK' && res?.length) resolve(res)
+          else reject(new Error(status === 'ZERO_RESULTS' ? 'No location matched that address.' : `Address lookup failed (${status}).`))
+        })
+      })
+      const loc = results[0].geometry.location
+      const lat = loc.lat(), lng = loc.lng()
+      field('lead-form', 'lead-form-396', `${lat.toFixed(6)}, ${lng.toFixed(6)}`)
+      LeadFormPinAccuracy(null)
+      if (leadFormMap.current) {
+        leadFormMap.current.panTo({ lat, lng })
+        leadFormMap.current.setZoom(16)
+      }
+      const msg = `Pinned ${results[0].formatted_address || query}. Drag the pin to refine.`
+      LeadFormLocationMessage(msg)
+      Toast(msg)
+    } catch (cause) {
+      const errMsg = cause?.message || 'Could not locate that address.'
+      LeadFormLocationMessage(errMsg)
+      Toast(errMsg)
+    } finally {
+      LeadFormGeocodeBusy(false)
+    }
+  }
   function leadFormSiteMapPanel() {
     if (screen !== 'lead-form' || !leadFormMapOpen) return null
     return <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
-      {googleMapsApiKey ? <div ref={leadFormMapNode} role="application" aria-label="Lead site pin map; click or drag the marker to set the check-in location" style={{ width: '100%', height: 260, borderRadius: 9, overflow: 'hidden', border: '1px solid var(--border)' }} /> : <div className="note" role="alert">Google Maps cannot open because NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is not configured.</div>}
-      <small className="muted">Click the map or drag the pin to set the customer site. The green circle shows the check-in radius.</small>
+      {googleMapsApiKey ? <>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <input
+            className="input"
+            type="text"
+            placeholder="Search plant address, industrial area or city…"
+            aria-label="Search site address"
+            value={leadFormMapQuery}
+            onChange={(event) => LeadFormMapQuery(event.target.value)}
+            onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); searchLeadSiteAddress() } }}
+          />
+          <button type="button" className="btn sm" disabled={leadFormGeocodeBusy} onClick={searchLeadSiteAddress}>
+            {leadFormGeocodeBusy ? 'Searching…' : 'Search'}
+          </button>
+        </div>
+        <div ref={leadFormMapNode} role="application" aria-label="Lead site pin map; click or drag the marker to set the check-in location" style={{ width: '100%', height: 260, borderRadius: 9, overflow: 'hidden', border: '1px solid var(--border)' }} />
+      </> : <div className="note" role="alert">Google Maps cannot open because NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is not configured.</div>}
+      <small className="muted">Search an address, click the map, or drag the pin to set the customer site. The green circle shows the check-in radius.</small>
       {leadFormLocationMessage ? <small role="status" className="muted">{leadFormLocationMessage}</small> : null}
     </div>
   }
@@ -2639,24 +2899,46 @@ export function useScreenUI(screen, metadata, support = {}) {
       const dailyValues = parseLeadConsumptionRange(dailyMinimum, dailyMaximum)
       const monthlyValue = read('', /^monthly consumption$/i)
       const monthlyValues = monthlyValue ? parseLeadConsumption(monthlyValue) : null
-      if (segment === 'industrial' && (!dailyValues || dailyValues.minimum <= 0 || dailyValues.maximum < dailyValues.minimum)) {
-        Toast('Enter daily consumption as a positive value or an ordered range.')
+      const saveUnits = support.lead.options?.units || []
+      const saveDailyUnit = saveUnits.find((row) => row.id === leadConsumptionUnit('daily'))
+      const saveMonthlyUnit = saveUnits.find((row) => row.id === leadConsumptionUnit('monthly'))
+      const saveWorkingDays = Number(value('lead-form-829', '') || 30)
+      const derivedDaily = !dailyValues && monthlyValues && monthlyValues.minimum > 0 && saveWorkingDays > 0
+        ? (() => {
+            const factor = Number(saveMonthlyUnit?.conversionMultiplier || 1) / Number(saveDailyUnit?.conversionMultiplier || 1)
+            const dVal = (monthlyValues.minimum * factor) / saveWorkingDays
+            return dVal > 0 ? { minimum: dVal, maximum: dVal } : null
+          })()
+        : null
+      const effectiveDailyValues = dailyValues || derivedDaily
+      if (segment === 'industrial' && (!effectiveDailyValues || effectiveDailyValues.minimum <= 0 || effectiveDailyValues.maximum < effectiveDailyValues.minimum)) {
+        Toast('Enter daily or monthly consumption as a positive value or an ordered range.')
         return false
       }
       if (segment === 'industrial' && monthlyValue && (!monthlyValues || monthlyValues.minimum <= 0)) {
         Toast('Enter monthly consumption as a positive number.')
         return false
       }
+      const rawGstin = String(read('', /gstin/i) || '').trim()
+      if (rawGstin) {
+        const gstCheck = validateGstin(rawGstin)
+        if (!gstCheck.valid) {
+          Toast(gstCheck.message || 'Enter a valid 15-character GSTIN.')
+          return false
+        }
+      }
       const leadType = (support.lead.options?.['lead-types'] || []).find((row) => {
         const typeValue = String(row.code || row.name || '').toLowerCase()
         return segment === 'industrial' ? typeValue === 'ind' || typeValue.includes('industrial') : segment === 'teaas' ? typeValue.includes('teaas') || typeValue.includes('saas') : typeValue.includes(segment)
       })
       const location = String(read('siteLL', /site location/i) || '').split(',').map((part) => part.trim())
+      const ownerInput = read('', /owner \(sales engineer\)/i)
+      const matchedOwner = support.lead.employees.find((row) => row.id === ownerInput || row.fullName === ownerInput)
       const body = {
         companyName: read('', /company \*/i),
         leadTypeId: leadType?.id,
         sourceId: optionId('lead-sources', read('v12src', /lead source/i)),
-        gstin: read('', /gstin/i) || undefined,
+        gstin: rawGstin ? rawGstin.toUpperCase() : undefined,
         pan: read('', /^pan$/i) || undefined,
         cin: read('', /^cin$/i) || undefined,
         udyam: read('', /udyam/i) || undefined,
@@ -2671,7 +2953,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         designation: read('', /designation/i) || undefined,
         phone: read('', /phone \/ mobile/i) || undefined,
         email: read('', /^email$/i) || undefined,
-        ownerId: support.lead.employees.find((row) => row.id === read('', /owner \(sales engineer\)/i) || row.fullName === read('', /owner \(sales engineer\)/i))?.id,
+        ownerId: matchedOwner?.id || null,
         siteLatitude: location.length === 2 ? location[0] : undefined,
         siteLongitude: location.length === 2 ? location[1] : undefined,
         fuelId: segment === 'industrial'
@@ -2680,7 +2962,7 @@ export function useScreenUI(screen, metadata, support = {}) {
             ? (optionId('fuels', read('v12cfuel', /current fuel/i)) || undefined)
             : undefined,
         ...(segment === 'industrial' ? {
-          ...buildLeadConsumptionFields({ daily: dailyValues, monthly: monthlyValues, dailyUnitId: leadConsumptionUnit('daily'), monthlyUnitId: leadConsumptionUnit('monthly') }),
+          ...buildLeadConsumptionFields({ daily: effectiveDailyValues, monthly: monthlyValues, dailyUnitId: leadConsumptionUnit('daily'), monthlyUnitId: leadConsumptionUnit('monthly') }),
           customerFuelPrice: value('lead-form-815', '') || undefined,
           operatingHoursPerDay: value('lead-form-824', '') || undefined,
           workingDaysPerMonth: value('lead-form-829', '') || undefined,
@@ -2815,13 +3097,16 @@ export function useScreenUI(screen, metadata, support = {}) {
       catch (error) { Toast(error.message); return }
       filename = `Estimate-${support.lead.detail.code || support.lead.detail.id}.csv`
     } else if (module === 'leads' && support.lead) {
-      const params = { search: filters.search, ...filters.facets }
-      const wanted = screen === 'leads' ? 'ind' : screen.replace('leads-', '')
-      const type = support.lead.options?.['lead-types']?.find((row) => String(row.code).toLowerCase() === wanted)
-      if (type) params.leadTypeId = type.id
-      support.lead.exportLeads({ format: 'csv', filters: params }).then((result) => {
+      const format = context.format === 'xlsx' ? 'xlsx' : 'csv'
+      const params = buildLeadExportParams()
+      support.lead.exportLeads({
+        format,
+        filters: params,
+        sortBy: state.sort.leads?.column,
+        sortOrder: state.sort.leads?.order === 1 ? 'asc' : 'desc',
+      }).then((result) => {
         const id = result.resultFileId || result.fileId
-        if (id) Dialog({ kind: 'download', title: 'Download leads', url: apiUrl(`/files/${encodeURIComponent(id)}/download`), filename: 'Grid-Leads.csv' })
+        if (id) Dialog({ kind: 'download', title: 'Download leads', url: apiUrl(`/files/${encodeURIComponent(id)}/download`), filename: `Grid-Leads.${format}` })
         else Toast('The server returned no export file.')
       }).catch((error) => Toast(error.message))
       return
@@ -3355,11 +3640,47 @@ export function useScreenUI(screen, metadata, support = {}) {
       const leadId = lead?.id || recordId
       if (screen === 'lead-form' && key === 'lead-form-489') {
         const lines = values['lead-cylinder-lines'] || lead?.cylinderLines || []
+        const defaultCylId = support.lead.options?.['cylinder-types']?.find((row) => row.active !== false)?.id || ''
+        const defaultPrice = (support.lead.priceBasis?.cylinderPrices || []).find((p) => p.cylinderTypeId === defaultCylId)?.sellingPrice
         field(screen, 'lead-cylinder-lines', [...lines, {
           brandId: support.lead.options?.brands?.find((row) => row.active !== false)?.id || '',
-          cylinderTypeId: support.lead.options?.['cylinder-types']?.find((row) => row.active !== false)?.id || '',
-          quantityPerMonth: '', customerPrice: '', customerDiscount: '', ourPrice: '', ourDiscount: '',
+          cylinderTypeId: defaultCylId,
+          quantityPerMonth: '', customerPrice: '', customerDiscount: '', ourPrice: defaultPrice != null ? String(defaultPrice) : '', ourDiscount: '',
         }])
+        return
+      }
+      if (key === 'leads-532') {
+        if (!canUseAction(user, 'leads', 'export')) { Toast('Export permission is required.'); return }
+        Dialog({
+          kind: 'form',
+          title: 'Download filtered leads',
+          submitLabel: 'Download',
+          initialValues: { format: 'xlsx' },
+          fields: [
+            {
+              name: 'Format',
+              key: 'format',
+              type: 'select',
+              required: true,
+              options: [
+                { value: 'xlsx', label: 'Excel (.xlsx) — estimates, score & breakdown' },
+                { value: 'csv', label: 'CSV (.csv) — spreadsheet compatible' },
+              ],
+            },
+          ],
+          onSave: async (input) => {
+            const fmt = input.format === 'csv' ? 'csv' : 'xlsx'
+            const result = await support.lead.exportLeads({
+              format: fmt,
+              filters: buildLeadExportParams(),
+              sortBy: state.sort.leads?.column,
+              sortOrder: state.sort.leads?.order === 1 ? 'asc' : 'desc',
+            })
+            const fileId = result?.resultFileId || result?.fileId
+            if (fileId) Dialog({ kind: 'download', title: 'Download leads', url: apiUrl(`/files/${encodeURIComponent(fileId)}/download`), filename: `Grid-Leads.${fmt}` })
+            else Toast('The server returned no export file.')
+          },
+        })
         return
       }
       if (screen === 'lead-form' && key === 'lead-form-508') {
@@ -5477,11 +5798,19 @@ export function useScreenUI(screen, metadata, support = {}) {
         const internationalPhone = digits.length === 10 ? `91${digits}` : digits
         const telPhone = `${phone.startsWith('+') ? '+' : digits.length === 10 ? '+91' : ''}${digits}`
         const message = `Hello ${lead.contactName || 'there'}, this is ${user?.fullName || ''} from Clear Energy about ${lead.companyName || 'your enquiry'}.`
+        const recordOutreach = (channel) => {
+          if (!lead?.id || !canUseAction(user, 'leads', 'write')) return
+          support.lead?.logContact?.(lead.id, {
+            channel,
+            direction: 'Outgoing',
+            notes: `${channel} initiated from leads list (${lead.phone})`,
+          })?.catch?.(() => {})
+        }
         return <div style={{ marginTop: 4, whiteSpace: 'nowrap' }}>
-          <a className="ico" href={`tel:${telPhone}`} title={`Call ${lead.phone}`} aria-label={`Call ${lead.contactName || lead.companyName}`} onClick={(event) => event.stopPropagation()}>
+          <a className="ico" href={`tel:${telPhone}`} title={`Call ${lead.phone}`} aria-label={`Call ${lead.contactName || lead.companyName}`} onClick={(event) => { event.stopPropagation(); recordOutreach('Call') }}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.6a2 2 0 0 1-.5 2.1L8 9.7a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.8.3 1.7.5 2.6.7a2 2 0 0 1 1.7 2z" /></svg>
           </a>
-          <a className="ico wa" href={`https://wa.me/${internationalPhone}?text=${encodeURIComponent(message)}`} title={`WhatsApp ${lead.phone}`} aria-label={`Message ${lead.contactName || lead.companyName} on WhatsApp`} target="_blank" rel="noopener noreferrer" onClick={(event) => event.stopPropagation()}>
+          <a className="ico wa" href={`https://wa.me/${internationalPhone}?text=${encodeURIComponent(message)}`} title={`WhatsApp ${lead.phone}`} aria-label={`Message ${lead.contactName || lead.companyName} on WhatsApp`} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.stopPropagation(); recordOutreach('WhatsApp') }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1l-.9 1.1c-.2.2-.3.2-.6.1-1.6-.8-2.9-2-3.9-3.7-.1-.3 0-.4.1-.6l.6-.8c.1-.2.1-.4 0-.6l-.9-2.1c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.7s1.2 3.2 1.3 3.4c.2.2 2.3 3.6 5.7 5 .8.3 1.4.5 1.9.7.8.2 1.5.2 2.1.1.6-.1 1.8-.8 2.1-1.5.3-.7.3-1.3.2-1.5-.1-.1-.3-.2-.7-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2z" /></svg>
           </a>
         </div>
@@ -5557,36 +5886,154 @@ export function useScreenUI(screen, metadata, support = {}) {
       const records = leadListRecords()
       const tableKey = screen === 'leads' ? 'leads-621' : screen === 'leads-retail' ? 'leads-retail-2931' : 'leads-teaas-3861'
       if (key === tableKey) {
-        if (support.lead.loading) return <tr><td colSpan={metadata?.tables?.[0]?.columns || 14}>Loading leads…</td></tr>
-        if (!records.length) return <tr><td colSpan={metadata?.tables?.[0]?.columns || 14}>No leads match these filters.</td></tr>
-        if (screen === 'leads-retail') return records.map((lead, index) => <tr key={lead.id} data-lid={lead.id} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td className="sno">{index + 1}</td><td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td><td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId, lead.stateName)}</span></td><td>{label('retail-business-types', lead.retailBusinessTypeId, lead.equipmentSummary || lead.equipment?.[0]?.otherName)}</td><td>{(lead.cylinderLines || []).map((line) => `${line.quantityPerMonth ?? line.cylindersPerMonth ?? line.quantity ?? ''} ${label('cylinder-types', line.cylinderTypeId, line.cylinderType)}`).filter((s) => s.trim() && s.trim() !== '—').join(' · ') || '—'}</td><td>{(lead.cylinderLines || []).map((line) => line.brandId ? label('brands', line.brandId, line.otherBrandName) : (line.otherBrandName || line.supplierName)).filter((s) => s && s !== '—').join(' · ') || '—'}</td><td className="r num">{fmtRs(lead.calculation?.annualRevenue)}</td><td className="r num">{scoreFor(lead)}<span className="sub">{priorityFor(lead)}</span></td><td><span className="pill stage">{stageFor(lead)}</span></td><td>{dateFor(lead.followUpDate)}</td><td>{ownerFor(lead)}</td></tr>)
+        if (support.lead.loading) return <tr><td colSpan={metadata?.tables?.[0]?.columns || 15}>Loading leads…</td></tr>
+        if (!records.length) return <tr><td colSpan={metadata?.tables?.[0]?.columns || 15}>No leads match these filters.</td></tr>
+        const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
+        const stagesList = leadOptions['lead-stages'] || []
+        const dueStateFor = (lead) => {
+          const st = stagesList.find((row) => row.id === lead.stageId)
+          const stCode = String(st?.code || st?.name || '').toLowerCase()
+          const open = st?.closesLead === false ? true : st?.closesLead === true ? false : !['won', 'lost'].includes(stCode)
+          const due = lead.followUpDate ? String(lead.followUpDate).slice(0, 10) : ''
+          if (!open || !due) return ''
+          if (due < todayIso) return 'over'
+          if (due === todayIso) return 'today'
+          return ''
+        }
+        const downloadRowEstimate = (lead) => {
+          const est = lead.calculation || {}
+          try {
+            const estRows = structuredExport.estimateRows(lead, est)
+            const keys = [...new Set(estRows.flatMap((r) => Object.keys(r)))]
+            const cols = keys.length ? keys.map((k) => ({ key: k, label: k })) : [{ key: 'Field', label: 'Field' }]
+            const csv = structuredExport.csv(cols, estRows)
+            const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }))
+            const a = document.createElement('a')
+            a.href = url
+            a.download = `Estimate-${lead.code || lead.id}.csv`
+            document.body.appendChild(a)
+            a.click()
+            a.remove()
+            setTimeout(() => URL.revokeObjectURL(url), 1000)
+            Toast(`Downloaded estimate for ${lead.companyName || lead.code || 'lead'}`)
+          } catch (err) {
+            Toast(err?.message || 'Estimate is not ready for this lead yet.')
+          }
+        }
+        const rowActionMenu = (lead) => {
+          const isOpen = openLeadMenuId === lead.id
+          return <td className="menu" style={{ position: 'relative' }} onClick={(event) => event.stopPropagation()}>
+            <button
+              type="button"
+              className="v4menu-b"
+              aria-label={`Actions for ${lead.companyName || lead.code || 'lead'}`}
+              aria-expanded={isOpen}
+              onClick={(event) => {
+                event.stopPropagation()
+                OpenLeadMenuId((cur) => cur === lead.id ? '' : lead.id)
+              }}
+            >
+              ⋯
+            </button>
+            {isOpen && (
+              <div className="dropdown v4dd" role="menu" style={{ position: 'absolute', right: 4, top: '100%', zIndex: 40, minWidth: 185 }} onClick={(event) => event.stopPropagation()}>
+                <button type="button" role="menuitem" onClick={() => { OpenLeadMenuId(''); navigate(`/lead/${encodeURIComponent(lead.id)}/edit`) }}>Edit</button>
+                <button type="button" role="menuitem" onClick={() => { OpenLeadMenuId(''); navigate(`/task/new?leadId=${encodeURIComponent(lead.id)}`) }}>Create follow-up task</button>
+                <button type="button" role="menuitem" onClick={() => { OpenLeadMenuId(''); navigate(`/lead/${encodeURIComponent(lead.id)}/proposal/new`) }}>Generate proposal</button>
+                <button type="button" role="menuitem" onClick={() => { OpenLeadMenuId(''); downloadRowEstimate(lead) }}>Download estimate</button>
+                {canUseAction(user, 'leads', 'delete') && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    style={{ color: 'var(--danger, #c62828)' }}
+                    onClick={() => {
+                      OpenLeadMenuId('')
+                      Dialog({
+                        kind: 'confirm',
+                        title: 'Move lead to trash?',
+                        message: `Move ${lead.companyName || 'this lead'} to Trash? Trash is retained for 30 days.`,
+                        onConfirm: async () => {
+                          await support.lead.remove(lead.id, lead.version)
+                          Toast('Lead moved to Trash')
+                        },
+                      })
+                    }}
+                  >
+                    Move to trash
+                  </button>
+                )}
+              </div>
+            )}
+          </td>
+        }
+        if (screen === 'leads-retail') return records.map((lead, index) => {
+          const dueState = dueStateFor(lead)
+          return <tr key={lead.id} data-lid={lead.id} className={dueState || undefined} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}>
+            <td className="sno">{index + 1}</td>
+            <td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td>
+            <td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId, lead.stateName)}</span></td>
+            <td>{label('retail-business-types', lead.retailBusinessTypeId, lead.equipmentSummary || lead.equipment?.[0]?.otherName)}</td>
+            <td>{(lead.cylinderLines || []).map((line) => `${line.quantityPerMonth ?? line.cylindersPerMonth ?? line.quantity ?? ''} ${label('cylinder-types', line.cylinderTypeId, line.cylinderType)}`).filter((s) => s.trim() && s.trim() !== '—').join(' · ') || '—'}</td>
+            <td>{(lead.cylinderLines || []).map((line) => line.brandId ? label('brands', line.brandId, line.otherBrandName) : (line.otherBrandName || line.supplierName)).filter((s) => s && s !== '—').join(' · ') || '—'}</td>
+            <td className="r num">{fmtRs(lead.calculation?.annualRevenue)}</td>
+            <td className="r num">{scoreFor(lead)}<span className="sub">{priorityFor(lead)}</span></td>
+            <td><span className="pill stage">{stageFor(lead)}</span></td>
+            <td className={dueState === 'over' ? 'nowrap due-over' : dueState === 'today' ? 'nowrap due-today' : 'nowrap'}>{dateFor(lead.followUpDate)}{dueState ? <span className="sub">{dueState === 'over' ? 'overdue' : 'today'}</span> : null}</td>
+            <td>{ownerFor(lead)}</td>
+            {rowActionMenu(lead)}
+          </tr>
+        })
         if (screen === 'leads-teaas') return records.map((lead, index) => {
+          const dueState = dueStateFor(lead)
           const steamT = String(lead.steamTariff || '').trim()
           const heatT = String(lead.heatTariff || '').trim()
           const tariffTxt = [steamT ? `₹${fmtNum(steamT)}/t` : '', heatT ? `₹${heatT}/Mcal` : ''].filter(Boolean).join(' · ') || '—'
-          return <tr key={lead.id} data-lid={lead.id} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}><td className="sno">{index + 1}</td><td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td><td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId, lead.stateName)}</span></td><td>{label('plant-types', lead.plantTypeId, lead.plantTypeName || lead.otherPlantType)}</td><td>{(lead.thermalEquipment || []).map((item) => label('equipment-types', item.equipmentTypeId, item.otherName || item.name)).filter((s) => s && s !== '—').join(' · ') || '—'}</td><td className="r num">{Number(lead.calculation?.heatKcalPerHour) > 0 ? fmtNum(lead.calculation.heatKcalPerHour) : '—'}</td><td>{label('fuels', lead.fuelId, lead.fuelName)}</td><td>{tariffTxt}</td><td className="r num">{fmtRs(lead.calculation?.monthlySavings)}</td><td className="r num">{scoreFor(lead)}<span className="sub">{priorityFor(lead)}</span></td><td><span className="pill stage">{stageFor(lead)}</span></td><td>{dateFor(lead.followUpDate)}</td><td>{ownerFor(lead)}</td><td></td></tr>
+          return <tr key={lead.id} data-lid={lead.id} className={dueState || undefined} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}>
+            <td className="sno">{index + 1}</td>
+            <td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td>
+            <td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId, lead.stateName)}</span></td>
+            <td>{label('plant-types', lead.plantTypeId, lead.plantTypeName || lead.otherPlantType)}</td>
+            <td>{(lead.thermalEquipment || []).map((item) => label('equipment-types', item.equipmentTypeId, item.otherName || item.name)).filter((s) => s && s !== '—').join(' · ') || '—'}</td>
+            <td className="r num">{Number(lead.calculation?.heatKcalPerHour) > 0 ? fmtNum(lead.calculation.heatKcalPerHour) : '—'}</td>
+            <td>{label('fuels', lead.fuelId, lead.fuelName)}</td>
+            <td>{tariffTxt}</td>
+            <td className="r num">{fmtRs(lead.calculation?.monthlySavings)}</td>
+            <td className="r num">{scoreFor(lead)}<span className="sub">{priorityFor(lead)}</span></td>
+            <td><span className="pill stage">{stageFor(lead)}</span></td>
+            <td className={dueState === 'over' ? 'nowrap due-over' : dueState === 'today' ? 'nowrap due-today' : 'nowrap'}>{dateFor(lead.followUpDate)}{dueState ? <span className="sub">{dueState === 'over' ? 'overdue' : 'today'}</span> : null}</td>
+            <td>{ownerFor(lead)}</td>
+            {rowActionMenu(lead)}
+          </tr>
         })
         return records.map((lead, index) => {
+          const dueState = dueStateFor(lead)
           const score = scoreFor(lead)
           const scoreNumber = Number(score)
           const priority = priorityFor(lead)
           const priorityClass = String(priority).toLowerCase() === 'high' ? 'pill hot' : String(priority).toLowerCase() === 'medium' ? 'pill hold' : 'pill cold'
-          return <tr key={lead.id} data-lid={lead.id} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}>
+          const monthlyL = crmRecords.monthlyConsumption(lead)
+          const hours = Number(lead.operatingHoursPerDay || 0)
+          const days = Number(lead.workingDaysPerMonth || 30)
+          const lph = lead.calculation?.liquidFuelPerHour ?? (monthlyL != null && hours > 0 && days > 0 ? Number(monthlyL) / days / hours : null)
+          const kgph = lead.calculation?.lpgKgPerHour
+          const savingPct = lead.calculation?.savingPercent
+          const savingHr = lead.calculation?.hourlySavings
+          return <tr key={lead.id} data-lid={lead.id} className={dueState || undefined} onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}>
             <td className="sno">{index + 1}</td>
             <td><b className="co">{lead.companyName}</b><span className="sub mono">{lead.code || lead.id}</span></td>
             <td>{lead.city || '—'}<span className="sub">{label('states', lead.stateId, lead.stateName)}</span></td>
             <td>{label('plant-types', lead.plantTypeId, lead.plantTypeName || lead.otherPlantType)}</td>
             <td>{lead.contactName || '—'}<span className="sub">{lead.designation || ''}</span>{contactActions(lead)}</td>
-            <td>{label('fuels', lead.fuelId, lead.fuelName)}</td>
-            <td className="r num">{fmtNum(crmRecords.monthlyConsumption(lead))}</td>
+            <td>{label('fuels', lead.fuelId, lead.fuelName || lead.otherFuel)}</td>
+            <td className="r num">{fmtNum(monthlyL)}{lph != null && Number.isFinite(Number(lph)) ? <span className="sub">{fmtNum(lph, 0)} {lead.calculation?.fuelUnitCode || 'L'}/hr</span> : null}</td>
             <td className="r num">{lead.operatingHoursPerDay || '—'}</td>
-            <td className="r num">{fmtNum(lead.calculation?.lpgKgPerMonth)}</td>
-            <td className="r num">{fmtRs(lead.calculation?.monthlySavings)}</td>
+            <td className="r num">{fmtNum(lead.calculation?.lpgKgPerMonth)}{kgph != null && Number.isFinite(Number(kgph)) ? <span className="sub">{fmtNum(kgph, 0)} kg/hr</span> : null}</td>
+            <td className="r num">{fmtRs(lead.calculation?.monthlySavings)}{savingPct != null && Number.isFinite(Number(savingPct)) ? <span className="sub">{savingHr != null ? `${fmtRs(savingHr)}/hr · ` : ''}{Number(savingPct).toFixed(1)}%</span> : null}</td>
             <td className="r num"><span title="Current lead score">{score}</span>{Number.isFinite(scoreNumber) ? <span className="scorebar" aria-label={`Score ${score} of 100`}><i style={{ width: `${Math.max(0, Math.min(100, scoreNumber))}%` }} /></span> : null}<span className="sub">{priority ? <span className={priorityClass}>{priority}</span> : ''}</span></td>
             <td><span className="pill stage">{stageFor(lead)}</span></td>
-            <td>{dateFor(lead.followUpDate)}</td>
+            <td className={dueState === 'over' ? 'nowrap due-over' : dueState === 'today' ? 'nowrap due-today' : 'nowrap'}>{dateFor(lead.followUpDate)}{dueState ? <span className="sub">{dueState === 'over' ? 'overdue' : 'today'}</span> : null}</td>
             <td>{ownerFor(lead)}</td>
-            <td></td>
+            {rowActionMenu(lead)}
           </tr>
         })
       }
@@ -6550,6 +6997,9 @@ export function useScreenUI(screen, metadata, support = {}) {
     checked: leadFormChecked,
     consumptionUnit: leadConsumptionUnit,
     consumptionUnitChoices: leadConsumptionUnitChoices,
+    leadDerivedPlaceholders,
+    hasActiveLeadFilters,
+    clearLeadFilters,
     leadFuelBenchmark: () => {
       const fuelKey = value('lead-form-type', router.query.type || 'ind') === 'teaas' ? 'lead-form-555' : 'lead-form-657'
       const fuelId = leadOptionValue('fuels', value(fuelKey, ''))
@@ -6619,6 +7069,10 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (screen === 'lead-followups' && data.fu) {
         name = name.split(/\s+/).filter((part) => part !== 'on').join(' ')
         if (followUpRange === data.fu) name = `${name} on`.trim()
+      }
+      if (screen === 'lead-form' && key === 'lead-form-169') {
+        const band = String(estimate?.priorityBand || support.lead?.detail?.priorityBand || '').toLowerCase()
+        return band === 'high' ? 'pill hot' : band === 'medium' ? 'pill warm' : band === 'low' ? 'pill cold' : 'pill'
       }
       if (screen === 'lead-form' && data.m) {
         const selectedType = value('lead-form-type', router.query.type || 'ind')
@@ -7162,9 +7616,16 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (retailKey) return leadListKpiText(retailKey, text)
         const teaasKey = key.startsWith('leads-teaas-') ? teaasKpiMap[key.slice('leads-teaas-'.length)] : ''
         if (teaasKey) return leadListKpiText(teaasKey, text)
-        const leadToolbarKey = key.match(/^leads(?:-retail|-teaas)?-(512|525|2877|3799)$/)?.[1]
+        const leadToolbarKey = key.match(/^leads(?:-retail|-teaas)?-(512|525|2877|3799|550|551|2883|2884|3805|3806)$/)?.[1]
         if (leadToolbarKey === '512') return leadDueCountText()
         if (leadToolbarKey === '525' || leadToolbarKey === '2877' || leadToolbarKey === '3799') return leadListCountText()
+        if (leadToolbarKey === '550' || leadToolbarKey === '2883' || leadToolbarKey === '3805') {
+          return String(state.sort.leads?.column || 'Score').replace(/[▾▴↕↑↓]/g, '').trim() || 'Score'
+        }
+        if (leadToolbarKey === '551' || leadToolbarKey === '2884' || leadToolbarKey === '3806') {
+          const dir = state.sort.leads?.order === 1 ? 'low to high / A to Z' : 'high to low / Z to A'
+          return `, ${dir}. Click any column heading to sort; click again to reverse.`
+        }
       }
       if (screen === 'priority' && support.priority) {
         if (key === 'priority-849') return support.priority.saving ? 'Saving parameters…' : support.priority.message || (support.priority.loading ? 'Loading saved parameters…' : support.priority.basis ? `Price basis: ${support.priority.basis.priceMonth || support.priority.basis.effectiveFrom} · version ${support.priority.basis.version}` : 'No saved price basis')
@@ -7361,7 +7822,44 @@ export function useScreenUI(screen, metadata, support = {}) {
             : 'Using prices built into the Proposal Builder. Update them under Monthly prices.'
         }
       }
-      if (screen === 'lead-form' && key === 'lead-form-164') return support.lead?.detail?.companyName || 'New lead'
+      if (screen === 'lead-form' && key === 'lead-form-164') return support.lead?.detail?.companyName || value('lead-form-237', '').trim() || 'New lead'
+      if (screen === 'lead-form' && key === 'lead-form-168') {
+        const selectedStageId = leadOptionValue('lead-stages', value('lead-form-850', '') || support.lead?.detail?.stageId || '')
+        const stageObj = (leadOptions?.['lead-stages'] || []).find((row) => row.id === selectedStageId)
+        return stageObj?.name || 'New'
+      }
+      if (screen === 'lead-form' && key === 'lead-form-170') {
+        const scoreVal = estimate?.score ?? support.lead?.detail?.score
+        const bandVal = estimate?.priorityBand || support.lead?.detail?.priorityBand
+        if (scoreVal != null && bandVal) return `${bandVal} · ${scoreVal}`
+        if (scoreVal != null) return `Score · ${scoreVal}`
+        return 'Score pending'
+      }
+      if (screen === 'lead-form' && key === 'lead-form-492') {
+        const month = String(support.lead?.priceBasis?.priceMonth || '').replace(/\s*[·-]\s*DEMO-PRICE/gi, '').trim()
+        return month
+          ? `Our price fills from the Admin price list (${month}) — change it if you quoted something else.`
+          : 'Our price fills from the Admin price list — change it if you quoted something else.'
+      }
+      if (screen === 'lead-form' && key === 'lead-form-859') {
+        const selectedStageVal = value('lead-form-850', '') || support.lead?.detail?.stageId || ''
+        const selectedStageId = leadOptionValue('lead-stages', selectedStageVal)
+        const stageObj = (leadOptions?.['lead-stages'] || []).find((row) => row.id === selectedStageId)
+        const days = leadStageFollowUpDays(selectedStageId || stageObj?.name || 'New')
+        if (stageObj?.name && days != null) {
+          return `Suggested: ${stageObj.name} +${days} d · linked follow-up task is created or updated on save`
+        }
+        return 'A linked follow-up task is created or updated on save'
+      }
+      if (screen === 'lead-form' && !estimate && ['lead-form-917', 'lead-form-927', 'lead-form-932', 'lead-form-937'].includes(key)) {
+        const fuelId = leadOptionValue('fuels', value(value('lead-form-type', router.query.type || 'ind') === 'teaas' ? 'lead-form-555' : 'lead-form-657', ''))
+        const fuel = (leadOptions?.fuels || []).find((row) => row.id === fuelId)
+        const unitCode = (leadOptions?.units || []).find((row) => row.id === fuel?.unitId)?.code || 'L'
+        if (key === 'lead-form-917') return fuel?.lpgConversionFactor ? `LPG at ${fuel.lpgConversionFactor} kg/${unitCode}` : `LPG equivalent`
+        if (key === 'lead-form-927') return `${fuel?.name || 'Fuel'} all-in cost`
+        if (key === 'lead-form-932') return `LPG per ${unitCode} displaced`
+        if (key === 'lead-form-937') return `Saving per ${unitCode}`
+      }
       if (screen === 'lead-form' && key === 'lead-form-767') return `(${selectedLeadEquipment().length} selected)`
       if (screen === 'lead-form' && key === 'lead-form-793') {
         const range = parseLeadConsumptionRange(value('lead-form-786', ''), value('lead-form-daily-max', support.lead?.detail?.dailyConsumptionMax || ''))

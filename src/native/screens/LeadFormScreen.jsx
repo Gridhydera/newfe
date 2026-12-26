@@ -138,7 +138,7 @@ export default function LeadFormScreen({ ui }) {
                           id={"fuelSel"}
                           data-other={"1"}
                           data-native-key="lead-form-657"
-                          value={ui.leadOptionValue("fuels", ui.value("lead-form-657", "Furnace oil (FO)"))}
+                          value={ui.leadOptionValue("fuels", ui.value("lead-form-657", ""))}
                           onChange={(event) => ui.change("lead-form-657", event.target.value, event)}
                         >
                           {ui.leadOptions("fuels", "Select current fuel", true)}
@@ -261,8 +261,8 @@ export default function LeadFormScreen({ ui }) {
                             className={ui.className("lead-form-786", "input mono")}
                             data-native-key="lead-form-786"
                             aria-label="Minimum daily consumption"
-                            placeholder="Min"
-                            value={ui.value("lead-form-786", "1.8")}
+                            placeholder={ui.leadDerivedPlaceholders?.()?.dailyPlaceholder || "e.g. 1.8 or 1.8–2.2"}
+                            value={ui.value("lead-form-786", "")}
                             onChange={(event) => ui.change("lead-form-786", event.target.value, event)}
                           />
                           <span className="range-separator" aria-hidden="true">
@@ -311,7 +311,7 @@ export default function LeadFormScreen({ ui }) {
                         <div className={ui.className("lead-form-800", "qty")} data-native-key="lead-form-800">
                           <input
                             className={ui.className("lead-form-801", "input mono")}
-                            placeholder={"52,000"}
+                            placeholder={ui.leadDerivedPlaceholders?.()?.monthlyPlaceholder || "Derived from daily × days"}
                             data-native-key="lead-form-801"
                             value={ui.value("lead-form-801", "")}
                             onChange={(event) => ui.change("lead-form-801", event.target.value, event)}
@@ -371,10 +371,14 @@ export default function LeadFormScreen({ ui }) {
                         </label>
                         <input
                           className={ui.className("lead-form-824", "input mono")}
+                          placeholder="e.g. 10"
                           data-native-key="lead-form-824"
-                          value={ui.value("lead-form-824", "10")}
+                          value={ui.value("lead-form-824", "")}
                           onChange={(event) => ui.change("lead-form-824", event.target.value, event)}
                         />
+                        {ui.leadDerivedPlaceholders?.()?.perHourHint ? (
+                          <span className="hint">{ui.leadDerivedPlaceholders().perHourHint}</span>
+                        ) : null}
                       </div>
                       {ui.text("lead-form-825", "\n      ")}
                       <div className={ui.className("lead-form-826", "field")} data-native-key="lead-form-826">
@@ -383,8 +387,9 @@ export default function LeadFormScreen({ ui }) {
                         </label>
                         <input
                           className={ui.className("lead-form-829", "input mono")}
+                          placeholder="26"
                           data-native-key="lead-form-829"
-                          value={ui.value("lead-form-829", "26")}
+                          value={ui.value("lead-form-829", "")}
                           onChange={(event) => ui.change("lead-form-829", event.target.value, event)}
                         />
                       </div>
@@ -404,13 +409,10 @@ export default function LeadFormScreen({ ui }) {
                           className={ui.className("lead-form-836", "input")}
                           style={{ minHeight: "64px" }}
                           placeholder={
-                            "Anything about the fuel or the way it is used that the fields above do not capture"
+                            "Anything about the fuel or the way it is used that the fields above do not capture (e.g. supplier, tanker size, seasonal swings, who confirmed figures)"
                           }
                           data-native-key="lead-form-836"
-                          value={ui.value(
-                            "lead-form-836",
-                            "Buys FO from a local dealer in 10 KL tankers, about twice a week; 20 KL storage tank on site. Consumption higher in Nov–Feb (drying season). Plant head says steam demand is steady, so the estimate uses the daily figure.",
-                          )}
+                          value={ui.value("lead-form-836", "")}
                           onChange={(event) => ui.change("lead-form-836", event.target.value, event)}
                         ></textarea>
                         <span className={ui.className("lead-form-837", "hint")} data-native-key="lead-form-837">
@@ -449,7 +451,7 @@ export default function LeadFormScreen({ ui }) {
                         <select
                           className={ui.className("lead-form-850", "select")}
                           data-native-key="lead-form-850"
-                          value={ui.leadOptionValue("lead-stages", ui.value("lead-form-850", "Qualified"))}
+                          value={ui.leadOptionValue("lead-stages", ui.value("lead-form-850", ""))}
                           onChange={(event) => ui.change("lead-form-850", event.target.value, event)}
                         >
                           {ui.leadOptions("lead-stages", "Select stage")}
@@ -465,11 +467,11 @@ export default function LeadFormScreen({ ui }) {
                           min={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000)
                             .toISOString()
                             .slice(0, 10)}
-                          value={ui.value("lead-form-857", "10-Dec-2026")}
+                          value={ui.value("lead-form-857", "")}
                           onChange={(event) => ui.change("lead-form-857", event.target.value, event)}
                         />
                         <span className={ui.className("lead-form-858", "hint")} data-native-key="lead-form-858">
-                          {ui.text("lead-form-859", 'Suggested +7 days for "Qualified" — a Task is created on save')}
+                          {ui.text("lead-form-859", "A linked follow-up task is created or updated on save")}
                           <span className={ui.className("lead-form-860", "mk")} data-native-key="lead-form-860">
                             {ui.text("lead-form-861", "5")}
                           </span>
@@ -481,11 +483,9 @@ export default function LeadFormScreen({ ui }) {
                         <textarea
                           className={ui.className("lead-form-866", "input")}
                           style={{ minHeight: "70px" }}
+                          placeholder="Sales conversation notes, next steps, site access observations…"
                           data-native-key="lead-form-866"
-                          value={ui.value(
-                            "lead-form-866",
-                            "Coffee drying on FO — plant head confirmed ~2 KL/day, 10 hrs. Space for gas bank near boiler house looks adequate (to verify 25 m × 6 m and truck access on visit).",
-                          )}
+                          value={ui.value("lead-form-866", "")}
                           onChange={(event) => ui.change("lead-form-866", event.target.value, event)}
                         ></textarea>
                       </div>

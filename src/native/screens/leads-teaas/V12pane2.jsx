@@ -14,7 +14,7 @@ export default function V12pane2({ ui }) {
       <div className={ui.className("leads-teaas-3701", "kpis")} data-native-key="leads-teaas-3701">
         {data.divItem12.map((row) => renderDivItem12[row[0]](ui, row))}
       </div>
-      <div className={ui.className("leads-teaas-3744", "toolbar")} data-native-key="leads-teaas-3744">
+      <div className={ui.className("leads-teaas-3744", "toolbar")} style={{ flexWrap: "wrap", rowGap: "8px" }} data-native-key="leads-teaas-3744">
         <div className={ui.className("leads-teaas-3745", "grow")} data-native-key="leads-teaas-3745">
           <input
             className={ui.className("leads-teaas-3746", "input")}
@@ -26,42 +26,70 @@ export default function V12pane2({ ui }) {
           />
         </div>
         <select
-          className={ui.className("leads-teaas-3747", "select")}
-          data-f={"stage"}
-          style={{ width: "150px" }}
-          data-native-key="leads-teaas-3747"
-          value={ui.value("leads-teaas-3747", "")}
-          onChange={(event) => ui.change("leads-teaas-3747", event.target.value, event)}
+          className="select"
+          aria-label="Filter by state"
+          style={{ width: "145px" }}
+          value={ui.value("leads-247", "")}
+          onChange={(event) => ui.change("leads-247", event.target.value, event)}
         >
-          {data.option13.map((row) => renderOption13[row[0]](ui, row))}
-        </select>
-        <select
-          className={ui.className("leads-teaas-3768", "select")}
-          data-f={"prio"}
-          style={{ width: "140px" }}
-          data-native-key="leads-teaas-3768"
-          value={ui.value("leads-teaas-3768", "")}
-          onChange={(event) => ui.change("leads-teaas-3768", event.target.value, event)}
-        >
-          {data.option14.map((row) => renderOption14[row[0]](ui, row))}
+          {ui.leadOptions("states", "All states")}
         </select>
         <select
           className={ui.className("leads-teaas-3777", "select")}
           data-f={"owner"}
           style={{ width: "190px" }}
           data-native-key="leads-teaas-3777"
-          value={ui.value("leads-teaas-3777", "")}
-          onChange={(event) => ui.change("leads-teaas-3777", event.target.value, event)}
+          value={ui.value("leads-261", "")}
+          onChange={(event) => ui.change("leads-261", event.target.value, event)}
         >
-          {data.option15.map((row) => renderOption15[row[0]](ui, row))}
+          {ui.leadOptions("employees", "All employees")}
         </select>
+        <select
+          className={ui.className("leads-teaas-3747", "select")}
+          data-f={"stage"}
+          style={{ width: "150px" }}
+          data-native-key="leads-teaas-3747"
+          value={ui.value("leads-287", "")}
+          onChange={(event) => ui.change("leads-287", event.target.value, event)}
+        >
+          {ui.leadOptions("lead-stages", "All stages")}
+        </select>
+        <select
+          className={ui.className("leads-teaas-3768", "select")}
+          data-f={"prio"}
+          style={{ width: "140px" }}
+          data-native-key="leads-teaas-3768"
+          value={ui.value("leads-491", "")}
+          onChange={(event) => ui.change("leads-491", event.target.value, event)}
+        >
+          <option value="">All priorities</option>
+          <option value="High">High</option>
+          <option value="Medium">Medium</option>
+          <option value="Low">Low</option>
+        </select>
+        {ui.hasActiveLeadFilters?.() && (
+          <a
+            href="#"
+            style={{ fontSize: "12px", fontWeight: "600", color: "var(--primary)" }}
+            onClick={(event) => { event.preventDefault(); ui.clearLeadFilters?.() }}
+          >
+            Clear filters
+          </a>
+        )}
         <span
           className={ui.className("leads-teaas-3798", "muted v12cnt")}
           style={{ marginLeft: "auto" }}
           data-native-key="leads-teaas-3798"
         >
-          {ui.text("leads-teaas-3799", "6 of 6")}
+          {ui.text("leads-teaas-3799", "0 of 0")}
         </span>
+        <button
+          className="btn"
+          type="button"
+          onClick={(event) => ui.activate("leads-532", event)}
+        >
+          Download CSV · Excel
+        </button>
         <button
           className={ui.className("leads-teaas-3800", "btn primary")}
           data-a={"new"}

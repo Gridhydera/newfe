@@ -47,10 +47,13 @@ export default function Toolbar({ ui }) {
       <a
         href={"#"}
         id={"ldClear"}
-        hidden={true}
+        hidden={!ui.hasActiveLeadFilters?.()}
         style={{ fontSize: "12px", fontWeight: "600", color: "var(--primary)" }}
         data-native-key="leads-517"
-        onClick={(event) => ui.activate("leads-517", event)}
+        onClick={(event) => {
+          event.preventDefault()
+          ui.clearLeadFilters?.()
+        }}
       >
         {ui.text("leads-518", "Clear filters")}
       </a>

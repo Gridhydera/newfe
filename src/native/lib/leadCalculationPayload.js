@@ -1,3 +1,38 @@
+const GST_STATE_NAMES = {
+  '01': 'Jammu & Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh', '05': 'Uttarakhand',
+  '06': 'Haryana', '07': 'Delhi', '08': 'Rajasthan', '09': 'Uttar Pradesh', '10': 'Bihar',
+  '11': 'Sikkim', '12': 'Arunachal Pradesh', '13': 'Nagaland', '14': 'Manipur', '15': 'Mizoram',
+  '16': 'Tripura', '17': 'Meghalaya', '18': 'Assam', '19': 'West Bengal', '20': 'Jharkhand',
+  '21': 'Odisha', '22': 'Chhattisgarh', '23': 'Madhya Pradesh', '24': 'Gujarat', '25': 'Daman & Diu',
+  '26': 'Dadra & Nagar Haveli', '27': 'Maharashtra', '28': 'Andhra Pradesh', '29': 'Karnataka', '30': 'Goa',
+  '31': 'Lakshadweep', '32': 'Kerala', '33': 'Tamil Nadu', '34': 'Puducherry', '35': 'Andaman & Nicobar',
+  '36': 'Telangana', '37': 'Andhra Pradesh', '38': 'Ladakh', '97': 'Other Territory', '99': 'Centre Jurisdiction',
+}
+const GST_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+
+export function validateGstin(raw) {
+  const value = String(raw || '').trim().toUpperCase()
+  if (!value) return { empty: true, valid: true, message: '' }
+  if (value.length !== 15) return { empty: false, valid: false, message: `GSTIN must be 15 characters (${value.length}/15)` }
+  const stateCode = value.slice(0, 2)
+  if (!GST_STATE_NAMES[stateCode]) return { empty: false, valid: false, message: `Invalid GST state code "${stateCode}"` }
+  if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(value)) {
+    return { empty: false, valid: false, message: 'Invalid GSTIN structure (expected 2-digit state + PAN + entity + Z + check digit)' }
+  }
+  let sum = 0
+  for (let i = 0; i < 14; i += 1) {
+    const code = GST_ALPHABET.indexOf(value[i])
+    const factor = i % 2 === 0 ? 1 : 2
+    const product = code * factor
+    sum += Math.floor(product / 36) + (product % 36)
+  }
+  const expected = GST_ALPHABET[(36 - (sum % 36)) % 36]
+  if (value[14] !== expected) {
+    return { empty: false, valid: false, message: `Invalid check digit (expected "${expected}", got "${value[14]}")` }
+  }
+  return { empty: false, valid: true, stateCode, stateName: GST_STATE_NAMES[stateCode], message: `✓ Valid 15-char GSTIN · ${GST_STATE_NAMES[stateCode]} (${stateCode})` }
+}
+
 export function parseLeadConsumption(raw, allowRange = false) {
   if (raw == null || String(raw).trim() === '') return null
   const normalized = String(raw).replace(/,/g, '').replace(/[\u2010-\u2015\u2212\uFE63\uFF0D]/g, '-').trim()
@@ -18,10 +53,32 @@ export function parseLeadConsumption(raw, allowRange = false) {
 }
 
 export function parseLeadConsumptionRange(minimumRaw, maximumRaw) {
-  const minimum = parseLeadConsumption(minimumRaw)
-  const maximum = String(maximumRaw ?? '').trim() ? parseLeadConsumption(maximumRaw) : minimum
+  const minText = String(minimumRaw ?? '').trim()
+  const maxText = String(maximumRaw ?? '').trim()
+  if (minText && !maxText) {
+    const rangeParsed = parseLeadConsumption(minText, true)
+    if (rangeParsed) return rangeParsed
+  }
+  const minimum = parseLeadConsumption(minText)
+  const maximum = maxText ? parseLeadConsumption(maxText) : minimum
   if (!minimum || !maximum) return null
   return { minimum: minimum.minimum, maximum: maximum.maximum }
+}
+
+export function computeDerivedConsumption({ dailyRange = null, monthlyRange = null, workingDays = 26, hoursPerDay = null, dailyMultiplier = 1, monthlyMultiplier = 1 } = {}) {
+  const days = Number(workingDays)
+  const hours = Number(hoursPerDay)
+  const dMult = Number(dailyMultiplier) > 0 ? Number(dailyMultiplier) : 1
+  const mMult = Number(monthlyMultiplier) > 0 ? Number(monthlyMultiplier) : 1
+  const dailyMid = dailyRange && dailyRange.minimum > 0 && dailyRange.maximum >= dailyRange.minimum
+    ? (dailyRange.minimum + dailyRange.maximum) / 2
+    : null
+  const monthlyVal = monthlyRange && monthlyRange.minimum > 0 ? monthlyRange.minimum : null
+  const derivedMonthly = dailyMid != null && Number.isFinite(days) && days > 0 ? (dailyMid * dMult * days) / mMult : null
+  const derivedDaily = monthlyVal != null && Number.isFinite(days) && days > 0 ? (monthlyVal * mMult / days) / dMult : null
+  const effectiveDailyBase = dailyMid != null ? dailyMid * dMult : (derivedDaily != null ? derivedDaily * dMult : null)
+  const perHourBase = effectiveDailyBase != null && Number.isFinite(hours) && hours > 0 ? effectiveDailyBase / hours : null
+  return { dailyMid, derivedMonthly, derivedDaily, effectiveDailyBase, perHourBase }
 }
 
 export function buildLeadConsumptionFields({ daily, monthly, dailyUnitId, monthlyUnitId }) {

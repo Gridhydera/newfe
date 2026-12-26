@@ -110,7 +110,7 @@ export default function V11box3({ ui }) {
         <span className={ui.className("lead-form-491", "hint")} id={"v12lh"} data-native-key="lead-form-491">
           {ui.text(
             "lead-form-492",
-            "Our price fills from the Admin price list (Dec-2026) — change it if you quoted something else.",
+            "Our price fills from the Admin price list — change it if you quoted something else.",
           )}
         </span>
       </div>

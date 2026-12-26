@@ -1,4 +1,7 @@
+import { validateGstin } from "../../lib/leadCalculationPayload"
+
 export default function Grid2({ ui }) {
+  const gstinCheck = validateGstin(ui.value("lead-form-377", ""))
   return (
     <div className={ui.className("lead-form-230", "grid2")} data-native-key="lead-form-230">
       {ui.text("lead-form-231", "\n      ")}
@@ -11,8 +14,9 @@ export default function Grid2({ ui }) {
         </label>
         <input
           className={ui.className("lead-form-237", "input")}
+          placeholder="Enter company or plant name"
           data-native-key="lead-form-237"
-          value={ui.value("lead-form-237", "Vintage Coffee and Beverages Ltd")}
+          value={ui.value("lead-form-237", "")}
           onChange={(event) => ui.change("lead-form-237", event.target.value, event)}
           onBlur={ui.checkLeadDuplicate}
         />
@@ -30,10 +34,7 @@ export default function Grid2({ ui }) {
           id={"plantSel"}
           data-other={"1"}
           data-native-key="lead-form-244"
-          value={ui.leadOptionValue(
-            "plant-types",
-            ui.value("lead-form-244", "Agro processing (rice, spices, tea, seeds)"),
-          )}
+          value={ui.leadOptionValue("plant-types", ui.value("lead-form-244", ""))}
           onChange={(event) => ui.change("lead-form-244", event.target.value, event)}
         >
           {ui.leadOptions("plant-types", "Select plant type", true)}
@@ -58,28 +59,25 @@ export default function Grid2({ ui }) {
         <input
           className={ui.className("lead-form-377", "input mono")}
           placeholder="15-character GSTIN (optional)"
+          maxLength={15}
           data-native-key="lead-form-377"
           value={ui.value("lead-form-377", "")}
-          onChange={(event) => ui.change("lead-form-377", event.target.value, event)}
+          onChange={(event) => ui.change("lead-form-377", event.target.value.toUpperCase(), event)}
         />
-        {(() => {
-          const g = String(ui.value("lead-form-377", "") || "").trim()
-          if (!g) return null
-          const valid = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/i.test(g)
-          return (
-            <span className={valid ? "ok" : "err"} data-native-key="lead-form-378">
-              {valid ? "✓ 15 characters, format valid" : "Enter a valid 15-character GSTIN"}
-            </span>
-          )
-        })()}
+        {!gstinCheck.empty && (
+          <span className={gstinCheck.valid ? "ok" : "err"} data-native-key="lead-form-378">
+            {gstinCheck.message}
+          </span>
+        )}
       </div>
       {ui.text("lead-form-382", "\n      ")}
       <div className={ui.className("lead-form-383", "field")} data-native-key="lead-form-383">
         <label data-native-key="lead-form-384">{ui.text("lead-form-385", "City / Location")}</label>
         <input
           className={ui.className("lead-form-386", "input")}
+          placeholder="City, town, or industrial area"
           data-native-key="lead-form-386"
-          value={ui.value("lead-form-386", "Mahabubnagar")}
+          value={ui.value("lead-form-386", "")}
           onChange={(event) => ui.change("lead-form-386", event.target.value, event)}
         />
       </div>
@@ -99,6 +97,7 @@ export default function Grid2({ ui }) {
             className={ui.className("lead-form-396", "input mono")}
             id={"siteLL"}
             readOnly={true}
+            placeholder="Latitude, Longitude"
             data-native-key="lead-form-396"
             value={ui.value("lead-form-396", "")}
             onChange={(event) => ui.change("lead-form-396", event.target.value, event)}
@@ -131,20 +130,23 @@ export default function Grid2({ ui }) {
       {ui.text("lead-form-403", "\n      ")}
       <div className={ui.className("lead-form-404", "field")} data-native-key="lead-form-404">
         <label data-native-key="lead-form-405">{ui.text("lead-form-406", "State")}</label>
-        <input
-          className={ui.className("lead-form-407", "input")}
+        <select
+          className={ui.className("lead-form-407", "select")}
           data-native-key="lead-form-407"
-          value={ui.value("lead-form-407", "Telangana")}
+          value={ui.leadOptionValue("states", ui.value("lead-form-407", ""))}
           onChange={(event) => ui.change("lead-form-407", event.target.value, event)}
-        />
+        >
+          {ui.leadOptions("states", "Select state")}
+        </select>
       </div>
       {ui.text("lead-form-408", "\n      ")}
       <div className={ui.className("lead-form-409", "field")} data-native-key="lead-form-409">
         <label data-native-key="lead-form-410">{ui.text("lead-form-411", "Contact person")}</label>
         <input
           className={ui.className("lead-form-412", "input")}
+          placeholder="Name of primary contact"
           data-native-key="lead-form-412"
-          value={ui.value("lead-form-412", "Plant head (name to confirm)")}
+          value={ui.value("lead-form-412", "")}
           onChange={(event) => ui.change("lead-form-412", event.target.value, event)}
         />
       </div>
@@ -153,8 +155,9 @@ export default function Grid2({ ui }) {
         <label data-native-key="lead-form-415">{ui.text("lead-form-416", "Designation")}</label>
         <input
           className={ui.className("lead-form-417", "input")}
+          placeholder="e.g. Plant Head, Director, Manager"
           data-native-key="lead-form-417"
-          value={ui.value("lead-form-417", "Plant Head")}
+          value={ui.value("lead-form-417", "")}
           onChange={(event) => ui.change("lead-form-417", event.target.value, event)}
         />
         <span className={ui.className("lead-form-418", "hint")} data-native-key="lead-form-418">
@@ -166,8 +169,9 @@ export default function Grid2({ ui }) {
         <label data-native-key="lead-form-422">{ui.text("lead-form-423", "Phone / Mobile")}</label>
         <input
           className={ui.className("lead-form-424", "input mono")}
+          placeholder="+91 98XXXXXXXX"
           data-native-key="lead-form-424"
-          value={ui.value("lead-form-424", "+91 98XXX XXXXX")}
+          value={ui.value("lead-form-424", "")}
           onChange={(event) => ui.change("lead-form-424", event.target.value, event)}
         />
       </div>
@@ -176,8 +180,9 @@ export default function Grid2({ ui }) {
         <label data-native-key="lead-form-427">{ui.text("lead-form-428", "Email")}</label>
         <input
           className={ui.className("lead-form-429", "input")}
+          placeholder="contact@company.com"
           data-native-key="lead-form-429"
-          value={ui.value("lead-form-429", "plant@vintagecoffee…")}
+          value={ui.value("lead-form-429", "")}
           onChange={(event) => ui.change("lead-form-429", event.target.value, event)}
         />
       </div>
@@ -187,10 +192,10 @@ export default function Grid2({ ui }) {
         <select
           className={ui.className("lead-form-434", "select")}
           data-native-key="lead-form-434"
-          value={ui.leadOptionValue("employees", ui.value("lead-form-434", "Sneha Verma"))}
+          value={ui.leadOptionValue("employees", ui.value("lead-form-434", ""))}
           onChange={(event) => ui.change("lead-form-434", event.target.value, event)}
         >
-          {ui.leadOptions("employees", "Select sales engineer")}
+          {ui.leadOptions("employees", "Unassigned")}
         </select>
         <span className={ui.className("lead-form-437", "mk")} data-native-key="lead-form-437">
           {ui.text("lead-form-438", "7")}
