@@ -3370,6 +3370,46 @@ export function useScreenUI(screen, metadata, support = {}) {
       View(d.view === 'live' ? 'field-activity' : 'field-activity-' + d.view)
       return
     }
+    if (screen === 'settings-channels') {
+      if (key === 'settings-channels-405') {
+        dispatch({ type: 'reset', screen: 'settings-channels' })
+        Toast('Discarded unsaved channel changes.')
+        return
+      }
+      if (key === 'settings-channels-407') {
+        const body = {
+          senderName: String(value('settings-channels-229', 'Clear Energy Grid')).trim(),
+          sendFrom: String(value('settings-channels-233', 'grid@clearenergy.ai')).trim(),
+          repliesGoTo: String(value('settings-channels-237', 'support@clearenergy.ai')).trim(),
+          footerLine: String(value('settings-channels-241', 'Clear Energy · LB Nagar, Hyderabad')).trim(),
+          whatsappWindow: String(value('settings-channels-286', '08:00 am – 09:00 pm')).trim(),
+        }
+        apiRequest('/settings/channels', { method: 'PUT', body })
+          .then(() => Toast('Email & WhatsApp settings saved.'))
+          .catch((err) => Toast(err?.payload?.error?.message || err?.message || 'Could not save channel settings.'))
+        return
+      }
+      if (key === 'settings-channels-243' || key === 'settings-channels-292') {
+        const channel = key === 'settings-channels-243' ? 'email' : 'whatsapp'
+        apiRequest('/settings/channels/test', { method: 'POST', body: { channel } })
+          .then(() => Toast(`Test ${channel} queued.`))
+          .catch((err) => Toast(err?.payload?.error?.message || err?.message || `Live ${channel} test requires provider configuration.`))
+        return
+      }
+    }
+    if (screen === 'settings-leave') {
+      if (key === 'settings-leave-572') {
+        dispatch({ type: 'reset', screen: 'settings-leave' })
+        Toast('Discarded unsaved leave policy changes.')
+        return
+      }
+      if (key === 'settings-leave-574') {
+        apiRequest('/settings/leave-policy')
+          .then(() => Toast('Leave policy is up to date.'))
+          .catch((err) => Toast(err?.payload?.error?.message || err?.message || 'Could not verify leave policy.'))
+        return
+      }
+    }
     if (screen === 'system-activity') {
       if (key === 'system-activity-219') { SysActivityTab('log'); return }
       if (key === 'system-activity-224') { SysActivityTab('all'); return }

@@ -42,7 +42,7 @@ export default function SettingsChannelsScreen({ ui, shell = false , contentOnly
           <button
             className={ui.className("settings-channels-405", "btn sm")}
             id={"v4disc"}
-            disabled={ui.disabled("settings-channels-405", true)}
+            disabled={ui.disabled("settings-channels-405", false)}
             type={"button"}
             data-native-key="settings-channels-405"
             onClick={(event) => ui.activate("settings-channels-405", event)}
@@ -52,7 +52,7 @@ export default function SettingsChannelsScreen({ ui, shell = false , contentOnly
           <button
             className={ui.className("settings-channels-407", "btn pri sm")}
             id={"v4save"}
-            disabled={ui.disabled("settings-channels-407", true)}
+            disabled={ui.disabled("settings-channels-407", false)}
             type={"button"}
             data-native-key="settings-channels-407"
             onClick={(event) => ui.activate("settings-channels-407", event)}

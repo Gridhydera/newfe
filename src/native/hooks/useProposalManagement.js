@@ -49,6 +49,7 @@ export function useProposalManagement(screen) {
   const [downloadingFormat, setDownloadingFormat] = useState('')
   const [saveNotice, setSaveNotice] = useState('')
   const [logoDataUrl, setLogoDataUrl] = useState('')
+  const [logoFileId, setLogoFileId] = useState('')
   const [lastSavedProposalId, setLastSavedProposalId] = useState('')
   const [lastSavedVersion, setLastSavedVersion] = useState(1)
   const [leadsList, setLeadsList] = useState([])
@@ -260,17 +261,35 @@ export function useProposalManagement(screen) {
           put('proposal-953', new Date().toISOString().slice(0, 10))
 
           if (Array.isArray(l.equipment) && l.equipment.length > 0) {
+            const STANDARD_NAMES = [
+              'Hot mix asphalt drum',
+              'Steam boiler (fire-tube)',
+              'Parboiling boiler',
+              'Steam boiler',
+              'Thermic fluid heater',
+              'Melting furnace',
+              'Reheating furnace',
+              'Hot water generator',
+              'Hot-air generator',
+              'Rotary kiln / dryer',
+            ]
             const mappedEq = l.equipment.map((item, idx) => {
               const eqRow = item?.equipmentTypeId
                 ? loadedEquipmentTypes.find((eq) => String(eq.id) === String(item.equipmentTypeId))
                 : null
-              const eqName = String(eqRow?.name || item?.otherName || item?.name || '').trim()
+              const eqName = String(eqRow?.name || item?.equipmentTypeName || item?.otherName || item?.name || '').trim()
               const isSteamBoiler = /^steam\s*boiler$/i.test(eqName)
               const isAsphaltDrum = /dryer\s*drum|asphalt\s*drum/i.test(eqName)
+              const matchedStd = STANDARD_NAMES.find((n) => n.toLowerCase() === eqName.toLowerCase())
+              const resolvedEq = isAsphaltDrum
+                ? 'Hot mix asphalt drum'
+                : isSteamBoiler
+                  ? 'Steam boiler (fire-tube)'
+                  : matchedStd || (eqRow?.name ? eqRow.name : (eqName ? 'Other equipment (type it)' : ''))
               return {
                 id: `eq-${idx}-${Date.now()}`,
-                eq: isAsphaltDrum ? 'Hot mix asphalt drum' : (isSteamBoiler ? 'Steam boiler (fire-tube)' : (eqName ? 'Other equipment (type it)' : '')),
-                other: (isAsphaltDrum || isSteamBoiler) ? '' : eqName,
+                eq: resolvedEq,
+                other: (resolvedEq && resolvedEq !== 'Other equipment (type it)') ? '' : eqName,
                 qty: String(item?.qty ?? item?.quantity ?? 1),
                 capacity: String(item?.capacity ?? ''),
                 unit: String(item?.unit ?? (isSteamBoiler || isAsphaltDrum ? 'TPH' : 'unit')),
@@ -448,15 +467,21 @@ export function useProposalManagement(screen) {
         companyName,
         ...(leadId ? { leadId } : {}),
         ...(lead?.plantTypeId ? { plantTypeId: lead.plantTypeId } : {}),
+        ...(values['proposal-116'] ? { shortName: String(values['proposal-116']).trim() } : {}),
         ...(values['proposal-122'] ? { attention: String(values['proposal-122']).trim() } : {}),
         ...(values['proposal-127'] ? { address: String(values['proposal-127']).trim() } : {}),
         ...(selectedFuel?.id ? { fuelId: selectedFuel.id } : {}),
+        ...(selectedPriceBasisId ? { priceBasisId: selectedPriceBasisId } : {}),
+        ...(logoFileId ? { logoFileId } : {}),
         ...(values['proposal-445'] ? { dailyConsumption: String(values['proposal-445']).trim() } : {}),
         ...(values['proposal-450'] ? { monthlyConsumption: String(values['proposal-450']).trim() } : {}),
         ...(values['proposal-440'] ? { operatingHoursPerDay: String(values['proposal-440']) } : {}),
         ...(values['proposal-499'] !== undefined && values['proposal-499'] !== '' ? { customerFuelPrice: String(values['proposal-499']) } : {}),
         ...(values['proposal-506'] !== undefined && values['proposal-506'] !== '' ? { discount: String(values['proposal-506']) } : {}),
         ...(values['proposal-511'] ? { installDays: String(values['proposal-511']) } : {}),
+        ...(values['proposal-558'] !== undefined && values['proposal-558'] !== '' ? { cylinderCountOverride: String(values['proposal-558']) } : {}),
+        ...(values['proposal-565'] !== undefined && values['proposal-565'] !== '' ? { vaporiserCountOverride: String(values['proposal-565']) } : {}),
+        ...(values['proposal-572'] ? { area: String(values['proposal-572']).trim() } : {}),
         ...(values['proposal-948'] ? { referenceNumber: String(values['proposal-948']).trim() } : {}),
         ...(values['proposal-953'] ? { proposalDate: String(values['proposal-953']).trim() } : {}),
         ...(values['proposal-960'] ? { siteNote: String(values['proposal-960']).trim() } : {}),
@@ -501,16 +526,30 @@ export function useProposalManagement(screen) {
     } finally {
       setSaving(false)
     }
-  }, [lookups, values, lead, leadId, selectedFuel, boqItems, equipmentRows])
+  }, [lookups, values, lead, leadId, selectedFuel, selectedPriceBasisId, logoFileId, boqItems, equipmentRows])
 
   const uploadLogo = useCallback((file) => {
     if (!file || typeof FileReader === 'undefined') return
     const reader = new FileReader()
     reader.onload = () => setLogoDataUrl(String(reader.result || ''))
     reader.readAsDataURL(file)
+    if (typeof FormData !== 'undefined') {
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('purpose', 'proposal_logo')
+      apiRequest('/files', { method: 'POST', body: formData })
+        .then((res) => {
+          const uploaded = unwrap(res)
+          if (uploaded?.id) setLogoFileId(String(uploaded.id))
+        })
+        .catch(() => {})
+    }
   }, [])
 
-  const removeLogo = useCallback(() => setLogoDataUrl(''), [])
+  const removeLogo = useCallback(() => {
+    setLogoDataUrl('')
+    setLogoFileId('')
+  }, [])
 
   const applySizing = useCallback(() => {
     const s = calculation?.sizing

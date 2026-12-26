@@ -34,7 +34,7 @@ export default function SettingsLeaveScreen({ ui, shell = false , contentOnly = 
           <button
             className={ui.className("settings-leave-572", "btn sm")}
             id={"v4disc"}
-            disabled={ui.disabled("settings-leave-572", true)}
+            disabled={ui.disabled("settings-leave-572", false)}
             type={"button"}
             data-native-key="settings-leave-572"
             onClick={(event) => ui.activate("settings-leave-572", event)}
@@ -44,7 +44,7 @@ export default function SettingsLeaveScreen({ ui, shell = false , contentOnly = 
           <button
             className={ui.className("settings-leave-574", "btn pri sm")}
             id={"v4save"}
-            disabled={ui.disabled("settings-leave-574", true)}
+            disabled={ui.disabled("settings-leave-574", false)}
             type={"button"}
             data-native-key="settings-leave-574"
             onClick={(event) => ui.activate("settings-leave-574", event)}

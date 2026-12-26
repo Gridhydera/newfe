@@ -23,7 +23,7 @@ function OfficeEditorRow({ office, peopleCount = 0, states = [], onChange, onRem
         {office.latitude != null && office.longitude != null && <circle cx="60" cy="60" r="6" fill="#1B5E3F" />}
         <text x="60" y="111" textAnchor="middle" fontSize="7">{office.latitude == null || office.longitude == null ? "No map coordinates" : "Radius schematic · not a map"}</text>
       </svg>
-      <div className="v4grid" style={{ flex: "1" }}>
+      <div className="v4grid" style={{ flex: "1", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "12px 16px" }}>
         <div className="fl">
           <label>Office name</label>
           <input className="inp" value={office.name || ""} onChange={(event) => onChange({ name: event.target.value })} />
@@ -33,33 +33,8 @@ function OfficeEditorRow({ office, peopleCount = 0, states = [], onChange, onRem
           <input className="inp" value={office.address || ""} onChange={(event) => onChange({ address: event.target.value })} />
         </div>
         <div className="fl">
-          <label>City</label>
-          <input className="inp" value={office.city || ""} onChange={(event) => onChange({ city: event.target.value })} />
-        </div>
-        <div className="fl">
-          <label>State</label>
-          <select className="inp" aria-label="Office state" value={office.stateId || ""} onChange={(event) => onChange({ stateId: event.target.value || null })}>
-            <option value="">Select state</option>
-            {states.map((st) => <option key={st.id} value={st.id}>{st.name || st.code}</option>)}
-          </select>
-        </div>
-        <div className="fl">
-          <label>Timezone</label>
-          <select className="inp" aria-label="Office timezone" value={office.timezone || "Asia/Kolkata"} onChange={(event) => onChange({ timezone: event.target.value })}>
-            {COMMON_TIMEZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
-            {office.timezone && !COMMON_TIMEZONES.includes(office.timezone) ? <option value={office.timezone}>{office.timezone}</option> : null}
-          </select>
-        </div>
-        <div className="fl">
-          <label>Status</label>
-          <span style={{ display: "flex", gap: "8px", alignItems: "center", paddingTop: "4px" }}>
-            <button type="button" className={`v4sw${office.active !== false ? " on" : ""}`} role="switch" aria-checked={office.active !== false} aria-label="Office active status" onClick={() => onChange({ active: office.active === false })} />
-            <small>{office.active !== false ? "Active" : "Inactive"}</small>
-          </span>
-        </div>
-        <div className="fl">
           <label>Map pin (lat, long)</label>
-          <input className="inp mono" value={coords} onChange={(event) => changeCoordinates(event.target.value)} />
+          <input className="inp mono" value={coords} placeholder="17.346, 78.552" onChange={(event) => changeCoordinates(event.target.value)} />
         </div>
         <div className="fl">
           <label>Check-in radius · {office.geofenceRadiusMetres} m</label>
@@ -77,6 +52,33 @@ function OfficeEditorRow({ office, peopleCount = 0, states = [], onChange, onRem
             <button type="button" className={`v4sw${office.allowOutsideCheckIn ? " on" : ""}`} role="switch" aria-checked={!!office.allowOutsideCheckIn} aria-label="Allow check-in outside the radius" onClick={() => onChange({ allowOutsideCheckIn: !office.allowOutsideCheckIn })} />
             <small>{office.allowOutsideCheckIn ? "Allowed, marked Off site" : "Not allowed"}</small>
           </span>
+        </div>
+        <div style={{ gridColumn: "1 / -1", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "12px 16px", paddingTop: "6px", borderTop: "1px dashed var(--border)" }}>
+          <div className="fl">
+            <label>City</label>
+            <input className="inp" value={office.city || ""} onChange={(event) => onChange({ city: event.target.value })} />
+          </div>
+          <div className="fl">
+            <label>State</label>
+            <select className="inp" aria-label="Office state" value={office.stateId || ""} onChange={(event) => onChange({ stateId: event.target.value || null })}>
+              <option value="">Select state</option>
+              {states.map((st) => <option key={st.id} value={st.id}>{st.name || st.code}</option>)}
+            </select>
+          </div>
+          <div className="fl">
+            <label>Timezone</label>
+            <select className="inp" aria-label="Office timezone" value={office.timezone || "Asia/Kolkata"} onChange={(event) => onChange({ timezone: event.target.value })}>
+              {COMMON_TIMEZONES.map((tz) => <option key={tz} value={tz}>{tz}</option>)}
+              {office.timezone && !COMMON_TIMEZONES.includes(office.timezone) ? <option value={office.timezone}>{office.timezone}</option> : null}
+            </select>
+          </div>
+          <div className="fl">
+            <label>Status</label>
+            <span style={{ display: "flex", gap: "8px", alignItems: "center", paddingTop: "4px" }}>
+              <button type="button" className={`v4sw${office.active !== false ? " on" : ""}`} role="switch" aria-checked={office.active !== false} aria-label="Office active status" onClick={() => onChange({ active: office.active === false })} />
+              <small>{office.active !== false ? "Active" : "Inactive"}</small>
+            </span>
+          </div>
         </div>
       </div>
       <button className="btn sm" type="button" disabled={peopleCount > 0} title={peopleCount > 0 ? "Move assigned people to another office first" : "Remove office"} onClick={onRemove}>

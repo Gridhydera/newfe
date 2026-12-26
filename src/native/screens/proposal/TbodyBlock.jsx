@@ -9,6 +9,7 @@ const STANDARD_EQUIPMENT = [
   "Melting furnace",
   "Reheating furnace",
   "Hot water generator",
+  "Hot-air generator",
   "Rotary kiln / dryer",
   "Other equipment (type it)",
 ]
@@ -27,9 +28,11 @@ export default function TbodyBlock({ ui }) {
     <tbody data-native-key="proposal-297">
       {rows.map((row, idx) => {
         const isOther = row.eq === "Other equipment (type it)"
-        const options = row.eq && !STANDARD_EQUIPMENT.includes(row.eq)
-          ? [row.eq, ...STANDARD_EQUIPMENT]
-          : STANDARD_EQUIPMENT
+        const masterNames = (pa?.lookups?.equipmentTypes || []).map((e) => e?.name).filter(Boolean)
+        const baseOptions = [...new Set([...STANDARD_EQUIPMENT.slice(0, -1), ...masterNames, "Other equipment (type it)"])]
+        const options = row.eq && !baseOptions.includes(row.eq)
+          ? [row.eq, ...baseOptions]
+          : baseOptions
         return (
           <tr key={row.id || idx} data-native-key={`proposal-eq-row-${idx}`}>
             <td>

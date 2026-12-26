@@ -57,6 +57,8 @@ html,body,#__next{margin:0;min-height:100%;width:100%}body{background:#fff}.nati
   .native-activity .filters,.native-shared .filters,.native-field .filters{flex-wrap:wrap;gap:8px}
   .native-activity .tabs,.native-shared .tabs,.native-field .tabs{flex-wrap:wrap}
   .native-shared .main,.native-outer .app-main{height:auto;min-height:0;overflow:visible}
+  .native-shared .v4off{flex-wrap:wrap}
+  .native-shared .v4off .v4grid{grid-template-columns:minmax(0,1fr)!important}
   .tracking-grid{grid-template-columns:minmax(0,1fr)!important}
   .tracking-grid [role="application"]{height:380px!important}
   .native-outer table,.native-shared table,.native-field table,.native-proposal table,.native-activity table{display:block;overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
