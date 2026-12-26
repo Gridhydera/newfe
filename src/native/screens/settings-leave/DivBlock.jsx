@@ -1,119 +1,226 @@
-import V4cols from "./V4cols"
-import { renderTableRow1, renderTableRow2 } from "./rows"
-import data from "./data.json"
+import { useEffect, useState } from "react"
+import { apiRequest } from "../../../lib/api"
 
 export default function DivBlock({ ui }) {
+  const [leaveTypes, setLeaveTypes] = useState([])
+  const [policies, setPolicies] = useState({})
+  const [holidays, setHolidays] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [savingId, setSavingId] = useState("")
+
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      apiRequest("/masters/leave-types?pageSize=50").catch(() => null),
+      apiRequest("/settings/leave-policy").catch(() => null),
+      apiRequest("/holidays?pageSize=100").catch(() => null),
+    ])
+      .then(([typesRes, polRes, holRes]) => {
+        if (!active) return
+        const types = typesRes?.data ?? typesRes?.items ?? []
+        const polList = polRes?.data ?? polRes?.items ?? []
+        const holList = holRes?.data ?? holRes?.items ?? []
+        setLeaveTypes(Array.isArray(types) ? types : [])
+        const map = {}
+        for (const p of Array.isArray(polList) ? polList : []) {
+          if (p.leaveTypeId) map[p.leaveTypeId] = p
+        }
+        setPolicies(map)
+        setHolidays(Array.isArray(holList) ? holList : [])
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [])
+
+  const updateField = (typeId, field, val) => {
+    setPolicies((prev) => ({
+      ...prev,
+      [typeId]: {
+        ...(prev[typeId] || {
+          annualEntitlement: "12",
+          accrualMethod: "yearly_upfront",
+          carryForwardLimit: "0",
+          noticeDays: "1",
+          maxConsecutiveDays: "5",
+          allowHalfDay: true,
+          effectiveFrom: new Date().toISOString().slice(0, 10),
+        }),
+        [field]: val,
+      },
+    }))
+  }
+
+  const savePolicy = async (typeId) => {
+    const p = policies[typeId] || {}
+    setSavingId(typeId)
+    try {
+      const res = await apiRequest(`/settings/leave-policy/${encodeURIComponent(typeId)}`, {
+        method: "PUT",
+        body: {
+          annualEntitlement: String(p.annualEntitlement ?? "12"),
+          accrualMethod: String(p.accrualMethod || "yearly_upfront"),
+          carryForwardLimit: String(p.carryForwardLimit ?? "0"),
+          noticeDays: String(p.noticeDays ?? "0"),
+          maxConsecutiveDays: String(p.maxConsecutiveDays ?? "5"),
+          allowHalfDay: p.allowHalfDay !== false,
+          effectiveFrom: String(p.effectiveFrom || new Date().toISOString().slice(0, 10)).slice(0, 10),
+          ...(p.version ? { version: Number(p.version) } : {}),
+        },
+      })
+      const saved = res?.data ?? res
+      if (saved) setPolicies((prev) => ({ ...prev, [typeId]: saved }))
+      ui.notify?.("Leave policy saved.")
+    } catch (err) {
+      ui.notify?.(err?.payload?.error?.message || err?.message || "Could not save leave policy.")
+    } finally {
+      setSavingId("")
+    }
+  }
+
   return (
-    <div
-      data-v4set={"leave"}
-      data-native-key="settings-leave-209"
-      onClick={(event) => ui.activate("settings-leave-209", event)}
-    >
-      <div className={ui.className("settings-leave-210", "panel v4p")} data-native-key="settings-leave-210">
-        <h3 data-native-key="settings-leave-211" onClick={(event) => ui.fold("settings-leave-211", event)}>
-          {ui.text("settings-leave-212", "Leave types")}
-        </h3>
-        <div
-          className={ui.className("settings-leave-213", "note")}
-          style={{ margin: "-4px 0 12px" }}
-          data-native-key="settings-leave-213"
-        >
-          {ui.text(
-            "settings-leave-214",
-            "Balances on the Leave page use these numbers from the next leave year. Sick leave needs a doctor’s note after the days set here.",
-          )}
+    <div data-v4set={"leave"} data-native-key="settings-leave-209">
+      <div className="panel v4p">
+        <h3>Leave types</h3>
+        <div className="note" style={{ margin: "-4px 0 12px" }}>
+          Balances on the Leave page use these numbers. Edit any leave type and click Save.
         </div>
-        <div className={ui.className("settings-leave-215", "tw")} data-native-key="settings-leave-215">
-          <table className={ui.className("settings-leave-216", "at")} data-native-key="settings-leave-216">
-            <tbody data-native-key="settings-leave-217">
-              {ui.rows("settings-leave-217", <>{data.tableRow1.map((row) => renderTableRow1[row[0]](ui, row))}</>)}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      <V4cols ui={ui} />
-      <div className={ui.className("settings-leave-441", "panel v4p")} data-native-key="settings-leave-441">
-        <h3 data-native-key="settings-leave-442" onClick={(event) => ui.fold("settings-leave-442", event)}>
-          {ui.text("settings-leave-443", "Holidays · 2027")}
-        </h3>
-        <div
-          className={ui.className("settings-leave-444", "note")}
-          style={{ margin: "-4px 0 12px" }}
-          data-native-key="settings-leave-444"
-        >
-          {ui.text("settings-leave-445", "Holidays don’t count as leave days and nobody is marked absent.")}
-        </div>
-        <div className={ui.className("settings-leave-446", "tw")} data-native-key="settings-leave-446">
-          <table className={ui.className("settings-leave-447", "at")} data-native-key="settings-leave-447">
-            <tbody data-native-key="settings-leave-448">
-              {ui.rows("settings-leave-448", <>{data.tableRow2.map((row) => renderTableRow2[row[0]](ui, row))}</>)}
-            </tbody>
-          </table>
-        </div>
-        <button
-          className={ui.className("settings-leave-547", "btn sm")}
-          id={"v4hnew"}
-          style={{ marginTop: "10px" }}
-          type={"button"}
-          data-native-key="settings-leave-547"
-          onClick={(event) => ui.activate("settings-leave-547", event)}
-        >
-          <svg
-            width={"12"}
-            height={"12"}
-            viewBox={"0 0 24 24"}
-            fill={"none"}
-            stroke={"currentColor"}
-            strokeWidth={"1.8"}
-            strokeLinecap={"round"}
-            strokeLinejoin={"round"}
-            data-native-key="settings-leave-548"
-          >
-            <path d={"M12 5v14M5 12h14"} data-native-key="settings-leave-549"></path>
-          </svg>
-          {ui.text("settings-leave-550", "Add a holiday")}
-        </button>
-      </div>
-      <div className={ui.className("settings-leave-551", "panel v4p")} data-native-key="settings-leave-551">
-        <h3 data-native-key="settings-leave-552" onClick={(event) => ui.fold("settings-leave-552", event)}>
-          {ui.text("settings-leave-553", "Change history")}
-        </h3>
-        <div
-          className={ui.className("settings-leave-554", "note")}
-          style={{ margin: "-4px 0 12px" }}
-          data-native-key="settings-leave-554"
-        >
-          {ui.text("settings-leave-555", "Every change here is also written to System Activity.")}
-        </div>
-        <div className={ui.className("settings-leave-556", "hist")} data-native-key="settings-leave-556">
-          <div className={ui.className("settings-leave-557", "hi")} data-native-key="settings-leave-557">
-            <span
-              className={ui.className("settings-leave-558", "bi")}
-              style={{ background: "var(--primary-soft)", color: "var(--primary)" }}
-              data-native-key="settings-leave-558"
-            >
-              <svg
-                width={"12"}
-                height={"12"}
-                viewBox={"0 0 24 24"}
-                fill={"none"}
-                stroke={"currentColor"}
-                strokeWidth={"1.8"}
-                strokeLinecap={"round"}
-                strokeLinejoin={"round"}
-                data-native-key="settings-leave-559"
-              >
-                <path d={"M4 20h4L19 9l-4-4L4 16z"} data-native-key="settings-leave-560"></path>
-              </svg>
-            </span>
-            <div data-native-key="settings-leave-561">
-              <b data-native-key="settings-leave-562">{ui.text("settings-leave-563", "Naveen Kumar S")}</b>
-              {ui.text("settings-leave-564", " · Appeal window: 5 → 7 days")}
-              <small data-native-key="settings-leave-565">
-                {ui.text("settings-leave-566", "20 Nov 2026, 11:40 am")}
-              </small>
-            </div>
+        {loading ? (
+          <div className="muted">Loading leave policies…</div>
+        ) : (
+          <div className="tw">
+            <table className="at">
+              <thead>
+                <tr>
+                  <th>Leave type</th>
+                  <th>Days / year</th>
+                  <th>Credited</th>
+                  <th>Carry forward</th>
+                  <th>Notice (days)</th>
+                  <th>Max days</th>
+                  <th>Half day</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {leaveTypes.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="muted" style={{ textAlign: "center", padding: 16 }}>
+                      No leave types configured in Masters.
+                    </td>
+                  </tr>
+                ) : (
+                  leaveTypes.map((lt) => {
+                    const p = policies[lt.id] || {}
+                    return (
+                      <tr key={lt.id}>
+                        <td><b>{lt.name}</b></td>
+                        <td>
+                          <input
+                            className="inp"
+                            type="number"
+                            style={{ width: 70 }}
+                            value={p.annualEntitlement ?? lt.defaultDays ?? "12"}
+                            onChange={(e) => updateField(lt.id, "annualEntitlement", e.target.value)}
+                          />
+                        </td>
+                        <td>
+                          <select
+                            className="sel"
+                            value={p.accrualMethod || "yearly_upfront"}
+                            onChange={(e) => updateField(lt.id, "accrualMethod", e.target.value)}
+                          >
+                            <option value="yearly_upfront">Yearly, up front</option>
+                            <option value="monthly">Monthly</option>
+                          </select>
+                        </td>
+                        <td>
+                          <input
+                            className="inp"
+                            type="number"
+                            style={{ width: 70 }}
+                            value={p.carryForwardLimit ?? "0"}
+                            onChange={(e) => updateField(lt.id, "carryForwardLimit", e.target.value)}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            className="inp"
+                            type="number"
+                            style={{ width: 70 }}
+                            value={p.noticeDays ?? "0"}
+                            onChange={(e) => updateField(lt.id, "noticeDays", e.target.value)}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            className="inp"
+                            type="number"
+                            style={{ width: 70 }}
+                            value={p.maxConsecutiveDays ?? "5"}
+                            onChange={(e) => updateField(lt.id, "maxConsecutiveDays", e.target.value)}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="checkbox"
+                            checked={p.allowHalfDay !== false}
+                            onChange={(e) => updateField(lt.id, "allowHalfDay", e.target.checked)}
+                          />
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn pri sm"
+                            disabled={savingId === lt.id}
+                            onClick={() => savePolicy(lt.id)}
+                          >
+                            {savingId === lt.id ? "Saving…" : "Save"}
+                          </button>
+                        </td>
+                      </tr>
+                    )
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
+        )}
+      </div>
+
+      <div className="panel v4p">
+        <h3>Holidays</h3>
+        <div className="note" style={{ margin: "-4px 0 12px" }}>
+          Holidays don’t count as leave days and nobody is marked absent.
+        </div>
+        <div className="tw">
+          <table className="at">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Holiday</th>
+                <th>Type</th>
+              </tr>
+            </thead>
+            <tbody>
+              {holidays.length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="muted" style={{ textAlign: "center", padding: 14 }}>
+                    No holidays configured yet.
+                  </td>
+                </tr>
+              ) : (
+                holidays.map((h) => (
+                  <tr key={h.id}>
+                    <td className="mono">{h.date}</td>
+                    <td><b>{h.name}</b></td>
+                    <td>{h.optional ? "Optional" : "Public holiday"}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

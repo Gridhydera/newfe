@@ -155,6 +155,18 @@ export function useScreenUI(screen, metadata, support = {}) {
     [followUpSaving, FollowUpSaving] = useState(false),
     [channelsState, ChannelsState] = useState({ loaded: false, version: 1, emailConfigured: false, emailProvider: 'smtp', emailHost: '', emailPort: 587, emailSecure: false, emailUser: '', whatsappConfigured: false, whatsappEnabled: true, templates: [], showNewTemplate: false }),
     [estimateMessage, EstimateMessage] = useState('Re-calculates as you type. Shown to the sales engineer only; the customer proposal is generated from the Proposal Builder.')
+  const [orgVersion, setOrgVersion] = useState(1)
+  useEffect(() => {
+    if (screen !== 'settings-general') return
+    let active = true
+    apiRequest('/settings/organisation').then((res) => {
+      if (!active) return
+      const org = res?.data ?? res ?? {}
+      if (org.name) field('settings-general', 'settings-general-220', org.name)
+      if (org.version) setOrgVersion(Number(org.version))
+    }).catch(() => {})
+    return () => { active = false }
+  }, [screen])
   useEffect(() => {
     if (screen !== 'settings-channels') return
     let cancelled = false
@@ -2888,20 +2900,20 @@ export function useScreenUI(screen, metadata, support = {}) {
   function itemFormFields() {
     const approval = support.itemApprovals
     return [
-      { name: 'Name', key: 'name', required: true, minLength: 2 },
+      { name: 'Item name', key: 'name', required: true, minLength: 2, fullWidth: true, placeholder: 'e.g. Gas filter Madas FM25 (DN25, 6 bar, 50 μ)' },
       { name: 'Category', key: 'categoryId', type: 'select', required: true, options: (approval?.categories || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.name })), resets: ['subcategoryId'] },
       { name: 'Sub-category', key: 'subcategoryId', type: 'select', required: true, options: (input) => (approval?.subcategories || []).filter((row) => row.active !== false && row.categoryId === input.categoryId).map((row) => ({ value: row.id, label: row.name })) },
-      { name: 'Purchase cost', key: 'purchaseCost', type: 'number', required: true, min: 0, step: 'any' },
-      { name: 'Selling price', key: 'sellingPrice', type: 'number', min: 0, step: 'any' },
-      { name: 'HSN', key: 'hsnCode', maxLength: 8 },
-      { name: 'GST rate', key: 'gstRateId', type: 'select', options: (approval?.taxRates || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: `${row.name || `${row.percent}%`} ` })) },
-      { name: 'Unit', key: 'unitId', type: 'select', required: true, options: (approval?.units || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.code || row.name })) },
-      { name: 'Pack quantity', key: 'packQuantity', type: 'number', min: 1, step: '1' },
-      { name: 'Description', key: 'description' },
-      { name: 'Specifications', key: 'specifications' },
-      { name: 'SKU / part code', key: 'sku' },
-      { name: 'Make / brand', key: 'make' },
-      { name: 'Attachments', key: 'attachments', type: 'file', multiple: true, accept: 'image/*,.pdf' },
+      { name: 'Cost / Purchase price (₹)', key: 'purchaseCost', type: 'number', required: true, min: 0, step: 'any', placeholder: '0.00' },
+      { name: 'Selling price (₹)', key: 'sellingPrice', type: 'number', min: 0, step: 'any', placeholder: '0.00' },
+      { name: 'HSN code', key: 'hsnCode', maxLength: 8, placeholder: 'e.g. 84213990' },
+      { name: 'GST / applicable tax', key: 'gstRateId', type: 'select', options: (approval?.taxRates || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: `${row.name || `${row.percent}%`} ` })) },
+      { name: 'Unit of measurement (UOM)', key: 'unitId', type: 'select', required: true, options: (approval?.units || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.code || row.name })) },
+      { name: 'Pack quantity', key: 'packQuantity', type: 'number', min: 1, step: '1', placeholder: '1' },
+      { name: 'Product description', key: 'description', fullWidth: true, placeholder: 'What it is and where it is used' },
+      { name: 'Item specifications', key: 'specifications', fullWidth: true, placeholder: 'Size, rating, make / model, material, standard (IS / EN)...' },
+      { name: 'SKU / part code', key: 'sku', placeholder: 'optional' },
+      { name: 'Make / brand', key: 'make', placeholder: 'optional' },
+      { name: 'Sample images of the item', key: 'attachments', type: 'file', multiple: true, accept: 'image/*,.pdf', fullWidth: true },
     ]
   }
   async function itemBody(input, origin, existing) {
@@ -2927,8 +2939,13 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (direct && user?.roleCode !== 'Admin') { Toast('Only an Admin can create an item directly.'); return }
     if (!request && !direct && !canUseAction(user, 'item-requests', 'write')) { Toast('You do not have permission to request a new item.'); return }
     const title = request ? `Review ${request.code || 'item request'}` : 'Create new item'
+    const subtitle = request
+      ? 'Review the submitted details before approving to the Items & Services master'
+      : direct
+        ? 'You are Admin · the item joins the Items & Services master straight away'
+        : 'Your request goes to Admin for approval before joining the Items & Services master'
     Dialog({
-      kind: 'form', title, fields: itemFormFields(),
+      kind: 'form', title, subtitle, saveLabel: request ? 'Approve item' : 'Create item', fields: itemFormFields(),
       initialValues: itemInitialValues(request || {}),
       onSave: async (input) => {
         const purchaseCost = Number(input.purchaseCost)
@@ -3536,6 +3553,20 @@ export function useScreenUI(screen, metadata, support = {}) {
     }
     if (d.view && ['live', 'checkins', 'report', 'perf'].includes(d.view)) {
       View(d.view === 'live' ? 'field-activity' : 'field-activity-' + d.view)
+      return
+    }
+    if (screen === 'settings-general') {
+      if (key === 'settings-general-407') {
+        const name = String(value('settings-general-220', 'Clear Energy')).trim()
+        apiRequest('/settings/organisation', { method: 'PATCH', body: { name, version: orgVersion } })
+          .then((res) => {
+            const saved = res?.data ?? res ?? {}
+            if (saved.version) setOrgVersion(Number(saved.version))
+            Toast('Organisation settings saved.')
+          })
+          .catch((err) => Toast(err?.payload?.error?.message || err?.message || 'Could not save organisation settings.'))
+        return
+      }
       return
     }
     if (screen === 'settings-channels') {
@@ -4280,11 +4311,20 @@ export function useScreenUI(screen, metadata, support = {}) {
         return
       }
       if (screen === 'items' && /sync from zoho/i.test(text)) {
-        Dialog({
-          kind: 'notice',
-          title: 'Zoho Books / Inventory Sync',
-          message: `Zoho Books/Inventory live sync requires Zoho API credentials to be configured in Settings → Integrations. Your local item master currently holds ${vSup.itemsTotal || vSup.items?.length || 0} items.`,
-        })
+        apiRequest('/settings/channels/zoho_books/test', { method: 'POST', body: { recipient: 'zoho_books_sync' } })
+          .then((res) => {
+            const out = res?.data ?? res ?? {}
+            vSup.refresh()
+            support.itemApprovals?.refresh?.()
+            Toast(`Synced ${out.totalFetched ?? 0} Zoho Books items (${out.created ?? 0} created, ${out.updated ?? 0} updated).`)
+          })
+          .catch((err) => {
+            Dialog({
+              kind: 'notice',
+              title: 'Zoho Books Sync',
+              message: err?.payload?.error?.message || err?.message || 'Configure Zoho Books credentials in Settings → General → Zoho Books sync first.',
+            })
+          })
         return
       }
       if (screen === 'items' && /^new item$/i.test(text.trim())) {
@@ -4869,23 +4909,40 @@ export function useScreenUI(screen, metadata, support = {}) {
     }
     if (screen === 'items' && key === 'items-418') {
       const approval = support.itemApprovals
-      const children = Children.toArray(fragment?.props?.children)
+      const vSup = support.vendor
       const activeItems = (approval?.items || []).filter((item) => item.active !== false && item.status !== 'inactive')
       const byId = (rows, id) => (rows || []).find((row) => row.id === id)
       const money = (value) => value == null || value === '' ? '—' : `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-      const dynamicRows = activeItems.map((item) => {
+      const allQuotes = Array.isArray(vSup?.allQuotes) ? vSup.allQuotes : []
+      if (approval?.loading && !activeItems.length) return <tr><td colSpan="9" className="muted" style={{ textAlign: 'center', padding: 18 }}>Loading items…</td></tr>
+      if (!activeItems.length) return <tr><td colSpan="9" className="muted" style={{ textAlign: 'center', padding: 18 }}>No items in the item master yet.</td></tr>
+      return activeItems.map((item) => {
         const category = byId(approval?.categories, item.categoryId)?.name || '—'
         const subcategory = byId(approval?.subcategories, item.subcategoryId)?.name || '—'
         const unit = byId(approval?.units, item.unitId)?.code || byId(approval?.units, item.unitId)?.name || '—'
+        const quotes = allQuotes.filter((q) => q.itemId === item.id || q.itemName === item.name).sort((a, b) => Number(a.unitPrice || 0) - Number(b.unitPrice || 0))
+        const l1 = quotes[0]
         return <tr key={`api-item-${item.id}`} className="v7pgh" data-item-id={item.id}>
           <td><span className="co">{item.name}</span><span className="sub mono">{item.sku || 'no SKU'} · HSN {item.hsnCode || '—'}</span></td>
           <td>{category}<span className="sub">{subcategory}</span></td><td className="mono">{unit}</td>
           <td className="r mono">{money(item.purchaseCost)}</td><td className="r mono">{money(item.sellingPrice)}</td>
-          <td className="r">—</td><td className="r">—</td><td><span className="pill active">Active</span></td><td>—</td>
+          <td className="r">{quotes.length ? `${quotes.length} vendor${quotes.length === 1 ? '' : 's'}` : '—'}</td>
+          <td className="r mono">{l1?.unitPrice != null ? money(l1.unitPrice) : '—'}</td>
+          <td><span className="pill active">Active</span></td>
+          <td>
+            <div style={{ display: 'inline-flex', gap: 4 }}>
+              <button type="button" className="btn sm" onClick={() => navigate(`/vendor/compare?itemId=${encodeURIComponent(item.id)}`)}>
+                Compare
+              </button>
+              {l1?.vendorId && (
+                <button type="button" className="btn pri sm" onClick={() => openRaisePoDialog(l1.vendorId, item.id, l1.unitPrice)}>
+                  PO
+                </button>
+              )}
+            </div>
+          </td>
         </tr>
       })
-      if (approval?.loading && !activeItems.length) return <>{children}<tr><td colSpan="9" className="muted">Loading items…</td></tr></>
-      return <>{children}{dynamicRows}</>
     }
     if (screen === 'tasks-list' && key === 'tasks-list-285' && support.task) {
       if (support.task.loading && !support.task.tasks.length) return <tr><td colSpan={10}>Loading tasks…</td></tr>
@@ -6332,6 +6389,30 @@ export function useScreenUI(screen, metadata, support = {}) {
         const mine = (support.itemApprovals?.requests || []).filter((row) => actorIds.has(String(row.ownerId || '')) || actorIds.has(String(row.createdBy || '')))
         const waiting = mine.filter((row) => requestStatus(row) === 'pending').length
         return support.itemApprovals?.loading && !mine.length ? 'Loading…' : `${mine.length} · ${waiting} waiting for Admin`
+      }
+      if (screen === 'items' && support.itemApprovals) {
+        const activeItems = (support.itemApprovals.items || []).filter((it) => it.active !== false && it.status !== 'inactive')
+        const cats = (support.itemApprovals.categories || []).filter((c) => c.active !== false)
+        const allQuotes = Array.isArray(support.vendor?.allQuotes) ? support.vendor.allQuotes : []
+        const quotesByItem = allQuotes.reduce((acc, q) => {
+          const k = q.itemId || q.itemName
+          if (k) acc[k] = (acc[k] || 0) + 1
+          return acc
+        }, {})
+        const quotedItems = activeItems.filter((it) => (quotesByItem[it.id] || quotesByItem[it.name] || 0) >= 1).length
+        const multiQuoted = activeItems.filter((it) => (quotesByItem[it.id] || quotesByItem[it.name] || 0) >= 2).length
+        const nameCounts = activeItems.reduce((acc, it) => {
+          const n = String(it.name || '').trim().toLowerCase()
+          if (n) acc[n] = (acc[n] || 0) + 1
+          return acc
+        }, {})
+        const dupCount = Object.values(nameCounts).filter((c) => c > 1).length
+        if (key === 'items-182') return String(activeItems.length)
+        if (key === 'items-186') return `${activeItems.length} active item${activeItems.length === 1 ? '' : 's'}`
+        if (key === 'items-192') return String(cats.length)
+        if (key === 'items-200') return String(quotedItems)
+        if (key === 'items-204') return `${multiQuoted} with 2 or more vendors`
+        if (key === 'items-208') return String(dupCount)
       }
       if (screen === 'masters' && key === 'masters-181') {
         const pending = (support.itemApprovals?.requests || []).filter((row) => requestStatus(row) === 'pending').length

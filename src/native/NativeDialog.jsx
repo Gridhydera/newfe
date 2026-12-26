@@ -88,7 +88,12 @@ export default function NativeDialog() {
     >
       <section className="native-modal" role="dialog" aria-modal="true" aria-label={dialog.title}>
         <header>
-          <h2>{dialog.title}</h2>
+          <div>
+            <h2>{dialog.title}</h2>
+            {dialog.subtitle && (
+              <p style={{ margin: '4px 0 0', fontSize: 12.5, color: '#6E7470' }}>{dialog.subtitle}</p>
+            )}
+          </div>
           <button aria-label="Close" onClick={() => Dialog(null)} disabled={busy}>
             ×
           </button>
@@ -173,7 +178,7 @@ export default function NativeDialog() {
                   const name = typeof field === 'string' ? field : field.name,
                     key = typeof field === 'string' ? field : field.key || field.name,
                     required = typeof field === 'string' ? i === 0 : typeof field.required === 'function' ? field.required(values) : !!field.required
-                  return field.type === 'link' ? <a key={key} href={field.href} download>{name}</a> : <label key={key} htmlFor={'native-dialog-' + i}>
+                  return field.type === 'link' ? <a key={key} href={field.href} download>{name}</a> : <label key={key} htmlFor={'native-dialog-' + i} style={field.fullWidth ? { gridColumn: '1 / -1' } : undefined}>
                     {name}
                     {required ? ' *' : ''}
                     {field.type === 'checkbox' ? (
@@ -210,6 +215,7 @@ export default function NativeDialog() {
                       <textarea
                         id={'native-dialog-' + i}
                         required={required}
+                        placeholder={field.placeholder}
                         value={values[key] || ''}
                         onChange={(e) => Values((v) => ({ ...v, [key]: e.target.value }))}
                       />
@@ -218,6 +224,7 @@ export default function NativeDialog() {
                         id={'native-dialog-' + i}
                         required={required}
                         type={field.type || (name === 'Quantity' ? 'number' : 'text')}
+                        placeholder={field.placeholder}
                         autoComplete={field.autoComplete || (field.type === 'password' ? 'new-password' : field.type === 'email' ? 'off' : undefined)}
                         minLength={field.minLength}
                         maxLength={field.maxLength}
@@ -237,7 +244,7 @@ export default function NativeDialog() {
                 Cancel
               </button>
               <button className="primary" disabled={busy}>
-                {busy ? 'Saving…' : dialog.kind === 'confirm' ? 'Confirm' : 'Save'}
+                {busy ? 'Saving…' : dialog.kind === 'confirm' ? 'Confirm' : (dialog.saveLabel || 'Save')}
               </button>
             </footer>
           </form>

@@ -1,5 +1,6 @@
 // Native JSX migrated from the supplied Grid design. No HTML parser or runtime scripts.
 import SignInSettingsPanel from '../SignInSettingsPanel'
+import ZohoBooksSyncPanel from '../ZohoBooksSyncPanel'
 import DatabaseBackupPanel from '../DatabaseBackupPanel'
 export default function SettingsGeneralScreen({ ui, shell = false , contentOnly = false }) {
   if (shell) return (
@@ -814,7 +815,7 @@ export default function SettingsGeneralScreen({ ui, shell = false , contentOnly 
             <button
               className={ui.className("settings-general-407", "btn pri sm")}
               id={"v4save"}
-              disabled={ui.disabled("settings-general-407", true)}
+              disabled={false}
               type={"button"}
               data-native-key="settings-general-407"
               onClick={(event) => ui.activate("settings-general-407", event)}
@@ -823,6 +824,7 @@ export default function SettingsGeneralScreen({ ui, shell = false , contentOnly 
             </button>
           </div>
           <SignInSettingsPanel />
+          <ZohoBooksSyncPanel />
         </div>
   );
   return (
@@ -2359,7 +2361,7 @@ export default function SettingsGeneralScreen({ ui, shell = false , contentOnly 
             <button
               className={ui.className("settings-general-407", "btn pri sm")}
               id={"v4save"}
-              disabled={ui.disabled("settings-general-407", true)}
+              disabled={false}
               type={"button"}
               data-native-key="settings-general-407"
               onClick={(event) => ui.activate("settings-general-407", event)}
@@ -2368,6 +2370,7 @@ export default function SettingsGeneralScreen({ ui, shell = false , contentOnly 
             </button>
           </div>
           <SignInSettingsPanel />
+          <ZohoBooksSyncPanel />
         </div>
         {ui.text("settings-general-409", "\n")}
       </div>
