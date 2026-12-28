@@ -125,6 +125,9 @@ export const renderTableRow3 = [
         {ui.text("lead-followups-" + (row[1] + 14), "Last update")}
       </th>
       <th
+        title={"Comments"}
+        aria-label={"Comments"}
+        style={{ textAlign: "center" }}
         data-native-key={"lead-followups-" + (row[1] + 15)}
         onClick={(event) => ui.activate("lead-followups-" + (row[1] + 15), event)}
       >
@@ -146,6 +149,9 @@ export const renderTableRow3 = [
         </svg>
       </th>
       <th
+        title={"Reminders"}
+        aria-label={"Reminders"}
+        style={{ textAlign: "center" }}
         data-native-key={"lead-followups-" + (row[1] + 18)}
         onClick={(event) => ui.activate("lead-followups-" + (row[1] + 18), event)}
       >
@@ -169,7 +175,7 @@ export const renderTableRow3 = [
       <th
         data-native-key={"lead-followups-" + (row[1] + 21)}
         onClick={(event) => ui.activate("lead-followups-" + (row[1] + 21), event)}
-      ></th>
+      >Actions</th>
     </tr>
   ),
   (ui, row) =>
@@ -1069,6 +1075,9 @@ export const renderTableRow8 = [
         {ui.text("lead-followups-" + (row[1] + 14), "Last update")}
       </th>
       <th
+        title={"Comments"}
+        aria-label={"Comments"}
+        style={{ textAlign: "center" }}
         data-native-key={"lead-followups-" + (row[1] + 15)}
         onClick={(event) => ui.activate("lead-followups-" + (row[1] + 15), event)}
       >
@@ -1090,6 +1099,9 @@ export const renderTableRow8 = [
         </svg>
       </th>
       <th
+        title={"Reminders"}
+        aria-label={"Reminders"}
+        style={{ textAlign: "center" }}
         data-native-key={"lead-followups-" + (row[1] + 18)}
         onClick={(event) => ui.activate("lead-followups-" + (row[1] + 18), event)}
       >
@@ -1113,7 +1125,7 @@ export const renderTableRow8 = [
       <th
         data-native-key={"lead-followups-" + (row[1] + 21)}
         onClick={(event) => ui.activate("lead-followups-" + (row[1] + 21), event)}
-      ></th>
+      >Actions</th>
     </tr>
   ),
   (ui, row) =>

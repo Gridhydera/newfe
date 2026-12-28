@@ -59,6 +59,7 @@ export function canAccessModule(user, moduleCode, action = 'read') {
   const grants = Array.isArray(user.modulePermissions) ? user.modulePermissions : []
   const grant = grants.find((item) => item.moduleCode === moduleCode)
     || (moduleCode === 'field' ? grants.find((item) => item.moduleCode === 'visits') : undefined)
+    || (moduleCode === 'follow-ups' ? grants.find((item) => item.moduleCode === 'tasks' || item.moduleCode === 'leads') : undefined)
     || (moduleCode === 'notes' ? grants.find((item) => item.moduleCode === 'leads' || item.moduleCode === 'tasks') : undefined)
   return Boolean(grant && Array.isArray(grant.actions) && grant.actions.includes(action))
 }

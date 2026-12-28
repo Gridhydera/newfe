@@ -2,7 +2,7 @@ export default function TaskFilterChips({ ui }) {
   const chips = Array.isArray(ui.taskFilterChips) ? ui.taskFilterChips : []
   if (!chips.length) return null
   return (
-    <div style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginLeft: 8 }}>
+    <div style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginLeft: 4 }}>
       {chips.map((chip) => (
         <span
           key={chip.id}

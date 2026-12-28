@@ -32,7 +32,7 @@ const { canViewSystemActivity, normalizeActivityEvent, filterActivityEvents, bui
 import trackingData from '../lib/trackingData.cjs'
 const { applyLocation } = trackingData
 import taskManagementData from '../lib/taskManagementData.cjs'
-const { localDate: taskLocalDate, taskAgeDays, taskPriority, taskStatus, normalizeDateMode, normalizeDateRange, normalizeAgeRange, filterTasks, buildTaskFilterChips, taskBoardColumn } = taskManagementData
+const { localDate: taskLocalDate, taskAgeDays, taskPriority, taskStatus, normalizeDateMode, normalizeDateRange, normalizeAgeRange, filterTasks, buildTaskFilterChips, computeMemberOpenCounts, taskBoardColumn } = taskManagementData
 import itemApprovalData from '../lib/itemApprovals.cjs'
 const { itemRequestBody, quoteItems, requestStatus } = itemApprovalData
 import todayModuleData from '../lib/todayModuleData.cjs'
@@ -810,7 +810,14 @@ export function useScreenUI(screen, metadata, support = {}) {
   const taskToday = useMemo(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()), [])
   const todayValues = useMemo(() => makeTodayValues(support.today?.data, user, support.today?.loading, support.today?.error), [support.today?.data, support.today?.loading, support.today?.error, user?.fullName])
   const taskFilterValue = (suffix, fallback) => sharedTaskFilters[suffix] ?? values[`${screen}-${suffix}`] ?? fallback
-  const taskMemberId = sharedTaskFilters.memberId || ''
+  const taskMemberIds = useMemo(() => {
+    if (Array.isArray(sharedTaskFilters.memberIds)) return sharedTaskFilters.memberIds.filter(Boolean)
+    return sharedTaskFilters.memberId ? [sharedTaskFilters.memberId] : []
+  }, [sharedTaskFilters.memberIds, sharedTaskFilters.memberId])
+  const taskMemberOptions = useMemo(
+    () => computeMemberOpenCounts(support.task?.tasks || [], support.task?.employees || [], support.task?.statuses || []),
+    [support.task?.tasks, support.task?.employees, support.task?.statuses],
+  )
   const taskPriorityFilter = sharedTaskFilters.priority ?? filters.priority
   const taskDateMode = taskFilterValue('213', 'due')
   const taskDateRange = taskFilterValue('220', 'any')
@@ -820,15 +827,15 @@ export function useScreenUI(screen, metadata, support = {}) {
     dateMode: taskDateMode,
     dateRange: taskDateRange,
     age: taskAgeRange,
-    memberId: taskMemberId,
+    memberIds: taskMemberIds,
     priority: taskPriorityFilter,
     customFrom: sharedTaskFilters.customFrom,
     customTo: sharedTaskFilters.customTo,
-  }, { today: taskToday, employees: support.task?.employees, priorities: support.task?.priorities, leads: support.task?.leads }), [support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.leads, filters.search, taskPriorityFilter, taskDateMode, taskDateRange, taskAgeRange, taskMemberId, taskToday, sharedTaskFilters])
+  }, { today: taskToday, employees: support.task?.employees, priorities: support.task?.priorities, leads: support.task?.leads }), [support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.leads, filters.search, taskPriorityFilter, taskDateMode, taskDateRange, taskAgeRange, taskMemberIds, taskToday, sharedTaskFilters])
   const taskCalendarModel = useMemo(() => {
     const calendarRows = filterTasks(support.task?.tasks || [], {
       search: taskFilterValue('208', filters.search), dateMode: taskDateMode, dateRange: taskDateRange, age: taskAgeRange,
-      memberId: taskMemberId, priority: taskPriorityFilter,
+      memberIds: taskMemberIds, priority: taskPriorityFilter,
       customFrom: sharedTaskFilters.customFrom, customTo: sharedTaskFilters.customTo,
     }, { today: taskToday, employees: support.task?.employees, priorities: support.task?.priorities, leads: support.task?.leads })
     const [year, month] = taskCalendarMonth.split('-').map(Number)
@@ -857,7 +864,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     })
     const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first)
     return { monthLabel, cells, filteredCount: calendarRows.length, totalCount: (support.task?.tasks || []).length, loading: Boolean(support.task?.loading), today: taskToday }
-  }, [support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.statuses, support.task?.leads, support.task?.loading, taskCalendarMonth, taskFilterValue, filters.search, taskDateMode, taskDateRange, taskAgeRange, taskMemberId, taskPriorityFilter, taskToday, sharedTaskFilters.customFrom, sharedTaskFilters.customTo])
+  }, [support.task?.tasks, support.task?.employees, support.task?.priorities, support.task?.statuses, support.task?.leads, support.task?.loading, taskCalendarMonth, taskFilterValue, filters.search, taskDateMode, taskDateRange, taskAgeRange, taskMemberIds, taskPriorityFilter, taskToday, sharedTaskFilters.customFrom, sharedTaskFilters.customTo])
   const taskAssigneeIds = values['task-assignee-ids'] ?? (['tasks-edit', 'tasks-detail'].includes(screen)
     ? support.task?.detail?.assigneeIds || []
     : user?.employeeId ? [user.employeeId] : [])
@@ -2111,14 +2118,14 @@ export function useScreenUI(screen, metadata, support = {}) {
       const fallbackCompany = String(task.title || '').replace(/^(?:Follow up|Assign an owner)\s*[·:]\s*/i, '').trim()
       return [{
         task,
-        lead: lead || { id: leadId, companyName: fallbackCompany || `Lead ${leadId}`, ownerId: task.ownerId },
+        lead: lead || { id: leadId, companyName: fallbackCompany || `Lead ${leadId}`, ownerId: null },
         dueDate,
       }]
     })
     return [...scheduledRows, ...taskOnlyRows].flatMap(({ task, lead, dueDate }) => {
       const stageRecord = stages.find((row) => row.id === lead.stageId)
       if (stageRecord?.closesLead) return []
-      const owner = employees.find((row) => row.id === (lead.ownerId || task.ownerId))?.fullName || lead.ownerName || 'Unassigned'
+      const owner = lead.ownerId ? (lead.ownerName || employees.find((row) => row.id === lead.ownerId || row.userId === lead.ownerId)?.fullName || 'Unassigned') : 'Unassigned'
       const stage = stages.find((row) => row.id === lead.stageId)?.name || lead.stageId || '—'
       if (filters.search && !`${lead.companyName || ''} ${lead.city || ''} ${lead.code || ''}`.toLowerCase().includes(filters.search.toLowerCase())) return []
       if (selectedOwner && !/^all/i.test(selectedOwner) && owner !== selectedOwner) return []
@@ -2149,7 +2156,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     const leadSupport = support.lead
     const options = leadSupport?.options || {}
     const stages = options['lead-stages'] || []
-    const expected = screen === 'leads' ? 'industrial' : screen === 'leads-retail' ? 'retail' : 'teaas'
+    const expected = screen === 'lead-followups' ? '' : screen === 'leads' ? 'industrial' : screen === 'leads-retail' ? 'retail' : 'teaas'
     const stageFor = (lead) => stages.find((stage) => stage.id === lead.stageId)
     const isOpen = (lead) => {
       const stage = stageFor(lead)
@@ -2933,7 +2940,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     const priorityValue = liveScore.priorityBand || lead.priorityBand || calculation.priorityBand
     const stateName = label('states', lead.stateId) || lead.stateName || ''
     const location = [lead.city, stateName].filter(Boolean).join(', ') || lead.address || lead.siteAddress
-    const ownerName = label('employees', lead.ownerId) || lead.ownerName
+    const ownerName = lead.ownerId ? (lead.ownerName || label('employees', lead.ownerId) || (support.lead.employees || []).find((row) => row.userId === lead.ownerId)?.fullName || '') : ''
     const equipment = (lead.equipment || []).map((line) => {
       const name = line.otherName || label('equipment-types', line.equipmentTypeId)
       const capacity = [line.capacity, unitLabel(line.capacityUnitId)].filter(Boolean).join(' ')
@@ -3876,14 +3883,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         const lead = leads[followupSlotByKey[key]]
         if (!lead) { Toast('This follow-up is no longer due. Refresh Today and try again.'); return }
         if (key === 'today-491' || key === 'today-500' || key === 'today-512' || key === 'today-521' || key === 'today-533' || key === 'today-545' || key === 'today-554' || key === 'today-566' || key === 'today-578' || key === 'today-590' || key === 'today-599') {
-          Dialog({ kind: 'form', title: `Log follow-up · ${lead.companyName || 'Lead'}`, fields: [
-            { name: 'Notes', key: 'notes', type: 'textarea', required: true },
-            { name: 'Next follow-up date', key: 'followUpDate', type: 'date' },
-          ], onSave: async (input) => {
-            await apiRequest(`/leads/${encodeURIComponent(lead.id)}/follow-ups`, { method: 'POST', body: { notes: input.notes, ...(input.followUpDate ? { followUpDate: input.followUpDate } : {}) } })
-            await support.today.refresh()
-            Toast('Follow-up logged.')
-          } })
+          navigate(`/lead/${encodeURIComponent(lead.id)}/follow-ups?from=today`)
         } else navigate(`/lead/${encodeURIComponent(lead.id)}`)
         return
       }
@@ -6894,7 +6894,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         return '—'
       }
       const stageFor = (lead) => label('lead-stages', lead.stageId, lead.stageName)
-      const ownerFor = (lead) => support.lead.employees.find((row) => row.id === lead.ownerId)?.fullName || lead.ownerName || 'Unassigned'
+      const ownerFor = (lead) => lead.ownerId ? (lead.ownerName || support.lead.employees.find((row) => row.id === lead.ownerId || row.userId === lead.ownerId)?.fullName || 'Unassigned') : 'Unassigned'
       const dateFor = (value) => {
         if (!value) return '—'
         const iso = String(value).slice(0, 10)
@@ -7024,17 +7024,17 @@ export function useScreenUI(screen, metadata, support = {}) {
             }
           }
           return <tr key={task.id} className="rw" onClick={() => navigate(`/lead/${encodeURIComponent(lead.id)}`)}>
-            <td>{index + 1}</td>
-            <td><b>{lead.companyName}</b><span className="sub">{lead.code || lead.id} · {lead.city || '—'}</span></td>
-            <td>{owner}</td>
-            <td>{stage}</td>
-            <td>{label('fuels', lead.fuelId)} · {crmRecords.monthlyConsumption(lead) ?? '—'}</td>
-            <td className={dueStatus}>{dateFor(dueDate)}</td>
-            <td>{dateFor(task.updatedAt || task.createdAt)}</td>
-            <td>{counts.comments || '—'}</td>
-            <td>{counts.reminders || '—'}</td>
+            <td className="sno">{index + 1}</td>
+            <td style={{ minWidth: 160, maxWidth: 240 }}><b>{lead.companyName}</b><span className="sub">{lead.code || lead.id} · {lead.city || '—'}</span></td>
+            <td style={{ whiteSpace: 'nowrap' }}>{owner}</td>
+            <td style={{ whiteSpace: 'nowrap' }}>{stage}</td>
+            <td style={{ minWidth: 130 }}>{label('fuels', lead.fuelId)} · {crmRecords.monthlyConsumption(lead) ?? '—'}</td>
+            <td className={`fu-due${dueStatus ? ` ${dueStatus}` : ''}`}>{dateFor(dueDate)}</td>
+            <td style={{ whiteSpace: 'nowrap' }}>{dateFor(task.updatedAt || task.createdAt)}</td>
+            <td className="num">{counts.comments || '—'}</td>
+            <td className="num">{counts.reminders || '—'}</td>
             <td>
-              <div style={{ display: 'inline-flex', gap: 4, flexWrap: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
+              <div style={{ display: 'inline-flex', justifyContent: 'flex-end', gap: 4, flexWrap: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
                 <button type="button" className="btn sm" disabled={busy || !canUseAction(user, 'leads', 'write')} onClick={sendReminder}>{busy ? '…' : 'Remind'}</button>
                 {isPersistedTask && (
                   <button type="button" className="btn pri sm" disabled={busy || !canUseAction(user, 'tasks', 'write')} onClick={completeFollowUp}>Done</button>
@@ -7579,9 +7579,8 @@ export function useScreenUI(screen, metadata, support = {}) {
   const taskTrashRows = useMemo(() => {
     const rows = support.task?.deletedTasks || []
     const q = String(taskFilterValue('208', filters.search) || '').trim().toLowerCase()
-    const memberId = taskMemberId
     return rows.filter((row) => {
-      if (memberId && !(row.assigneeIds || []).includes(memberId) && row.ownerId !== memberId) return false
+      if (taskMemberIds.length > 0 && !taskMemberIds.some((id) => (row.assigneeIds || []).includes(id) || row.ownerId === id)) return false
       if (q) {
         const lead = (support.task?.leads || []).find((l) => l.id === row.leadId)
         const text = `${row.title || ''} ${row.code || ''} ${lead?.companyName || ''}`.toLowerCase()
@@ -7589,7 +7588,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       }
       return true
     })
-  }, [support.task?.deletedTasks, support.task?.leads, taskFilterValue, filters.search, taskMemberId])
+  }, [support.task?.deletedTasks, support.task?.leads, taskFilterValue, filters.search, taskMemberIds])
   function renderTaskTrash() {
     const rows = taskTrashRows
     const employees = support.task?.employees || []
@@ -7974,7 +7973,8 @@ export function useScreenUI(screen, metadata, support = {}) {
           const labels = { stageId: 'stage', ownerId: 'owner', followUpDate: 'next follow-up', siteLatitude: 'site pin', siteLongitude: 'site pin', siteAddress: 'site address', companyName: 'company', contactName: 'contact', phone: 'phone', email: 'email', notes: 'lead notes' }
           const unique = [...new Set(changed.map((key) => labels[key] || key.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)))]
           const description = unique.slice(0, 3).join(', ')
-          push(event.id, 'lead', `Lead updated${description ? ` · ${description}` : ''}`, '', event.createdAt, event.actorId, event.actorName)
+          const fuDetail = changed.includes('followUpDate') && after.followUpDate ? `Next follow-up: ${String(after.followUpDate).slice(0, 10)}` : ''
+          push(event.id, 'lead', `Lead updated${description ? ` · ${description}` : ''}`, fuDetail, event.createdAt, event.actorId, event.actorName)
         }
       }
       for (const task of related.tasks || []) {
@@ -8009,7 +8009,8 @@ export function useScreenUI(screen, metadata, support = {}) {
       for (const comment of related.comments || []) push(comment.id, 'comment', 'Comment posted', comment.text, comment.createdAt, comment.createdBy || comment.ownerId, comment.ownerName)
       for (const followUp of related.followUps || []) {
         const outcome = followUp.outcomeName || (support.lead?.options?.['visit-outcomes'] || []).find((row) => row.id === followUp.outcomeId)?.name || ''
-        push(followUp.id, 'follow-up', 'Follow-up logged', [outcome, followUp.notes].filter(Boolean).join(' · '), followUp.createdAt, followUp.createdBy || followUp.ownerId, followUp.employeeName)
+        const nextDateText = followUp.followUpDate ? `Next follow-up ${String(followUp.followUpDate).slice(0, 10)}` : ''
+        push(followUp.id, 'follow-up', 'Follow-up logged', [outcome, followUp.notes, nextDateText].filter(Boolean).join(' · '), followUp.createdAt, followUp.createdBy || followUp.ownerId, followUp.createdByName || followUp.employeeName)
       }
       events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
       if (support.lead?.loading && !support.lead?.detail) return <div className="note">Loading lead activity…</div>
@@ -8565,8 +8566,9 @@ export function useScreenUI(screen, metadata, support = {}) {
         }
       }
       if (module === 'tasks' && key.endsWith('-257')) {
-        const employee = support.task?.employees?.find((row) => row.id === taskMemberId)
-        return employee?.fullName || 'All members'
+        if (!taskMemberIds.length) return 'All members'
+        if (taskMemberIds.length === 1) return support.task?.employees?.find((row) => row.id === taskMemberIds[0])?.fullName || '1 member'
+        return `${taskMemberIds.length} members`
       }
       if (screen === 'field-activity-checkins') {
         const suffix = key.slice(key.lastIndexOf('-') + 1)
@@ -8880,6 +8882,8 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (key === 'lead-followups-201') return 'follow-ups'
         if (key === 'lead-followups-208') return 'upcoming follow-ups'
         if (key === 'lead-followups-204') return 'Upcoming follow-ups'
+        const leadCardKey = key.match(/^leads-(190|195|201|205|209|213|219|223|227|231|235|239)$/)?.[1]
+        if (leadCardKey) return leadListKpiText(`leads-${leadCardKey}`, text)
       }
       if (['leads', 'leads-retail', 'leads-teaas'].includes(screen)) {
         const leadCardKey = key.match(/^leads(?:-retail|-teaas)?-(190|195|201|205|209|213|219|223|227|231|235|239)$/)?.[1]
@@ -9413,12 +9417,19 @@ export function useScreenUI(screen, metadata, support = {}) {
     taskCustomFrom: sharedTaskFilters.customFrom || '',
     taskCustomTo: sharedTaskFilters.customTo || '',
     taskPriorityOptionsList: (support.task?.priorities || []).filter((p) => p && p.active !== false),
+    taskMemberIds,
+    taskMemberOptions,
+    setTaskMemberIds: (nextIds) => {
+      const clean = [...new Set((Array.isArray(nextIds) ? nextIds : []).filter(Boolean))]
+      field('task-filters-shared', 'memberIds', clean)
+      field('task-filters-shared', 'memberId', clean.length === 1 ? clean[0] : '')
+    },
     taskFilterChips: buildTaskFilterChips({
       search: taskFilterValue('208', filters.search),
       dateMode: taskDateMode,
       dateRange: taskDateRange,
       age: taskAgeRange,
-      memberId: taskMemberId,
+      memberIds: taskMemberIds,
       priority: taskPriorityFilter,
       customFrom: sharedTaskFilters.customFrom,
       customTo: sharedTaskFilters.customTo,
@@ -9449,14 +9460,20 @@ export function useScreenUI(screen, metadata, support = {}) {
         field('task-filters', 'task-filters-238', 'any')
         field('tasks-list', 'tasks-list-238', 'any')
       } else if (chipId === 'member') {
+        field('task-filters-shared', 'memberIds', [])
         field('task-filters-shared', 'memberId', '')
+      } else if (String(chipId).startsWith('member:')) {
+        const dropId = String(chipId).slice('member:'.length)
+        const next = taskMemberIds.filter((id) => id !== dropId)
+        field('task-filters-shared', 'memberIds', next)
+        field('task-filters-shared', 'memberId', next.length === 1 ? next[0] : '')
       } else if (chipId === 'priority') {
         field('task-filters-shared', 'priority', '')
         Filters((prev) => ({ ...prev, priority: '' }))
       }
     },
     clearAllTaskFilters: () => {
-      for (const [k, v] of [['208', ''], ['213', 'due'], ['220', 'any'], ['238', 'any'], ['memberId', ''], ['priority', ''], ['customFrom', ''], ['customTo', '']]) {
+      for (const [k, v] of [['208', ''], ['213', 'due'], ['220', 'any'], ['238', 'any'], ['memberId', ''], ['memberIds', []], ['priority', ''], ['customFrom', ''], ['customTo', '']]) {
         field('task-filters-shared', k, v)
       }
       for (const sc of ['task-filters', 'tasks-list']) {
@@ -9467,6 +9484,8 @@ export function useScreenUI(screen, metadata, support = {}) {
       }
       Filters((prev) => ({ ...prev, search: '', priority: '' }))
     },
+    todayData: support.today?.data || null,
+    openPersonProfile: (id) => { if (id) navigate(`/people/${encodeURIComponent(id)}`) },
     openSearch: () => Dialog({ kind: 'search', title: 'Search CRM' }),
   }
 }

@@ -1,8 +1,9 @@
 import { renderDivItem6 } from "./tasks-cal/rows"
 import data from "./tasks-cal/data.json"
+import TaskFilterChips from "../components/TaskFilterChips"
 export default function TaskCalendarBody({ ui }) { return (
 <div id={"tres"} data-native-key="tasks-cal-276">
-        <div className={ui.className("tasks-cal-277", "afl")} data-native-key="tasks-cal-277">
+        <div className={ui.className("tasks-cal-277", "afl")} data-native-key="tasks-cal-277" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
           <span data-native-key="tasks-cal-278">
             {ui.text("tasks-cal-279", "Showing ")}
             <b style={{ color: "var(--ink)" }} data-native-key="tasks-cal-280">
@@ -10,6 +11,7 @@ export default function TaskCalendarBody({ ui }) { return (
             </b>
             {ui.text("tasks-cal-282", ` of ${ui.taskCalendar?.totalCount ?? 0} tasks`)}
           </span>
+          <TaskFilterChips ui={ui} />
         </div>
         <div className={ui.className("tasks-cal-283", "fbar v4fb")} data-native-key="tasks-cal-283">
           <button

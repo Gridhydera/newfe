@@ -1,8 +1,9 @@
 import { renderDivItem6 } from "./tasks-tl/rows"
 import data from "./tasks-tl/data.json"
+import TaskFilterChips from "../components/TaskFilterChips"
 export default function TaskTimelineBody({ ui }) { return (
 <div id={"tres"} data-native-key="tasks-tl-276">
-        <div className={ui.className("tasks-tl-277", "afl")} data-native-key="tasks-tl-277">
+        <div className={ui.className("tasks-tl-277", "afl")} data-native-key="tasks-tl-277" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
           <span data-native-key="tasks-tl-278">
             {ui.text("tasks-tl-279", "Showing ")}
             <b style={{ color: "var(--ink)" }} data-native-key="tasks-tl-280">
@@ -10,6 +11,7 @@ export default function TaskTimelineBody({ ui }) { return (
             </b>
             {ui.text("tasks-tl-282", ` of ${ui.taskTimeline?.totalCount ?? 0} tasks`)}
           </span>
+          <TaskFilterChips ui={ui} />
         </div>
         <div
           className={ui.className("tasks-tl-283", "note")}

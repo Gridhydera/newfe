@@ -29,9 +29,18 @@ const dynamicTextKeys = [
   'today-271','today-272','today-274','today-288','today-289','today-291','today-305','today-306','today-308','today-321','today-322','today-324',
   'today-345','today-346','today-348','today-361','today-362','today-364','today-377','today-378','today-380','today-382','today-395','today-396','today-398',
   'today-407','today-414','today-419','today-424','today-426','today-435','today-437','today-446','today-448','today-457','today-459','today-468','today-470',
-  'today-478','today-485','today-487','today-489','today-490','today-497','today-498','today-499','today-506','today-508','today-510','today-511','today-518','today-519','today-520',
-  'today-527','today-529','today-531','today-532','today-539','today-541','today-543','today-544','today-551','today-553','today-554','today-555','today-560','today-562','today-564','today-565',
-  'today-572','today-574','today-576','today-577','today-584','today-586','today-588','today-589','today-596','today-598','today-600',
+  'today-478',
+  'today-485','today-487','today-489','today-490',
+  'today-497','today-499',
+  'today-506','today-508','today-510','today-511',
+  'today-518','today-520',
+  'today-527','today-529','today-531','today-532',
+  'today-539','today-541','today-543','today-544',
+  'today-551','today-553',
+  'today-560','today-562','today-564','today-565',
+  'today-572','today-574','today-576','today-577',
+  'today-584','today-586','today-588','today-589',
+  'today-596','today-598',
   'today-611','today-612','today-617','today-619','today-621','today-624','today-626','today-628','today-632','today-633','today-638','today-640','today-644','today-645','today-650','today-652',
   'today-656','today-657','today-662','today-664','today-666','today-669','today-671','today-673','today-676','today-678','today-680','today-683','today-685','today-687','today-690','today-692','today-694',
   'today-698','today-699','today-704','today-706','today-708','today-711','today-713','today-715','today-718','today-720','today-722',
@@ -65,10 +74,12 @@ function makeTodayValues(data, user, loading, error) {
   const announcements = data.announcements || []
   const inboxCount = leaveRequests.length + appeals.length + late.length + absent.length + itemRequests.length + inventory.length
   const byEmployee = (row) => employeeName(row)
+  const resolvePerson = (id) => id ? (data.employees?.find((employee) => employee.id === id || employee.userId === id)?.fullName || '') : ''
   const dueDetail = (task) => {
-    const assigned = (task.assigneeIds || []).map((id) => data.employees?.find((employee) => employee.id === id)?.fullName).filter(Boolean).join(', ')
+    const assigned = (Array.isArray(task.assigneeNames) && task.assigneeNames.length ? task.assigneeNames : (task.assigneeIds || []).map((id) => resolvePerson(id))).filter(Boolean).join(', ')
     const priority = data.priorities?.find((item) => item.id === task.priorityId)?.name || task.priorityName || ''
-    return [assigned || data.employees?.find((employee) => employee.id === task.ownerId)?.fullName || 'Unassigned', `due ${fullDateLabel(task.dueDate)}`, priority].filter(Boolean).join(' · ')
+    const taskOwner = assigned || (task.ownerId ? (task.ownerName || resolvePerson(task.ownerId)) : '') || 'Unassigned'
+    return [taskOwner, `due ${fullDateLabel(task.dueDate)}`, priority].filter(Boolean).join(' · ')
   }
   const money = (value) => value == null || value === '' ? '—' : `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   const itemRequestDetail = (row) => {
@@ -86,7 +97,7 @@ function makeTodayValues(data, user, loading, error) {
     'today-199': String(followups.length),
     'today-208': `${attendanceSummary.checkedIn || 0} / ${attendanceSummary.total || 0}`,
     'today-240': `Needs you · ${inboxCount}`,
-    'today-242': `${inboxCount} actionable records; cards show a preview. ${leaveRequests.length} leave requests · ${appeals.length} appeals · ${late.length} late check-ins · ${itemRequests.length} item requests · ${inventory.length} inventory approvals`,
+    'today-242': `${inboxCount} actionable records; cards show a preview. ${leaveRequests.length} leave requests · ${appeals.length} appeals · ${late.length} late check-ins · ${absent.length} not checked in · ${itemRequests.length} item requests · ${inventory.length} inventory approvals`,
     'today-407': `My tasks due · ${myTasks.length}`,
     'today-414': myTasks.length ? myTasks.slice(0, 3).map((task) => task.title || 'Untitled task').join(' · ') : 'No tasks due.',
     'today-419': `Team tasks overdue · ${dueTasks.filter((task) => task.dueDate < data.date).length}`,
@@ -109,7 +120,12 @@ function makeTodayValues(data, user, loading, error) {
     values[`today-${idSuffix}`] = ` checked in late · ${localTime(result.checkInAt)}`
     values[`today-${reasonSuffix}`] = result.lateMinutes == null ? 'Late against the assigned reporting time' : `${result.lateMinutes} min after the assigned reporting time`
   })
-  absent.slice(0, 1).forEach((row) => { values['today-321'] = employeeName(row); values['today-322'] = ' has not checked in today'; values['today-324'] = row.result?.schedule?.startTime ? `No leave applied · reporting time ${row.result.schedule.startTime}` : 'No leave applied' })
+  absent.slice(0, 1).forEach((row) => {
+    const more = absent.length > 1 ? ` · +${absent.length - 1} more not checked in` : ''
+    values['today-321'] = employeeName(row)
+    values['today-322'] = ' has not checked in today'
+    values['today-324'] = `${row.result?.schedule?.startTime ? `No leave applied · reporting time ${row.result.schedule.startTime}` : 'No leave applied'}${more}`
+  })
   itemRequests.slice(0, 2).forEach((row, index) => {
     const nameKey = index ? '361' : '345'
     const descKey = index ? '362' : '346'
@@ -133,15 +149,41 @@ function makeTodayValues(data, user, loading, error) {
     values[`today-${titleKeys[index]}`] = task.title || 'Untitled task'
     values[`today-${detailKeys[index]}`] = dueDetail(task)
   })
-  followups.slice(0, 10).forEach((lead, index) => {
-    const titleKeys = ['485', '497', '506', '518', '527', '539', '551', '560', '572', '584']
-    const detailKeys = ['487', '498', '508', '520', '529', '541', '553', '562', '574', '586']
-    const dateKeys = ['489', '499', '510', '519', '531', '543', '554', '564', '576', '588']
-    const owner = data.employees?.find((employee) => employee.id === lead.ownerId)?.fullName || 'Unassigned'
-    const stage = data.pipelineByStage?.find((item) => item.id === lead.stageId)?.name || lead.stageName || '—'
-    values[`today-${titleKeys[index]}`] = lead.companyName || lead.name || 'Lead'
-    values[`today-${detailKeys[index]}`] = `${owner} · ${stage} · `
-    values[`today-${dateKeys[index]}`] = `follow-up ${lead.followUpDate < data.date ? 'overdue since' : 'due'} ${dateLabel(lead.followUpDate)}`
+  const FOLLOWUP_SLOTS = [
+    { titleKey: 'today-485', detailKey: 'today-487', dateKey: 'today-489', suffixKey: 'today-490' },
+    { titleKey: 'today-497', detailKey: 'today-499', dateKey: null, suffixKey: null },
+    { titleKey: 'today-506', detailKey: 'today-508', dateKey: 'today-510', suffixKey: 'today-511' },
+    { titleKey: 'today-518', detailKey: 'today-520', dateKey: null, suffixKey: null },
+    { titleKey: 'today-527', detailKey: 'today-529', dateKey: 'today-531', suffixKey: 'today-532' },
+    { titleKey: 'today-539', detailKey: 'today-541', dateKey: 'today-543', suffixKey: 'today-544' },
+    { titleKey: 'today-551', detailKey: 'today-553', dateKey: null, suffixKey: null },
+    { titleKey: 'today-560', detailKey: 'today-562', dateKey: 'today-564', suffixKey: 'today-565' },
+    { titleKey: 'today-572', detailKey: 'today-574', dateKey: 'today-576', suffixKey: 'today-577' },
+    { titleKey: 'today-584', detailKey: 'today-586', dateKey: 'today-588', suffixKey: 'today-589' },
+    { titleKey: 'today-596', detailKey: 'today-598', dateKey: null, suffixKey: null },
+  ]
+  followups.slice(0, FOLLOWUP_SLOTS.length).forEach((lead, index) => {
+    const slot = FOLLOWUP_SLOTS[index]
+    const owner = lead.ownerId ? (lead.ownerName || resolvePerson(lead.ownerId) || 'Unassigned') : 'Unassigned'
+    const stage = data.pipelineByStage?.find((item) => item.id === lead.stageId)?.name || lead.stageName || 'Stage unset'
+    const dueIso = lead.followUpDate ? String(lead.followUpDate).slice(0, 10) : ''
+    const todayIso = data.date ? String(data.date).slice(0, 10) : ''
+    const dateText = !dueIso
+      ? 'follow-up date not set'
+      : todayIso && dueIso < todayIso
+        ? `follow-up overdue since ${dateLabel(dueIso)}`
+        : todayIso && dueIso === todayIso
+          ? `follow-up due today (${dateLabel(dueIso)})`
+          : `follow-up due ${dateLabel(dueIso)}`
+    const contactText = String(lead.contactName || '').trim()
+    values[slot.titleKey] = lead.companyName || lead.name || lead.code || 'Lead'
+    if (slot.dateKey) {
+      values[slot.detailKey] = `${owner} · ${stage} · `
+      values[slot.dateKey] = dateText
+      if (slot.suffixKey) values[slot.suffixKey] = contactText ? ` · ${contactText}` : ''
+    } else {
+      values[slot.detailKey] = [owner, stage, dateText, contactText].filter(Boolean).join(' · ')
+    }
   })
   const attendanceRows = data.attendance || []
   const upcoming = [

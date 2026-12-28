@@ -88,7 +88,8 @@ function filterTasks(tasks, filters = {}, options = {}) {
   const dateMode = normalizeDateMode(filters.dateMode)
   const range = normalizeDateRange(filters.dateRange)
   const ageRange = normalizeAgeRange(filters.age)
-  const memberId = String(filters.memberId || '').trim()
+  const memberIdsRaw = Array.isArray(filters.memberIds) ? filters.memberIds : (filters.memberId ? [filters.memberId] : [])
+  const memberIds = memberIdsRaw.map((id) => String(id || '').trim()).filter(Boolean)
   const priority = String(filters.priority || '').trim().toLowerCase()
   const customFrom = String(filters.customFrom || '').slice(0, 10)
   const customTo = String(filters.customTo || '').slice(0, 10)
@@ -110,7 +111,10 @@ function filterTasks(tasks, filters = {}, options = {}) {
     const assignees = employees.filter((employee) => (task.assigneeIds || []).includes(employee.id))
     if (query && ![task.title, task.code, task.description, lead?.companyName, ...assignees.map((employee) => employee.fullName)].filter(Boolean).join(' ').toLowerCase().includes(query)) return false
     if (priority && taskPriority(task, priorities).toLowerCase() !== priority) return false
-    if (memberId && !(task.assigneeIds || []).includes(memberId)) return false
+    if (memberIds.length > 0) {
+      const assigneesIds = Array.isArray(task.assigneeIds) ? task.assigneeIds : []
+      if (!memberIds.some((id) => assigneesIds.includes(id) || task.ownerId === id)) return false
+    }
     const date = taskDate(task)
     if (range === 'custom' && (!from || !to)) return true
     if (from && (!date || date < from)) return false
@@ -142,10 +146,11 @@ function buildTaskFilterChips(filters = {}, { employees = [] } = {}) {
   }
   const age = normalizeAgeRange(filters.age)
   if (age !== 'any') chips.push({ id: 'age', label: ageRangeLabel(age) })
-  const memberId = String(filters.memberId || '').trim()
-  if (memberId) {
-    const emp = employees.find((row) => row.id === memberId)
-    chips.push({ id: 'member', label: `Member: ${emp?.fullName || memberId}` })
+  const memberIdsRaw = Array.isArray(filters.memberIds) ? filters.memberIds : (filters.memberId ? [filters.memberId] : [])
+  const memberIds = [...new Set(memberIdsRaw.map((id) => String(id || '').trim()).filter(Boolean))]
+  for (const id of memberIds) {
+    const emp = employees.find((row) => row.id === id)
+    chips.push({ id: `member:${id}`, label: `Member: ${emp?.fullName || id}` })
   }
   const priority = String(filters.priority || '').trim()
   if (priority) chips.push({ id: 'priority', label: `Priority: ${priority}` })
@@ -160,6 +165,31 @@ function taskBoardColumn(task, statuses = []) {
   return 'todo'
 }
 
+function computeMemberOpenCounts(tasks = [], employees = [], statuses = []) {
+  const counts = new Map()
+  for (const task of tasks || []) {
+    if (!task || task.deletedAt) continue
+    const col = taskBoardColumn(task, statuses)
+    if (col === 'done') continue
+    const ids = new Set([
+      ...(Array.isArray(task.assigneeIds) ? task.assigneeIds : []),
+      ...(task.ownerId ? [task.ownerId] : []),
+    ].filter(Boolean))
+    for (const id of ids) {
+      counts.set(String(id), (counts.get(String(id)) || 0) + 1)
+    }
+  }
+  return (employees || [])
+    .filter((emp) => emp && emp.active !== false)
+    .map((emp) => ({
+      id: emp.id,
+      fullName: emp.fullName || 'Team member',
+      designation: emp.designation || emp.roleName || emp.roleCode || '',
+      openCount: counts.get(String(emp.id)) || 0,
+    }))
+    .sort((a, b) => a.fullName.localeCompare(b.fullName))
+}
+
 module.exports = {
   localDate,
   taskAgeDays,
@@ -170,5 +200,6 @@ module.exports = {
   normalizeAgeRange,
   filterTasks,
   buildTaskFilterChips,
+  computeMemberOpenCounts,
   taskBoardColumn,
 }

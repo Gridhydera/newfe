@@ -1,12 +1,101 @@
-import { renderAItem6 } from "./rows"
-import data from "./data.json"
+import { useMemo, useState } from "react"
+import todayModuleData from "../../lib/todayModuleData.cjs"
+
+const { localTime } = todayModuleData
+
+const AVATAR_COLORS = [
+  "#0F766E",
+  "#2563EB",
+  "#9D174D",
+  "#B45309",
+  "#6B5BD6",
+  "#0E7490",
+  "#C2410C",
+  "#2F5D8A",
+]
+
+const PREVIEW_LIMIT = 8
+
+function colorFor(seed) {
+  const str = String(seed || "")
+  let hash = 0
+  for (let i = 0; i < str.length; i += 1) hash = (hash * 31 + str.charCodeAt(i)) >>> 0
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length]
+}
+
+function personName(row) {
+  return String(row?.employee?.fullName || row?.employee?.name || row?.name || "Team member").trim()
+}
+
+function initialsFor(name) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase() || "?"
+}
+
+function buildTeamGroups(data) {
+  if (!data) {
+    return [
+      { id: "late", label: "Late", tone: "a", rows: [], showTime: true },
+      { id: "absent", label: "Not checked in", tone: "r", rows: [], showTime: false },
+      { id: "leave", label: "On leave", tone: "b", rows: [], showTime: false },
+      { id: "field", label: "In the field", tone: "g", rows: [], showTime: true },
+      { id: "office", label: "In office", tone: "g", rows: [], showTime: true },
+    ]
+  }
+  const attendanceRows = Array.isArray(data.attendance) ? data.attendance : []
+  const late = Array.isArray(data.lateAttendance) ? data.lateAttendance : []
+  const absent = Array.isArray(data.absences) ? data.absences : []
+  const onLeave = attendanceRows.filter((row) => row?.result?.status === "leave")
+  const fieldEmployeeIds = new Set(
+    (Array.isArray(data.activeVisits) ? data.activeVisits : []).map((visit) => visit?.employeeId).filter(Boolean),
+  )
+  const inField = attendanceRows.filter((row) => fieldEmployeeIds.has(row?.employee?.id))
+  const inOffice = attendanceRows.filter(
+    (row) =>
+      row?.result?.checkInAt &&
+      !row?.result?.checkOutAt &&
+      ["present", "late"].includes(row?.result?.status) &&
+      !fieldEmployeeIds.has(row?.employee?.id),
+  )
+  return [
+    { id: "late", label: "Late", tone: "a", rows: late, showTime: true },
+    { id: "absent", label: "Not checked in", tone: "r", rows: absent, showTime: false },
+    { id: "leave", label: "On leave", tone: "b", rows: onLeave, showTime: false },
+    { id: "field", label: "In the field", tone: "g", rows: inField, showTime: true },
+    { id: "office", label: "In office", tone: "g", rows: inOffice, showTime: true },
+  ]
+}
 
 export default function V4card2({ ui }) {
+  const [expanded, setExpanded] = useState({})
+  const todayData = ui.todayData || null
+  const groups = useMemo(() => buildTeamGroups(todayData), [todayData])
+  const totalCount = Array.isArray(todayData?.attendance) ? todayData.attendance.length : 0
+
+  const openPerson = (row, event) => {
+    event.preventDefault()
+    const empId = row?.employee?.id || row?.employeeId || row?.id
+    if (empId && typeof ui.openPersonProfile === "function") {
+      ui.openPersonProfile(empId)
+    } else {
+      ui.activate("today-606", event)
+    }
+  }
+
+  const toggleGroup = (groupId) => {
+    setExpanded((prev) => ({ ...prev, [groupId]: !prev[groupId] }))
+  }
+
   return (
     <section className={ui.className("today-602", "v4card")} id={"td-team"} data-native-key="today-602">
       <div className={ui.className("today-603", "v4ch")} data-native-key="today-603">
         <h3 data-native-key="today-604" onClick={(event) => ui.fold("today-604", event)}>
-          {ui.text("today-605", "Team today · 12")}
+          {todayData ? `Team today · ${totalCount}` : ui.text("today-605", "Team today · 0")}
         </h3>
         <a
           href={"#"}
@@ -18,198 +107,61 @@ export default function V4card2({ ui }) {
           {ui.text("today-607", "Attendance →")}
         </a>
       </div>
-      <div className={ui.className("today-608", "v4tg2")} data-native-key="today-608">
-        <div className={ui.className("today-609", "v4tgh")} data-native-key="today-609">
-          <span className={ui.className("today-610", "v4att a")} data-native-key="today-610">
-            {ui.text("today-611", "Late")}
-          </span>
-          <b data-native-key="today-612">{ui.text("today-613", "2")}</b>
-        </div>
-        <div className={ui.className("today-614", "v4avs")} data-native-key="today-614">
-          <a
-            href={"#"}
-            className={ui.className("today-615", "v4pp")}
-            data-tdp={"Dhiraj"}
-            title={"Dhiraj"}
-            data-native-key="today-615"
-            onClick={(event) => ui.activate("today-615", event)}
-          >
-            <span
-              className={ui.className("today-616", "avt")}
-              title={"Dhiraj"}
-              style={{ background: "#E0574F", width: "26px", height: "26px", fontSize: "10px" }}
-              data-native-key="today-616"
-            >
-              {ui.text("today-617", "D")}
-            </span>
-            <span data-native-key="today-618">
-              {ui.text("today-619", "Dhiraj")}
-              <small data-native-key="today-620">{ui.text("today-621", "09:52 am")}</small>
-            </span>
-          </a>
-          <a
-            href={"#"}
-            className={ui.className("today-622", "v4pp")}
-            data-tdp={"Ravi Kumar"}
-            title={"Ravi Kumar"}
-            data-native-key="today-622"
-            onClick={(event) => ui.activate("today-622", event)}
-          >
-            <span
-              className={ui.className("today-623", "avt")}
-              title={"Ravi Kumar"}
-              style={{ background: "#0F766E", width: "26px", height: "26px", fontSize: "10px" }}
-              data-native-key="today-623"
-            >
-              {ui.text("today-624", "RK")}
-            </span>
-            <span data-native-key="today-625">
-              {ui.text("today-626", "Ravi")}
-              <small data-native-key="today-627">{ui.text("today-628", "08:47 am")}</small>
-            </span>
-          </a>
-        </div>
-      </div>
-      <div className={ui.className("today-629", "v4tg2")} data-native-key="today-629">
-        <div className={ui.className("today-630", "v4tgh")} data-native-key="today-630">
-          <span className={ui.className("today-631", "v4att r")} data-native-key="today-631">
-            {ui.text("today-632", "Not checked in")}
-          </span>
-          <b data-native-key="today-633">{ui.text("today-634", "1")}</b>
-        </div>
-        <div className={ui.className("today-635", "v4avs")} data-native-key="today-635">
-          <a
-            href={"#"}
-            className={ui.className("today-636", "v4pp")}
-            data-tdp={"Amit Patil"}
-            title={"Amit Patil"}
-            data-native-key="today-636"
-            onClick={(event) => ui.activate("today-636", event)}
-          >
-            <span
-              className={ui.className("today-637", "avt")}
-              title={"Amit Patil"}
-              style={{ background: "#9D174D", width: "26px", height: "26px", fontSize: "10px" }}
-              data-native-key="today-637"
-            >
-              {ui.text("today-638", "AP")}
-            </span>
-            <span data-native-key="today-639">{ui.text("today-640", "Amit")}</span>
-          </a>
-        </div>
-      </div>
-      <div className={ui.className("today-641", "v4tg2")} data-native-key="today-641">
-        <div className={ui.className("today-642", "v4tgh")} data-native-key="today-642">
-          <span className={ui.className("today-643", "v4att b")} data-native-key="today-643">
-            {ui.text("today-644", "On leave")}
-          </span>
-          <b data-native-key="today-645">{ui.text("today-646", "1")}</b>
-        </div>
-        <div className={ui.className("today-647", "v4avs")} data-native-key="today-647">
-          <a
-            href={"#"}
-            className={ui.className("today-648", "v4pp")}
-            data-tdp={"Naveen Kumar S"}
-            title={"Naveen Kumar S"}
-            data-native-key="today-648"
-            onClick={(event) => ui.activate("today-648", event)}
-          >
-            <span
-              className={ui.className("today-649", "avt")}
-              title={"Naveen Kumar S"}
-              style={{ background: "#6B5BD6", width: "26px", height: "26px", fontSize: "10px" }}
-              data-native-key="today-649"
-            >
-              {ui.text("today-650", "NK")}
-            </span>
-            <span data-native-key="today-651">{ui.text("today-652", "Naveen")}</span>
-          </a>
-        </div>
-      </div>
-      <div className={ui.className("today-653", "v4tg2")} data-native-key="today-653">
-        <div className={ui.className("today-654", "v4tgh")} data-native-key="today-654">
-          <span className={ui.className("today-655", "v4att g")} data-native-key="today-655">
-            {ui.text("today-656", "In the field")}
-          </span>
-          <b data-native-key="today-657">{ui.text("today-658", "5")}</b>
-        </div>
-        <div className={ui.className("today-659", "v4avs")} data-native-key="today-659">
-          {data.aItem6.map((row) => renderAItem6[row[0]](ui, row))}
-        </div>
-      </div>
-      <div className={ui.className("today-695", "v4tg2")} data-native-key="today-695">
-        <div className={ui.className("today-696", "v4tgh")} data-native-key="today-696">
-          <span className={ui.className("today-697", "v4att g")} data-native-key="today-697">
-            {ui.text("today-698", "In office")}
-          </span>
-          <b data-native-key="today-699">{ui.text("today-700", "3")}</b>
-        </div>
-        <div className={ui.className("today-701", "v4avs")} data-native-key="today-701">
-          <a
-            href={"#"}
-            className={ui.className("today-702", "v4pp")}
-            data-tdp={"Rajender Reddy"}
-            title={"Rajender Reddy"}
-            data-native-key="today-702"
-            onClick={(event) => ui.activate("today-702", event)}
-          >
-            <span
-              className={ui.className("today-703", "avt")}
-              title={"Rajender Reddy"}
-              style={{ background: "#F29D1B", width: "26px", height: "26px", fontSize: "10px" }}
-              data-native-key="today-703"
-            >
-              {ui.text("today-704", "RR")}
-            </span>
-            <span data-native-key="today-705">
-              {ui.text("today-706", "Rajender")}
-              <small data-native-key="today-707">{ui.text("today-708", "09:18 am")}</small>
-            </span>
-          </a>
-          <a
-            href={"#"}
-            className={ui.className("today-709", "v4pp")}
-            data-tdp={"Priya"}
-            title={"Priya"}
-            data-native-key="today-709"
-            onClick={(event) => ui.activate("today-709", event)}
-          >
-            <span
-              className={ui.className("today-710", "avt")}
-              title={"Priya"}
-              style={{ background: "#2F5D8A", width: "26px", height: "26px", fontSize: "10px" }}
-              data-native-key="today-710"
-            >
-              {ui.text("today-711", "P")}
-            </span>
-            <span data-native-key="today-712">
-              {ui.text("today-713", "Priya")}
-              <small data-native-key="today-714">{ui.text("today-715", "09:30 am")}</small>
-            </span>
-          </a>
-          <a
-            href={"#"}
-            className={ui.className("today-716", "v4pp")}
-            data-tdp={"Swapnil Rawal"}
-            title={"Swapnil Rawal"}
-            data-native-key="today-716"
-            onClick={(event) => ui.activate("today-716", event)}
-          >
-            <span
-              className={ui.className("today-717", "avt")}
-              title={"Swapnil Rawal"}
-              style={{ background: "#2563EB", width: "26px", height: "26px", fontSize: "10px" }}
-              data-native-key="today-717"
-            >
-              {ui.text("today-718", "SR")}
-            </span>
-            <span data-native-key="today-719">
-              {ui.text("today-720", "Swapnil")}
-              <small data-native-key="today-721">{ui.text("today-722", "08:52 am")}</small>
-            </span>
-          </a>
-        </div>
-      </div>
+      {groups.map((group) => {
+        const isExpanded = Boolean(expanded[group.id])
+        const visibleRows = isExpanded ? group.rows : group.rows.slice(0, PREVIEW_LIMIT)
+        const hiddenCount = Math.max(0, group.rows.length - visibleRows.length)
+        return (
+          <div key={group.id} className="v4tg2" data-team-group={group.id}>
+            <div className="v4tgh">
+              <span className={`v4att ${group.tone}`}>{group.label}</span>
+              <b>{todayData ? String(group.rows.length) : "—"}</b>
+            </div>
+            {visibleRows.length > 0 && (
+              <div className="v4avs" style={{ flexWrap: "wrap" }}>
+                {visibleRows.map((row, index) => {
+                  const fullName = personName(row)
+                  const firstName = fullName.split(/\s+/)[0] || fullName
+                  const empId = row?.employee?.id || row?.employeeId || `${group.id}-${index}`
+                  const checkInText = group.showTime && row?.result?.checkInAt ? localTime(row.result.checkInAt) : ""
+                  return (
+                    <a
+                      key={empId}
+                      href={"#"}
+                      className="v4pp"
+                      data-tdp={fullName}
+                      title={fullName}
+                      onClick={(event) => openPerson(row, event)}
+                    >
+                      <span
+                        className="avt"
+                        title={fullName}
+                        style={{ background: colorFor(empId || fullName), width: "26px", height: "26px", fontSize: "10px" }}
+                      >
+                        {initialsFor(fullName)}
+                      </span>
+                      <span>
+                        {firstName}
+                        {checkInText ? <small>{checkInText}</small> : null}
+                      </span>
+                    </a>
+                  )
+                })}
+                {(hiddenCount > 0 || (isExpanded && group.rows.length > PREVIEW_LIMIT)) && (
+                  <button
+                    type="button"
+                    className="btn sm"
+                    style={{ alignSelf: "center", padding: "3px 9px", fontSize: 11 }}
+                    onClick={() => toggleGroup(group.id)}
+                  >
+                    {isExpanded ? "Show less" : `+${hiddenCount} more`}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )
+      })}
     </section>
   )
 }

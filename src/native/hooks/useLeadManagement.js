@@ -258,6 +258,7 @@ export function useLeadManagement(screen, leadId, onMutate, actorKey = '', leads
         }
         setFollowUpTasks(allRows)
       } catch (cause) {
+        setFollowUpTasks([])
         setError(cause?.payload?.error?.message || cause?.message || 'Could not load follow-ups.')
       }
     })()

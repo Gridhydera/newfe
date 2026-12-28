@@ -1,4 +1,5 @@
-import PageRoute from '../../../components/PageRoute'
+import LeadFollowUpWorkspace from '../../../native/screens/LeadFollowUpWorkspace'
+
 export default function Page() {
-  return <PageRoute target="lead-followups" />
+  return <LeadFollowUpWorkspace />
 }

@@ -118,10 +118,13 @@ export default function View({ ui }) {
           </div>
         </div>
       </div>
-      <div className={ui.className("lead-followups-279", "tw")} data-native-key="lead-followups-279">
+      <div className={ui.className("lead-followups-279", "tw fu-table-wrap")} data-native-key="lead-followups-279">
         <table className={ui.className("lead-followups-280", "at")} data-native-key="lead-followups-280">
+          <thead>
+            {renderTableRow8[0](ui, data.tableRow8[0])}
+          </thead>
           <tbody data-native-key="lead-followups-281">
-            {ui.rows("lead-followups-281", <>{data.tableRow8.map((row) => renderTableRow8[row[0]](ui, row))}</>)}
+            {ui.rows("lead-followups-281", <>{data.tableRow8.slice(1).map((row) => renderTableRow8[row[0]](ui, row))}</>)}
           </tbody>
         </table>
       </div>
