@@ -85,7 +85,10 @@ function makeTodayValues(data, user, loading, error) {
   const itemRequestDetail = (row) => {
     const cat = data.categories?.find((item) => item.id === row.categoryId)?.name
     const sub = data.subcategories?.find((item) => item.id === row.subcategoryId)?.name
-    return [cat && sub ? `${cat} › ${sub}` : cat || sub, `cost ${money(row.purchaseCost)}`, row.sellingPrice == null ? '' : `selling ${money(row.sellingPrice)}`, row.origin === 'quote' ? 'from a quotation' : ''].filter(Boolean).join(' · ')
+    const cost = Number(row.purchaseCost)
+    const sell = row.sellingPrice == null || row.sellingPrice === '' ? NaN : Number(row.sellingPrice)
+    const markup = Number.isFinite(cost) && cost > 0 && Number.isFinite(sell) ? `markup ${(((sell - cost) / cost) * 100).toFixed(1)}%` : ''
+    return [cat && sub ? `${cat} › ${sub}` : cat || sub, `cost ${money(row.purchaseCost)}`, row.sellingPrice == null ? '' : `selling ${money(row.sellingPrice)}`, markup, row.origin === 'quote' ? 'from a quotation' : ''].filter(Boolean).join(' · ')
   }
   const leaveText = (row) => ` requested ${row.days || 1} day${Number(row.days || 1) === 1 ? '' : 's'} of ${data.leaveTypes?.find((item) => item.id === row.leaveTypeId)?.name || 'leave'} · ${dateLabel(row.fromDate)}`
   const values = {
@@ -130,7 +133,7 @@ function makeTodayValues(data, user, loading, error) {
     const nameKey = index ? '361' : '345'
     const descKey = index ? '362' : '346'
     const detailsKey = index ? '364' : '348'
-    values[`today-${nameKey}`] = data.employees?.find((employee) => employee.id === row.ownerId)?.fullName || row.requesterName || 'Requester'
+    values[`today-${nameKey}`] = row.submittedByName || row.requesterName || resolvePerson(row.ownerId) || resolvePerson(row.createdBy) || 'Team member'
     values[`today-${descKey}`] = ` submitted a new item · ${row.name}`
     values[`today-${detailsKey}`] = itemRequestDetail(row)
   })
@@ -143,7 +146,7 @@ function makeTodayValues(data, user, loading, error) {
     values[`today-${descKey}`] = index ? ` recorded ${row.code || row.type || 'an inventory approval'}` : ' requests material for '
     values[`today-${detailsKey}`] = (row.lines || []).map((line) => `${line.quantity || ''} × ${data.items?.find((item) => item.id === line.itemId)?.name || line.itemName || 'Item'}`).filter(Boolean).join(', ') || row.reason || row.status || 'Pending inventory approval'
   })
-  dueTasks.filter((task) => task.dueDate < data.date).slice(0, 5).forEach((task, index) => {
+  dueTasks.filter((task) => task.dueDate < data.date).slice().sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate))).slice(0, 5).forEach((task, index) => {
     const titleKeys = ['424', '435', '446', '457', '468']
     const detailKeys = ['426', '437', '448', '459', '470']
     values[`today-${titleKeys[index]}`] = task.title || 'Untitled task'

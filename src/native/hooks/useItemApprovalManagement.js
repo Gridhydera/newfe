@@ -37,6 +37,7 @@ export function useItemApprovalManagement(screen, user, todayData = null) {
     if (Array.isArray(todayData.categories)) Categories(todayData.categories)
     if (Array.isArray(todayData.subcategories)) Subcategories(todayData.subcategories)
     if (Array.isArray(todayData.units)) Units(todayData.units)
+    if (Array.isArray(todayData.taxRates) && todayData.taxRates.length) TaxRates(todayData.taxRates)
     if (Array.isArray(todayData.employees)) Employees(todayData.employees)
   }, [screen, todayData])
 
@@ -80,14 +81,16 @@ export function useItemApprovalManagement(screen, user, todayData = null) {
     await refresh()
     return unwrap(response)
   }, [refresh])
-  const loadRequest = useCallback(async (id) => {
+  const loadRequestBundle = useCallback(async (id) => {
     const [requestResponse, taxResponse] = await Promise.all([
       apiRequest(`/item-requests/${encodeURIComponent(id)}`),
-      taxRates.length ? Promise.resolve(null) : loadAll('/masters/tax-rates').catch(() => []),
+      taxRates.length ? Promise.resolve(taxRates) : loadAll('/masters/tax-rates').catch(() => []),
     ])
-    if (Array.isArray(taxResponse) && taxResponse.length) TaxRates(taxResponse)
-    return unwrap(requestResponse)
-  }, [taxRates.length])
+    const resolvedTaxRates = Array.isArray(taxResponse) && taxResponse.length ? taxResponse : taxRates
+    if (Array.isArray(taxResponse) && taxResponse.length && taxResponse !== taxRates) TaxRates(taxResponse)
+    return { request: unwrap(requestResponse), taxRates: resolvedTaxRates }
+  }, [taxRates])
+  const loadRequest = useCallback(async (id) => (await loadRequestBundle(id)).request, [loadRequestBundle])
   const approve = useCallback(async (request, edits) => {
     const response = await apiRequest(`/item-requests/${encodeURIComponent(request.id)}/approve`, { method: 'POST', body: { edits, version: request.version } })
     if (autoLoad) await refresh()
@@ -106,5 +109,5 @@ export function useItemApprovalManagement(screen, user, todayData = null) {
     return unwrap(response)
   }, [])
 
-  return { requests, items, categories, subcategories, units, taxRates, employees, loading, error, refresh, loadRequest, submit, createDirect, approve, reject, upload, user }
+  return { requests, items, categories, subcategories, units, taxRates, employees, loading, error, refresh, loadRequest, loadRequestBundle, submit, createDirect, approve, reject, upload, user }
 }

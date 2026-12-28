@@ -80,50 +80,61 @@ export const renderDivItem4 = [
       {ui.text("today-" + (row[1] + 1), "Team tasks overdue · 8")}
     </div>
   ),
-  (ui, row) => (
-    <div key={row[1]} className={ui.className("today-" + row[1], "v4task")} data-native-key={"today-" + row[1]}>
-      <span
-        className={ui.className("today-" + (row[1] + 1), "v4dot r")}
-        data-native-key={"today-" + (row[1] + 1)}
-      ></span>
-      <div className={ui.className("today-" + (row[1] + 2), "v4tt")} data-native-key={"today-" + (row[1] + 2)}>
-        <a
-          href={"#"}
-          data-tdtask={row[2]}
-          data-native-key={"today-" + (row[1] + 3)}
-          onClick={(event) => ui.activate("today-" + (row[1] + 3), event)}
+  (ui, row) => {
+    const btnKey = "today-" + (row[1] + 7)
+    const remindState = typeof ui.todayTaskRemindState === "function" ? ui.todayTaskRemindState(btnKey) : null
+    const isReminded = Boolean(remindState?.reminded)
+    const isBusy = Boolean(remindState?.busy)
+    return (
+      <div key={row[1]} className={ui.className("today-" + row[1], "v4task")} data-native-key={"today-" + row[1]}>
+        <span
+          className={ui.className("today-" + (row[1] + 1), "v4dot r")}
+          data-native-key={"today-" + (row[1] + 1)}
+        ></span>
+        <div className={ui.className("today-" + (row[1] + 2), "v4tt")} data-native-key={"today-" + (row[1] + 2)}>
+          <a
+            href={"#"}
+            data-tdtask={row[2]}
+            data-native-key={"today-" + (row[1] + 3)}
+            onClick={(event) => ui.activate("today-" + (row[1] + 3), event)}
+          >
+            {ui.text("today-" + (row[1] + 4), row[3])}
+          </a>
+          <small data-native-key={"today-" + (row[1] + 5)}>{ui.text("today-" + (row[1] + 6), row[4])}</small>
+        </div>
+        <button
+          className={ui.className(btnKey, "btn sm")}
+          data-tdremind={row[5]}
+          type={"button"}
+          disabled={Boolean(remindState?.disabled)}
+          title={remindState?.title || ""}
+          style={isReminded ? { background: "#E8F4ED", borderColor: "#BFDDCB", color: "#0F4A3A", fontWeight: 700, letterSpacing: "0.04em", cursor: "default", opacity: 1 } : isBusy ? { opacity: 0.7, cursor: "wait" } : undefined}
+          data-native-key={btnKey}
+          onClick={(event) => ui.activate(btnKey, event)}
         >
-          {ui.text("today-" + (row[1] + 4), row[3])}
-        </a>
-        <small data-native-key={"today-" + (row[1] + 5)}>{ui.text("today-" + (row[1] + 6), row[4])}</small>
+          {!isReminded && (
+            <svg
+              width={"12"}
+              height={"12"}
+              viewBox={"0 0 24 24"}
+              fill={"none"}
+              stroke={"currentColor"}
+              strokeWidth={"1.8"}
+              strokeLinecap={"round"}
+              strokeLinejoin={"round"}
+              data-native-key={"today-" + (row[1] + 8)}
+            >
+              <path
+                d={"M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"}
+                data-native-key={"today-" + (row[1] + 9)}
+              ></path>
+            </svg>
+          )}
+          {remindState?.label || ui.text("today-" + (row[1] + 10), "Remind")}
+        </button>
       </div>
-      <button
-        className={ui.className("today-" + (row[1] + 7), "btn sm")}
-        data-tdremind={row[5]}
-        type={"button"}
-        data-native-key={"today-" + (row[1] + 7)}
-        onClick={(event) => ui.activate("today-" + (row[1] + 7), event)}
-      >
-        <svg
-          width={"12"}
-          height={"12"}
-          viewBox={"0 0 24 24"}
-          fill={"none"}
-          stroke={"currentColor"}
-          strokeWidth={"1.8"}
-          strokeLinecap={"round"}
-          strokeLinejoin={"round"}
-          data-native-key={"today-" + (row[1] + 8)}
-        >
-          <path
-            d={"M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"}
-            data-native-key={"today-" + (row[1] + 9)}
-          ></path>
-        </svg>
-        {ui.text("today-" + (row[1] + 10), "Remind")}
-      </button>
-    </div>
-  ),
+    )
+  },
 ]
 
 export const renderDivItem5 = [

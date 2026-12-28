@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { apiRequest } from "../../lib/api"
+import { invalidateApiCache } from "../../lib/apiCache"
 
 function unwrapList(res) {
   const v = res?.data ?? res
@@ -139,6 +140,7 @@ export default function SendReminderModal({
     }
     setSubmitting(false)
     if (okCount > 0) {
+      invalidateApiCache(["/today", "/tasks", "/leads", "/follow-ups", "/reminders"])
       const verb = scheduleType === "now" ? "sent" : "scheduled"
       notify?.(
         items.length === 1

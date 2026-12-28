@@ -13,6 +13,7 @@ const { canDeletePerson } = peopleDelete
 const { enrichEmployees, filterAndSortEmployees, computePeopleKpis, pendingPeopleLeaves, formatTimeInTimezone } = peopleData
 import { useNative, routeFor } from '../NativeContext'
 import { apiRequest } from '../../lib/api'
+import { invalidateApiCache } from '../../lib/apiCache'
 import { io } from 'socket.io-client'
 import { apiUrl, socketOrigin } from '../../lib/apiUrl'
 import { canAccessModule, canUseAction, moduleForRoute, moduleForScreen } from '../../lib/roleAccess'
@@ -145,6 +146,11 @@ export function useScreenUI(screen, metadata, support = {}) {
     [fieldRemindBusyId, FieldRemindBusyId] = useState(''),
     [fieldAbsentBusyId, FieldAbsentBusyId] = useState(''),
     [followUpRemindBusyId, FollowUpRemindBusyId] = useState(''),
+    [absentRemindBusyId, AbsentRemindBusyId] = useState(''),
+    [absentMarkBusyId, AbsentMarkBusyId] = useState(''),
+    [taskRemindBusyMap, TaskRemindBusyMap] = useState({}),
+    [taskRemindedMap, TaskRemindedMap] = useState({}),
+    [absentRemindedMap, AbsentRemindedMap] = useState({}),
     [followUpRemindSent, FollowUpRemindSent] = useState({}),
     [fieldActionNotice, FieldActionNotice] = useState(''),
     [fieldRefreshEpoch, FieldRefreshEpoch] = useState(0),
@@ -3553,8 +3559,9 @@ export function useScreenUI(screen, metadata, support = {}) {
   function toggleTaskCommentReaction(comment) {
     support.task.toggleCommentReaction(comment, 'like').catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not update the reaction.'))
   }
-  function itemFormFields() {
+  function itemFormFields(taxRatesOverride = null) {
     const approval = support.itemApprovals
+    const taxList = Array.isArray(taxRatesOverride) && taxRatesOverride.length ? taxRatesOverride : (approval?.taxRates || [])
     return [
       { name: 'Item name', key: 'name', required: true, minLength: 2, fullWidth: true, placeholder: 'e.g. Gas filter Madas FM25 (DN25, 6 bar, 50 μ)' },
       { name: 'Category', key: 'categoryId', type: 'select', required: true, options: (approval?.categories || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.name })), resets: ['subcategoryId'] },
@@ -3562,7 +3569,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       { name: 'Cost / Purchase price (₹)', key: 'purchaseCost', type: 'number', required: true, min: 0, step: 'any', placeholder: '0.00' },
       { name: 'Selling price (₹)', key: 'sellingPrice', type: 'number', min: 0, step: 'any', placeholder: '0.00' },
       { name: 'HSN code', key: 'hsnCode', maxLength: 8, placeholder: 'e.g. 84213990' },
-      { name: 'GST / applicable tax', key: 'gstRateId', type: 'select', options: (approval?.taxRates || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: `${row.name || `${row.percent}%`} ` })) },
+      { name: 'GST / applicable tax', key: 'gstRateId', type: 'select', options: taxList.filter((row) => row.active !== false).map((row) => ({ value: row.id, label: String(row.name || `${row.percent}%`).trim() })) },
       { name: 'Unit of measurement (UOM)', key: 'unitId', type: 'select', required: true, options: (approval?.units || []).filter((row) => row.active !== false).map((row) => ({ value: row.id, label: row.code || row.name })) },
       { name: 'Pack quantity', key: 'packQuantity', type: 'number', min: 1, step: '1', placeholder: '1' },
       { name: 'Product description', key: 'description', fullWidth: true, placeholder: 'What it is and where it is used' },
@@ -3578,17 +3585,23 @@ export function useScreenUI(screen, metadata, support = {}) {
     const attachmentIds = [...(existing?.attachmentIds || []), ...uploaded.map((file) => file.id).filter(Boolean)]
     return itemRequestBody(input, origin, attachmentIds)
   }
-  function itemInitialValues(row = {}) {
+  function itemInitialValues(row = {}, taxRatesOverride = null) {
     const spec = row.specifications
+    const taxList = Array.isArray(taxRatesOverride) && taxRatesOverride.length ? taxRatesOverride : (support.itemApprovals?.taxRates || [])
+    const matchedTax = row.gstRateId
+      ? row.gstRateId
+      : (row.gstPercent != null && row.gstPercent !== ''
+        ? (taxList.find((t) => Number(t.percent) === Number(row.gstPercent))?.id || '')
+        : '')
     return {
       name: row.name || '', categoryId: row.categoryId || '', subcategoryId: row.subcategoryId || '',
       purchaseCost: row.purchaseCost ?? '', sellingPrice: row.sellingPrice ?? '', hsnCode: row.hsnCode || '',
-      gstRateId: row.gstRateId || '', unitId: row.unitId || '', packQuantity: row.packQuantity ?? '',
+      gstRateId: matchedTax, unitId: row.unitId || '', packQuantity: row.packQuantity ?? '',
       description: row.description || '', specifications: typeof spec === 'string' ? spec : spec?.notes || (spec ? JSON.stringify(spec) : ''),
       sku: row.sku || '', make: row.make || '', reason: '',
     }
   }
-  function openItemForm(origin = 'items', request = null, direct = false) {
+  function openItemForm(origin = 'items', request = null, direct = false, taxRatesOverride = null) {
     const approval = support.itemApprovals
     if (!approval) { Toast('Item approval service is unavailable.'); return }
     if (request && user?.roleCode !== 'Admin') { Toast('Only an Admin can review item requests.'); return }
@@ -3600,9 +3613,52 @@ export function useScreenUI(screen, metadata, support = {}) {
       : direct
         ? 'You are Admin · the item joins the Items & Services master straight away'
         : 'Your request goes to Admin for approval before joining the Items & Services master'
+    const empMatch = request
+      ? (approval?.employees || []).find((e) => e.id === request.ownerId || e.userId === request.ownerId || e.id === request.createdBy || e.userId === request.createdBy)
+      : null
+    const submitterName = request
+      ? (request.submittedByName || request.requesterName || empMatch?.fullName || request.createdByName || 'Team member')
+      : ''
+    const submittedAtText = request && (request.submittedAt || request.createdAt) ? formatDateTime(request.submittedAt || request.createdAt) : ''
+    const originLabel = request?.origin === 'quote' ? 'From a quotation' : request?.origin ? String(request.origin) : 'Item master'
+    const renderSummary = request ? (vals) => {
+      const cost = Number(vals.purchaseCost)
+      const sell = vals.sellingPrice === '' || vals.sellingPrice == null ? NaN : Number(vals.sellingPrice)
+      const hasMarkup = Number.isFinite(cost) && cost > 0 && Number.isFinite(sell)
+      const diff = hasMarkup ? sell - cost : 0
+      const pct = hasMarkup ? (diff / cost) * 100 : 0
+      return (
+        <div style={{ marginBottom: 14, padding: '10px 14px', borderRadius: 10, background: '#FAF7F0', border: '1px solid #E6E0D0', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10, fontSize: 12 }}>
+          <div>
+            <span style={{ color: '#6E7470', display: 'block', fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Submitted by</span>
+            <strong style={{ color: '#1F2421' }}>{submitterName}</strong>
+            {submittedAtText ? <span style={{ color: '#6E7470' }}> · {submittedAtText}</span> : null}
+            <span style={{ color: '#6E7470' }}> · {originLabel}</span>
+          </div>
+          <div style={{ textAlign: 'right' }}>
+            <span style={{ color: '#6E7470', display: 'block', fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Price markup</span>
+            <strong style={{ color: hasMarkup ? (diff >= 0 ? '#0F4A3A' : '#9C2E21') : '#6E7470' }}>
+              {hasMarkup ? `₹${diff.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%)` : '—'}
+            </strong>
+          </div>
+        </div>
+      )
+    } : undefined
     Dialog({
-      kind: 'form', title, subtitle, saveLabel: request ? 'Approve item' : 'Create item', fields: itemFormFields(),
-      initialValues: itemInitialValues(request || {}),
+      kind: 'form',
+      title,
+      subtitle,
+      saveLabel: request ? 'Approve item' : 'Create item',
+      rejectLabel: request ? 'Reject' : undefined,
+      renderSummary,
+      fields: itemFormFields(taxRatesOverride),
+      initialValues: itemInitialValues(request || {}, taxRatesOverride),
+      onReject: request ? async (reason) => {
+        await approval.reject(request, reason)
+        invalidateApiCache(['/item-requests', '/today', '/dashboard'])
+        if (screen === 'today') await support.today?.refresh?.().catch(() => {})
+        Toast(`${request.code || 'Item request'} rejected.`)
+      } : undefined,
       onSave: async (input) => {
         const purchaseCost = Number(input.purchaseCost)
         if (!String(input.name || '').trim()) throw new Error('Item name is required.')
@@ -3628,9 +3684,13 @@ export function useScreenUI(screen, metadata, support = {}) {
     })
   }
   async function reviewItemRequest(request) {
+    if (user?.roleCode !== 'Admin') { Toast('Only an Admin can review item requests.'); return }
     try {
-      const row = await support.itemApprovals.loadRequest(request.id)
-      openItemForm('items', row || request)
+      const bundle = support.itemApprovals.loadRequestBundle
+        ? await support.itemApprovals.loadRequestBundle(request.id)
+        : { request: await support.itemApprovals.loadRequest(request.id), taxRates: support.itemApprovals.taxRates || [] }
+      const merged = bundle.request ? { ...request, ...bundle.request, submittedByName: bundle.request.submittedByName || request.submittedByName || request.requesterName, requesterName: bundle.request.requesterName || request.requesterName } : request
+      openItemForm('items', merged, false, bundle.taxRates)
     } catch (cause) { Toast(cause?.payload?.error?.message || cause?.message || 'Could not load this item request.') }
   }
   function activate(key, event) {
@@ -3818,10 +3878,10 @@ export function useScreenUI(screen, metadata, support = {}) {
       if (d.tdopen === 'lead-followups') { router.push('/lead/follow-ups?from=today'); return }
       if (d.tdopen === 'announcements') { router.push('/announcements?from=today'); return }
       if (d.tdpeople === 'att') { router.push('/people?tab=att&from=today'); return }
-      if (d.tdpeople === 'cal') { router.push('/people?tab=leave&from=today'); return }
+      if (d.tdpeople === 'cal') { router.push('/people?tab=cal&from=today'); return }
       if (d.tdann) { router.push('/announcements?from=today'); return }
       if (d.tdlv) { router.push('/leave?from=today'); return }
-      if (d.tdcal) { router.push('/people?tab=leave&from=today'); return }
+      if (d.tdcal) { router.push('/people?tab=cal&from=today'); return }
       if (key === 'today-293' || key === 'today-310') { router.push('/people?tab=att&from=today'); return }
       if (key === 'today-326') {
         const emp = support.today?.data?.absences?.[0]?.employee
@@ -3831,19 +3891,58 @@ export function useScreenUI(screen, metadata, support = {}) {
         return
       }
       if (key === 'today-334' || d.tdabs !== undefined) {
-        const emp = support.today?.data?.absences?.[0]?.employee
-        if (!emp?.id) { Toast('No employee currently marked absent.'); return }
-        apiRequest('/attendance/mark-absent', { method: 'POST', body: { employeeId: emp.id, date: support.today?.data?.date, reason: 'Marked absent from Today' } })
-          .then(() => Promise.all([support.today.refresh(), Toast(`Marked ${emp.fullName || 'employee'} absent.`)]))
-          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not mark absent.'))
+        const absence = support.today?.data?.absences?.[0]
+        const emp = absence?.employee
+        if (!emp?.id) { Toast('No employee currently needs attendance action.'); return }
+        if (absentMarkBusyId === emp.id) return
+        const isMarked = Boolean(absence?.result?.markedAbsent)
+        const targetDate = support.today?.data?.date
+        AbsentMarkBusyId(emp.id)
+        const endpoint = isMarked ? '/attendance/unmark-absent' : '/attendance/mark-absent'
+        const payload = isMarked
+          ? { employeeId: emp.id, date: targetDate, reason: 'Undone from Today' }
+          : { employeeId: emp.id, date: targetDate, reason: 'Marked absent from Today' }
+        apiRequest(endpoint, { method: 'POST', body: payload })
+          .then(() => {
+            invalidateApiCache(['/today', '/attendance', '/field', '/reports', '/dashboard'])
+            Toast(isMarked ? `Restored ${emp.fullName || 'employee'} — no longer marked absent.` : `Marked ${emp.fullName || 'employee'} absent.`)
+            return support.today?.refresh?.()
+          })
+          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || (isMarked ? 'Could not undo marked absent.' : 'Could not mark absent.')))
+          .finally(() => AbsentMarkBusyId(''))
         return
       }
       if (key === 'today-330') {
-        const employee = support.today?.data?.absences?.[0]?.employee
+        const absence = support.today?.data?.absences?.[0]
+        const employee = absence?.employee
         if (!employee?.id) { Toast('No employee currently needs a check-in reminder.'); return }
+        const remindDate = support.today?.data?.date || taskToday
+        const remindKey = `${employee.id}|${remindDate}`
+        if (absentRemindBusyId === employee.id) return
+        if (absentRemindedMap[remindKey] || absence?.reminded) {
+          Toast(`Reminder already queued for ${employee.fullName || 'the employee'} today.`)
+          return
+        }
+        AbsentRemindBusyId(employee.id)
         apiRequest('/reminders', { method: 'POST', body: { entityType: 'employees', entityId: employee.id, recipientIds: [employee.id], channels: ['App'], message: 'Please check in for today or contact your manager.', scheduleType: 'now' } })
-          .then(() => Toast(`Reminder queued for ${employee.fullName || 'the employee'}.`))
-          .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send the reminder.'))
+          .then((res) => {
+            const created = res?.data || res || {}
+            AbsentRemindedMap((prev) => ({ ...prev, [remindKey]: { status: created.status || 'queued', at: created.createdAt || new Date().toISOString() } }))
+            Toast(`Reminder queued for ${employee.fullName || 'the employee'}.`)
+            if (support.today?.refresh) support.today.refresh().catch(() => {})
+          })
+          .catch((cause) => {
+            const status = cause?.status ?? cause?.payload?.status
+            const msg = cause?.payload?.error?.message || cause?.message || 'Could not send the reminder.'
+            if (status === 409 || /already queued/i.test(msg)) {
+              AbsentRemindedMap((prev) => ({ ...prev, [remindKey]: { status: 'queued', at: new Date().toISOString() } }))
+              Toast(msg)
+              if (support.today?.refresh) support.today.refresh().catch(() => {})
+              return
+            }
+            Toast(msg)
+          })
+          .finally(() => AbsentRemindBusyId(''))
         return
       }
       if (key === 'today-384' || key === 'today-400') { router.push('/inventory?from=today'); return }
@@ -3873,7 +3972,33 @@ export function useScreenUI(screen, metadata, support = {}) {
         const task = tasks[taskSlotByKey[key]]
         if (!task) { Toast('This task is no longer due. Refresh Today and try again.'); return }
         if (key === 'today-427' || key === 'today-438' || key === 'today-449' || key === 'today-460' || key === 'today-471') {
-          support.task.remind(task.id).then(() => Toast('Reminder sent')).catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not send reminder.'))
+          const remindDate = support.today?.data?.date || taskToday
+          const remindKey = `${task.id}|${remindDate}`
+          if (taskRemindBusyMap[task.id]) return
+          if (taskRemindedMap[remindKey] || task.reminded) {
+            Toast('Reminder already sent for this task today.')
+            return
+          }
+          TaskRemindBusyMap((prev) => ({ ...prev, [task.id]: true }))
+          support.task.remind(task.id)
+            .then((created) => {
+              TaskRemindedMap((prev) => ({ ...prev, [remindKey]: { status: created?.status || 'queued', at: created?.createdAt || new Date().toISOString() } }))
+              invalidateApiCache(['/today', '/tasks', '/reminders'])
+              Toast('Reminder sent')
+              if (support.today?.refresh) support.today.refresh().catch(() => {})
+            })
+            .catch((cause) => {
+              const status = cause?.status ?? cause?.payload?.status
+              const msg = cause?.payload?.error?.message || cause?.message || 'Could not send reminder.'
+              if (status === 409 || /already (sent|queued)/i.test(msg)) {
+                TaskRemindedMap((prev) => ({ ...prev, [remindKey]: { status: 'queued', at: new Date().toISOString() } }))
+                Toast(msg)
+                if (support.today?.refresh) support.today.refresh().catch(() => {})
+                return
+              }
+              Toast(msg)
+            })
+            .finally(() => TaskRemindBusyMap((prev) => { const next = { ...prev }; delete next[task.id]; return next }))
         } else navigate(`/task/${encodeURIComponent(task.id)}`)
         return
       }
@@ -4016,7 +4141,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     const inSidebar = Boolean(event?.currentTarget?.closest?.('aside.side, nav.nav'))
     const tdPeopleTarget = d.tdpeople === 'att' ? 'people:att' : d.tdpeople === 'cal' ? 'people:leave' : d.tdpeople ? 'people' : ''
     const tdQaTarget = d.tdqa?.startsWith('tdopen:') ? d.tdqa.slice('tdopen:'.length) : ''
-    const dbOrTdTarget = d.dbopen || d.tdopen || tdQaTarget || tdPeopleTarget || (d.dblv || d.tdlv ? 'leave-appeals' : '') || (d.tdann ? 'announcements' : '') || (d.tdcal ? 'people:leave' : '') || (d.dbp || d.tdp ? `people:person=${d.dbp || d.tdp}` : '') || (d.tdlead ? 'leads' : '')
+    const dbOrTdTarget = d.dbopen || d.tdopen || tdQaTarget || tdPeopleTarget || (d.dblv || d.tdlv ? 'leave-appeals' : '') || (d.tdann ? 'announcements' : '') || (d.tdcal ? 'people:cal' : '') || (d.dbp || d.tdp ? `people:person=${d.dbp || d.tdp}` : '') || (d.tdlead ? 'leads' : '')
     const navRoute = d.v4 || d.v4tab || d.v101go || d.pfopen || d.go || dbOrTdTarget || ((module === 'field-activity' || inSidebar) ? d.tab : '')
     if (navRoute) {
       event?.preventDefault?.()
@@ -6360,7 +6485,7 @@ export function useScreenUI(screen, metadata, support = {}) {
           <td className="r mono">{money(request.purchaseCost)}</td><td className="r mono">{money(request.sellingPrice)}</td>
           <td>HSN {request.hsnCode || '—'}<span className="sub">GST {tax?.percent ?? '—'} % · {unit}{request.packQuantity ? ` · ${request.packQuantity} per pack` : ''}</span></td>
           <td>{request.submittedByName || employee?.fullName || 'Team member'}<span className="sub">{dateLabel(request.submittedAt || request.createdAt)}{request.origin === 'quote' ? ' · from a quotation' : ''}</span></td>
-          <td>{quoteLabel}</td><td className="nowrap"><button type="button" className="btn sm primary" onClick={() => reviewItemRequest(request)}>Review</button></td>
+          <td>{quoteLabel}</td><td className="nowrap">{user?.roleCode === 'Admin' ? <button type="button" className="btn sm primary" onClick={() => reviewItemRequest(request)}>Review</button> : <span className="sub">Admin only</span>}</td>
         </tr>
       })
     }
@@ -8413,6 +8538,7 @@ export function useScreenUI(screen, metadata, support = {}) {
           'today-716': (todayData?.attendance || []).filter((row) => row.result?.checkInAt && !(todayData?.activeVisits || []).some((visit) => visit.employeeId === row.employee?.id)).slice(2),
         }
         if (Object.prototype.hasOwnProperty.call(slotCounts, key) && !slotCounts[key]?.length) name = `${name} native-access-hidden`
+        if ((key === 'today-350' || key === 'today-366') && user?.roleCode !== 'Admin') name = `${name} native-access-hidden`
       }
       if (['task-filters-169', 'tasks-list-169', 'tasks-cal-169', 'tasks-tl-169'].includes(key) && router.query?.from !== 'today') {
         name = `${name} native-access-hidden`
@@ -9485,6 +9611,59 @@ export function useScreenUI(screen, metadata, support = {}) {
       Filters((prev) => ({ ...prev, search: '', priority: '' }))
     },
     todayData: support.today?.data || null,
+    absentCardState: (() => {
+      const absence = support.today?.data?.absences?.[0]
+      const emp = absence?.employee
+      const res = absence?.result || {}
+      const markedAbsent = Boolean(res.markedAbsent)
+      const busy = Boolean(emp?.id && absentMarkBusyId === emp.id)
+      const actor = res.markedAbsentByName || user?.fullName || 'manager'
+      const timeLabel = res.markedAbsentAt ? todayModuleData.localTime(res.markedAbsentAt) : ''
+      return {
+        markedAbsent,
+        busy,
+        title: markedAbsent ? `${emp?.fullName || 'Employee'} marked absent by ${actor}` : '',
+        subtitle: markedAbsent ? `Marked today${timeLabel ? ` ${timeLabel}` : ''} · counts as absent in attendance and reports.` : '',
+      }
+    })(),
+    absentRemindState: (() => {
+      const absence = support.today?.data?.absences?.[0]
+      const emp = absence?.employee
+      const remindDate = support.today?.data?.date || taskToday
+      const remindKey = emp?.id ? `${emp.id}|${remindDate}` : ''
+      const entry = (remindKey && absentRemindedMap[remindKey]) || (absence?.reminded ? { status: absence.reminder?.status || 'queued', at: absence.remindedAt } : null)
+      const busy = Boolean(emp?.id && absentRemindBusyId === emp.id)
+      const reminded = Boolean(entry)
+      return {
+        reminded,
+        busy,
+        disabled: Boolean(!emp?.id || busy || reminded),
+        label: busy ? 'Sending…' : reminded ? 'REMINDED' : 'Remind',
+        status: entry?.status || '',
+        title: reminded ? `Reminder ${entry?.status || 'queued'} for ${emp?.fullName || 'employee'}` : 'Send a check-in reminder',
+      }
+    })(),
+    todayTaskRemindState: (btnKey) => {
+      const slotMap = { 'today-427': 0, 'today-438': 1, 'today-449': 2, 'today-460': 3, 'today-471': 4 }
+      const idx = slotMap[btnKey]
+      if (idx == null) return null
+      const remindDate = support.today?.data?.date || taskToday
+      const tasks = (support.today?.data?.dueTasks || []).filter((t) => t.dueDate < remindDate).slice().sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))
+      const task = tasks[idx]
+      if (!task?.id) return null
+      const remindKey = `${task.id}|${remindDate}`
+      const entry = taskRemindedMap[remindKey] || (task.reminded ? { status: task.reminder?.status || 'queued', at: task.remindedAt } : null)
+      const busy = Boolean(taskRemindBusyMap[task.id])
+      const reminded = Boolean(entry)
+      return {
+        reminded,
+        busy,
+        disabled: busy || reminded,
+        label: busy ? 'Sending…' : reminded ? 'REMINDED' : 'Remind',
+        status: entry?.status || '',
+        title: reminded ? `Reminder ${entry?.status || 'sent'} today` : 'Send a reminder for this overdue task',
+      }
+    },
     openPersonProfile: (id) => { if (id) navigate(`/people/${encodeURIComponent(id)}`) },
     openSearch: () => Dialog({ kind: 'search', title: 'Search CRM' }),
   }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest } from '../../lib/api'
+import { invalidateApiCache } from '../../lib/apiCache'
 import { useMutationEpoch } from '../../lib/mutationSync'
 import fieldActivityData from '../lib/fieldActivityData.cjs'
 
@@ -224,6 +225,7 @@ export function useTaskManagement(screen, taskId, actorId, onMutate, actorKey = 
     const recipients = task?.assigneeIds || []
     if (!recipients.length) throw new Error('Assign a member before sending a reminder.')
     const response = await apiRequest('/reminders', { method: 'POST', body: { entityType: 'tasks', entityId: id, recipientIds: recipients, channels: ['App'], message: `Reminder: ${task.title}`, scheduleType: 'now' } })
+    invalidateApiCache(['/today', '/tasks', '/reminders'])
     if (enabled) { await refresh(); if (taskId) await loadDetail(taskId).catch(() => {}) }
     return unwrap(response)
   }, [detail, enabled, loadDetail, refresh, taskId, tasks])
