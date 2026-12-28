@@ -50,6 +50,8 @@ export function useProposalManagement(screen) {
   const [saveNotice, setSaveNotice] = useState('')
   const [logoDataUrl, setLogoDataUrl] = useState('')
   const [logoFileId, setLogoFileId] = useState('')
+  const [logoDirty, setLogoDirty] = useState(false)
+  const [settingsDraft, setSettingsDraft] = useState(null)
   const [lastSavedProposalId, setLastSavedProposalId] = useState('')
   const [lastSavedVersion, setLastSavedVersion] = useState(1)
   const [leadsList, setLeadsList] = useState([])
@@ -69,6 +71,7 @@ export function useProposalManagement(screen) {
   const [catalogTotal, setCatalogTotal] = useState(0)
   const quotesCacheRef = useRef({ loaded: false, byItem: new Map(), vMap: new Map() })
   const calcSeqRef = useRef(0)
+  const sizingSeqRef = useRef(0)
   useEffect(() => { setActiveLeadId(leadId) }, [leadId])
   const values = state.forms.proposal || {}
   useEffect(() => {
@@ -153,10 +156,11 @@ export function useProposalManagement(screen) {
     monthly: values['proposal-450'],
     hours: values['proposal-440'],
     price: values['proposal-499'],
+    priceBasisId: selectedPriceBasisId,
     discount: values['proposal-506'],
     epc: values['proposal-485'],
     boq: boqItems,
-  }), [values, boqItems])
+  }), [values, boqItems, selectedPriceBasisId])
 
   useEffect(() => {
     if (screen !== 'proposal' && screen !== 'proposal-saved') return
@@ -335,7 +339,7 @@ export function useProposalManagement(screen) {
             }
           }
           if (monthlyLitres == null || !Number.isFinite(Number(monthlyLitres))) {
-            const wDays = Number(l.workingDaysPerMonth) || 26
+            const wDays = Number(l.workingDaysPerMonth) || 30
             if (dailyLitres != null && Number.isFinite(Number(dailyLitres)) && Number(dailyLitres) > 0) {
               monthlyLitres = Number(dailyLitres) * wDays
             }
@@ -381,6 +385,7 @@ export function useProposalManagement(screen) {
       return
     }
     let current = true
+    const seq = ++sizingSeqRef.current
     const timer = setTimeout(() => {
       apiRequest('/proposals/sizing-preview', {
         method: 'POST',
@@ -388,6 +393,7 @@ export function useProposalManagement(screen) {
           ...(daily && Number(daily) > 0 ? { dailyConsumption: daily } : {}),
           ...(hours && Number(hours) > 0 ? { operatingHoursPerDay: hours } : {}),
           ...(selectedFuel?.id ? { fuelId: selectedFuel.id } : {}),
+          ...(selectedPriceBasisId ? { priceBasisId: selectedPriceBasisId } : {}),
           fuelCode: selectedFuel ? normalizeFuelCode(selectedFuel) : 'FO',
           ...(values['proposal-170'] ? { industry: /asphalt|hot\s*mix/i.test(String(values['proposal-170'])) ? 'asphalt' : 'other' } : {}),
           equipment: equipmentRows
@@ -400,11 +406,11 @@ export function useProposalManagement(screen) {
             })),
         },
       })
-        .then((res) => { if (current) setPhysicalSizing(unwrap(res)) })
-        .catch(() => {})
-    }, 250)
+        .then((res) => { if (current && seq === sizingSeqRef.current) setPhysicalSizing(unwrap(res)) })
+        .catch(() => { if (current && seq === sizingSeqRef.current) setPhysicalSizing(null) })
+    }, 200)
     return () => { current = false; clearTimeout(timer) }
-  }, [screen, values['proposal-445'], values['proposal-440'], values['proposal-170'], selectedFuel, equipmentRows])
+  }, [screen, values['proposal-445'], values['proposal-440'], values['proposal-170'], selectedFuel, selectedPriceBasisId, equipmentRows])
 
   useEffect(() => {
     if (screen !== 'proposal') return
@@ -506,7 +512,7 @@ export function useProposalManagement(screen) {
         ...(values['proposal-127'] ? { address: String(values['proposal-127']).trim() } : {}),
         ...(selectedFuel?.id ? { fuelId: selectedFuel.id } : {}),
         ...(selectedPriceBasisId ? { priceBasisId: selectedPriceBasisId } : {}),
-        ...(logoFileId ? { logoFileId } : {}),
+        ...(logoFileId ? { logoFileId } : (lastSavedProposalId && logoDirty ? { logoFileId: null } : {})),
         ...(values['proposal-445'] ? { dailyConsumption: String(values['proposal-445']).trim() } : {}),
         ...(values['proposal-450'] ? { monthlyConsumption: String(values['proposal-450']).trim() } : {}),
         ...(values['proposal-440'] ? { operatingHoursPerDay: String(values['proposal-440']) } : {}),
@@ -549,6 +555,7 @@ export function useProposalManagement(screen) {
       if (created?.id) {
         setLastSavedProposalId(created.id)
         setLastSavedVersion(Number(created.version) || 1)
+        setLogoDirty(false)
       }
       const listRes = await apiRequest('/proposals?page=1&pageSize=100').catch(() => null)
       if (listRes) setSavedProposals(asList(unwrap(listRes)))
@@ -560,13 +567,14 @@ export function useProposalManagement(screen) {
     } finally {
       setSaving(false)
     }
-  }, [lookups, values, lead, activeLeadId, selectedFuel, selectedPriceBasisId, logoFileId, boqItems, equipmentRows, lastSavedProposalId, lastSavedVersion])
+  }, [lookups, values, lead, activeLeadId, selectedFuel, selectedPriceBasisId, logoFileId, logoDirty, boqItems, equipmentRows, lastSavedProposalId, lastSavedVersion])
 
   const uploadLogo = useCallback((file) => {
     if (!file || typeof FileReader === 'undefined') return
     const reader = new FileReader()
     reader.onload = () => setLogoDataUrl(String(reader.result || ''))
     reader.readAsDataURL(file)
+    setLogoDirty(true)
     if (typeof FormData !== 'undefined') {
       const formData = new FormData()
       formData.append('file', file)
@@ -575,14 +583,18 @@ export function useProposalManagement(screen) {
         .then((res) => {
           const uploaded = unwrap(res)
           if (uploaded?.id) setLogoFileId(String(uploaded.id))
+          else setError('Logo uploaded, but file reference was missing. Try uploading again.')
         })
-        .catch(() => {})
+        .catch((cause) => {
+          setError(cause?.payload?.error?.message || cause?.message || 'Could not upload customer logo.')
+        })
     }
   }, [])
 
   const removeLogo = useCallback(() => {
     setLogoDataUrl('')
     setLogoFileId('')
+    setLogoDirty(true)
   }, [])
 
   const applySizing = useCallback(() => {
@@ -807,21 +819,31 @@ export function useProposalManagement(screen) {
   const loadCatalogPage = useCallback(async (searchText = '') => {
     try {
       if (!quotesCacheRef.current.loaded) {
-        const [quotesRes, vendorsRes] = await Promise.all([
-          apiRequest('/quotes?page=1&pageSize=500').catch(() => null),
-          apiRequest('/vendors?page=1&pageSize=200').catch(() => null),
-        ])
-        const quotes = asList(unwrap(quotesRes))
+        const allQuotes = []
+        let qPage = 1
+        let qTotal = 0
+        let quotesOk = true
+        do {
+          const quotesRes = await apiRequest(`/quotes?page=${qPage}&pageSize=200`).catch(() => { quotesOk = false; return null })
+          if (!quotesRes) break
+          const pageRows = asList(unwrap(quotesRes))
+          allQuotes.push(...pageRows)
+          qTotal = Number(quotesRes?.meta?.total ?? quotesRes?.data?.meta?.total ?? allQuotes.length)
+          qPage += 1
+          if (!pageRows.length) break
+        } while (allQuotes.length < qTotal && qPage <= 20)
+        const vendorsRes = await apiRequest('/vendors?page=1&pageSize=200').catch(() => null)
         const vendors = asList(unwrap(vendorsRes))
         const vMap = new Map(vendors.map((v) => [String(v.id), v.name || v.companyName || 'Vendor']))
         const byItem = new Map()
-        for (const q of quotes) {
+        for (const q of allQuotes) {
+          if (q.superseded) continue
           const k = String(q.itemId || '')
           if (!k) continue
           if (!byItem.has(k)) byItem.set(k, [])
           byItem.get(k).push(q)
         }
-        quotesCacheRef.current = { loaded: true, byItem, vMap }
+        quotesCacheRef.current = { loaded: quotesOk && Boolean(vendorsRes), byItem, vMap }
       }
       const qParam = searchText.trim() ? `&search=${encodeURIComponent(searchText.trim())}` : ''
       const itemsRes = await apiRequest(`/items?page=1&pageSize=100${qParam}`).catch(() => null)
@@ -891,16 +913,30 @@ export function useProposalManagement(screen) {
     setField('proposal-115', p.shortName || deriveShortName(p.companyName))
     setField('proposal-122', p.attention || '')
     setField('proposal-127', p.address || '')
+    if (p.industry) setField('proposal-170', p.industry)
     setField('proposal-440', p.operatingHoursPerDay ?? '')
     setField('proposal-445', p.dailyConsumption ?? '')
     setField('proposal-450', p.monthlyConsumption ?? '')
     setField('proposal-499', p.customerFuelPrice ?? '')
-    setField('proposal-506', p.discount ?? '')
-    setField('proposal-511', p.installDays ?? '')
+    setField('proposal-506', p.discount !== undefined && p.discount !== null ? String(p.discount) : '')
+    setField('proposal-511', p.installDays ?? p.installationDays ?? '')
+    setField('proposal-521', p.paymentTerms || '')
+    setField('proposal-528', p.warranty || '')
+    setField('proposal-535', p.validity || '')
+    setField('proposal-558', p.cylinderCountOverride ?? '')
+    setField('proposal-565', p.vaporiserCountOverride ?? '')
+    setField('proposal-572', p.area || '')
     setField('proposal-948', asCopy ? '' : (p.referenceNumber || ''))
     setField('proposal-953', p.proposalDate || '')
     setField('proposal-960', p.siteNote || '')
     setField('proposal-485', p.model === 'epc')
+    setField('proposal-479', p.model !== 'epc')
+    setSelectedPriceBasisId(p.priceBasisId ? String(p.priceBasisId) : '')
+    const savedLogoId = p.logoFileId ? String(p.logoFileId) : ''
+    setLogoFileId(savedLogoId)
+    setLogoDataUrl(savedLogoId ? buildApiUrl(`/files/${encodeURIComponent(savedLogoId)}/preview`) : '')
+    setLogoDirty(false)
+    if (!asCopy && p.leadId) setActiveLeadId(String(p.leadId))
     const fuelMatch = lookups.fuels.find((f) => String(f.id) === String(p.fuelId))
     if (fuelMatch) {
       const code = normalizeFuelCode(fuelMatch)
@@ -964,9 +1000,47 @@ export function useProposalManagement(screen) {
     return errs
   }, [ineligibleReason, selectedFuel, values])
 
+  const effectiveSettings = useMemo(() => {
+    const activeBasis = (selectedPriceBasisId && priceBases.find((pb) => String(pb.id) === String(selectedPriceBasisId))) || priceBases[0] || null
+    const base = calculation?.effectiveSettings || physicalSizing?.effectiveSettings || {}
+    const factor = { ...(base.factor || {}) }
+    const preheat = { ...(base.preheat || {}) }
+    for (const f of lookups.fuels || []) {
+      const code = normalizeFuelCode(f)
+      if (!['FO', 'LDO', 'HSD', 'TYRE'].includes(code)) continue
+      if (factor[code] == null && Number(f.lpgConversionFactor) > 0) factor[code] = Number(f.lpgConversionFactor)
+    }
+    if (activeBasis?.fuelPrices) {
+      for (const fp of activeBasis.fuelPrices) {
+        const f = (lookups.fuels || []).find((x) => String(x.id) === String(fp.fuelId))
+        if (!f) continue
+        const code = normalizeFuelCode(f)
+        if (!['FO', 'LDO', 'HSD', 'TYRE'].includes(code)) continue
+        if (fp.conversionFactorOverride != null && Number(fp.conversionFactorOverride) > 0) factor[code] = Number(fp.conversionFactorOverride)
+        if (fp.adderPerUnit != null && Number.isFinite(Number(fp.adderPerUnit))) preheat[code] = Number(fp.adderPerUnit)
+      }
+    }
+    return {
+      factor,
+      preheat,
+      transport: base.transport ?? (activeBasis?.liquidTransportPerUnit != null ? Number(activeBasis.liquidTransportPerUnit) : ''),
+      maintPct: base.maintPct ?? (activeBasis?.maintenancePercent != null ? Number(activeBasis.maintenancePercent) : ''),
+      months: base.months ?? (priceBases.length || ''),
+      customerPriceMonths: base.customerPriceMonths ?? (priceBases.length || ''),
+      discount: base.discount ?? (activeBasis?.internalNetOffPerKg != null ? Number(activeBasis.internalNetOffPerKg) : ''),
+      installDays: base.installDays ?? '',
+      cylKg: base.cylKg ?? '',
+      vaporiserUnit: base.vaporiserUnit ?? '',
+      storeDays: base.storeDays ?? '',
+    }
+  }, [calculation?.effectiveSettings, physicalSizing?.effectiveSettings, selectedPriceBasisId, priceBases, lookups.fuels])
+
   return {
     calculation,
     physicalSizing,
+    effectiveSettings,
+    settingsDraft,
+    setSettingsDraft,
     validationErrors,
     ineligibleReason,
     error,

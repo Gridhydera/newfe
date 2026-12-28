@@ -114,7 +114,9 @@ export default function ViewPrices({ ui }) {
       >
         {ui.text(
           "proposal-1459",
-          "DEMO-PRICE sample data copied from the original HTML. Confirm the current effective prices in Admin settings before relying on an estimate.",
+          Array.isArray(ui.proposalActions?.priceBases) && ui.proposalActions.priceBases.length > 0
+            ? `Showing ${ui.proposalActions.priceBases.length} saved price basis record${ui.proposalActions.priceBases.length === 1 ? '' : 's'} from Admin › Priority parameters. Confirm current effective prices before relying on an estimate.`
+            : "No price basis records loaded yet. Configure effective monthly prices under Admin › Priority parameters.",
         )}
       </p>
       {ui.text("proposal-1460", "\n        ")}
@@ -165,7 +167,33 @@ export default function ViewPrices({ ui }) {
         data-native-key="proposal-1476"
       >
         <div className={ui.className("proposal-1477", "settings")} id={"settingsGrid"} data-native-key="proposal-1477">
-          {data.labelItem13.map((row) => renderLabelItem13[row[0]](ui, row))}
+          {data.labelItem13.map((row) => {
+            const keyPath = String(row[3] || '')
+            const eff = ui.proposalActions?.effectiveSettings || {}
+            const parts = keyPath.split('.')
+            const effVal = parts.length === 2 ? eff?.[parts[0]]?.[parts[1]] : eff?.[keyPath]
+            const draftVal = ui.proposalActions?.settingsDraft?.[keyPath]
+            const displayVal = draftVal !== undefined ? draftVal : (effVal !== undefined && effVal !== null && effVal !== '' ? String(effVal) : '')
+            return (
+              <label key={row[1]} className={ui.className("proposal-" + row[1], "f")} data-native-key={"proposal-" + row[1]}>
+                <span data-native-key={"proposal-" + (row[1] + 1)}>{ui.text("proposal-" + (row[1] + 2), row[2])}</span>
+                <input
+                  type="number"
+                  step="any"
+                  data-key={row[3]}
+                  id={row[4]}
+                  placeholder="—"
+                  readOnly={ui.identity?.('role') !== 'Admin'}
+                  data-native-key={"proposal-" + (row[1] + 3)}
+                  value={displayVal}
+                  onChange={(event) => {
+                    ui.change("proposal-" + (row[1] + 3), event.target.value, event)
+                    ui.proposalActions?.setSettingsDraft?.((prev) => ({ ...(prev || {}), [keyPath]: event.target.value }))
+                  }}
+                />
+              </label>
+            )
+          })}
         </div>
       </div>
       {ui.text("proposal-1534", "\n      ")}

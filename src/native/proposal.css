@@ -150,10 +150,13 @@
 .native-proposal table.grid-t td input:hover,.native-proposal table.grid-t td input:focus,.native-proposal table.grid-t td textarea:hover,.native-proposal table.grid-t td textarea:focus,.native-proposal table.grid-t td select:hover,.native-proposal table.grid-t td select:focus{border-color:var(--border);background:var(--cream)}
 .native-proposal table.grid-t td input.missing{background:var(--gold-soft)}
 .native-proposal #priceTable input[type=number],.native-proposal #settingsGrid input{font-family:var(--font-mono);font-size:12px}
-.native-proposal table.grid-t.eqt{min-width:720px}
+.native-proposal table.grid-t.eqt{min-width:680px}
 .native-proposal table.grid-t.eqt td{vertical-align:top}
-.native-proposal table.grid-t.eqt td select{width:100%;min-width:220px;border-color:var(--border);background-color:var(--paper)}
+.native-proposal table.grid-t.eqt td select{width:100%;min-width:190px;border-color:var(--border);background-color:var(--paper)}
 .native-proposal table.grid-t.eqt td input[data-k=other]{margin-top:4px}
+.native-proposal table.grid-t.eqt th:last-child,.native-proposal table.grid-t.eqt td:last-child,.native-proposal table.grid-t.boq th:last-child,.native-proposal table.grid-t.boq td:last-child{position:sticky;right:0;z-index:2;min-width:44px;width:44px;text-align:center;box-shadow:-4px 0 8px rgba(31,36,33,.06)}
+.native-proposal table.grid-t.eqt th:last-child,.native-proposal table.grid-t.boq th:last-child{background:var(--cream)}
+.native-proposal table.grid-t.eqt td:last-child,.native-proposal table.grid-t.boq td:last-child{background:var(--paper)}
 .native-proposal .eq-empty td{color:var(--muted);font-size:12px;padding:10px}
 .native-proposal table.grid-t.boq{min-width:620px}
 .native-proposal table.grid-t.boq td{vertical-align:top}

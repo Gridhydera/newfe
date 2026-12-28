@@ -310,11 +310,11 @@ export default function ProposalScreen({ ui }) {
                       )}
                     </p>
                     {ui.text("proposal-992", "\n              ")}
-                    <div className={ui.className("proposal-993", "kpis")} id={"kpis"} hidden={(ui.proposalActions?.validationErrors?.length || 0) > 0} data-native-key="proposal-993">
+                    <div className={ui.className("proposal-993", "kpis")} id={"kpis"} hidden={!ui.proposalCalculation || (ui.proposalActions?.validationErrors?.length || 0) > 0 || Boolean(ui.proposalActions?.error)} data-native-key="proposal-993">
                       {data.divItem10.map((row) => renderDivItem10[row[0]](ui, row))}
                     </div>
                     {ui.text("proposal-1039", "\n              ")}
-                    <div className={ui.className("proposal-1040", "bars")} id={"bars"} hidden={(ui.proposalActions?.validationErrors?.length || 0) > 0} data-native-key="proposal-1040">
+                    <div className={ui.className("proposal-1040", "bars")} id={"bars"} hidden={!ui.proposalCalculation || (ui.proposalActions?.validationErrors?.length || 0) > 0 || Boolean(ui.proposalActions?.error)} data-native-key="proposal-1040">
                       <svg
                         viewBox={"0 0 320 84"}
                         role={"img"}

@@ -87,7 +87,7 @@ export default function V11box({ ui }) {
             {ui.text("proposal-139", "\n                    ")}
             <div className={ui.className("proposal-140", "logo-box")} id={"logoBox"} data-native-key="proposal-140">
               {ui.proposalLogo ? (
-                <img src={ui.proposalLogo} alt="Customer logo" style={{ maxHeight: "40px", maxWidth: "120px", objectFit: "contain" }} />
+                <img src={ui.proposalLogo} alt="Customer logo" crossOrigin="use-credentials" style={{ maxHeight: "40px", maxWidth: "120px", objectFit: "contain" }} />
               ) : (
                 <em data-native-key="proposal-141">{ui.text("proposal-142", "No logo")}</em>
               )}

@@ -2483,7 +2483,7 @@ export function useScreenUI(screen, metadata, support = {}) {
             {visitFilePreviews.length || activeVisit.attachments?.length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(130px,1fr))', gap: 6, marginTop: 7 }}>
               {visitFilePreviews.map((preview, index) => visitMediaPreview(preview, index, preview.url, true))}
               {(activeVisit.attachments || []).map((attachment, index) => visitMediaPreview(attachment, visitFilePreviews.length + index))}
-              {(activeVisit.attachmentIds || []).filter((fileId) => !(activeVisit.attachments || []).some((file) => file.id === fileId)).map((fileId, index) => <a key={fileId} href={apiUrl(`/files/${encodeURIComponent(fileId)}/download`)} download>Attachment {index + 1}</a>)}
+              {(activeVisit.attachmentIds || []).filter((fileId) => !(activeVisit.attachments || []).some((file) => file.id === fileId)).map((fileId, index) => <a key={fileId} href={apiUrl(`/files/${encodeURIComponent(fileId)}/download`)} target="_blank" rel="noopener noreferrer" download>Attachment {index + 1} ↗</a>)}
             </div> : null}
           </div>
           <div>
@@ -2711,13 +2711,41 @@ export function useScreenUI(screen, metadata, support = {}) {
     const mimeType = String(file?.type || media?.mimeType || '').toLowerCase()
     const name = file?.name || media?.originalName || `Visit attachment ${index + 1}`
     const fileId = media?.id
-    const src = previewUrl || (fileId ? apiUrl(`/files/${encodeURIComponent(fileId)}/preview`) : '')
+    const isMedia = mimeType.startsWith('image/') || mimeType.startsWith('video/') || mimeType.startsWith('audio/')
+    const previewHref = previewUrl || (fileId && isMedia ? apiUrl(`/files/${encodeURIComponent(fileId)}/preview`) : '')
+    const downloadHref = fileId ? apiUrl(`/files/${encodeURIComponent(fileId)}/download`) : ''
+    const openHref = previewHref || downloadHref
     const mediaStyle = { display: 'block', width: '100%', maxHeight: 180, objectFit: 'contain', borderRadius: 7, background: '#111' }
-    return <div key={fileId || `${name}-${index}`} style={{ minWidth: 120, maxWidth: 210, padding: 6, border: '1px solid var(--border)', borderRadius: 8, background: '#fff' }}>
-      {mimeType.startsWith('image/') && src ? <img src={src} alt={name} loading="lazy" style={mediaStyle} /> : mimeType.startsWith('video/') && src ? <video src={src} controls playsInline preload="metadata" aria-label={name} style={mediaStyle} /> : mimeType.startsWith('audio/') && src ? <audio src={src} controls preload="metadata" aria-label={name} style={{ display: 'block', width: '100%' }} /> : null}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 5, marginTop: 5 }}>
-        {fileId ? <a href={apiUrl(`/files/${encodeURIComponent(fileId)}/download`)} download>{name}</a> : <small>{name}</small>}
-        {removable ? <button type="button" className="btn sm" aria-label={`Remove ${name}`} onClick={() => removeVisitFile(index)}>Remove</button> : null}
+    return <div key={fileId || `${name}-${index}`} style={{ minWidth: 130, maxWidth: 220, padding: 6, border: '1px solid var(--border)', borderRadius: 8, background: '#fff' }}>
+      {mimeType.startsWith('image/') && previewHref ? (
+        <a href={openHref} target="_blank" rel="noopener noreferrer" style={{ display: 'block' }}>
+          <img
+            src={previewHref}
+            alt={name}
+            loading="lazy"
+            crossOrigin="use-credentials"
+            style={mediaStyle}
+            onError={(ev) => {
+              const img = ev.currentTarget
+              img.style.display = 'none'
+              const fb = img.nextElementSibling
+              if (fb) fb.style.display = 'flex'
+            }}
+          />
+          <span style={{ display: 'none', alignItems: 'center', justifyContent: 'center', height: 84, borderRadius: 7, background: '#f5f2ea', color: '#6e7470', fontSize: 11, textAlign: 'center', padding: 6 }}>Preview unavailable · click Open/Download</span>
+        </a>
+      ) : mimeType.startsWith('video/') && previewHref ? (
+        <video src={previewHref} controls playsInline preload="metadata" crossOrigin="use-credentials" aria-label={name} style={mediaStyle} />
+      ) : mimeType.startsWith('audio/') && previewHref ? (
+        <audio src={previewHref} controls preload="metadata" crossOrigin="use-credentials" aria-label={name} style={{ display: 'block', width: '100%' }} />
+      ) : null}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
+        <small style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600 }} title={name}>{name}</small>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 11 }}>
+          {openHref ? <a href={openHref} target="_blank" rel="noopener noreferrer">Open ↗</a> : null}
+          {downloadHref ? <a href={downloadHref} target="_blank" rel="noopener noreferrer" download={name}>Download</a> : null}
+          {removable ? <button type="button" className="btn sm" aria-label={`Remove ${name}`} onClick={() => removeVisitFile(index)}>Remove</button> : null}
+        </div>
       </div>
     </div>
   }
@@ -6937,18 +6965,18 @@ export function useScreenUI(screen, metadata, support = {}) {
           const isManualPin = Boolean(visit.manualPin || visit.locationSource === 'manual')
           return <tr key={visit.id}>
             <td className="nowrap">{dateFor(visit.checkInAt)}<span className="sub">{employeeName}{minutes == null ? ' · In progress' : ` · ${Math.floor(minutes / 60)} h ${minutes % 60} m`}{isManualPin ? ' · Manual pin' : ''}</span></td>
-            <td className="mono nowrap">
-              {visit.checkInAt ? new Date(visit.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
-              <span className="sub">
-                {checkInCoordinates !== '—' ? <a href={`https://www.google.com/maps?q=${encodeURIComponent(checkInCoordinates)}`} target="_blank" rel="noopener noreferrer" onClick={(ev) => ev.stopPropagation()}>{checkInCoordinates} ↗</a> : '—'}
-                {visit.checkInAddress ? ` · ${visit.checkInAddress}` : ''}
+            <td style={{ minWidth: 160, maxWidth: 260, verticalAlign: 'top' }}>
+              <span className="mono nowrap">{visit.checkInAt ? new Date(visit.checkInAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
+              <span className="sub" style={{ display: 'block', whiteSpace: 'normal', overflowWrap: 'anywhere', wordBreak: 'break-word', lineHeight: 1.35 }}>
+                {checkInCoordinates !== '—' ? <a className="mono" href={`https://www.google.com/maps?q=${encodeURIComponent(checkInCoordinates)}`} target="_blank" rel="noopener noreferrer" onClick={(ev) => ev.stopPropagation()}>{checkInCoordinates} ↗</a> : '—'}
+                {visit.checkInAddress ? <span style={{ display: 'block', marginTop: 2, color: 'var(--muted,#6e7470)' }}>{visit.checkInAddress}</span> : null}
               </span>
             </td>
-            <td className="mono nowrap">
-              {visit.checkOutAt ? new Date(visit.checkOutAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
-              <span className="sub">
-                {checkOutCoordinates !== '—' ? <a href={`https://www.google.com/maps?q=${encodeURIComponent(checkOutCoordinates)}`} target="_blank" rel="noopener noreferrer" onClick={(ev) => ev.stopPropagation()}>{checkOutCoordinates} ↗</a> : '—'}
-                {visit.checkOutLocation?.address ? ` · ${visit.checkOutLocation.address}` : ''}
+            <td style={{ minWidth: 160, maxWidth: 260, verticalAlign: 'top' }}>
+              <span className="mono nowrap">{visit.checkOutAt ? new Date(visit.checkOutAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
+              <span className="sub" style={{ display: 'block', whiteSpace: 'normal', overflowWrap: 'anywhere', wordBreak: 'break-word', lineHeight: 1.35 }}>
+                {checkOutCoordinates !== '—' ? <a className="mono" href={`https://www.google.com/maps?q=${encodeURIComponent(checkOutCoordinates)}`} target="_blank" rel="noopener noreferrer" onClick={(ev) => ev.stopPropagation()}>{checkOutCoordinates} ↗</a> : '—'}
+                {visit.checkOutLocation?.address ? <span style={{ display: 'block', marginTop: 2, color: 'var(--muted,#6e7470)' }}>{visit.checkOutLocation.address}</span> : null}
               </span>
             </td>
             <td>{visit.distanceMetres == null ? visit.insideRadius ? 'On site' : '—' : `${Math.round(visit.distanceMetres)} m from pin${visit.insideRadius ? ' · inside radius' : ' · outside radius'}`}{isManualPin ? <span className="sub">Manual pin flagged</span> : null}</td>
@@ -9017,13 +9045,6 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (key === 'vendors-2426') return state.forms.vendors?.['vendors-group-g1'] === false ? '▶' : '▼'
         if (key === 'vendors-2627') return state.forms.vendors?.['vendors-group-g2'] === true ? '▼' : '▶'
       }
-      if (screen === 'proposal' && Number.isInteger(support.proposalCalculation?.historicalPeriodsAvailable)) {
-        const count = support.proposalCalculation.historicalPeriodsAvailable
-        const periodLabel = `${count} historical period${count === 1 ? '' : 's'}`
-        if (key === 'proposal-998') return `saved a month, average over ${periodLabel}`
-        if (key === 'proposal-1003') return `saved across ${periodLabel}`
-        if (key === 'proposal-1018') return `vs selected fuel across ${periodLabel} (Annexure II)`
-      }
       if (screen === 'proposal') {
         const result = support.proposalCalculation
         const sizing = result?.sizing || support.proposalActions?.physicalSizing || null
@@ -9033,17 +9054,46 @@ export function useScreenUI(screen, metadata, support = {}) {
         const money2 = (value) => value == null || !Number.isFinite(Number(value)) ? '₹0.00' : `₹${Number(value).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
         const metric = (value, suffix = '') => value == null || !Number.isFinite(Number(value)) ? '—' : `${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 1 })}${suffix}`
         const savings = result?.savingsComparison
+        const fuelLabel = result?.fuelName || support.proposalFuel?.name || 'selected fuel'
+        if (key === 'proposal-998') {
+          if (result && Number.isInteger(result.historicalPeriodsAvailable)) {
+            const count = result.historicalPeriodsAvailable
+            return `saved a month, average over ${count} historical period${count === 1 ? '' : 's'}`
+          }
+          return 'saved a month'
+        }
+        if (key === 'proposal-1003') {
+          if (result && Number.isInteger(result.historicalPeriodsAvailable)) {
+            const count = result.historicalPeriodsAvailable
+            return `saved across ${count} historical period${count === 1 ? '' : 's'}`
+          }
+          return 'saved across available periods'
+        }
+        if (key === 'proposal-1013') {
+          const pct = result?.co2ReductionPercent
+          return result && pct != null && Number.isFinite(Number(pct))
+            ? `CO₂ avoided a year (−${Math.abs(Number(pct)).toFixed(1)}%)`
+            : 'CO₂ avoided a year'
+        }
+        if (key === 'proposal-1018') {
+          if (result && Number.isInteger(result.historicalPeriodsAvailable)) {
+            const count = result.historicalPeriodsAvailable
+            return `vs ${fuelLabel.toLowerCase()} across ${count} historical period${count === 1 ? '' : 's'} (Annexure II)`
+          }
+          return 'vs selected fuel (Annexure II)'
+        }
         if (key === 'proposal-67') return String(support.proposalActions?.savedProposals?.length || 0)
         if (key === 'proposal-82' && lead) {
           return `Filled from lead ${lead.code || lead.id} · ${lead.companyName || lead.customerName || ''}`
         }
-        // Derived operation line
+        // Derived operation line — read the same effective conversion factor used by sizing & calculation
         const dailyNum = Number(value('proposal-445', ''))
         const monthlyNum = Number(value('proposal-450', ''))
         const hoursNum = Number(value('proposal-440', ''))
         const lph = Number.isFinite(dailyNum) && dailyNum > 0 && Number.isFinite(hoursNum) && hoursNum > 0 ? dailyNum / hoursNum : null
         const daysMo = Number.isFinite(dailyNum) && dailyNum > 0 && Number.isFinite(monthlyNum) && monthlyNum > 0 ? Math.round(monthlyNum / dailyNum) : null
-        const factor = support.proposalFuel?.lpgConversionFactor ? Number(support.proposalFuel.lpgConversionFactor) : (sizing?.factor ?? null)
+        const effFactorRaw = result?.sizing?.factor ?? sizing?.factor ?? support.proposalFuel?.lpgConversionFactor
+        const factor = effFactorRaw != null && Number.isFinite(Number(effFactorRaw)) ? Number(effFactorRaw) : null
         const kgph = lph != null && factor != null ? lph * factor : (sizing?.kgph ?? null)
         if (key === 'proposal-455') return lph != null ? metric(lph) : '—'
         if (key === 'proposal-458') return daysMo != null ? String(daysMo) : '—'
@@ -9104,7 +9154,8 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (key === 'proposal-1028') return sizing ? `LPG draw vs ${metric(sizing.vapCap, ' kg/hr')} vaporiser capacity` : 'LPG draw vs vaporiser capacity'
         if (key === 'proposal-1063') return result?.savingsComparison?.start || '—'
         if (key === 'proposal-1065') return result?.savingsComparison?.end || '—'
-        if (key === 'proposal-1067' && result) {
+        if (key === 'proposal-1067') {
+          if (!result) return support.proposalActions?.error || 'Complete the form and confirm effective prices to see monthly savings.'
           const cp = result.customerPriceComparison?.first
           if (cp && Number.isFinite(Number(cp.saveMonth))) {
             const sign = Number(cp.saveMonth) < 0 ? 'higher cost' : 'savings'
@@ -9239,7 +9290,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (key === 'lead-form-929' && estimate.fuelAllInCostPerUnit != null) return rupees(estimate.fuelAllInCostPerUnit)
         if (key === 'lead-form-934' && estimate.lpgEquivalentCostPerUnit != null) return rupees(estimate.lpgEquivalentCostPerUnit)
         if (key === 'lead-form-939' && estimate.savingPerUnit != null) return `${rupees(estimate.savingPerUnit)} · ${precise(estimate.savingPercent)}%`
-        if (key === 'lead-form-944' && estimate.co2AvoidedKg != null) return `${number(estimate.co2AvoidedKg)} kg/mo · ${precise(Number(estimate.co2AvoidedKg) * 12 / 1000)} t/yr`
+        if (key === 'lead-form-944' && estimate.co2AvoidedKg != null) return `${number(estimate.co2AvoidedKg)} kg/mo · ${precise(Number(estimate.co2AvoidedKg) * 12 / 1000)} t/yr${estimate.co2ReductionPercent != null && Number.isFinite(Number(estimate.co2ReductionPercent)) ? ` (−${Math.abs(Number(estimate.co2ReductionPercent)).toFixed(1)}%)` : ''}`
         if (key === 'lead-form-958' && estimate.score != null) return String(estimate.score)
         if (key === 'lead-form-960' && estimate.priorityBand) return `${estimate.priorityBand} priority`
       }
