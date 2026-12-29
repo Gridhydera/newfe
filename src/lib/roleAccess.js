@@ -1,8 +1,8 @@
-const ADMIN_ONLY_MODULES = new Set(['roles'])
+const ADMIN_ONLY_MODULES = new Set(['roles', 'whatsapp-settings', 'whatsapp-webhook-logs'])
 const ADMIN_WRITE_MODULES = new Set([
   'roles', 'settings', 'price-bases', 'priority-rules', 'follow-up-rules', 'offices',
   'warehouses', 'reporting-timings', 'holidays', 'notification-templates',
-  'document-templates',
+  'document-templates', 'whatsapp-settings',
 ])
 
 const screenModules = [
@@ -24,6 +24,9 @@ const screenModules = [
   [/^system-activity$/, 'activity'],
   [/^reminders-comments$/, 'reminders'],
   [/^proposal($|-)/, 'proposals'],
+  [/^whatsapp-settings$/, 'whatsapp-settings'],
+  [/^whatsapp-webhook-logs$/, 'whatsapp-webhook-logs'],
+  [/^whatsapp($|-)/, 'whatsapp'],
   [/^settings-roles$/, 'roles'],
   [/^settings-offices$/, 'offices'],
   [/^settings-timings$/, 'reporting-timings'],

@@ -32,6 +32,15 @@ const targets = {
   'reporting-timings': '/admin/reporting-timings',
   people: '/people',
   proposal: '/proposal',
+  whatsapp: '/whatsapp',
+  'whatsapp-inbox': '/whatsapp/inbox',
+  'whatsapp-contacts': '/whatsapp/contacts',
+  'whatsapp-templates': '/whatsapp/templates',
+  'whatsapp-automations': '/whatsapp/automations',
+  'whatsapp-history': '/whatsapp/history',
+  'whatsapp-analytics': '/whatsapp/analytics',
+  'whatsapp-webhook-logs': '/whatsapp/webhook-logs',
+  'whatsapp-settings': '/whatsapp/settings',
 }
 export function routeFor(target) {
   if (!target) return '/'

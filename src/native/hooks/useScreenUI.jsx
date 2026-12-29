@@ -4567,7 +4567,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         }
         if (typeof window !== 'undefined') {
           if (key === 'field-activity-828') window.location.href = `tel:${digits}`
-          else window.open(`https://wa.me/${digits.replace(/^\+/, '')}`, '_blank', 'noopener,noreferrer')
+          else window.dispatchEvent(new CustomEvent('grid:whatsapp-send', { detail: { recipientName: selectedFieldEmployee?.name || '', recipientPhone: digits, sourceModule: 'field', relatedEntityId: selectedFieldEmployee?.employeeId || null, relatedEntityType: 'employee' } }))
         }
         return
       }
@@ -5612,8 +5612,8 @@ export function useScreenUI(screen, metadata, support = {}) {
         const digits = String(vSup.detail?.phone || '').replace(/\D/g, '')
         if (!digits) { Toast('No WhatsApp number saved for this vendor.'); return }
         const intl = digits.length === 10 ? `91${digits}` : digits
-        const msg = encodeURIComponent(`Hello ${vSup.detail?.contactName || vSup.detail?.name || ''}, this is ${user?.fullName || 'Clear Energy'} from Clear Energy (Grid) regarding your quotation.`)
-        if (typeof window !== 'undefined') window.open(`https://wa.me/${intl}?text=${msg}`, '_blank', 'noopener')
+        const msg = `Hello ${vSup.detail?.contactName || vSup.detail?.name || ''}, this is ${user?.fullName || 'Clear Energy'} from Clear Energy (Grid) regarding your quotation.`
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('grid:whatsapp-send', { detail: { recipientName: vSup.detail?.contactName || vSup.detail?.name || '', recipientPhone: intl, sourceModule: 'vendors', relatedEntityId: vSup.detail?.id || null, relatedEntityType: 'vendor', defaultText: msg } }))
         return
       }
       if (screen === 'vendor-page' && key === 'vendor-page-192') {
@@ -6306,7 +6306,7 @@ export function useScreenUI(screen, metadata, support = {}) {
                 <a className="ico" href={`tel:${digits}`} title={`Call ${r.phone}`} onClick={(e) => e.stopPropagation()}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.6a2 2 0 0 1-.5 2.1L8 9.7a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.8.3 1.7.5 2.6.7a2 2 0 0 1 1.7 2z" /></svg>
                 </a>
-                <a className="ico wa" href={`https://wa.me/${waDigits.length === 10 ? `91${waDigits}` : waDigits}`} target="_blank" rel="noopener noreferrer" title={`WhatsApp ${r.phone}`} onClick={(e) => e.stopPropagation()}>
+                <a className="ico wa" href={`https://wa.me/${waDigits.length === 10 ? `91${waDigits}` : waDigits}`} target="_blank" rel="noopener noreferrer" title={`Send via Grid WhatsApp (${r.phone})`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); window.dispatchEvent(new CustomEvent('grid:whatsapp-send', { detail: { recipientName: r.contactName || r.name || '', recipientPhone: waDigits.length === 10 ? `91${waDigits}` : waDigits, sourceModule: 'vendors', relatedEntityId: r.id, relatedEntityType: 'vendor' } })) }}>
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1l-.9 1.1c-.2.2-.3.2-.6.1-1.6-.8-2.9-2-3.9-3.7-.1-.3 0-.4.1-.6l.6-.8c.1-.2.1-.4 0-.6l-.9-2.1c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.7s1.2 3.2 1.3 3.4c.2.2 2.3 3.6 5.7 5 .8.3 1.4.5 1.9.7.8.2 1.5.2 2.1.1.6-.1 1.8-.8 2.1-1.5.3-.7.3-1.3.2-1.5-.1-.1-.3-.2-.7-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2z" /></svg>
                 </a>
                 <span className="sub mono">{r.phone}</span>
@@ -7124,7 +7124,7 @@ export function useScreenUI(screen, metadata, support = {}) {
           <a className="ico" href={`tel:${telPhone}`} title={`Call ${lead.phone}`} aria-label={`Call ${lead.contactName || lead.companyName}`} onClick={(event) => { event.stopPropagation(); recordOutreach('Call') }}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.6a2 2 0 0 1-.5 2.1L8 9.7a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.8.3 1.7.5 2.6.7a2 2 0 0 1 1.7 2z" /></svg>
           </a>
-          <a className="ico wa" href={`https://wa.me/${internationalPhone}?text=${encodeURIComponent(message)}`} title={`WhatsApp ${lead.phone}`} aria-label={`Message ${lead.contactName || lead.companyName} on WhatsApp`} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.stopPropagation(); recordOutreach('WhatsApp') }}>
+          <a className="ico wa" href={`https://wa.me/${internationalPhone}?text=${encodeURIComponent(message)}`} title={`WhatsApp ${lead.phone}`} aria-label={`Message ${lead.contactName || lead.companyName} on WhatsApp`} target="_blank" rel="noopener noreferrer" onClick={(event) => { event.preventDefault(); event.stopPropagation(); recordOutreach('WhatsApp'); window.dispatchEvent(new CustomEvent('grid:whatsapp-send', { detail: { recipientName: lead.contactName || lead.companyName, recipientPhone: internationalPhone, sourceModule: 'leads', relatedEntityId: lead.id, relatedEntityType: 'lead', defaultText: message } })) }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1l-.9 1.1c-.2.2-.3.2-.6.1-1.6-.8-2.9-2-3.9-3.7-.1-.3 0-.4.1-.6l.6-.8c.1-.2.1-.4 0-.6l-.9-2.1c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.7s1.2 3.2 1.3 3.4c.2.2 2.3 3.6 5.7 5 .8.3 1.4.5 1.9.7.8.2 1.5.2 2.1.1.6-.1 1.8-.8 2.1-1.5.3-.7.3-1.3.2-1.5-.1-.1-.3-.2-.7-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2z" /></svg>
           </a>
         </div>
@@ -7339,7 +7339,8 @@ export function useScreenUI(screen, metadata, support = {}) {
                     <>
                       <hr />
                       <a role="menuitem" href={`tel:${telPhone}`} onClick={() => { OpenLeadMenuId(''); logRowOutreach('Call') }}>Call {firstName}</a>
-                      <a role="menuitem" href={`https://wa.me/${intlPhone}?text=${encodeURIComponent(waMsg)}`} target="_blank" rel="noopener noreferrer" onClick={() => { OpenLeadMenuId(''); logRowOutreach('WhatsApp') }}>WhatsApp</a>
+                      <div role="menuitem" tabIndex={0} onClick={() => { OpenLeadMenuId(''); window.dispatchEvent(new CustomEvent('grid:whatsapp-send', { detail: { recipientName: lead.contactName || lead.companyName, recipientPhone: intlPhone, sourceModule: 'leads', relatedEntityId: lead.id, relatedEntityType: 'lead', defaultText: waMsg } })) }}>Send via Grid WhatsApp</div>
+                      <a role="menuitem" href={`https://wa.me/${intlPhone}?text=${encodeURIComponent(waMsg)}`} target="_blank" rel="noopener noreferrer" onClick={() => { OpenLeadMenuId(''); logRowOutreach('WhatsApp') }}>WhatsApp Web (external)</a>
                     </>
                   ) : null}
                   {canUseAction(user, 'leads', 'delete') && (
@@ -7995,11 +7996,7 @@ export function useScreenUI(screen, metadata, support = {}) {
           scheduleType: 'now',
         },
       })
-      const digits = String(employee.phone || '').replace(/[^\d]/g, '')
-      if (digits && typeof window !== 'undefined') {
-        window.open(`https://wa.me/${digits}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
-      }
-      FieldActionNotice(`WhatsApp & app check-in reminder sent to ${employee.name}.`)
+      FieldActionNotice(`WhatsApp & app check-in reminder queued via Grid for ${employee.name}.`)
     } catch (err) {
       FieldActionNotice(err?.payload?.error?.message || err?.message || `Could not send reminder to ${employee.name}.`)
     } finally {

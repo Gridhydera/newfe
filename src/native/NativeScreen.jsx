@@ -11,6 +11,7 @@ import routes from './routes.json'
 import { useNative } from './NativeContext'
 import SharedShell, { SHARED_SHELL_SCREENS } from './SharedShell'
 import PersistentSidebar from './PersistentSidebar'
+import GlobalWhatsappSender from '../components/whatsapp/GlobalWhatsappSender'
 import { useScreenUI } from './hooks/useScreenUI'
 import { useNativeRoles } from './RoleManagement'
 import { useLeadManagement } from './hooks/useLeadManagement'
@@ -207,6 +208,7 @@ export function AppShell({ children }) {
             {SETTINGS_SCREENS.has(name) ? <Page key="settings-workspace" name={name} shell/> : LEAD_WORKSPACE_SCREENS.has(name) ? <Page key="leads-workspace" name={name} support={{lead:leadSupport}} shell/> : null}
             {children}
           </SharedShell> : children}
+          <GlobalWhatsappSender />
         </div>
       </div>
     </ModuleSupportContext.Provider>

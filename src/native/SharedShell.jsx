@@ -37,6 +37,15 @@ const CRUMB_LABELS = {
   'settings-offices': 'Offices',
   'settings-roles': 'Users & Permissions',
   'settings-timings': 'Reporting Timings',
+  whatsapp: 'WhatsApp · Overview',
+  'whatsapp-inbox': 'WhatsApp · Inbox',
+  'whatsapp-contacts': 'WhatsApp · Contacts',
+  'whatsapp-templates': 'WhatsApp · Templates',
+  'whatsapp-automations': 'WhatsApp · Automations',
+  'whatsapp-history': 'WhatsApp · Message History',
+  'whatsapp-analytics': 'WhatsApp · Analytics',
+  'whatsapp-webhook-logs': 'WhatsApp · Webhook Logs',
+  'whatsapp-settings': 'WhatsApp · Settings',
 }
 
 export const SHARED_SHELL_SCREENS = new Set(Object.keys(CRUMB_LABELS))

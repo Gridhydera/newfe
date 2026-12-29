@@ -2,6 +2,7 @@ import { memo, useEffect, useState } from 'react'
 import { routeFor, useNativeShell } from './NativeContext'
 import { warmScreen } from './NativeScreen'
 import { canAccessModule, moduleForRoute } from '../lib/roleAccess'
+import { apiRequest } from '../lib/api'
 
 export function isSidebarItemActive(v4, name) {
   if (!name) return false
@@ -32,7 +33,23 @@ export function isSidebarItemActive(v4, name) {
 function PersistentSidebar({ name }) {
   const { user, navCounts, router, navigate, Account } = useNativeShell()
   const [mobileOpen, setMobileOpen] = useState(false)
-  useEffect(() => { setMobileOpen(false) }, [name])
+  const [whatsappOpen, setWhatsappOpen] = useState(() => String(name || '').startsWith('whatsapp'))
+  const [waUnread, setWaUnread] = useState(0)
+  const canReadWhatsapp = canAccessModule(user, 'whatsapp', 'read')
+  useEffect(() => {
+    setMobileOpen(false)
+    if (String(name || '').startsWith('whatsapp')) setWhatsappOpen(true)
+  }, [name])
+  useEffect(() => {
+    if (!canReadWhatsapp) return undefined
+    let active = true
+    apiRequest('/api/v1/whatsapp/conversations?limit=1')
+      .then((res) => {
+        if (active && typeof res?.totalUnread === 'number') setWaUnread(res.totalUnread)
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [canReadWhatsapp, name])
   useEffect(() => {
     if (!mobileOpen) return undefined
     const onKey = (e) => { if (e.key === 'Escape') setMobileOpen(false) }
@@ -199,6 +216,53 @@ function PersistentSidebar({ name }) {
           </svg>
           Reports
         </a>
+        {canReadWhatsapp && (
+          <div className="native-wa-nav-group">
+            <button
+              type="button"
+              className={String(name || '').startsWith('whatsapp') ? 'on' : undefined}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                width: '100%',
+                background: 'none',
+                border: 'none',
+                padding: '9px 12px',
+                borderRadius: 8,
+                cursor: 'pointer',
+                font: 'inherit',
+                color: 'inherit',
+                textAlign: 'left',
+              }}
+              aria-expanded={whatsappOpen}
+              onClick={() => setWhatsappOpen((v) => !v)}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+              </svg>
+              <span style={{ flex: 1 }}>WhatsApp</span>
+              {waUnread > 0 && <span className="n" aria-label={`${waUnread} unread`}>{waUnread}</span>}
+              <span style={{ fontSize: 11, opacity: 0.7 }}>{whatsappOpen ? '▾' : '▸'}</span>
+            </button>
+            {whatsappOpen && (
+              <div style={{ display: 'flex', flexDirection: 'column', paddingLeft: 20, gap: 2, marginTop: 2, marginBottom: 4 }}>
+                <a {...navLinkProps('whatsapp')} data-r="whatsapp">Overview</a>
+                <a {...navLinkProps('whatsapp-inbox')} data-r="whatsapp-inbox">
+                  Inbox
+                  {waUnread > 0 && <span className="n">{waUnread}</span>}
+                </a>
+                <a {...navLinkProps('whatsapp-contacts')} data-r="whatsapp-contacts">Contacts</a>
+                <a {...navLinkProps('whatsapp-templates')} data-r="whatsapp-templates">Templates</a>
+                <a {...navLinkProps('whatsapp-automations')} data-r="whatsapp-automations">Automations</a>
+                <a {...navLinkProps('whatsapp-history')} data-r="whatsapp-history">Message History</a>
+                <a {...navLinkProps('whatsapp-analytics')} data-r="whatsapp-analytics">Analytics</a>
+                <a {...navLinkProps('whatsapp-webhook-logs')} data-r="whatsapp-webhook-logs">Webhook Logs</a>
+                <a {...navLinkProps('whatsapp-settings')} data-r="whatsapp-settings">Settings</a>
+              </div>
+            )}
+          </div>
+        )}
         <h6>Admin</h6>
         <a {...navLinkProps('priority')} data-r="" title="Opens the Priority parameters tab">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
