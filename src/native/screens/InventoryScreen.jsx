@@ -3,6 +3,8 @@ import { apiRequest } from '../../lib/api'
 import { buildApiUrl } from '../../lib/apiUrl'
 import { getAuthIdentity } from '../../lib/authIdentity'
 import fieldActivityData from '../lib/fieldActivityData.cjs'
+import InventoryActionModal from '../../components/InventoryActionModal'
+import StockCardModal from '../../components/StockCardModal'
 import AppSide from './inventory/AppSide'
 
 const { listFromResponse } = fieldActivityData
@@ -28,6 +30,22 @@ function csvCell(val) {
 }
 const isManager = (actor) => ['admin', 'manager'].includes(String(actor?.roleCode || '').toLowerCase())
   || (Array.isArray(actor?.modulePermissions) && actor.modulePermissions.some((p) => p?.moduleCode === 'inventory' && p.actions?.includes('approve')))
+
+async function fetchAllPages(basePath) {
+  const sep = basePath.includes('?') ? '&' : '?'
+  const firstRes = await apiRequest(`${basePath}${sep}page=1&pageSize=200`).catch(() => null)
+  if (!firstRes) return []
+  const firstRows = listFromResponse(firstRes)
+  const total = Number(firstRes?.meta?.total ?? firstRows.length)
+  if (!Number.isFinite(total) || total <= firstRows.length || firstRows.length < 200) return firstRows
+  const pages = Math.ceil(total / 200)
+  const reqs = []
+  for (let p = 2; p <= pages; p++) {
+    reqs.push(apiRequest(`${basePath}${sep}page=${p}&pageSize=200`).then(listFromResponse).catch(() => []))
+  }
+  const rest = await Promise.all(reqs)
+  return [...firstRows, ...rest.flat()]
+}
 
 export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
   const actor = getAuthIdentity()
@@ -62,21 +80,12 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
   const [statusFilter, setStatusFilter] = useState('all')
 
   const [form, setForm] = useState('')
-  const [fItem, setFItem] = useState('')
-  const [fWh, setFWh] = useState('')
-  const [fDest, setFDest] = useState('')
-  const [fVendor, setFVendor] = useState('')
-  const [fLead, setFLead] = useState('')
-  const [fQty, setFQty] = useState('1')
-  const [fCost, setFCost] = useState('')
-  const [fReason, setFReason] = useState('')
   const [dispatch, setDispatch] = useState(null)
   const [dVehicle, setDVehicle] = useState('')
   const [dDriver, setDDriver] = useState('')
   const [dEway, setDEway] = useState('')
   const [selectedItemId, setSelectedItemId] = useState(null)
   const [selectedMoveId, setSelectedMoveId] = useState(null)
-  const [fLines, setFLines] = useState([])
   const [retMove, setRetMove] = useState(null)
   const [retWh, setRetWh] = useState('')
   const [retQty, setRetQty] = useState('1')
@@ -94,19 +103,23 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
     try {
       const get = (p) => apiRequest(p).then(listFromResponse).catch(() => [])
       const [itemRows, stockRows, ledger, serialRows, whRows, venRows, leadRows, catRows, subRows, unitRows, reorderRows] = await Promise.all([
-        get('/items?page=1&pageSize=200'), get('/inventory/stock'), get('/inventory/ledger?page=1&pageSize=200'), get('/inventory/serials'),
-        get('/warehouses?page=1&pageSize=200'), get('/vendors?page=1&pageSize=200'), get('/leads?page=1&pageSize=200'),
-        get('/masters/item-categories?page=1&pageSize=200'), get('/masters/item-subcategories?page=1&pageSize=200'), get('/masters/units?page=1&pageSize=200'),
-        get('/inventory/reorder-levels?page=1&pageSize=200'),
+        fetchAllPages('/items'),
+        get('/inventory/stock'),
+        fetchAllPages('/inventory/ledger'),
+        get('/inventory/serials'),
+        fetchAllPages('/warehouses'),
+        fetchAllPages('/vendors'),
+        fetchAllPages('/leads'),
+        fetchAllPages('/masters/item-categories'),
+        fetchAllPages('/masters/item-subcategories'),
+        fetchAllPages('/masters/units'),
+        fetchAllPages('/inventory/reorder-levels'),
       ])
       const perWh = await Promise.all(whRows.map((w) => get(`/inventory/stock?warehouseId=${encodeURIComponent(w.id)}`).then((rows) => [String(w.id), rows])))
       if (id !== seq.current) return
       setItems(itemRows); setStockAll(stockRows); setMovements(ledger); setSerials(serialRows); setWarehouses(whRows)
       setVendors(venRows); setLeads(leadRows); setCategories(catRows); setSubcategories(subRows); setUnits(unitRows); setReorder(reorderRows)
       setStockByWh(Object.fromEntries(perWh.map(([w, rows]) => [w, new Map(rows.map((r) => [String(r.itemId), r]))])))
-      setFItem((p) => p || (itemRows[0]?.id ? String(itemRows[0].id) : ''))
-      setFWh((p) => p || (whRows[0]?.id ? String(whRows[0].id) : ''))
-      setFDest((p) => p || (whRows[1]?.id ? String(whRows[1].id) : ''))
     } catch (e) {
       if (id === seq.current) setError(e?.payload?.error?.message || e?.message || 'Could not load inventory.')
     } finally {
@@ -170,7 +183,7 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
       if (!showAll && !r.hasStock) return false
       if (catFilter !== 'all' && r.categoryId !== catFilter) return false
       if ((lowOnly || kpi === 'low') && !(r.reorderAt > 0 && r.available <= r.reorderAt)) return false
-      if (q && !`${r.item.name} ${r.item.sku || ''} ${r.item.code || ''}`.toLowerCase().includes(q)) return false
+      if (q && !`${r.item.name} ${r.item.sku || ''} ${r.item.code || ''} ${r.item.hsn || ''}`.toLowerCase().includes(q)) return false
       return true
     })
   }, [rows, showAll, catFilter, lowOnly, kpi, search])
@@ -182,7 +195,7 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
       if (kpi === 'wait' && !['pending', 'requested'].includes(s)) return false
       if (statusFilter !== 'all' && s !== statusFilter) return false
       if (whFilter !== 'all' && ![m.warehouseId, m.sourceWarehouseId, m.destinationWarehouseId].some((x) => String(x || '') === whFilter)) return false
-      if (q && !`${TYPE_LABELS[m.type] || m.type} ${m.status} ${m.reason || ''} ${(m.lines || []).map((l) => itemsById.get(String(l.itemId))?.name || '').join(' ')}`.toLowerCase().includes(q)) return false
+      if (q && !`${TYPE_LABELS[m.type] || m.type} ${m.documentNumber || ''} ${m.challanNumber || ''} ${m.status} ${m.reason || ''} ${m.supplierReference || ''} ${(m.lines || []).map((l) => itemsById.get(String(l.itemId))?.name || '').join(' ')}`.toLowerCase().includes(q)) return false
       return true
     }).sort((a, b) => String(b.effectiveAt || b.createdAt || '').localeCompare(String(a.effectiveAt || a.createdAt || '')))
   }, [movements, kpi, statusFilter, whFilter, search, itemsById])
@@ -197,30 +210,22 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
   const run = async (fn, okMsg) => {
     if (busy) return
     setBusy(true); setError(''); setNotice('')
-    try { await fn(); if (okMsg) setNotice(okMsg); await loadAll() } catch (e) { setError(e?.payload?.error?.message || e?.message || 'Action failed.') } finally { setBusy(false) }
+    try { await fn(); if (okMsg) setNotice(okMsg); await loadAll() } catch (e) { setError(e?.payload?.error?.message || e?.message || 'Action failed.'); throw e } finally { setBusy(false) }
   }
 
-  const submitForm = (e) => {
-    e.preventDefault()
-    const rawLines = [{ itemId: fItem, quantity: num(fQty), unitCost: num(fCost) }, ...fLines.map((l) => ({ itemId: l.itemId, quantity: num(l.quantity), unitCost: num(l.unitCost) }))]
-    const lines = rawLines.filter((l) => l.itemId).map((l) => ({ itemId: l.itemId, quantity: l.quantity, ...(form === 'grn' ? { unitCost: l.unitCost } : {}) }))
-    if (!lines.length) return setError('Select at least one item.')
-    if (lines.some((l) => !l.quantity || (form !== 'adj' && l.quantity < 0))) return setError('Enter valid quantities for all lines.')
-    const body = { lines }
-    if (form === 'xfer') { body.sourceWarehouseId = fWh; body.destinationWarehouseId = fDest; if (fReason.trim()) body.reason = fReason.trim() }
-    else body.warehouseId = fWh
-    if (form === 'grn') {
-      body.vendorId = fVendor
-      body.receivedDate = new Date().toISOString().slice(0, 10)
-      if (fReason.trim()) body.notes = fReason.trim()
-    } else if (form === 'issue') {
-      body.leadId = fLead
-      if (fReason.trim()) body.notes = fReason.trim()
-    } else if (form !== 'xfer' && fReason.trim()) {
-      body.reason = fReason.trim()
-    }
-    void run(async () => { await apiRequest(FORM_ENDPOINTS[form], { method: 'POST', body }); setForm(''); setFReason(''); setFLines([]) }, `${FORM_TITLES[form]} saved.`)
+  const handleActionSubmit = async (body) => {
+    await run(async () => {
+      await apiRequest(FORM_ENDPOINTS[form], { method: 'POST', body })
+      setForm('')
+    }, `${FORM_TITLES[form]} saved.`)
   }
+
+  const handleSaveReorder = async (payload) => {
+    await run(async () => {
+      await apiRequest('/inventory/reorder-levels', { method: 'PUT', body: payload })
+    }, 'Reorder level updated.')
+  }
+
   const submitReturn = (e) => {
     e.preventDefault()
     if (!retMove || !retReason.trim()) return setError('Return reason is required.')
@@ -229,7 +234,7 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
     void run(async () => {
       await apiRequest('/inventory/returns', { method: 'POST', body: { issueId: retMove.id, warehouseId: retWh || retMove.warehouseId, reason: retReason.trim(), lines: [{ itemId: firstItem, quantity: num(retQty) }] } })
       setRetMove(null); setRetReason(''); setRetQty('1')
-    }, 'Customer return recorded.')
+    }, 'Customer return recorded.').catch(() => {})
   }
   const submitPod = (e) => {
     e.preventDefault()
@@ -245,15 +250,15 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
         body: { version: podMove.version ?? 0, receiverName: podReceiver.trim(), receiverPhone: podPhone.trim() || undefined, photoFileId: fileId },
       })
       setPodMove(null); setPodReceiver(''); setPodPhone(''); setPodFile(null)
-    }, 'Delivery recorded with proof.')
+    }, 'Delivery recorded with proof.').catch(() => {})
   }
-  const act = (m, action) => run(() => apiRequest(`/inventory/movements/${encodeURIComponent(m.id)}/${action}`, { method: 'POST', body: { version: m.version ?? 0, ...(['reject', 'cancel'].includes(action) ? { reason: `${action}ed` } : {}) } }), `Movement ${action}ed.`)
+  const act = (m, action) => void run(() => apiRequest(`/inventory/movements/${encodeURIComponent(m.id)}/${action}`, { method: 'POST', body: { version: m.version ?? 0, ...(['reject', 'cancel'].includes(action) ? { reason: `${action}ed` } : {}) } }), `Movement ${action}ed.`).catch(() => {})
   const submitDispatch = (e) => {
     e.preventDefault()
     void run(async () => {
       await apiRequest(`/inventory/movements/${encodeURIComponent(dispatch.id)}/dispatch`, { method: 'POST', body: { version: dispatch.version ?? 0, vehicleNumber: dVehicle.trim(), driverName: dDriver.trim(), ...(dEway.trim() ? { ewayBillNumber: dEway.trim() } : {}) } })
       setDispatch(null); setDVehicle(''); setDDriver(''); setDEway('')
-    }, 'Delivery dispatched.')
+    }, 'Delivery dispatched.').catch(() => {})
   }
   const exportCsv = () => {
     const head = ['Item', 'SKU', 'Category', ...visibleWarehouses.map((w) => w.name), 'Reserved', 'In transit', 'Available', 'Reorder at', ...(canSeeValue ? ['Average cost', 'Value'] : [])]
@@ -278,6 +283,8 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
     else { setTab('stock'); setKpi('') }
   }
   const sel = (v, set, children, extra = '') => <select className={`select ${extra}`} value={v} onChange={(e) => set(e.target.value)}>{children}</select>
+
+  const selectedItemRow = selectedItemId ? rows.find((r) => r.id === selectedItemId) : null
 
   return (
     <section className="mockup-section active" id="inventory">
@@ -305,36 +312,11 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
                 {TABS.map(([k, l]) => <button key={k} type="button" role="tab" className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setKpi('') }}>{l}</button>)}
               </div>
               <div className="v101acts">
-                {ACTIONS.filter(([k]) => k !== 'adj' || manager).map(([k, l]) => <button key={k} type="button" className="btn sm" onClick={() => setForm(form === k ? '' : k)}>{l}</button>)}
+                {ACTIONS.filter(([k]) => k !== 'adj' || manager).map(([k, l]) => (
+                  <button key={k} type="button" className="btn sm" onClick={() => { setError(''); setForm(k) }}>{l}</button>
+                ))}
               </div>
             </div>
-
-            {form && (
-              <div className="v101card" style={{ marginBottom: 12 }}>
-                <h4 className="v101h4">{FORM_TITLES[form]}</h4>
-                <form onSubmit={submitForm}>
-                  <div className="v101cols">
-                    <div className="field"><label>Item</label>{sel(fItem, setFItem, items.map((i) => <option key={i.id} value={String(i.id)}>{i.name}</option>))}</div>
-                    <div className="field"><label>{form === 'xfer' ? 'From warehouse' : 'Warehouse'}</label>{sel(fWh, setFWh, warehouses.map((w) => <option key={w.id} value={String(w.id)}>{w.name}</option>))}</div>
-                    {form === 'xfer' && <div className="field"><label>To warehouse</label>{sel(fDest, setFDest, warehouses.map((w) => <option key={w.id} value={String(w.id)}>{w.name}</option>))}</div>}
-                    {form === 'grn' && <div className="field"><label>Vendor</label>{sel(fVendor, setFVendor, [<option key="" value="">Select vendor…</option>, ...vendors.map((v) => <option key={v.id} value={String(v.id)}>{v.name}</option>)])}</div>}
-                    {form === 'grn' && <div className="field"><label>Unit cost</label><input className="input" type="number" min="0.01" step="0.01" value={fCost} onChange={(e) => setFCost(e.target.value)} required /></div>}
-                    {form === 'issue' && <div className="field"><label>Lead / customer</label>{sel(fLead, setFLead, [<option key="" value="">Select lead…</option>, ...leads.map((l) => <option key={l.id} value={String(l.id)}>{leadName(l.id)}</option>)])}</div>}
-                    <div className="field"><label>Quantity{form === 'adj' ? ' (+/−)' : ''}</label><input className="input" type="number" step="any" value={fQty} onChange={(e) => setFQty(e.target.value)} required /></div>
-                    {fLines.map((ln, idx) => (
-                      <div key={idx} style={{ display: 'contents' }}>
-                        <div className="field"><label>Item #{idx + 2}</label>{sel(ln.itemId, (v) => setFLines((prev) => prev.map((x, i) => (i === idx ? { ...x, itemId: v } : x))), items.map((i) => <option key={i.id} value={String(i.id)}>{i.name}</option>))}</div>
-                        <div className="field"><label>Qty #{idx + 2}</label><input className="input" type="number" step="any" value={ln.quantity} onChange={(e) => setFLines((prev) => prev.map((x, i) => (i === idx ? { ...x, quantity: e.target.value } : x)))} /></div>
-                        {form === 'grn' && <div className="field"><label>Unit cost #{idx + 2}</label><input className="input" type="number" step="0.01" min="0.01" value={ln.unitCost} onChange={(e) => setFLines((prev) => prev.map((x, i) => (i === idx ? { ...x, unitCost: e.target.value } : x)))} /></div>}
-                        <div className="field"><button type="button" className="btn sm" style={{ marginTop: 22 }} onClick={() => setFLines((prev) => prev.filter((_, i) => i !== idx))}>Remove</button></div>
-                      </div>
-                    ))}
-                    <div className="field wide"><label>Reason / notes{form === 'adj' ? ' *' : ''}</label><input className="input" value={fReason} onChange={(e) => setFReason(e.target.value)} required={form === 'adj'} /></div>
-                  </div>
-                  <div className="v101acts"><button type="button" className="btn sm" onClick={() => setFLines((prev) => [...prev, { itemId: items[0]?.id ? String(items[0].id) : '', quantity: '1', unitCost: '' }])}>+ Add line</button> <button type="submit" className="btn sm" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button> <button type="button" className="btn sm" onClick={() => { setForm(''); setFLines([]) }}>Cancel</button></div>
-                </form>
-              </div>
-            )}
 
             <div className="v101body">
               <div className="v101f">
@@ -377,20 +359,21 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
                 )}
                 {tab === 'mv' && (
                   <table className="v101tbl">
-                    <thead><tr><th>Type</th><th>Items</th><th>Warehouse</th><th>Party</th><th>Status</th><th>Date</th><th></th></tr></thead>
+                    <thead><tr><th>Document</th><th>Type</th><th>Items</th><th>Warehouse</th><th>Party</th><th>Status</th><th>Date</th><th></th></tr></thead>
                     <tbody>
-                      {!mvRows.length ? <tr><td colSpan={7} className="v101empty">No movements match these filters.</td></tr> : mvRows.map((m) => {
+                      {!mvRows.length ? <tr><td colSpan={8} className="v101empty">No movements match these filters.</td></tr> : mvRows.map((m) => {
                         const s = String(m.status || '').toLowerCase()
                         const wh = m.type === 'xfer' ? `${whById.get(String(m.sourceWarehouseId))?.name || '—'} → ${whById.get(String(m.destinationWarehouseId))?.name || '—'}` : whById.get(String(m.warehouseId))?.name || '—'
                         return (
                           <tr key={m.id} className="v101row" style={{ cursor: 'pointer' }} onClick={() => setSelectedMoveId(m.id)}>
-                            <td><b className="co">{TYPE_LABELS[m.type] || m.type}</b>{m.reason && <span className="sub">{m.reason}</span>}</td>
+                            <td className="mono" style={{ fontWeight: 600 }}>{m.challanNumber || m.documentNumber || String(m.id).slice(0, 8).toUpperCase()}</td>
+                            <td><b className="co">{TYPE_LABELS[m.type] || m.type}</b>{(m.purpose || m.supplierReference || m.reason) && <span className="sub">{[m.purpose, m.supplierReference ? `Ref: ${m.supplierReference}` : '', m.reason].filter(Boolean).join(' · ')}</span>}</td>
                             <td>{(m.lines || []).map((l, i) => <div key={i}>{itemsById.get(String(l.itemId))?.name || '—'} <span className="muted mono">× {l.quantity}</span></div>)}</td>
                             <td>{wh}</td>
                             <td>{m.vendorId ? venById.get(String(m.vendorId))?.name || '—' : m.leadId ? leadName(m.leadId) : '—'}</td>
                             <td><span className={pillFor(m.status)}>{m.status}</span></td>
                             <td className="mono">{(m.effectiveAt || m.createdAt || '').slice(0, 10) || '—'}</td>
-                            <td style={{ whiteSpace: 'nowrap' }}>
+                            <td style={{ whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
                               {manager && ['pending', 'requested'].includes(s) && <><button type="button" className="btn sm" disabled={busy} onClick={() => act(m, 'approve')}>Approve</button> <button type="button" className="btn sm" disabled={busy} onClick={() => act(m, 'reject')}>Reject</button> </>}
                               {['pending', 'requested', 'approved'].includes(s) && <button type="button" className="btn sm" disabled={busy} onClick={() => act(m, 'cancel')}>Cancel</button>}
                             </td>
@@ -412,7 +395,7 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
                   <div style={{ padding: 12 }}>
                     {dispatch && (
                       <form className="v101card" onSubmit={submitDispatch} style={{ marginBottom: 12 }}>
-                        <h4 className="v101h4">Dispatch {dispatch.challanNumber || 'delivery'}</h4>
+                        <h4 className="v101h4">Dispatch {dispatch.challanNumber || dispatch.documentNumber || 'delivery'}</h4>
                         <div className="v101cols">
                           <div className="field"><label>Vehicle number</label><input className="input" value={dVehicle} onChange={(e) => setDVehicle(e.target.value)} required /></div>
                           <div className="field"><label>Driver name</label><input className="input" value={dDriver} onChange={(e) => setDDriver(e.target.value)} required /></div>
@@ -426,28 +409,29 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
                         <div key={title} className="v101col">
                           <h4 className="v101h4">{title} <span className="muted">({list.length})</span></h4>
                           {!list.length ? <p className="muted" style={{ fontSize: 12 }}>None</p> : list.map((m) => (
-                            <div key={m.id} className="v101card" style={{ marginBottom: 8 }}>
+                            <div key={m.id} className="v101card" style={{ marginBottom: 8, cursor: 'pointer' }} onClick={() => setSelectedMoveId(m.id)}>
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                                <b className="mono">{m.challanNumber || String(m.id).slice(0, 8).toUpperCase()}</b>
+                                <b className="mono">{m.challanNumber || m.documentNumber || String(m.id).slice(0, 8).toUpperCase()}</b>
                                 <span className={pillFor(m.status)}>{m.status}</span>
                               </div>
                               <div><b>{leadName(m.leadId)}</b></div>
                               <div className="muted" style={{ fontSize: 12 }}>
                                 {whById.get(String(m.warehouseId))?.name || '—'} · {(m.lines || []).length} item{(m.lines || []).length === 1 ? '' : 's'}
                               </div>
+                              {m.purpose && <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{m.purpose}</div>}
                               {m.reason && <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{m.reason}</div>}
                               {m.dispatch && <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>{m.dispatch.vehicleNumber} · {m.dispatch.driverName}</div>}
-                              {manager && ['pending', 'requested'].includes(String(m.status).toLowerCase()) && (
-                                <div className="v101acts" style={{ marginTop: 6 }}>
-                                  <button type="button" className="btn sm" disabled={busy} onClick={() => act(m, 'approve')}>Approve</button>
-                                  <button type="button" className="btn sm" disabled={busy} onClick={() => act(m, 'reject')}>Reject</button>
-                                </div>
-                              )}
-                              {manager && String(m.status).toLowerCase() === 'approved' && (
-                                <div className="v101acts" style={{ marginTop: 6 }}>
+                              <div className="v101acts" style={{ marginTop: 6 }} onClick={(e) => e.stopPropagation()}>
+                                {manager && ['pending', 'requested'].includes(String(m.status).toLowerCase()) && (
+                                  <>
+                                    <button type="button" className="btn sm" disabled={busy} onClick={() => act(m, 'approve')}>Approve</button>
+                                    <button type="button" className="btn sm" disabled={busy} onClick={() => act(m, 'reject')}>Reject</button>
+                                  </>
+                                )}
+                                {manager && String(m.status).toLowerCase() === 'approved' && (
                                   <button type="button" className="btn sm" onClick={() => setDispatch(m)}>Dispatch</button>
-                                </div>
-                              )}
+                                )}
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -472,54 +456,7 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
                 )}
               </div>
             </div>
-            {selectedItemId && (() => {
-              const row = rows.find((r) => r.id === selectedItemId)
-              if (!row) return null
-              const itemMoves = movements.filter((m) => (m.lines || []).some((l) => String(l.itemId) === row.id))
-              const itemSerials = serials.filter((s) => String(s.itemId) === row.id)
-              return (
-                <div className="v101card" style={{ marginTop: 14 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h4 className="v101h4">Stock card · {row.item.name}</h4>
-                    <button type="button" className="btn sm" onClick={() => setSelectedItemId(null)}>Close</button>
-                  </div>
-                  <div className="muted mono" style={{ fontSize: 12, marginBottom: 10 }}>
-                    {[row.item.sku ? `SKU ${row.item.sku}` : 'no SKU', row.item.hsn ? `HSN ${row.item.hsn}` : '', row.category, row.unit].filter(Boolean).join(' · ')}
-                  </div>
-                  <div className="kpis v101kpis" style={{ marginBottom: 10 }}>
-                    <div className="kpi v101kpi"><div className="v">{row.onHand}</div><div className="l">On hand</div></div>
-                    <div className="kpi v101kpi"><div className="v">{row.reserved}</div><div className="l">Reserved</div></div>
-                    <div className="kpi v101kpi"><div className="v">{row.available}</div><div className="l">Available</div></div>
-                    <div className="kpi v101kpi"><div className="v">{row.inTransit}</div><div className="l">In transit</div></div>
-                    <div className="kpi v101kpi"><div className="v">{row.reorderAt || '—'}</div><div className="l">Reorder at</div></div>
-                    {canSeeValue && <div className="kpi v101kpi"><div className="v">{row.value ? rupees(row.value) : '—'}</div><div className="l">Value</div></div>}
-                  </div>
-                  {itemSerials.length > 0 && (
-                    <div style={{ marginBottom: 10 }}>
-                      <b style={{ fontSize: 12 }}>Serial numbers ({itemSerials.length}):</b>{' '}
-                      <span className="mono" style={{ fontSize: 12 }}>{itemSerials.map((s) => `${s.serialNumber} (${whById.get(String(s.location))?.name || s.location})`).join(', ')}</span>
-                    </div>
-                  )}
-                  <b style={{ fontSize: 12 }}>Movement history ({itemMoves.length})</b>
-                  {!itemMoves.length ? <p className="muted" style={{ fontSize: 12 }}>No movements recorded for this item.</p> : (
-                    <table className="v101tbl" style={{ marginTop: 6 }}>
-                      <thead><tr><th>Type</th><th>Warehouse</th><th>Qty</th><th>Status</th><th>Date</th></tr></thead>
-                      <tbody>
-                        {itemMoves.map((m) => (
-                          <tr key={m.id} className="v101row" style={{ cursor: 'pointer' }} onClick={() => setSelectedMoveId(m.id)}>
-                            <td>{TYPE_LABELS[m.type] || m.type}</td>
-                            <td>{m.type === 'xfer' ? `${whById.get(String(m.sourceWarehouseId))?.name || '—'} → ${whById.get(String(m.destinationWarehouseId))?.name || '—'}` : whById.get(String(m.warehouseId))?.name || '—'}</td>
-                            <td className="mono">{(m.lines || []).filter((l) => String(l.itemId) === row.id).reduce((a, l) => a + num(l.quantity), 0)}</td>
-                            <td><span className={pillFor(m.status)}>{m.status}</span></td>
-                            <td className="mono">{(m.effectiveAt || m.createdAt || '').slice(0, 10) || '—'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
-              )
-            })()}
+
             {selectedMoveId && (() => {
               const m = movements.find((x) => String(x.id) === String(selectedMoveId))
               if (!m) return null
@@ -527,15 +464,17 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
               return (
                 <div className="v101card" style={{ marginTop: 14 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h4 className="v101h4">{TYPE_LABELS[m.type] || m.type} · <span className="mono">{m.challanNumber || String(m.id).slice(0, 8).toUpperCase()}</span></h4>
+                    <h4 className="v101h4">{TYPE_LABELS[m.type] || m.type} · <span className="mono">{m.challanNumber || m.documentNumber || String(m.id).slice(0, 8).toUpperCase()}</span></h4>
                     <button type="button" className="btn sm" onClick={() => setSelectedMoveId(null)}>Close</button>
                   </div>
                   <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
                     Status: <span className={pillFor(m.status)}>{m.status}</span> · Date: {(m.effectiveAt || m.createdAt || '').slice(0, 10) || '—'} · Warehouse: {m.type === 'xfer' ? `${whById.get(String(m.sourceWarehouseId))?.name || '—'} → ${whById.get(String(m.destinationWarehouseId))?.name || '—'}` : whById.get(String(m.warehouseId))?.name || '—'}
                     {m.leadId ? ` · Customer: ${leadName(m.leadId)}` : ''}
                     {m.vendorId ? ` · Vendor: ${venById.get(String(m.vendorId))?.name || '—'}` : ''}
+                    {m.purpose ? ` · Purpose: ${m.purpose}` : ''}
+                    {m.supplierReference ? ` · Ref: ${m.supplierReference}` : ''}
                   </div>
-                  {m.reason && <div style={{ fontSize: 12, marginBottom: 8 }}><b>Reason / notes:</b> {m.reason}</div>}
+                  {(m.reason || m.notes) && <div style={{ fontSize: 12, marginBottom: 8 }}><b>Reason / notes:</b> {m.reason || m.notes}</div>}
                   <table className="v101tbl" style={{ marginBottom: 8 }}>
                     <thead><tr><th>Item</th><th className="r">Qty</th></tr></thead>
                     <tbody>
@@ -556,14 +495,14 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
                         type="button"
                         className="btn sm"
                         disabled={busy}
-                        onClick={() => run(async () => {
+                        onClick={() => void run(async () => {
                           const res = await apiRequest(`/inventory/movements/${encodeURIComponent(m.id)}/challan`)
                           const job = res?.data ?? res
                           const fid = job?.resultFileId || job?.fileId
                           if (fid && typeof window !== 'undefined') {
                             window.open(buildApiUrl(`/files/${encodeURIComponent(fid)}/download`), '_blank', 'noopener,noreferrer')
                           }
-                        }, 'Challan PDF ready.')}
+                        }, 'Challan PDF ready.').catch(() => {})}
                       >
                         Download challan PDF
                       </button>
@@ -599,6 +538,45 @@ export function InventoryWorkspace({ ui, initialTab = 'stock' }) {
           </div>
         </main>
       </div>
+
+      {form && (
+        <InventoryActionModal
+          mode={form}
+          actorName={actor?.fullName || actor?.name || 'You'}
+          manager={manager}
+          items={items}
+          warehouses={warehouses}
+          vendors={vendors}
+          leads={leads}
+          stockByWh={stockByWh}
+          busy={busy}
+          onClose={() => setForm('')}
+          onSubmit={handleActionSubmit}
+        />
+      )}
+
+      {selectedItemRow && (
+        <StockCardModal
+          row={selectedItemRow}
+          warehouses={warehouses}
+          stockByWh={stockByWh}
+          reorder={reorder}
+          movements={movements}
+          serials={serials}
+          whById={whById}
+          venById={venById}
+          leadName={leadName}
+          manager={manager}
+          canSeeValue={canSeeValue}
+          busy={busy}
+          onClose={() => setSelectedItemId(null)}
+          onSelectMove={(moveId) => {
+            setSelectedItemId(null)
+            setSelectedMoveId(moveId)
+          }}
+          onSaveReorder={handleSaveReorder}
+        />
+      )}
     </section>
   )
 }
