@@ -52,24 +52,51 @@ export function fmtDateTime(iso) {
   return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
+const WA_TABS = [
+  { href: '/whatsapp', screen: 'whatsapp', label: 'Overview' },
+  { href: '/whatsapp/inbox', screen: 'whatsapp-inbox', label: 'Inbox' },
+  { href: '/whatsapp/contacts', screen: 'whatsapp-contacts', label: 'Contacts' },
+  { href: '/whatsapp/templates', screen: 'whatsapp-templates', label: 'Templates' },
+  { href: '/whatsapp/automations', screen: 'whatsapp-automations', label: 'Automations' },
+  { href: '/whatsapp/history', screen: 'whatsapp-history', label: 'Message History' },
+  { href: '/whatsapp/analytics', screen: 'whatsapp-analytics', label: 'Analytics' },
+  { href: '/whatsapp/webhook-logs', screen: 'whatsapp-webhook-logs', label: 'Webhook Logs' },
+  { href: '/whatsapp/settings', screen: 'whatsapp-settings', label: 'Settings' },
+]
+
 export default function WhatsappLayout({ screenName, title, subtitle, actions, children }) {
-  const { user } = useNativeShell()
+  const { user, router } = useNativeShell()
   const mod = moduleForScreen(screenName)
   const allowed = canAccessModule(user, mod, 'read')
 
   return (
-    <div className="main-inner" style={{ padding: '20px 24px', maxWidth: 1480, margin: '0 auto' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 18 }}>
+    <div className="wa-wrap">
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: '#111827' }}>{title}</h1>
-          {subtitle && <p style={{ margin: '4px 0 0', fontSize: 13, color: '#6b7280' }}>{subtitle}</p>}
+          <h1 className="wa-title">{title}</h1>
+          {subtitle && <p className="wa-subtitle">{subtitle}</p>}
         </div>
         {actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>{actions}</div>}
       </div>
+      <nav className="wa-subnav" aria-label="WhatsApp sections">
+        {WA_TABS.filter((t) => canAccessModule(user, moduleForScreen(t.screen), 'read')).map((t) => (
+          <a
+            key={t.screen}
+            href={t.href}
+            className={screenName === t.screen ? 'on' : undefined}
+            onClick={(e) => {
+              e.preventDefault()
+              router.push(t.href)
+            }}
+          >
+            {t.label}
+          </a>
+        ))}
+      </nav>
       {!allowed ? (
-        <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: 32, textAlign: 'center' }}>
-          <h3 style={{ margin: '0 0 6px', color: '#111827' }}>Access Restricted</h3>
-          <p style={{ margin: 0, color: '#6b7280', fontSize: 13 }}>
+        <div className="wa-card" style={{ padding: 32, textAlign: 'center' }}>
+          <h3 style={{ margin: '0 0 6px', color: '#1F2421' }}>Access Restricted</h3>
+          <p style={{ margin: 0, color: '#6E7470', fontSize: 13 }}>
             You do not have permission to view this WhatsApp section. Contact an Administrator.
           </p>
         </div>

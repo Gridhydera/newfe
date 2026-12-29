@@ -11,6 +11,7 @@ export default function WhatsappSettingsPage() {
     autoCreateContacts: true,
     autoLinkLeads: true,
     inboundDraftProposalEnabled: false,
+    showInSidebar: true,
   })
   const [testTo, setTestTo] = useState('')
   const [testTpl, setTestTpl] = useState('hello_world')
@@ -29,6 +30,7 @@ export default function WhatsappSettingsPage() {
         autoCreateContacts: res?.autoCreateContacts !== false,
         autoLinkLeads: res?.autoLinkLeads !== false,
         inboundDraftProposalEnabled: res?.inboundDraftProposalEnabled === true,
+        showInSidebar: res?.showInSidebar !== false,
       })
     } catch (err) {
       setError(err?.message || 'Failed to load WhatsApp settings')
@@ -45,6 +47,11 @@ export default function WhatsappSettingsPage() {
     try {
       const updated = await apiRequest('/api/v1/whatsapp/settings', { method: 'PATCH', body: prefs })
       setSettings(updated)
+      const showSidebar = updated?.showInSidebar !== false
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('grid_wa_show_sidebar', String(showSidebar))
+        window.dispatchEvent(new CustomEvent('grid:whatsapp-sidebar-toggle', { detail: { showInSidebar: showSidebar } }))
+      }
       setNotice('WhatsApp preferences saved.')
     } catch (err) {
       setError(err?.message || 'Failed to save preferences')
@@ -160,6 +167,7 @@ export default function WhatsappSettingsPage() {
               ['respectOptOut', 'Respect STOP / Opt-out keywords automatically'],
               ['autoCreateContacts', 'Auto-create contacts on incoming messages'],
               ['autoLinkLeads', 'Auto-link unambiguous matching Leads / Vendors / Employees'],
+              ['showInSidebar', 'Show WhatsApp showcase in left sidebar'],
             ].map(([key, label]) => (
               <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
                 <input type="checkbox" checked={prefs[key]} onChange={(e) => setPrefs((p) => ({ ...p, [key]: e.target.checked }))} />

@@ -3,7 +3,7 @@ import { useRouter } from 'next/router'
 import { io } from 'socket.io-client'
 import WhatsappLayout, { DeliveryTicks, StatusPill, fmtDateTime } from '../../components/whatsapp/WhatsappLayout'
 import { apiRequest } from '../../lib/api'
-import { apiUrl } from '../../lib/apiUrl'
+import { apiUrl, socketOrigin } from '../../lib/apiUrl'
 
 export default function WhatsappInboxPage() {
   const router = useRouter()
@@ -77,7 +77,7 @@ export default function WhatsappInboxPage() {
   useEffect(() => {
     let socket = null
     try {
-      const socketUrl = apiUrl('/whatsapp').replace(/\/api\/v1\/whatsapp$/, '/whatsapp')
+      const socketUrl = `${socketOrigin()}/whatsapp`
       socket = io(socketUrl, { withCredentials: true, transports: ['websocket', 'polling'] })
       socket.on('whatsapp.message.received', ({ conversationId }) => {
         loadConversations()
@@ -183,15 +183,15 @@ export default function WhatsappInboxPage() {
   return (
     <WhatsappLayout screenName="whatsapp-inbox" title="WhatsApp Inbox" subtitle="Three-column customer conversations, 24h service window & CRM context">
       {error && <div style={{ background: '#fef2f2', color: '#b91c1c', padding: 10, borderRadius: 8, marginBottom: 12, fontSize: 13 }}>{error}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 14, minHeight: 620, alignItems: 'stretch' }}>
+      <div className="wa-inbox-grid">
         {/* Left: Conversations */}
-        <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-          <div style={{ padding: 12, borderBottom: '1px solid #e5e7eb', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="wa-card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+          <div style={{ padding: 12, borderBottom: '1px solid var(--border, #E9E3D3)', display: 'flex', flexDirection: 'column', gap: 8 }}>
             <input
+              className="wa-input"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, phone, message…"
-              style={{ width: '100%', padding: '8px 10px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 13 }}
             />
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
               {['all', 'unread', 'unassigned', 'open', 'resolved'].map((f) => (
@@ -259,7 +259,7 @@ export default function WhatsappInboxPage() {
         </div>
 
         {/* Center: Chat */}
-        <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div className="wa-card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
           {!conv ? (
             <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#6b7280', fontSize: 14 }}>
               Select a conversation to view messages
@@ -400,7 +400,7 @@ export default function WhatsappInboxPage() {
         </div>
 
         {/* Right: Customer Context */}
-        <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: 14, display: 'flex', flexDirection: 'column', gap: 14, overflowY: 'auto' }}>
+        <div className="wa-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 14, overflowY: 'auto' }}>
           {!conv ? (
             <div style={{ color: '#6b7280', fontSize: 13 }}>Customer details appear here.</div>
           ) : (

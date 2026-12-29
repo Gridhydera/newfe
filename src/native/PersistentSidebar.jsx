@@ -35,17 +35,37 @@ function PersistentSidebar({ name }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [whatsappOpen, setWhatsappOpen] = useState(() => String(name || '').startsWith('whatsapp'))
   const [waUnread, setWaUnread] = useState(0)
+  const [showWhatsappSidebar, setShowWhatsappSidebar] = useState(() => {
+    if (typeof window === 'undefined') return true
+    return window.localStorage.getItem('grid_wa_show_sidebar') !== 'false'
+  })
   const canReadWhatsapp = canAccessModule(user, 'whatsapp', 'read')
   useEffect(() => {
     setMobileOpen(false)
     if (String(name || '').startsWith('whatsapp')) setWhatsappOpen(true)
   }, [name])
   useEffect(() => {
+    const onToggle = (e) => {
+      if (typeof e?.detail?.showInSidebar === 'boolean') {
+        setShowWhatsappSidebar(e.detail.showInSidebar)
+      }
+    }
+    window.addEventListener('grid:whatsapp-sidebar-toggle', onToggle)
+    return () => window.removeEventListener('grid:whatsapp-sidebar-toggle', onToggle)
+  }, [])
+  useEffect(() => {
     if (!canReadWhatsapp) return undefined
     let active = true
     apiRequest('/api/v1/whatsapp/conversations?limit=1')
       .then((res) => {
-        if (active && typeof res?.totalUnread === 'number') setWaUnread(res.totalUnread)
+        if (!active) return
+        if (typeof res?.totalUnread === 'number') setWaUnread(res.totalUnread)
+        if (typeof res?.showInSidebar === 'boolean') {
+          setShowWhatsappSidebar(res.showInSidebar)
+          if (typeof window !== 'undefined') {
+            window.localStorage.setItem('grid_wa_show_sidebar', String(res.showInSidebar))
+          }
+        }
       })
       .catch(() => {})
     return () => { active = false }
@@ -216,7 +236,7 @@ function PersistentSidebar({ name }) {
           </svg>
           Reports
         </a>
-        {canReadWhatsapp && (
+        {canReadWhatsapp && showWhatsappSidebar && (
           <>
             <a
               href="#"

@@ -77,9 +77,9 @@ export default function WhatsappContactsPage() {
       }
     >
       {error && <div style={{ background: '#fef2f2', color: '#b91c1c', padding: 10, borderRadius: 8, marginBottom: 12 }}>{error}</div>}
-      <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or phone…" style={{ width: 280, padding: '8px 10px', borderRadius: 8, border: '1px solid #d1d5db' }} />
-        <select value={consentFilter} onChange={(e) => setConsentFilter(e.target.value)} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #d1d5db' }}>
+      <div style={{ display: 'flex', gap: 10, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+        <input className="wa-input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or phone…" style={{ width: 280, maxWidth: '100%' }} />
+        <select className="wa-select" value={consentFilter} onChange={(e) => setConsentFilter(e.target.value)} style={{ width: 'auto', minWidth: 180 }}>
           <option value="all">All consent states</option>
           <option value="opted_in">Opted in</option>
           <option value="unknown">Unknown</option>
@@ -88,68 +88,70 @@ export default function WhatsappContactsPage() {
       </div>
 
       {showAdd && (
-        <form onSubmit={handleSave} style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: 16, marginBottom: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, alignItems: 'end' }}>
-          <div>
+        <form onSubmit={handleSave} className="wa-card" style={{ padding: 16, marginBottom: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, alignItems: 'end' }}>
+          <div style={{ minWidth: 0 }}>
             <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Name</label>
-            <input value={form.displayName} onChange={(e) => setForm((p) => ({ ...p, displayName: e.target.value }))} required style={{ width: '100%', padding: '7px 10px', borderRadius: 8, border: '1px solid #d1d5db' }} />
+            <input className="wa-input" value={form.displayName} onChange={(e) => setForm((p) => ({ ...p, displayName: e.target.value }))} required />
           </div>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Phone Number</label>
-            <input value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} placeholder="+919876543210" required style={{ width: '100%', padding: '7px 10px', borderRadius: 8, border: '1px solid #d1d5db' }} />
+            <input className="wa-input" value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} placeholder="+919876543210" required />
           </div>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Consent</label>
-            <select value={form.consentStatus} onChange={(e) => setForm((p) => ({ ...p, consentStatus: e.target.value }))} style={{ width: '100%', padding: '7px 10px', borderRadius: 8, border: '1px solid #d1d5db' }}>
+            <select className="wa-select" value={form.consentStatus} onChange={(e) => setForm((p) => ({ ...p, consentStatus: e.target.value }))}>
               <option value="opted_in">Opted in</option>
               <option value="unknown">Unknown</option>
               <option value="opted_out">Opted out</option>
             </select>
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="submit" style={{ padding: '8px 14px', borderRadius: 8, border: 'none', background: '#065f46', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>Save</button>
-            <button type="button" onClick={() => setShowAdd(false)} style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #d1d5db', background: '#fff', cursor: 'pointer' }}>Cancel</button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="submit" className="wa-btn-pri">Save</button>
+            <button type="button" onClick={() => setShowAdd(false)} className="wa-btn">Cancel</button>
           </div>
         </form>
       )}
 
-      <div style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+      <div className="wa-table-wrap">
+        <table className="wa-table">
           <thead>
-            <tr style={{ background: '#f9fafb', borderBottom: '1px solid #e5e7eb', textAlign: 'left' }}>
-              <th style={{ padding: '10px 14px' }}>Name</th>
-              <th style={{ padding: '10px 14px' }}>Phone</th>
-              <th style={{ padding: '10px 14px' }}>Linked CRM Record</th>
-              <th style={{ padding: '10px 14px' }}>Consent</th>
-              <th style={{ padding: '10px 14px' }}>Updated</th>
-              <th style={{ padding: '10px 14px', textAlign: 'right' }}>Actions</th>
+            <tr>
+              <th>Name</th>
+              <th>Phone</th>
+              <th>Linked CRM Record</th>
+              <th>Consent</th>
+              <th>Updated</th>
+              <th style={{ textAlign: 'right' }}>Actions</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={6} style={{ padding: 24, textAlign: 'center', color: '#6b7280' }}>Loading…</td></tr>
+              <tr><td colSpan={6} style={{ padding: 24, textAlign: 'center', color: 'var(--muted, #6E7470)' }}>Loading…</td></tr>
             ) : items.length === 0 ? (
-              <tr><td colSpan={6} style={{ padding: 24, textAlign: 'center', color: '#6b7280' }}>No WhatsApp contacts yet.</td></tr>
+              <tr><td colSpan={6} style={{ padding: 24, textAlign: 'center', color: 'var(--muted, #6E7470)' }}>No WhatsApp contacts yet.</td></tr>
             ) : (
               items.map((c) => (
-                <tr key={c.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                  <td style={{ padding: '10px 14px', fontWeight: 600 }}>{c.displayName || c.profileName || '—'}</td>
-                  <td style={{ padding: '10px 14px' }}>{c.phoneNumber}</td>
-                  <td style={{ padding: '10px 14px' }}>
+                <tr key={c.id}>
+                  <td style={{ fontWeight: 600 }}>{c.displayName || c.profileName || '—'}</td>
+                  <td>{c.phoneNumber}</td>
+                  <td>
                     {c.linkedLeadId ? (
-                      <button type="button" onClick={() => router.push(`/lead/${c.linkedLeadId}`)} style={{ border: 'none', background: 'none', color: '#065f46', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>Lead</button>
+                      <button type="button" onClick={() => router.push(`/lead/${c.linkedLeadId}`)} style={{ border: 'none', background: 'none', color: 'var(--primary, #0F4A3A)', textDecoration: 'underline', cursor: 'pointer', padding: 0, fontWeight: 600 }}>Lead</button>
                     ) : c.linkedVendorId ? 'Vendor' : c.linkedEmployeeId ? 'Employee' : '—'}
                   </td>
-                  <td style={{ padding: '10px 14px' }}>
+                  <td>
                     <StatusPill status={c.optedOut ? 'REJECTED' : c.consentStatus === 'opted_in' ? 'APPROVED' : 'PENDING'} />
                   </td>
-                  <td style={{ padding: '10px 14px', color: '#6b7280' }}>{fmtDateTime(c.updatedAt)}</td>
-                  <td style={{ padding: '10px 14px', textAlign: 'right', display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-                    <button type="button" onClick={() => setSendTarget(c)} disabled={c.optedOut} style={{ padding: '5px 10px', borderRadius: 6, border: 'none', background: '#065f46', color: '#fff', fontSize: 12, cursor: 'pointer', opacity: c.optedOut ? 0.4 : 1 }}>
-                      Message
-                    </button>
-                    <button type="button" onClick={() => toggleOptOut(c)} style={{ padding: '5px 10px', borderRadius: 6, border: '1px solid #d1d5db', background: '#fff', fontSize: 12, cursor: 'pointer' }}>
-                      {c.optedOut ? 'Opt In' : 'Opt Out'}
-                    </button>
+                  <td style={{ color: 'var(--muted, #6E7470)', whiteSpace: 'nowrap' }}>{fmtDateTime(c.updatedAt)}</td>
+                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <div style={{ display: 'inline-flex', gap: 6, justifyContent: 'flex-end' }}>
+                      <button type="button" className="wa-btn-pri" onClick={() => setSendTarget(c)} disabled={c.optedOut} style={{ padding: '5px 10px', fontSize: 12 }}>
+                        Message
+                      </button>
+                      <button type="button" className="wa-btn" onClick={() => toggleOptOut(c)} style={{ padding: '5px 10px', fontSize: 12 }}>
+                        {c.optedOut ? 'Opt In' : 'Opt Out'}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))

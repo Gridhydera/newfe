@@ -2,6 +2,7 @@
 import SignInSettingsPanel from '../SignInSettingsPanel'
 import ZohoBooksSyncPanel from '../ZohoBooksSyncPanel'
 import DatabaseBackupPanel from '../DatabaseBackupPanel'
+import WhatsappSidebarTogglePanel from '../WhatsappSidebarTogglePanel'
 export default function SettingsGeneralScreen({ ui, shell = false , contentOnly = false }) {
   if (shell) return (
 <div
@@ -825,6 +826,7 @@ export default function SettingsGeneralScreen({ ui, shell = false , contentOnly 
           </div>
           <SignInSettingsPanel />
           <ZohoBooksSyncPanel />
+          <WhatsappSidebarTogglePanel />
         </div>
   );
   return (
@@ -2371,6 +2373,7 @@ export default function SettingsGeneralScreen({ ui, shell = false , contentOnly 
           </div>
           <SignInSettingsPanel />
           <ZohoBooksSyncPanel />
+          <WhatsappSidebarTogglePanel />
         </div>
         {ui.text("settings-general-409", "\n")}
       </div>

@@ -43,5 +43,14 @@
   "admin/reporting-timings/general": "reporting-timings:general",
   "admin/reporting-timings/offices": "reporting-timings:offices",
   "admin/reporting-timings/roles": "reporting-timings:roles",
-  "admin/reporting-timings/timings": "reporting-timings:timings"
+  "admin/reporting-timings/timings": "reporting-timings:timings",
+  "whatsapp": "whatsapp",
+  "whatsapp/inbox": "whatsapp-inbox",
+  "whatsapp/contacts": "whatsapp-contacts",
+  "whatsapp/templates": "whatsapp-templates",
+  "whatsapp/automations": "whatsapp-automations",
+  "whatsapp/history": "whatsapp-history",
+  "whatsapp/analytics": "whatsapp-analytics",
+  "whatsapp/webhook-logs": "whatsapp-webhook-logs",
+  "whatsapp/settings": "whatsapp-settings"
 }
