@@ -842,6 +842,13 @@ export function useScreenUI(screen, metadata, support = {}) {
   const taskDetailComments = (support.task?.comments || []).filter((comment) => comment.entityId === taskDetail?.id && !comment.deletedAt && taskActivityFilter !== 'updates').slice().sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
   const taskDetailReminders = (support.task?.reminders || []).filter((reminder) => reminder.entityId === taskDetail?.id && !reminder.deletedAt && reminder.status !== 'cancelled' && taskActivityFilter !== 'comments').slice().sort((a, b) => Date.parse(b.createdAt || b.scheduledAt || 0) - Date.parse(a.createdAt || a.scheduledAt || 0))
   const taskStatusRow = (support.task?.statuses || []).find((row) => row.id === taskDetail?.statusId || row.systemStateCode === taskDetail?.status || row.code === taskDetail?.status || row.name === taskDetail?.status)
+  useEffect(() => {
+    if (screen !== 'tasks-detail') return
+    const wantsRemind = String(router.query.remind || '') === '1' || /[?&]remind=1(?:&|$)/.test(String(router.asPath || ''))
+    if (!wantsRemind || !taskDetail?.id) return
+    if (!['admin', 'manager'].includes(String(user?.roleCode || '').toLowerCase())) return
+    setReminderModal({ open: true, entityType: 'tasks', items: [taskDetail] })
+  }, [screen, router.query.remind, router.asPath, taskDetail?.id, user?.roleCode])
   const taskStatusSelectId = taskStatusRow?.id || ''
   const taskDetailLead = (support.task?.leads || []).find((lead) => lead.id === taskDetail?.leadId)
   const formatTaskDate = (date) => date ? new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).format(new Date(date.length === 10 ? `${date}T12:00:00` : date)) : '—'
@@ -4026,7 +4033,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (screen === 'tasks-detail' && key === 'tasks-detail-210') {
       if (!taskDetail?.id) { Toast('Task details are still loading.'); return }
       if (!['admin', 'manager'].includes(String(user?.roleCode || '').toLowerCase())) { Toast('Only managers and admins can send reminders.'); return }
-      setReminderModal({ open: true, entityType: 'tasks', items: [taskDetail] })
+      setReminderModal((prev) => (prev.open && prev.entityType === 'tasks' && prev.items?.[0]?.id === taskDetail.id ? { open: false, entityType: 'tasks', items: [] } : { open: true, entityType: 'tasks', items: [taskDetail] }))
       return
     }
     if (screen === 'lead-followups' && key === 'lead-followups-176') {
@@ -7521,14 +7528,42 @@ export function useScreenUI(screen, metadata, support = {}) {
       const column = title.startsWith('This Week') ? 'week' : title.startsWith('In Progress') ? 'progress' : title.startsWith('Done') ? 'done' : 'todo'
       const children = Children.toArray(fragment?.props?.children)
       const headerKey = children[0]?.props?.['data-native-key']
+      const rawHeader = children[0]
+      const isCollapsed = Boolean(headerKey && state.folded[headerKey])
+      const header = rawHeader ? (
+        <h4
+          key={headerKey || column}
+          className={`colm-hdr${isCollapsed ? ' is-collapsed' : ''}`}
+          data-native-key={headerKey}
+          aria-expanded={!isCollapsed}
+          onClick={(event) => headerKey && dispatch({ type: 'fold', key: headerKey })}
+        >
+          {rawHeader.props?.children}
+          <button
+            type="button"
+            className="colm-chev"
+            aria-label={isCollapsed ? `Expand ${column} column` : `Collapse ${column} column`}
+            aria-expanded={!isCollapsed}
+            onClick={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              if (headerKey) dispatch({ type: 'fold', key: headerKey })
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d={isCollapsed ? 'm9 6 6 6-6 6' : 'm6 9 6 6 6-6'} />
+            </svg>
+          </button>
+        </h4>
+      ) : null
       if (headerKey && state.folded[headerKey]) {
-        return <>{children[0]}</>
+        return <>{header}</>
       }
       const columnTasks = taskRows.filter((task) => taskBoardColumn(task, support.task.statuses) === column)
       if (support.task.loading && !support.task.tasks.length) {
-        return <>{children[0]}{column === 'todo' ? <div className="muted">Loading tasks…</div> : null}</>
+        return <>{header}{column === 'todo' ? <div className="muted">Loading tasks…</div> : null}</>
       }
-      return <>{children[0]}{support.task.error && !support.task.tasks.length ? <div className="muted" role="alert">{support.task.error}</div> : columnTasks.length ? columnTasks.map((task) => taskCard(task)) : <div className="muted">No tasks match these filters.</div>}</>
+      return <>{header}{support.task.error && !support.task.tasks.length ? <div className="muted" role="alert">{support.task.error}</div> : columnTasks.length ? columnTasks.map((task) => taskCard(task)) : <div className="muted">No tasks match these filters.</div>}</>
     }
     const added = state.records.tasks || []
     if (!title.startsWith('To-Do')) return fragment
@@ -7563,7 +7598,7 @@ export function useScreenUI(screen, metadata, support = {}) {
     const avatarColor = avatarColors[[...(employee?.id || employee?.fullName || '')].reduce((sum, character) => sum + character.charCodeAt(0), 0) % avatarColors.length]
     const dateLabel = (value) => value ? new Date(`${value}T12:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date'
     return <div className="tc" key={task.id} role="button" tabIndex={0} data-t={task.id} onClick={() => navigate(`/task/${encodeURIComponent(task.id)}`)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') navigate(`/task/${encodeURIComponent(task.id)}`) }}>
-      <button className="qb" type="button" title="Send reminder" aria-label={`Send reminder for ${task.title}`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); if (!['admin', 'manager'].includes(String(user?.roleCode || '').toLowerCase())) { Toast('Only managers and admins can send reminders.'); return } setReminderModal({ open: true, entityType: 'tasks', items: [task] }) }}>
+      <button className="qb" type="button" title="Send reminder" aria-label={`Send reminder for ${task.title}`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); if (!['admin', 'manager'].includes(String(user?.roleCode || '').toLowerCase())) { Toast('Only managers and admins can send reminders.'); return } navigate(`/task/${encodeURIComponent(task.id)}?remind=1`) }}>
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0" /></svg>
       </button>
       <div className="tt">{task.title || 'Untitled task'}</div>

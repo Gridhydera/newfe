@@ -6,6 +6,7 @@ import List from './TaskListBody'
 import Calendar from './TaskCalendarBody'
 import Timeline from './TaskTimelineBody'
 import DynamicTrashPanel from '../components/DynamicTrashPanel'
+import SendReminderModal from '../components/SendReminderModal'
 import boardMetadata from '../metadata/task-filters.json'
 import listMetadata from '../metadata/tasks-list.json'
 import calendarMetadata from '../metadata/tasks-cal.json'
@@ -40,5 +41,5 @@ export default function TasksWorkspace({ui,name}) {
   ) : null
   if (name === 'tasks-trash') return <div className="wrap" id="view"><DynamicTrashPanel /></div>
   const Content=({'task-filters':Board,'tasks-list':List,'tasks-cal':Calendar,'tasks-tl':Timeline})[name]
-  return <div className="wrap" id="view">{backButton}<Vt ui={ui}/><Fbar ui={ui}/>{Content ? <Content ui={ui}/> : ui.renderTaskTrash()}</div>
+  return <div className="wrap" id="view">{backButton}<Vt ui={ui}/><Fbar ui={ui}/>{Content ? <Content ui={ui}/> : ui.renderTaskTrash()}<SendReminderModal open={Boolean(ui.reminderModal?.open)} onClose={ui.closeReminderModal} entityType={ui.reminderModal?.entityType || 'tasks'} items={ui.reminderModal?.items || []} employees={ui.taskEmployees || []} user={ui.currentUser} notify={ui.notify} onSent={() => ui.refreshTasks?.()} /></div>
 }

@@ -114,8 +114,8 @@ function TasksDetailContent({ ui }) {
         {ui.text("tasks-detail-171", "← Back to Tasks")}
       </button>
       <Hero ui={ui} />
-      <Cols2 ui={ui} />
       <SendReminderModal
+        inline
         open={Boolean(ui.reminderModal?.open)}
         onClose={ui.closeReminderModal}
         entityType={ui.reminderModal?.entityType || "tasks"}
@@ -125,6 +125,7 @@ function TasksDetailContent({ ui }) {
         notify={ui.notify}
         onSent={() => ui.refreshTaskDetail?.()}
       />
+      <Cols2 ui={ui} />
     </div>
   )
 }
