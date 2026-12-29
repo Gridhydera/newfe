@@ -200,11 +200,11 @@ export default function WhatsappInboxPage() {
                   type="button"
                   onClick={() => setFilter(f)}
                   style={{
-                    padding: '4px 8px',
-                    borderRadius: 6,
-                    border: '1px solid #d1d5db',
-                    background: filter === f ? '#065f46' : '#fff',
-                    color: filter === f ? '#fff' : '#374151',
+                    padding: '4px 9px',
+                    borderRadius: 99,
+                    border: '1px solid var(--border, #E9E3D3)',
+                    background: filter === f ? 'var(--primary, #0F4A3A)' : 'var(--paper, #fff)',
+                    color: filter === f ? '#fff' : 'var(--ink, #1F2421)',
                     fontSize: 11,
                     fontWeight: 600,
                     textTransform: 'capitalize',
@@ -232,8 +232,8 @@ export default function WhatsappInboxPage() {
                     textAlign: 'left',
                     padding: '11px 12px',
                     border: 'none',
-                    borderBottom: '1px solid #f3f4f6',
-                    background: selectedId === c.id ? '#ecfdf5' : '#fff',
+                    borderBottom: '1px solid #F3EFE4',
+                    background: selectedId === c.id ? 'var(--primary-soft, #E4EEE9)' : 'var(--paper, #fff)',
                     cursor: 'pointer',
                   }}
                 >
@@ -266,7 +266,7 @@ export default function WhatsappInboxPage() {
             </div>
           ) : (
             <>
-              <div style={{ padding: '12px 16px', borderBottom: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border, #E9E3D3)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                 <div>
                   <strong style={{ fontSize: 15 }}>{conv.contactName || conv.phoneNumber}</strong>
                   <div style={{ fontSize: 12, color: '#6b7280' }}>
@@ -285,7 +285,7 @@ export default function WhatsappInboxPage() {
                 </div>
               </div>
 
-              <div style={{ flex: 1, padding: 16, overflowY: 'auto', background: '#f8fafc', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ flex: 1, padding: 16, overflowY: 'auto', background: '#FAF7F0', display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {(detail?.messages || []).map((m) => {
                   const isOut = m.direction === 'outbound'
                   return (
@@ -294,10 +294,10 @@ export default function WhatsappInboxPage() {
                         style={{
                           padding: '9px 12px',
                           borderRadius: 12,
-                          background: isOut ? '#d1fae5' : '#ffffff',
-                          border: '1px solid #e2e8f0',
+                          background: isOut ? '#E4EEE9' : '#ffffff',
+                          border: '1px solid var(--border, #E9E3D3)',
                           fontSize: 13,
-                          color: '#111827',
+                          color: 'var(--ink, #1F2421)',
                           whiteSpace: 'pre-wrap',
                         }}
                       >
@@ -331,20 +331,20 @@ export default function WhatsappInboxPage() {
                 })}
               </div>
 
-              <form onSubmit={handleSend} style={{ padding: 12, borderTop: '1px solid #e5e7eb', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <form onSubmit={handleSend} style={{ padding: 12, borderTop: '1px solid var(--border, #E9E3D3)', display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                   <button
                     type="button"
                     disabled={!windowOpen}
                     onClick={() => setComposerMode('text')}
-                    style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid #d1d5db', background: composerMode === 'text' ? '#065f46' : '#fff', color: composerMode === 'text' ? '#fff' : '#374151', fontSize: 12, opacity: windowOpen ? 1 : 0.5, cursor: windowOpen ? 'pointer' : 'not-allowed' }}
+                    style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border, #E9E3D3)', background: composerMode === 'text' ? 'var(--primary, #0F4A3A)' : '#fff', color: composerMode === 'text' ? '#fff' : 'var(--ink, #1F2421)', fontSize: 12, fontWeight: 600, opacity: windowOpen ? 1 : 0.5, cursor: windowOpen ? 'pointer' : 'not-allowed' }}
                   >
                     Text
                   </button>
                   <button
                     type="button"
                     onClick={() => setComposerMode('template')}
-                    style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid #d1d5db', background: composerMode === 'template' ? '#065f46' : '#fff', color: composerMode === 'template' ? '#fff' : '#374151', fontSize: 12, cursor: 'pointer' }}
+                    style={{ padding: '4px 10px', borderRadius: 6, border: '1px solid var(--border, #E9E3D3)', background: composerMode === 'template' ? 'var(--primary, #0F4A3A)' : '#fff', color: composerMode === 'template' ? '#fff' : 'var(--ink, #1F2421)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
                   >
                     Approved Template
                   </button>
@@ -353,7 +353,8 @@ export default function WhatsappInboxPage() {
                     type="button"
                     disabled={!windowOpen || sending}
                     onClick={() => fileRef.current?.click()}
-                    style={{ marginLeft: 'auto', padding: '4px 10px', borderRadius: 6, border: '1px solid #d1d5db', background: '#fff', fontSize: 12, opacity: windowOpen ? 1 : 0.5, cursor: windowOpen ? 'pointer' : 'not-allowed' }}
+                    className="wa-btn"
+                    style={{ marginLeft: 'auto', padding: '4px 10px', fontSize: 12 }}
                   >
                     Attach File
                   </button>
@@ -362,24 +363,25 @@ export default function WhatsappInboxPage() {
                 {composerMode === 'text' ? (
                   <div style={{ display: 'flex', gap: 8 }}>
                     <input
+                      className="wa-input"
                       value={textBody}
                       onChange={(e) => setTextBody(e.target.value)}
                       placeholder={windowOpen ? 'Type a WhatsApp reply…' : '24h window closed — switch to Approved Template'}
                       disabled={!windowOpen}
-                      style={{ flex: 1, padding: '9px 12px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 13 }}
+                      style={{ flex: 1 }}
                     />
-                    <button type="submit" disabled={!windowOpen || sending || !textBody.trim()} style={{ padding: '9px 18px', borderRadius: 8, border: 'none', background: '#065f46', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>
+                    <button type="submit" className="wa-btn-pri" disabled={!windowOpen || sending || !textBody.trim()}>
                       {sending ? '…' : 'Send'}
                     </button>
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     <div style={{ display: 'flex', gap: 8 }}>
-                      <select value={selectedTpl} onChange={(e) => setSelectedTpl(e.target.value)} style={{ flex: 1, padding: '8px 10px', borderRadius: 8, border: '1px solid #d1d5db', fontSize: 13 }}>
+                      <select className="wa-select" value={selectedTpl} onChange={(e) => setSelectedTpl(e.target.value)} style={{ flex: 1 }}>
                         {templates.length === 0 && <option value="">No approved templates synced</option>}
                         {templates.map((t) => <option key={t.id} value={t.name}>{t.name} ({t.language})</option>)}
                       </select>
-                      <button type="submit" disabled={sending || !selectedTpl} style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#065f46', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>
+                      <button type="submit" className="wa-btn-pri" disabled={sending || !selectedTpl}>
                         {sending ? '…' : 'Send Template'}
                       </button>
                     </div>

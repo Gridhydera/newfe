@@ -68,12 +68,18 @@ export default function WhatsappLayout({ screenName, title, subtitle, actions, c
   const { user, router } = useNativeShell()
   const mod = moduleForScreen(screenName)
   const allowed = canAccessModule(user, mod, 'read')
+  const words = String(title || '').trim().split(/\s+/)
+  const leadText = words.length > 1 ? words.slice(0, -1).join(' ') + ' ' : ''
+  const accentText = words.length > 0 ? words[words.length - 1].replace(/\.$/, '') + '.' : ''
 
   return (
     <div className="wa-wrap">
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
         <div>
-          <h1 className="wa-title">{title}</h1>
+          <h1 className="wa-title">
+            {leadText}
+            <em>{accentText}</em>
+          </h1>
           {subtitle && <p className="wa-subtitle">{subtitle}</p>}
         </div>
         {actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>{actions}</div>}

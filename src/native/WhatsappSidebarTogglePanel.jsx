@@ -95,3 +95,83 @@ export default function WhatsappSidebarTogglePanel() {
     </div>
   )
 }
+
+export function WhatsappSidebarToggleRow() {
+  const { user, Toast } = useNative()
+  const isAdmin = String(user?.roleCode || '').toLowerCase() === 'admin'
+  const [showInSidebar, setShowInSidebar] = useState(() => {
+    if (typeof window === 'undefined') return true
+    return window.localStorage.getItem('grid_wa_show_sidebar') !== 'false'
+  })
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (!isAdmin) return undefined
+    let active = true
+    apiRequest('/api/v1/whatsapp/settings')
+      .then((res) => {
+        if (!active || typeof res?.showInSidebar !== 'boolean') return
+        setShowInSidebar(res.showInSidebar)
+        if (typeof window !== 'undefined') {
+          window.localStorage.setItem('grid_wa_show_sidebar', String(res.showInSidebar))
+        }
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [isAdmin])
+
+  if (!isAdmin) return null
+
+  const toggle = async () => {
+    if (saving) return
+    const nextValue = !showInSidebar
+    setSaving(true)
+    setShowInSidebar(nextValue)
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('grid_wa_show_sidebar', String(nextValue))
+      window.dispatchEvent(new CustomEvent('grid:whatsapp-sidebar-toggle', { detail: { showInSidebar: nextValue } }))
+    }
+    try {
+      const updated = await apiRequest('/api/v1/whatsapp/settings', {
+        method: 'PATCH',
+        body: { showInSidebar: nextValue },
+      })
+      const persisted = updated?.showInSidebar !== false
+      setShowInSidebar(persisted)
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('grid_wa_show_sidebar', String(persisted))
+        window.dispatchEvent(new CustomEvent('grid:whatsapp-sidebar-toggle', { detail: { showInSidebar: persisted } }))
+      }
+      Toast?.(persisted ? 'WhatsApp sidebar showcase enabled' : 'WhatsApp sidebar showcase hidden')
+    } catch {
+      const rollback = !nextValue
+      setShowInSidebar(rollback)
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('grid_wa_show_sidebar', String(rollback))
+        window.dispatchEvent(new CustomEvent('grid:whatsapp-sidebar-toggle', { detail: { showInSidebar: rollback } }))
+      }
+      Toast?.('Could not update WhatsApp sidebar setting')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="v4tg" data-native-key="settings-channels-wa-sidebar-toggle">
+      <div>
+        <b>Show WhatsApp in sidebar</b>
+        <small>Off hides the WhatsApp section from the left navigation sidebar</small>
+      </div>
+      <button
+        type="button"
+        className={showInSidebar ? 'v4sw on' : 'v4sw'}
+        data-sw={showInSidebar ? '1' : '0'}
+        role="switch"
+        aria-checked={showInSidebar ? 'true' : 'false'}
+        aria-label="Show WhatsApp in sidebar"
+        disabled={saving}
+        onClick={toggle}
+      />
+    </div>
+  )
+}

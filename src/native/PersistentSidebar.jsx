@@ -252,16 +252,16 @@ function PersistentSidebar({ name }) {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
               </svg>
-              <span style={{ flex: 1 }}>WhatsApp</span>
-              {waUnread > 0 && <span className="n" aria-label={`${waUnread} unread`}>{waUnread}</span>}
-              <span style={{ fontSize: 11, opacity: 0.7 }}>{whatsappOpen ? '▾' : '▸'}</span>
+              WhatsApp
+              {waUnread > 0 && <span className="cnt" aria-label={`${waUnread} unread`} style={{ marginLeft: 'auto' }}>{waUnread}</span>}
+              <span style={{ fontSize: 11, opacity: 0.7, marginLeft: waUnread > 0 ? 6 : 'auto' }}>{whatsappOpen ? '▾' : '▸'}</span>
             </a>
             {whatsappOpen && (
               <div style={{ display: 'flex', flexDirection: 'column', paddingLeft: 18, gap: 1 }}>
                 <a {...navLinkProps('whatsapp')} data-r="whatsapp">Overview</a>
                 <a {...navLinkProps('whatsapp-inbox')} data-r="whatsapp-inbox">
                   Inbox
-                  {waUnread > 0 && <span className="n">{waUnread}</span>}
+                  {waUnread > 0 && <span className="cnt">{waUnread}</span>}
                 </a>
                 <a {...navLinkProps('whatsapp-contacts')} data-r="whatsapp-contacts">Contacts</a>
                 <a {...navLinkProps('whatsapp-templates')} data-r="whatsapp-templates">Templates</a>

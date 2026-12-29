@@ -243,10 +243,14 @@ tbody td .co {
 .wa-wrap .wa-title {
   font-family: var(--serif, 'Cormorant Garamond', Georgia, serif);
   font-weight: 500;
-  font-size: 36px;
-  line-height: 1.05;
+  font-size: 40px;
+  line-height: 1;
   margin: 0;
   color: var(--ink, #1F2421);
+}
+.wa-wrap .wa-title em {
+  color: var(--red, #B5472B);
+  font-style: italic;
 }
 .wa-wrap .wa-subtitle {
   margin: 5px 0 0;

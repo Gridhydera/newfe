@@ -1,5 +1,6 @@
 import { renderDtItem7 } from "./rows"
 import data from "./data.json"
+import { WhatsappSidebarToggleRow } from "../../WhatsappSidebarTogglePanel"
 
 export default function V4p2({ ui }) {
   return (
@@ -68,6 +69,7 @@ export default function V4p2({ ui }) {
           onClick={(event) => ui.activate("settings-channels-281", event)}
         ></button>
       </div>
+      <WhatsappSidebarToggleRow />
       <div className={ui.className("settings-channels-282", "fl")} data-native-key="settings-channels-282">
         <label data-native-key="settings-channels-283">
           {ui.text("settings-channels-284", "Send WhatsApp between")}
