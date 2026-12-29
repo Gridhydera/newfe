@@ -3,8 +3,8 @@
   "private": true,
   "scripts": {
     "dev": "node preview/dev.mjs",
-    "build": "node -e \"import('node:child_process').then(({execFileSync})=>execFileSync(process.execPath,['./node_modules/next/dist/bin/next','build'],{stdio:'inherit',env:{...process.env,NODE_ENV:'production'}}))\"",
-    "build:webpack": "node -e \"import('node:child_process').then(({execFileSync})=>execFileSync(process.execPath,['./node_modules/next/dist/bin/next','build','--webpack'],{stdio:'inherit',env:{...process.env,NODE_ENV:'production'}}))\"",
+    "build": "next build",
+    "build:webpack": "next build --webpack",
     "start": "next start",
     "test": "node --test tests/*.test.cjs"
   },

@@ -55,21 +55,25 @@ export function moduleForRoute(route) {
   return normalizedModule(root)
 }
 
+const ADMIN_ROLE_CODES = new Set(['admin', 'super admin', 'superadmin', 'super_admin'])
+const isAdminRole = (roleCode) => ADMIN_ROLE_CODES.has(String(roleCode || '').trim().toLowerCase())
+
 export function canAccessModule(user, moduleCode, action = 'read') {
   const roleCode = String(user?.roleCode || '').trim().toLowerCase()
-  if (roleCode === 'admin') return true
+  if (isAdminRole(roleCode)) return true
   if (!user || !moduleCode || ADMIN_ONLY_MODULES.has(moduleCode)) return false
   const grants = Array.isArray(user.modulePermissions) ? user.modulePermissions : []
   const grant = grants.find((item) => item.moduleCode === moduleCode)
     || (moduleCode === 'field' ? grants.find((item) => item.moduleCode === 'visits') : undefined)
     || (moduleCode === 'follow-ups' ? grants.find((item) => item.moduleCode === 'tasks' || item.moduleCode === 'leads') : undefined)
     || (moduleCode === 'notes' ? grants.find((item) => item.moduleCode === 'leads' || item.moduleCode === 'tasks') : undefined)
+  if (!grant && moduleCode === 'whatsapp' && roleCode === 'manager') return true
   return Boolean(grant && Array.isArray(grant.actions) && grant.actions.includes(action))
 }
 
 export function canUseAction(user, moduleCode, action) {
   const roleCode = String(user?.roleCode || '').trim().toLowerCase()
-  if (roleCode === 'admin') return true
+  if (isAdminRole(roleCode)) return true
   if (action !== 'read' && ADMIN_WRITE_MODULES.has(moduleCode)) return false
   if (!canAccessModule(user, moduleCode, action)) return false
   if (moduleCode === 'employees' && action !== 'read' && roleCode === 'member') return false

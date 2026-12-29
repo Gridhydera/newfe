@@ -217,26 +217,17 @@ function PersistentSidebar({ name }) {
           Reports
         </a>
         {canReadWhatsapp && (
-          <div className="native-wa-nav-group">
-            <button
-              type="button"
+          <>
+            <a
+              href="#"
               className={String(name || '').startsWith('whatsapp') ? 'on' : undefined}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                width: '100%',
-                background: 'none',
-                border: 'none',
-                padding: '9px 12px',
-                borderRadius: 8,
-                cursor: 'pointer',
-                font: 'inherit',
-                color: 'inherit',
-                textAlign: 'left',
-              }}
               aria-expanded={whatsappOpen}
-              onClick={() => setWhatsappOpen((v) => !v)}
+              title="Toggle WhatsApp menu"
+              onClick={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                setWhatsappOpen((v) => !v)
+              }}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
@@ -244,9 +235,9 @@ function PersistentSidebar({ name }) {
               <span style={{ flex: 1 }}>WhatsApp</span>
               {waUnread > 0 && <span className="n" aria-label={`${waUnread} unread`}>{waUnread}</span>}
               <span style={{ fontSize: 11, opacity: 0.7 }}>{whatsappOpen ? '▾' : '▸'}</span>
-            </button>
+            </a>
             {whatsappOpen && (
-              <div style={{ display: 'flex', flexDirection: 'column', paddingLeft: 20, gap: 2, marginTop: 2, marginBottom: 4 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', paddingLeft: 18, gap: 1 }}>
                 <a {...navLinkProps('whatsapp')} data-r="whatsapp">Overview</a>
                 <a {...navLinkProps('whatsapp-inbox')} data-r="whatsapp-inbox">
                   Inbox
@@ -261,7 +252,7 @@ function PersistentSidebar({ name }) {
                 <a {...navLinkProps('whatsapp-settings')} data-r="whatsapp-settings">Settings</a>
               </div>
             )}
-          </div>
+          </>
         )}
         <h6>Admin</h6>
         <a {...navLinkProps('priority')} data-r="" title="Opens the Priority parameters tab">
