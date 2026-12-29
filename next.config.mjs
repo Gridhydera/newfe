@@ -7,7 +7,7 @@ export default {
   // If the server runs out of memory during `npm run build`, add back:
   //   experimental: { cpus: 2 },
 
-  distDir: process.env.NODE_ENV === "development" ? ".next-dev" : ".next",
+  distDir: ".next",
 
   async rewrites() {
     const apiOrigin = (
