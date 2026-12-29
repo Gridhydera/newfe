@@ -150,7 +150,10 @@ function ProposalPage() {
 }
 function VendorPage({ name }) {
   const { router } = useNative()
-  const vendor = useVendorManagement(name, router?.query?.vendorId ? String(router.query.vendorId) : '')
+  const vendorId = router?.query?.vendorId
+    ? String(router.query.vendorId)
+    : String(router?.asPath?.match(/\/vendor\/([^/?#]+)(?:\/edit)?/i)?.[1] || '').replace(/^(new|compare)$/i, '')
+  const vendor = useVendorManagement(name, vendorId)
   return <Page name={name} support={{ vendor, error: vendor.error }} />
 }
 const VENDOR_SCREENS = new Set(['vendors', 'vendor-form', 'vendor-page', 'items', 'compare'])

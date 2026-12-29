@@ -108,7 +108,10 @@ export function NativeProvider({ user, logout, children }) {
   useEffect(() => {
     if (router.asPath?.split('?')[0] === '/lead/new' && !router.query.leadId)
       workspace.dispatch({ type: 'reset', screen: 'lead-form' })
-  }, [router.asPath, router.query.leadId, workspace.dispatch])
+    const cleanPath = router.asPath?.split('?')[0] || ''
+    if (cleanPath === '/vendor/new' || /^\/vendor\/[^/]+\/edit\/?$/i.test(cleanPath))
+      workspace.dispatch({ type: 'reset', screen: 'vendor-form' })
+  }, [router.asPath, router.query.leadId, router.query.vendorId, workspace.dispatch])
   const [toast, Toast] = useState(''),
     [dialog, Dialog] = useState(null),
     [view, View] = useState(null),

@@ -4,6 +4,7 @@ import GlobalSearchPanel from './GlobalSearchPanel'
 import VendorImportModal from '../components/VendorImportModal'
 import QuotationPreviewModal from '../components/QuotationPreviewModal'
 import PurchaseOrderModal from '../components/PurchaseOrderModal'
+import AddQuoteModal from '../components/AddQuoteModal'
 export default function NativeDialog() {
   const { dialog, Dialog, Toast, dispatch, navigate } = useNative(),
     [values, Values] = useState({}),
@@ -32,12 +33,26 @@ export default function NativeDialog() {
   if (dialog.kind === 'quotation-preview') {
     return <QuotationPreviewModal quote={dialog.quote} onClose={() => Dialog(null)} onUpload={dialog.onUpload} />
   }
+  if (dialog.kind === 'add-quote') {
+    return (
+      <AddQuoteModal
+        vendors={dialog.vendors}
+        items={dialog.items}
+        units={dialog.units}
+        presetVendorId={dialog.presetVendorId}
+        presetItemId={dialog.presetItemId}
+        onClose={() => Dialog(null)}
+        onSaved={dialog.onSaved}
+      />
+    )
+  }
   if (dialog.kind === 'purchase-order') {
     return (
       <PurchaseOrderModal
         vendors={dialog.vendors}
         items={dialog.items}
         presetVendorId={dialog.presetVendorId}
+        presetVendorQuotes={dialog.presetVendorQuotes}
         presetItemId={dialog.presetItemId}
         presetRate={dialog.presetRate}
         onClose={() => Dialog(null)}

@@ -1,7 +1,34 @@
+import { useEffect, useRef, useState } from "react"
 import { renderOption3, renderOption4, renderRectItem5 } from "./rows"
 import data from "./data.json"
 
 export default function Toolbar({ ui }) {
+  const [catMenuOpen, setCatMenuOpen] = useState(false)
+  const menuWrapRef = useRef(null)
+
+  useEffect(() => {
+    if (!catMenuOpen) return
+    const onDocClick = (event) => {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(event.target)) {
+        setCatMenuOpen(false)
+      }
+    }
+    const onKey = (event) => {
+      if (event.key === "Escape") setCatMenuOpen(false)
+    }
+    document.addEventListener("mousedown", onDocClick)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("mousedown", onDocClick)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [catMenuOpen])
+
+  const pickMenuAction = (actionKey, event) => {
+    setCatMenuOpen(false)
+    ui.activate(actionKey, event)
+  }
+
   return (
     <div className={ui.className("vendors-211", "toolbar")} data-native-key="vendors-211">
       {ui.text("vendors-212", "\n    ")}
@@ -123,19 +150,48 @@ export default function Toolbar({ ui }) {
         {ui.text("vendors-284", " Items & quotes")}
       </button>
       {ui.text("vendors-285", "\n    ")}
-      <span className={ui.className("vendors-286", "v7addw")} data-native-key="vendors-286">
+      <span ref={menuWrapRef} className={ui.className("vendors-286", "v7addw")} data-native-key="vendors-286">
         <button
           className={ui.className("vendors-287", "btn v4menu-b")}
           type={"button"}
           role={"button"}
           tabIndex={"0"}
           aria-haspopup={"menu"}
+          aria-expanded={catMenuOpen}
           title={"Add a category, sub-category or item to the item master"}
           data-native-key="vendors-287"
-          onClick={(event) => ui.activate("vendors-287", event)}
+          onClick={(event) => {
+            event.stopPropagation()
+            setCatMenuOpen((open) => !open)
+          }}
         >
           {ui.text("vendors-288", "+ Category / item")}
         </button>
+        {catMenuOpen && (
+          <div className="dropdown v4dd" role="menu" aria-label="Add to item master">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={(event) => pickMenuAction("vendors-cat-new", event)}
+            >
+              New category
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={(event) => pickMenuAction("vendors-subcat-new", event)}
+            >
+              New sub-category
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={(event) => pickMenuAction("vendors-item-new", event)}
+            >
+              New item
+            </button>
+          </div>
+        )}
       </span>
       <button
         className={ui.className("vendors-289", "btn primary")}

@@ -7,6 +7,22 @@ const asList = (v) => (Array.isArray(v) ? v : Array.isArray(v?.items) ? v.items 
 
 const VENDOR_SCREENS = new Set(['vendors', 'vendor-form', 'vendor-page', 'items', 'compare'])
 
+const CANONICAL_BOQ_HEADS = [
+  'Burner',
+  'Vaporiser',
+  'Cylinder manifold / LOT',
+  'Gas detection',
+  'Fire protection',
+  'Pipeline & fittings',
+  'Valves & instrumentation',
+  'Civil & shed',
+  'Electrical & cabling',
+  'Installation contractor',
+  'Scissor lift / equipment',
+  'Transport',
+  'PESO / consultant',
+]
+
 async function downloadFileById(fileId, fallbackName) {
   if (!fileId || typeof window === 'undefined') return
   const dlRes = await fetch(buildApiUrl(`/files/${encodeURIComponent(fileId)}/download`), {
@@ -41,6 +57,7 @@ export function useVendorManagement(screen, vendorId) {
   const [detailDocuments, setDetailDocuments] = useState([])
   const [detailPerformance, setDetailPerformance] = useState(null)
   const [detailBank, setDetailBank] = useState(null)
+  const [detailLoading, setDetailLoading] = useState(false)
   const [comparison, setComparison] = useState([])
   const [masters, setMasters] = useState({
     vendorTypes: [],
@@ -133,15 +150,17 @@ export function useVendorManagement(screen, vendorId) {
   }, [active, epoch])
 
   useEffect(() => {
+    setDetail(null)
+    setDetailQuotes([])
+    setDetailDocuments([])
+    setDetailPerformance(null)
+    setDetailBank(null)
     if (!active || !vendorId || (screen !== 'vendor-page' && screen !== 'vendor-form')) {
-      setDetail(null)
-      setDetailQuotes([])
-      setDetailDocuments([])
-      setDetailPerformance(null)
-      setDetailBank(null)
+      setDetailLoading(false)
       return
     }
     let current = true
+    setDetailLoading(true)
     Promise.all([
       apiRequest(`/vendors/${encodeURIComponent(vendorId)}`).catch(() => null),
       apiRequest(`/vendors/${encodeURIComponent(vendorId)}/quotes?page=1&pageSize=100`).catch(() => null),
@@ -155,6 +174,8 @@ export function useVendorManagement(screen, vendorId) {
       if (docRes) setDetailDocuments(asList(unwrap(docRes)))
       if (perfRes) setDetailPerformance(unwrap(perfRes))
       if (bankRes) setDetailBank(unwrap(bankRes))
+    }).finally(() => {
+      if (current) setDetailLoading(false)
     })
     return () => {
       current = false
@@ -182,7 +203,7 @@ export function useVendorManagement(screen, vendorId) {
   const addQuote = useCallback(async (vid, payload) => {
     const res = await apiRequest(`/vendors/${encodeURIComponent(vid)}/quotes`, {
       method: 'POST',
-      body: { ...payload, leadTimeDays: payload.leadTimeDays != null ? String(payload.leadTimeDays) : undefined },
+      body: { ...payload, ...(payload.leadTimeDays != null ? { leadTimeDays: String(payload.leadTimeDays) } : {}) },
     })
     refresh()
     return unwrap(res)
@@ -269,19 +290,20 @@ export function useVendorManagement(screen, vendorId) {
 
   const coveredHeads = new Set(coveredHeadList)
   const coveredLower = new Set(coveredHeadList.map((n) => String(n).trim().toLowerCase()))
-  const boqMasterHeads = (masters.vendorCategories || []).length
-    ? masters.vendorCategories
-    : (masters.itemCategories || [])
-  const totalBoqHeads = boqMasterHeads.length || 13
-  const missingHeadNames = boqMasterHeads
-    .map((c) => c.name || c.code)
-    .filter((name) => name && !coveredLower.has(String(name).trim().toLowerCase()))
+  const configuredVendorHeads = (masters.vendorCategories || [])
+    .map((c) => String(c.name || c.code || '').trim())
+    .filter((name) => name && name.toLowerCase() !== 'general' && name.toLowerCase() !== 'other')
+  const boqHeadNames = configuredVendorHeads.length >= CANONICAL_BOQ_HEADS.length
+    ? configuredVendorHeads
+    : [...new Set([...CANONICAL_BOQ_HEADS, ...configuredVendorHeads])]
+  const totalBoqHeads = boqHeadNames.length
+  const missingHeadNames = boqHeadNames.filter((name) => !coveredLower.has(String(name).trim().toLowerCase()))
 
   const multiQuoteItems = Object.values(
     activeQuotes.reduce((acc, q) => {
       const k = q.itemId || q.itemName
-      const vid = q.vendorId || q.vendor?.id || q.id
-      if (k) {
+      const vid = q.vendorId || q.vendor?.id
+      if (k && vid) {
         if (!acc[k]) acc[k] = new Set()
         acc[k].add(vid)
       }
@@ -294,7 +316,7 @@ export function useVendorManagement(screen, vendorId) {
     activeVendors: activeVendorIds.size,
     blacklistedVendors: vendors.length - activeVendorIds.size,
     totalQuotes: activeQuotes.length,
-    boqHeadsCovered: boqMasterHeads.length ? Math.max(0, totalBoqHeads - missingHeadNames.length) : coveredHeads.size,
+    boqHeadsCovered: Math.max(0, totalBoqHeads - missingHeadNames.length),
     totalBoqHeads,
     coveredHeadNames: [...coveredHeads],
     missingHeadNames,
@@ -315,6 +337,7 @@ export function useVendorManagement(screen, vendorId) {
     detailDocuments,
     detailPerformance,
     detailBank,
+    detailLoading,
     comparison,
     masters,
     loading,

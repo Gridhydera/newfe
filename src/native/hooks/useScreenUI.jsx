@@ -486,15 +486,15 @@ export function useScreenUI(screen, metadata, support = {}) {
     }
   }
 
-  const openRaisePoDialog = (presetVendorId = '', presetItemId = '', presetRate = '') => {
+  const openRaisePoDialog = (presetVendorId = '', presetItemId = '', presetRate = '', presetVendorQuotes = []) => {
     const vSup = support.vendor
     if (!vSup) return
-    const eligibleVendors = (vSup.vendors || []).filter((v) => String(v.status || 'Active').toLowerCase() !== 'blacklisted')
     Dialog({
       kind: 'purchase-order',
-      vendors: eligibleVendors,
+      vendors: (vSup.vendors || []).filter((v) => String(v.status || 'Active').toLowerCase() !== 'blacklisted'),
       items: (vSup.items || []).filter((it) => it.active !== false && it.status !== 'merged'),
       presetVendorId,
+      presetVendorQuotes,
       presetItemId,
       presetRate,
       onCreated: (po) => {
@@ -508,51 +508,14 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (!vSup) return
     const masters = vSup.masters || {}
     Dialog({
-      kind: 'form',
-      title: 'Add Vendor Quotation',
-      submitLabel: 'Save quote',
-      fields: [
-        ...(!presetVendorId
-          ? [{
-              name: 'Vendor',
-              key: 'vendorId',
-              type: 'select',
-              required: true,
-              options: (vSup.vendors || []).filter((v) => String(v.status || 'Active').toLowerCase() !== 'blacklisted').map((v) => ({ value: v.id, label: v.name })),
-            }]
-          : []),
-        ...(!presetItemId
-          ? [{
-              name: 'Item',
-              key: 'itemId',
-              type: 'select',
-              required: true,
-              options: (vSup.items || []).filter((it) => it.active !== false && it.status !== 'merged').slice(0, 300).map((it) => ({ value: it.id, label: it.name })),
-            }]
-          : []),
-        { name: 'Unit price (₹ before GST)', key: 'unitPrice', type: 'number', required: true },
-        { name: 'GST %', key: 'gstPercent', type: 'number', value: '18' },
-        { name: 'MOQ', key: 'minimumOrderQuantity', type: 'number', value: '1' },
-        { name: 'Lead time (days)', key: 'leadTimeDays', type: 'number', value: '5' },
-        { name: 'Payment terms', key: 'paymentTerms', type: 'text', value: 'Against PI' },
-        { name: 'Valid till', key: 'validUntil', type: 'date' },
-        { name: 'Note about the product (make, model, certificates)', key: 'productNote', type: 'text' },
-      ],
-      onSave: async (input) => {
-        const vid = presetVendorId || input.vendorId
-        const itemId = presetItemId || input.itemId
-        const pickedItem = (vSup.items || []).find((it) => it.id === itemId)
-        await vSup.addQuote(vid, {
-          itemId,
-          unitId: pickedItem?.unitId || masters.units?.[0]?.id,
-          unitPrice: String(input.unitPrice),
-          gstPercent: Number(input.gstPercent ?? 18),
-          ...(input.minimumOrderQuantity ? { minimumOrderQuantity: String(input.minimumOrderQuantity) } : {}),
-          leadTimeDays: String(input.leadTimeDays || '5'),
-          ...(input.paymentTerms ? { paymentTerms: input.paymentTerms } : {}),
-          ...(input.validUntil ? { validUntil: input.validUntil } : {}),
-          ...(input.productNote ? { productNote: input.productNote, notes: input.productNote } : {}),
-        })
+      kind: 'add-quote',
+      vendors: vSup.vendors || [],
+      items: vSup.items || [],
+      units: masters.units || [],
+      presetVendorId,
+      presetItemId,
+      onSaved: () => {
+        vSup.refresh()
         Toast('Quotation saved (any previous quote from this vendor for this item is superseded in history).')
       },
     })
@@ -1311,7 +1274,9 @@ export function useScreenUI(screen, metadata, support = {}) {
     if (screen === 'vendor-page' && key === 'vendor-page-768' && support.vendor?.detail) {
       return support.vendor.detail.notes || ''
     }
-    if (screen === 'vendor-form' && router.query.vendorId && support.vendor?.detail?.id) {
+    if (screen === 'vendor-form') {
+      const editVendorId = String(router.query.vendorId || (router.asPath || '').match(/\/vendor\/([^/?#]+)\/edit/i)?.[1] || '')
+      if (editVendorId && support.vendor?.detail?.id && String(support.vendor.detail.id) === editVendorId) {
       const v = support.vendor.detail
       const m = support.vendor.masters || {}
       const catName = v.categoryName || (Array.isArray(v.categoryIds) ? (m.vendorCategories || []).find((c) => c.id === v.categoryIds[0])?.name : '') || ''
@@ -1352,6 +1317,7 @@ export function useScreenUI(screen, metadata, support = {}) {
         'vendor-form-635': v.notes || '',
       }
       if (Object.prototype.hasOwnProperty.call(editMap, key)) return editMap[key]
+      }
     }
     if (screen === 'dashboard' && ['dashboard-193', 'dashboard-194'].includes(key)) {
       const current = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date())
@@ -4939,56 +4905,53 @@ export function useScreenUI(screen, metadata, support = {}) {
           },
         })
       }
-      const openAddQuoteDialog = (presetVendorId = '', presetItemId = '') => {
+      const openAddCategoryDialog = () => {
         Dialog({
           kind: 'form',
-          title: 'Add Vendor Quotation',
-          submitLabel: 'Save quote',
+          title: 'New category',
+          subtitle: 'Add a top-level category to the item master',
+          saveLabel: 'Create category',
           fields: [
-            ...(!presetVendorId
-              ? [{
-                  name: 'Vendor',
-                  key: 'vendorId',
-                  type: 'select',
-                  required: true,
-                  options: (vSup.vendors || []).filter((v) => String(v.status || 'Active').toLowerCase() !== 'blacklisted').map((v) => ({ value: v.id, label: v.name })),
-                }]
-              : []),
-            ...(!presetItemId
-              ? [{
-                  name: 'Item',
-                  key: 'itemId',
-                  type: 'select',
-                  required: true,
-                  options: (vSup.items || []).filter((it) => it.active !== false && it.status !== 'merged').slice(0, 300).map((it) => ({ value: it.id, label: it.name })),
-                }]
-              : []),
-            { name: 'Unit price (₹ before GST)', key: 'unitPrice', type: 'number', required: true },
-            { name: 'GST %', key: 'gstPercent', type: 'number', value: '18' },
-            { name: 'MOQ', key: 'minimumOrderQuantity', type: 'number', value: '1' },
-            { name: 'Lead time (days)', key: 'leadTimeDays', type: 'number', value: '5' },
-            { name: 'Payment terms', key: 'paymentTerms', type: 'text', value: 'Against PI' },
-            { name: 'Valid till', key: 'validUntil', type: 'date' },
-            { name: 'Note about the product (make, model, certificates)', key: 'productNote', type: 'text' },
+            { name: 'Category name', key: 'name', type: 'text', required: true, fullWidth: true, placeholder: 'e.g. Valves & Actuators' },
           ],
           onSave: async (input) => {
-            const vid = presetVendorId || input.vendorId
-            const itemId = presetItemId || input.itemId
-            const pickedItem = (vSup.items || []).find((it) => it.id === itemId)
-            await vSup.addQuote(vid, {
-              itemId,
-              unitId: pickedItem?.unitId || masters.units?.[0]?.id,
-              unitPrice: String(input.unitPrice),
-              gstPercent: Number(input.gstPercent ?? 18),
-              ...(input.minimumOrderQuantity ? { minimumOrderQuantity: String(input.minimumOrderQuantity) } : {}),
-              leadTimeDays: String(input.leadTimeDays || '5'),
-              ...(input.paymentTerms ? { paymentTerms: input.paymentTerms } : {}),
-              ...(input.validUntil ? { validUntil: input.validUntil } : {}),
-              ...(input.productNote ? { productNote: input.productNote, notes: input.productNote } : {}),
-            })
-            Toast('Quotation saved (any previous quote from this vendor for this item is superseded in history).')
+            const name = String(input.name || '').trim()
+            if (!name) throw new Error('Enter a category name.')
+            await apiRequest('/masters/item-categories', { method: 'POST', body: { name, active: true } })
+            vSup.refresh()
+            Toast(`Category "${name}" created.`)
           },
         })
+      }
+      const openAddSubcategoryDialog = () => {
+        Dialog({
+          kind: 'form',
+          title: 'New sub-category',
+          subtitle: 'Add a sub-category under an existing item category',
+          saveLabel: 'Create sub-category',
+          fields: [
+            {
+              name: 'Parent category',
+              key: 'categoryId',
+              type: 'select',
+              required: true,
+              fullWidth: true,
+              options: (masters.itemCategories || []).map((c) => ({ value: c.id, label: c.name })),
+            },
+            { name: 'Sub-category name', key: 'name', type: 'text', required: true, fullWidth: true, placeholder: 'e.g. Solenoid valves' },
+          ],
+          onSave: async (input) => {
+            const name = String(input.name || '').trim()
+            if (!input.categoryId) throw new Error('Select a parent category.')
+            if (!name) throw new Error('Enter a sub-category name.')
+            await apiRequest('/masters/item-subcategories', { method: 'POST', body: { name, categoryId: input.categoryId, active: true } })
+            vSup.refresh()
+            Toast(`Sub-category "${name}" created.`)
+          },
+        })
+      }
+      const openAddQuoteDialog = (presetVendorId = '', presetItemId = '') => {
+        openAddQuoteForItem(presetVendorId, presetItemId)
       }
       // Top-level openRaisePoDialog handles purchase-order modal
       const openUploadVendorDocDialog = (vid) => {
@@ -4996,24 +4959,38 @@ export function useScreenUI(screen, metadata, support = {}) {
         Dialog({
           kind: 'form',
           title: 'Upload Vendor Document',
-          submitLabel: 'Save document',
+          subtitle: 'Attach the vendor certificate or approval file (PDF or image, max 10 MB)',
+          saveLabel: 'Upload document',
           fields: [
+            {
+              name: 'Document file (PDF or image)',
+              key: 'file',
+              type: 'file',
+              accept: '.pdf,image/*,.png,.jpg,.jpeg,.webp',
+              required: true,
+              fullWidth: true,
+            },
             {
               name: 'Document type',
               key: 'documentTypeId',
               type: 'select',
               required: true,
+              fullWidth: true,
               options: (masters.documentTypes || []).map((dt) => ({ value: dt.id, label: `${dt.name}${dt.mandatory ? ' (Mandatory)' : ''}` })),
             },
             { name: 'Issued on', key: 'issuedOn', type: 'date' },
             { name: 'Expires on (optional · auto-reminds 30 days prior)', key: 'expiresOn', type: 'date' },
           ],
           onSave: async (input) => {
+            const picked = input.file
+            if (!picked) throw new Error('Select a PDF or image file to upload.')
+            if (picked.size > 10 * 1024 * 1024) throw new Error('Document file must be 10 MB or smaller.')
             const fd = new FormData()
-            fd.append('file', new Blob(['%PDF-1.4\n% Vendor document record\n%%EOF\n'], { type: 'application/pdf' }), 'vendor-doc-record.pdf')
+            fd.append('file', picked)
             fd.append('purpose', 'vendor-document')
             const up = await apiRequest('/files', { method: 'POST', body: fd })
             const fileId = up?.data?.id || up?.id
+            if (!fileId) throw new Error('File upload did not return a file ID.')
             await apiRequest(`/vendors/${encodeURIComponent(vid)}/documents`, {
               method: 'POST',
               body: {
@@ -5024,37 +5001,96 @@ export function useScreenUI(screen, metadata, support = {}) {
               },
             })
             vSup.refresh()
-            Toast('Vendor document saved.')
+            Toast(`Uploaded "${picked.name}".`)
           },
         })
       }
-      const openStatusDialog = (vid, currentVersion = 1) => {
+      const openHoldVendorDialog = (vendorObj) => {
+        const vid = vendorObj?.id || ''
         if (!vid) return
+        const currentVersion = Number(vendorObj?.version) || 1
+        const isAlreadyOnHold = String(vendorObj?.status || '').toLowerCase() === 'on hold'
+        if (isAlreadyOnHold) {
+          Dialog({
+            kind: 'form',
+            title: `Resume ${vendorObj?.name || 'vendor'}`,
+            subtitle: 'This vendor will be marked Active and can be picked for new POs again.',
+            saveLabel: 'Resume vendor',
+            fields: [
+              {
+                name: 'Action',
+                key: 'statusId',
+                type: 'select',
+                required: true,
+                fullWidth: true,
+                options: [
+                  { value: 'Active', label: 'Active (resume for POs)' },
+                  { value: 'Blacklisted', label: 'Blacklisted (Admin only · reason required)' },
+                ],
+              },
+              { name: 'Note for the team', key: 'note', type: 'text', fullWidth: true, placeholder: 'Optional context for procurement & site teams…' },
+              { name: 'Reason (required if Blacklisting)', key: 'reason', type: 'text', fullWidth: true },
+            ],
+            initialValues: { statusId: 'Active' },
+            onSave: async (input) => {
+              const next = input.statusId || 'Active'
+              if (next === 'Blacklisted' && !String(input.reason || '').trim()) throw new Error('A reason is required to blacklist a vendor.')
+              await apiRequest(`/vendors/${encodeURIComponent(vid)}/status`, {
+                method: 'PATCH',
+                body: { statusId: next, ...(input.reason ? { reason: input.reason } : {}), ...(input.note ? { note: input.note } : {}), version: currentVersion },
+              })
+              vSup.refresh()
+              Toast(next === 'Active' ? `${vendorObj?.name || 'Vendor'} resumed.` : `${vendorObj?.name || 'Vendor'} status updated to ${next}.`)
+            },
+          })
+          return
+        }
         Dialog({
           kind: 'form',
-          title: 'Update Vendor Status',
-          submitLabel: 'Update status',
+          title: `Put ${vendorObj?.name || 'vendor'} on hold`,
+          saveLabel: 'Put on hold',
+          renderSummary: () => (
+            <div style={{ background: '#FBF3DC', border: '1px solid #E8D6A6', color: '#7A5208', borderRadius: 8, padding: '10px 12px', marginBottom: 14, fontSize: 12.5 }}>
+              On hold vendors stay visible but cannot be picked for a PO until resumed.
+            </div>
+          ),
           fields: [
             {
-              name: 'Status',
-              key: 'statusId',
+              name: 'REASON',
+              key: 'reason',
               type: 'select',
               required: true,
+              fullWidth: true,
               options: [
-                { value: 'Active', label: 'Active' },
-                { value: 'On Hold', label: 'On Hold' },
-                { value: 'Blacklisted', label: 'Blacklisted (Admin only · reason required)' },
+                { value: 'Pending document renewal', label: 'Pending document renewal' },
+                { value: 'Quality issue under review', label: 'Quality issue under review' },
+                { value: 'Repeated delivery delays', label: 'Repeated delivery delays' },
+                { value: 'Pricing / commercial renegotiation', label: 'Pricing / commercial renegotiation' },
+                { value: 'Dispute or claim open', label: 'Dispute or claim open' },
+                { value: 'Management instruction', label: 'Management instruction' },
+                { value: 'Other', label: 'Other' },
               ],
             },
-            { name: 'Reason (required for Blacklisted)', key: 'reason', type: 'text' },
+            {
+              name: 'NOTE FOR THE TEAM (reason)',
+              key: 'note',
+              type: 'text',
+              fullWidth: true,
+              placeholder: 'Explain what must be resolved before resuming POs…',
+            },
           ],
           onSave: async (input) => {
             await apiRequest(`/vendors/${encodeURIComponent(vid)}/status`, {
               method: 'PATCH',
-              body: { statusId: input.statusId, reason: input.reason || undefined, version: currentVersion },
+              body: {
+                statusId: 'On Hold',
+                reason: input.reason || 'On Hold',
+                ...(input.note ? { note: input.note } : {}),
+                version: currentVersion,
+              },
             })
             vSup.refresh()
-            Toast(`Vendor status updated to ${input.statusId}.`)
+            Toast(`${vendorObj?.name || 'Vendor'} put on hold.`)
           },
         })
       }
@@ -5277,16 +5313,26 @@ export function useScreenUI(screen, metadata, support = {}) {
           .catch((cause) => Toast(cause?.payload?.error?.message || cause?.message || 'Could not export vendors CSV.'))
         return
       }
-      if (key === 'vendors-287' || /category \/ item/i.test(text)) {
+      if (key === 'vendors-cat-new') {
+        openAddCategoryDialog()
+        return
+      }
+      if (key === 'vendors-subcat-new') {
+        openAddSubcategoryDialog()
+        return
+      }
+      if (key === 'vendors-item-new' || key === 'vendors-287' || /category \/ item/i.test(text)) {
         openAddItemDialog()
         return
       }
       if (/add vendor quote|add quote/i.test(text)) {
-        openAddQuoteDialog(screen === 'vendor-page' ? String(router.query.vendorId || '') : '')
+        openAddQuoteDialog(screen === 'vendor-page' ? String(vSup.detail?.id || router.query.vendorId || '') : '')
         return
       }
       if (/raise po/i.test(text)) {
-        openRaisePoDialog(screen === 'vendor-page' ? String(router.query.vendorId || '') : '')
+        const pvId = screen === 'vendor-page' ? String(vSup.detail?.id || router.query.vendorId || '') : ''
+        const pvQuotes = screen === 'vendor-page' && String(vSup.detail?.id || '') === pvId ? (vSup.detailQuotes || []) : []
+        openRaisePoDialog(pvId, '', '', pvQuotes)
         return
       }
       if (/download comparative/i.test(text)) {
@@ -5511,8 +5557,12 @@ export function useScreenUI(screen, metadata, support = {}) {
           ...(selectedItemIds.length ? { selectedItemIds } : {}),
           ...(selectedSubcategoryIds.length ? { selectedSubcategoryIds } : {}),
         }
-        const editId = router.query.vendorId ? String(router.query.vendorId) : ''
-        const saveOp = editId && vSup.detail?.id
+        const editId = String(router.query.vendorId || (router.asPath || '').match(/\/vendor\/([^/?#]+)\/edit/i)?.[1] || '')
+        if (editId && String(vSup.detail?.id || '') !== editId) {
+          Toast('Still loading this vendor — please wait a moment and try again.')
+          return
+        }
+        const saveOp = editId
           ? vSup.updateVendor(editId, { ...payload, version: Number(vSup.detail.version) || 1 })
           : vSup.createVendor(payload)
         saveOp
@@ -5579,8 +5629,9 @@ export function useScreenUI(screen, metadata, support = {}) {
         openUploadVendorDocDialog(String(router.query.vendorId || vSup.detail?.id || ''))
         return
       }
-      if (screen === 'vendor-page' && (key === 'vendor-page-217' || /put on hold|blacklist|status/i.test(text))) {
-        openStatusDialog(String(router.query.vendorId || vSup.detail?.id || ''), Number(vSup.detail?.version) || 1)
+      if (screen === 'vendor-page' && (key === 'vendor-page-217' || /put on hold|resume vendor|blacklist|status/i.test(text))) {
+        const targetVendor = vSup.detail || { id: String(router.query.vendorId || ''), name: 'vendor', status: 'Active', version: 1 }
+        openHoldVendorDialog(targetVendor)
         return
       }
       if (screen === 'vendor-page' && /^edit$/i.test(text.trim()) && router.query.vendorId) {
@@ -5943,8 +5994,12 @@ export function useScreenUI(screen, metadata, support = {}) {
             <td>
               {digits ? (
                 <>
-                  <a className="ico" href={`tel:${digits}`} title={`Call ${c.phone}`}>📞</a>
-                  <a className="ico wa" href={`https://wa.me/${waDigits.length === 10 ? `91${waDigits}` : waDigits}`} target="_blank" rel="noopener noreferrer" title={`WhatsApp ${c.phone}`}>💬</a>
+                  <a className="ico" href={`tel:${digits}`} title={`Call ${c.phone}`}>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.6a2 2 0 0 1-.5 2.1L8 9.7a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.8.3 1.7.5 2.6.7a2 2 0 0 1 1.7 2z" /></svg>
+                  </a>
+                  <a className="ico wa" href={`https://wa.me/${waDigits.length === 10 ? `91${waDigits}` : waDigits}`} target="_blank" rel="noopener noreferrer" title={`WhatsApp ${c.phone}`}>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1l-.9 1.1c-.2.2-.3.2-.6.1-1.6-.8-2.9-2-3.9-3.7-.1-.3 0-.4.1-.6l.6-.8c.1-.2.1-.4 0-.6l-.9-2.1c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.7s1.2 3.2 1.3 3.4c.2.2 2.3 3.6 5.7 5 .8.3 1.4.5 1.9.7.8.2 1.5.2 2.1.1.6-.1 1.8-.8 2.1-1.5.3-.7.3-1.3.2-1.5-.1-.1-.3-.2-.7-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2z" /></svg>
+                  </a>
                 </>
               ) : null}
             </td>
@@ -6125,7 +6180,7 @@ export function useScreenUI(screen, metadata, support = {}) {
           contactName: v.contactName || '',
           phone: v.phone || '',
           email: v.email || '—',
-          leadTime: q.leadTimeDays != null ? `${q.leadTimeDays} days` : (v.leadTimeDays != null ? `${v.leadTimeDays} days` : '—'),
+          leadTime: q.leadTime || (q.leadTimeDays != null ? `${q.leadTimeDays} days` : (v.leadTime || (v.leadTimeDays != null ? `${v.leadTimeDays} days` : '—'))),
           leadTimeNum: Number(q.leadTimeDays ?? v.leadTimeDays ?? 999),
           paymentTerm: q.paymentTerms || q.paymentTerm || v.paymentTerms || '—',
           price: Number.isFinite(priceNum) && priceNum > 0 ? priceNum : null,
@@ -6193,7 +6248,7 @@ export function useScreenUI(screen, metadata, support = {}) {
       const sortDir = sortSpec?.order === -1 ? -1 : 1
       const entriesList = []
       for (const [gKey, rowsInGroup] of groupsByKey.entries()) {
-        if (onlyMulti && rowsInGroup.length < 2) continue
+        if (onlyMulti && new Set(rowsInGroup.map((r) => r.vendorId || r.vendorName).filter(Boolean)).size < 2) continue
         const sortedQuotes = [...rowsInGroup].sort((a, b) =>
           a.eligible === b.eligible ? (a.price ?? Infinity) - (b.price ?? Infinity) : a.eligible ? -1 : 1,
         )
@@ -6241,8 +6296,12 @@ export function useScreenUI(screen, metadata, support = {}) {
             {digits ? (
               <>
                 {' '}
-                <a className="ico" href={`tel:${digits}`} title={`Call ${r.phone}`} onClick={(e) => e.stopPropagation()}>📞</a>
-                <a className="ico wa" href={`https://wa.me/${waDigits.length === 10 ? `91${waDigits}` : waDigits}`} target="_blank" rel="noopener noreferrer" title={`WhatsApp ${r.phone}`} onClick={(e) => e.stopPropagation()}>💬</a>
+                <a className="ico" href={`tel:${digits}`} title={`Call ${r.phone}`} onClick={(e) => e.stopPropagation()}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.6a2 2 0 0 1-.5 2.1L8 9.7a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.8.3 1.7.5 2.6.7a2 2 0 0 1 1.7 2z" /></svg>
+                </a>
+                <a className="ico wa" href={`https://wa.me/${waDigits.length === 10 ? `91${waDigits}` : waDigits}`} target="_blank" rel="noopener noreferrer" title={`WhatsApp ${r.phone}`} onClick={(e) => e.stopPropagation()}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 14.4c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1l-.9 1.1c-.2.2-.3.2-.6.1-1.6-.8-2.9-2-3.9-3.7-.1-.3 0-.4.1-.6l.6-.8c.1-.2.1-.4 0-.6l-.9-2.1c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.1 1.1-1.1 2.7s1.2 3.2 1.3 3.4c.2.2 2.3 3.6 5.7 5 .8.3 1.4.5 1.9.7.8.2 1.5.2 2.1.1.6-.1 1.8-.8 2.1-1.5.3-.7.3-1.3.2-1.5-.1-.1-.3-.2-.7-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2z" /></svg>
+                </a>
                 <span className="sub mono">{r.phone}</span>
               </>
             ) : null}
@@ -6341,9 +6400,16 @@ export function useScreenUI(screen, metadata, support = {}) {
             const eligible = grp.filter((r) => r.eligible)
             const l1Row = eligible[0] || grp[0]
             const maxRow = eligible.length > 1 ? eligible[eligible.length - 1] : grp[grp.length - 1]
+            const uniqueVendorCount = new Set(grp.map((r) => r.vendorId || r.vendorName).filter(Boolean)).size
             const spread = l1Row?.price != null && maxRow?.price != null ? maxRow.price - l1Row.price : 0
             const spreadPct = l1Row?.price > 0 ? ((spread / l1Row.price) * 100).toFixed(1) : '0.0'
             const compareHref = l1Row.itemId ? `/vendor/compare?itemId=${encodeURIComponent(l1Row.itemId)}` : '/vendor/compare'
+            const buttonLabel = uniqueVendorCount >= 2
+              ? (grp.length > uniqueVendorCount ? `${uniqueVendorCount} vendors (${grp.length} quotes) — compare` : `${uniqueVendorCount} vendors — compare`)
+              : `${grp.length} quote${grp.length === 1 ? '' : 's'} · 1 vendor`
+            const groupNote = uniqueVendorCount >= 2
+              ? `Same item quoted by ${uniqueVendorCount} vendors${grp.length > uniqueVendorCount ? ` (${grp.length} quotes)` : ''} · open the dropdown to compare each vendor's line${spread > 0 ? ` · spread ₹${spread.toLocaleString('en-IN', { maximumFractionDigits: 2 })} (${spreadPct}%)` : ''}`
+              : `${grp.length} quote revision${grp.length === 1 ? '' : 's'} from 1 vendor (${l1Row.vendorName}) · add a 2nd vendor to compare`
             const groupHeader = (
               <tr key={`grp-${gKey}`} className="grouprow">
                 <td>
@@ -6360,11 +6426,11 @@ export function useScreenUI(screen, metadata, support = {}) {
                       dispatch({ type: 'field', screen: 'vendors', key: openKey, value: !isOpen })
                     }}
                   >
-                    <span className="caret">{isOpen ? '▼' : '▶'}</span> {grp.length} vendors — compare
+                    <span className="caret">{isOpen ? '▼' : '▶'}</span> {buttonLabel}
                   </button>
                 </td>
                 <td colSpan={5} className="muted" style={{ fontSize: '11.5px' }}>
-                  Same item quoted by {grp.length} vendors · open the dropdown to see each vendor&apos;s line{spread > 0 ? ` · spread ₹${spread.toLocaleString('en-IN', { maximumFractionDigits: 2 })} (${spreadPct}%)` : ''}
+                  {groupNote}
                 </td>
                 <td className="r mono l1cell">
                   <b style={{ color: 'var(--primary)' }}>
@@ -8056,6 +8122,8 @@ export function useScreenUI(screen, metadata, support = {}) {
       ? `${Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date())) < 12 ? 'Good morning' : Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date())) < 17 ? 'Good afternoon' : 'Good evening'}, `
       : screen === 'lead-form'
       ? (support.lead?.detail ? 'Edit lead' : 'New lead')
+      : screen === 'vendor-form'
+      ? ((router.query.vendorId || /\/vendor\/[^/?#]+\/edit/i.test(router.asPath || '')) ? 'Edit vendor' : 'New vendor')
       : screen === 'lead-detail'
         ? support.lead?.detail?.companyName || (support.lead?.loading ? 'Loading lead…' : 'Lead unavailable')
         : screen === 'tasks-detail'
@@ -9047,6 +9115,12 @@ export function useScreenUI(screen, metadata, support = {}) {
           if (ruleForStage) return ` +${ruleForStage.intervalDays} d`
         }
       }
+      if (screen === 'vendor-form' && key === 'vendor-form-163') {
+        const editVendorId = String(router.query.vendorId || (router.asPath || '').match(/\/vendor\/([^/?#]+)\/edit/i)?.[1] || '')
+        if (!editVendorId) return 'New'
+        const v = support.vendor?.detail
+        return v && String(v.id) === editVendorId && v.code && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(v.code)) ? v.code : 'Edit'
+      }
       if (screen === 'vendor-form' && key === 'vendor-form-430' && support.vendor) {
         const cats = support.vendor.masters?.itemCategories || []
         const subs = support.vendor.masters?.itemSubcategories || []
@@ -9084,9 +9158,11 @@ export function useScreenUI(screen, metadata, support = {}) {
         const historySummary = historyEntries.length
           ? `Status changes: ${historyEntries.slice(-3).map((h) => `${h.status}${h.at ? ` (${String(h.at).slice(0, 10)})` : ''}${h.reason ? ` · ${h.reason}` : ''}`).join(' → ')}`
           : `Status: ${v.status || 'Active'}${v.createdAt ? ` since ${String(v.createdAt).slice(0, 10)}` : ''}`
-        if (key === 'vendor-page-163') return v.code || v.id || 'Vendor'
-        if (key === 'vendor-page-165') return v.name || (support.vendor.loading ? 'Loading vendor…' : 'Vendor')
+        const readableCode = v.code && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(v.code)) ? String(v.code) : (v.id ? `V-${String(v.id).slice(0, 6).toUpperCase()}` : 'Vendor')
+        if (key === 'vendor-page-163') return readableCode
+        if (key === 'vendor-page-165') return v.name || (support.vendor.detailLoading || support.vendor.loading ? 'Loading vendor…' : 'Vendor')
         if (key === 'vendor-page-167') return v.status || (v.active === false ? 'Blacklisted' : 'Active')
+        if (key === 'vendor-page-218') return String(v.status || '').toLowerCase() === 'on hold' ? 'Resume vendor' : 'Put on hold'
         if (key === 'vendor-page-169') return resolvedCatName
         if (key === 'vendor-page-225') return String(quotes.length)
         if (key === 'vendor-page-229') return quotes.length ? `${quotes.length} active quotation${quotes.length === 1 ? '' : 's'}` : 'No quotations yet'
@@ -9101,8 +9177,8 @@ export function useScreenUI(screen, metadata, support = {}) {
         if (key === 'vendor-page-289') return resolvedTypeName
         if (key === 'vendor-page-293') return Array.isArray(v.brands) ? (v.brands.join(' · ') || '—') : (v.brands || '—')
         if (key === 'vendor-page-297') return v.establishedYear || v.yearEstablished ? String(v.establishedYear || v.yearEstablished) : '—'
-        if (key === 'vendor-page-301') return v.gstin || '—'
-        if (key === 'vendor-page-302') return v.gstin ? ' ✓ verified' : ''
+        if (key === 'vendor-page-302') return v.gstin || '—'
+        if (key === 'vendor-page-303') return v.gstin ? ' ✓ verified' : ''
         if (key === 'vendor-page-307') return v.pan || '—'
         if (key === 'vendor-page-312') return v.udyam || v.msmeNumber || '—'
         if (key === 'vendor-page-313') return v.msmeCategory ? ` · ${v.msmeCategory}` : ''
