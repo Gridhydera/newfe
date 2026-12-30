@@ -35,6 +35,7 @@ export default function TodayAttendanceCard({ ui }) {
   const [officeId, setOfficeId] = useState(user?.officeId || "")
   const [checkInRec, setCheckInRec] = useState(null)
   const [checkOutRec, setCheckOutRec] = useState(null)
+  const [attStatus, setAttStatus] = useState("")
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [needsReason, setNeedsReason] = useState(false)
@@ -56,6 +57,7 @@ export default function TodayAttendanceCard({ ui }) {
       ])
       const rows = Array.isArray(attRes?.data) ? attRes.data : Array.isArray(attRes) ? attRes : []
       const ownRow = rows.find((r) => r.employeeId === employeeId) || rows[0] || null
+      setAttStatus(ownRow?.status || "")
       setCheckInRec(ownRow?.checkInAt ? { createdAt: ownRow.checkInAt } : null)
       setCheckOutRec(ownRow?.checkOutAt ? { createdAt: ownRow.checkOutAt } : null)
 
@@ -101,6 +103,7 @@ export default function TodayAttendanceCard({ ui }) {
         setNeedsReason(true)
       }
       if (/already/i.test(msg)) {
+        setCheckInRec((prev) => prev || { createdAt: null })
         await load()
       }
       setError(msg)
@@ -130,10 +133,12 @@ export default function TodayAttendanceCard({ ui }) {
   const isCheckedIn = Boolean(checkInRec)
   const isCheckedOut = Boolean(checkOutRec)
   const statusBadge = isCheckedOut
-    ? { label: `Checked out · ${fmtTime(checkOutRec.createdAt)}`, bg: "#EEF0EE", color: "#55605A" }
+    ? { label: checkOutRec.createdAt ? `Checked out · ${fmtTime(checkOutRec.createdAt)}` : "Checked out", bg: "#EEF0EE", color: "#55605A" }
     : isCheckedIn
-      ? { label: `On duty · In ${fmtTime(checkInRec.createdAt)}`, bg: "#E2F1E8", color: "#2E7D4F" }
-      : { label: "Not checked in", bg: "#FBF0D6", color: "#9A6B12" }
+      ? { label: checkInRec.createdAt ? `On duty · In ${fmtTime(checkInRec.createdAt)}` : "Checked in today", bg: "#E2F1E8", color: "#2E7D4F" }
+      : attStatus === "leave"
+        ? { label: "On approved leave", bg: "#E3ECF5", color: "#2F5D8A" }
+        : { label: "Not checked in", bg: "#FBF0D6", color: "#9A6B12" }
 
   return (
     <div
