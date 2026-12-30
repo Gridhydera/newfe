@@ -51,13 +51,13 @@ export default function TodayAttendanceCard({ ui }) {
     setLoading(true)
     try {
       const [attRes, offRes] = await Promise.all([
-        apiRequest(`/attendance?date=${encodeURIComponent(todayIso)}&employeeId=${encodeURIComponent(employeeId)}`),
+        apiRequest(`/attendance?employeeId=${encodeURIComponent(employeeId)}`),
         apiRequest("/offices"),
       ])
       const rows = Array.isArray(attRes?.data) ? attRes.data : Array.isArray(attRes) ? attRes : []
-      const ownRows = rows.filter((r) => r.employeeId === employeeId)
-      setCheckInRec(ownRows.find((r) => r.type === "check-in") || null)
-      setCheckOutRec(ownRows.find((r) => r.type === "check-out") || null)
+      const ownRow = rows.find((r) => r.employeeId === employeeId) || rows[0] || null
+      setCheckInRec(ownRow?.checkInAt ? { createdAt: ownRow.checkInAt } : null)
+      setCheckOutRec(ownRow?.checkOutAt ? { createdAt: ownRow.checkOutAt } : null)
 
       const offRows = Array.isArray(offRes?.data) ? offRes.data : Array.isArray(offRes) ? offRes : []
       setOffices(offRows)
@@ -99,6 +99,9 @@ export default function TodayAttendanceCard({ ui }) {
       const msg = err?.payload?.error?.message || err?.message || "Could not check in."
       if (/reason is required/i.test(msg)) {
         setNeedsReason(true)
+      }
+      if (/already/i.test(msg)) {
+        await load()
       }
       setError(msg)
     } finally {
