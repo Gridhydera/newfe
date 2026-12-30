@@ -1,6 +1,5 @@
-import { renderDtItem7 } from "./rows"
-import data from "./data.json"
 import { WhatsappSidebarToggleRow } from "../../WhatsappSidebarTogglePanel"
+import { WhatsappBusinessLiveHeader } from "./WhatsappBusinessDynamic"
 
 export default function V4p2({ ui }) {
   return (
@@ -32,24 +31,7 @@ export default function V4p2({ ui }) {
       >
         {ui.text("settings-channels-254", "The business number people see when Grid messages them.")}
       </div>
-      <div className={ui.className("settings-channels-255", "v4chips")} data-native-key="settings-channels-255">
-        <span className={ui.className("settings-channels-256", "v4st ok")} data-native-key="settings-channels-256">
-          {ui.text("settings-channels-257", "Connected")}
-        </span>
-        <span className={ui.className("settings-channels-258", "v4st ok")} data-native-key="settings-channels-258">
-          {ui.text("settings-channels-259", "Quality: High")}
-        </span>
-        <span className={ui.className("settings-channels-260", "v4st")} data-native-key="settings-channels-260">
-          {ui.text("settings-channels-261", "1,000 conversations / day")}
-        </span>
-      </div>
-      <dl
-        className={ui.className("settings-channels-262", "kv")}
-        style={{ margin: "4px 0 8px" }}
-        data-native-key="settings-channels-262"
-      >
-        {data.dtItem7.map((row) => renderDtItem7[row[0]](ui, row))}
-      </dl>
+      <WhatsappBusinessLiveHeader ui={ui} />
       <div className={ui.className("settings-channels-275", "v4tg")} data-native-key="settings-channels-275">
         <div data-native-key="settings-channels-276">
           <b data-native-key="settings-channels-277">{ui.text("settings-channels-278", "Send WhatsApp messages")}</b>

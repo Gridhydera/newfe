@@ -240,9 +240,11 @@ function PersistentSidebar({ name }) {
           <>
             <a
               href="#"
+              data-r="whatsapp"
               className={String(name || '').startsWith('whatsapp') ? 'on' : undefined}
               aria-expanded={whatsappOpen}
               title="Toggle WhatsApp menu"
+              style={{ fontSize: '12.5px', gap: '9px' }}
               onClick={(event) => {
                 event.preventDefault()
                 event.stopPropagation()
@@ -254,22 +256,53 @@ function PersistentSidebar({ name }) {
               </svg>
               WhatsApp
               {waUnread > 0 && <span className="cnt" aria-label={`${waUnread} unread`} style={{ marginLeft: 'auto' }}>{waUnread}</span>}
-              <span style={{ fontSize: 11, opacity: 0.7, marginLeft: waUnread > 0 ? 6 : 'auto' }}>{whatsappOpen ? '▾' : '▸'}</span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                style={{
+                  marginLeft: waUnread > 0 ? 4 : 'auto',
+                  width: 14,
+                  height: 14,
+                  opacity: 0.75,
+                  transform: whatsappOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                  transition: 'transform 0.15s ease',
+                }}
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
             </a>
             {whatsappOpen && (
-              <div style={{ display: 'flex', flexDirection: 'column', paddingLeft: 18, gap: 1 }}>
-                <a {...navLinkProps('whatsapp')} data-r="whatsapp">Overview</a>
-                <a {...navLinkProps('whatsapp-inbox')} data-r="whatsapp-inbox">
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  marginLeft: 16,
+                  paddingLeft: 10,
+                  borderLeft: '1px solid var(--border, #E9E3D3)',
+                  gap: 2,
+                  marginTop: 2,
+                  marginBottom: 4,
+                }}
+              >
+                <a {...navLinkProps('whatsapp')} data-r="whatsapp" style={{ fontSize: '12.5px', minHeight: 30 }}>Overview</a>
+                <a {...navLinkProps('whatsapp-inbox')} data-r="whatsapp-inbox" style={{ fontSize: '12.5px', minHeight: 30 }}>
                   Inbox
                   {waUnread > 0 && <span className="cnt">{waUnread}</span>}
                 </a>
-                <a {...navLinkProps('whatsapp-contacts')} data-r="whatsapp-contacts">Contacts</a>
-                <a {...navLinkProps('whatsapp-templates')} data-r="whatsapp-templates">Templates</a>
-                <a {...navLinkProps('whatsapp-automations')} data-r="whatsapp-automations">Automations</a>
-                <a {...navLinkProps('whatsapp-history')} data-r="whatsapp-history">Message History</a>
-                <a {...navLinkProps('whatsapp-analytics')} data-r="whatsapp-analytics">Analytics</a>
-                <a {...navLinkProps('whatsapp-webhook-logs')} data-r="whatsapp-webhook-logs">Webhook Logs</a>
-                <a {...navLinkProps('whatsapp-settings')} data-r="whatsapp-settings">Settings</a>
+                <a {...navLinkProps('whatsapp-contacts')} data-r="whatsapp-contacts" style={{ fontSize: '12.5px', minHeight: 30 }}>Contacts</a>
+                <a {...navLinkProps('whatsapp-templates')} data-r="whatsapp-templates" style={{ fontSize: '12.5px', minHeight: 30 }}>Templates</a>
+                <a {...navLinkProps('whatsapp-automations')} data-r="whatsapp-automations" style={{ fontSize: '12.5px', minHeight: 30 }}>Automations</a>
+                <a {...navLinkProps('whatsapp-history')} data-r="whatsapp-history" style={{ fontSize: '12.5px', minHeight: 30 }}>Message History</a>
+                <a {...navLinkProps('whatsapp-analytics')} data-r="whatsapp-analytics" style={{ fontSize: '12.5px', minHeight: 30 }}>Analytics</a>
+                <a {...navLinkProps('whatsapp-webhook-logs')} data-r="whatsapp-webhook-logs" style={{ fontSize: '12.5px', minHeight: 30 }}>Webhook Logs</a>
+                <a {...navLinkProps('whatsapp-settings')} data-r="whatsapp-settings" style={{ fontSize: '12.5px', minHeight: 30 }}>Settings</a>
               </div>
             )}
           </>

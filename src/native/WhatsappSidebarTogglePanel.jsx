@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../lib/api'
+import { canAccessModule } from '../lib/roleAccess'
 import { useNative } from './NativeContext'
 
 export default function WhatsappSidebarTogglePanel() {
   const { user, Toast } = useNative()
-  const isAdmin = String(user?.roleCode || '').toLowerCase() === 'admin'
+  const isAdmin = canAccessModule(user, 'whatsapp-settings', 'read')
   const [showInSidebar, setShowInSidebar] = useState(() => {
     if (typeof window === 'undefined') return true
     return window.localStorage.getItem('grid_wa_show_sidebar') !== 'false'
@@ -98,7 +99,7 @@ export default function WhatsappSidebarTogglePanel() {
 
 export function WhatsappSidebarToggleRow() {
   const { user, Toast } = useNative()
-  const isAdmin = String(user?.roleCode || '').toLowerCase() === 'admin'
+  const isAdmin = canAccessModule(user, 'whatsapp-settings', 'read')
   const [showInSidebar, setShowInSidebar] = useState(() => {
     if (typeof window === 'undefined') return true
     return window.localStorage.getItem('grid_wa_show_sidebar') !== 'false'

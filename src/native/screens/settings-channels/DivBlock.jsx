@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { apiRequest } from "../../../lib/api"
 import V4cols from "./V4cols"
 import { renderTableRow3 } from "./rows"
@@ -6,7 +6,32 @@ import data from "./data.json"
 
 export default function DivBlock({ ui }) {
   const ch = ui.channelsState || {}
-  const templates = Array.isArray(ch.templates) ? ch.templates : []
+  const [metaTemplates, setMetaTemplates] = useState([])
+  useEffect(() => {
+    let active = true
+    apiRequest("/api/v1/whatsapp/templates")
+      .then((res) => {
+        if (active && Array.isArray(res?.items)) setMetaTemplates(res.items)
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [])
+  const rawTemplates = Array.isArray(ch.templates) && ch.templates.length > 0 ? ch.templates : metaTemplates
+  const templates = rawTemplates.map((tpl) => {
+    if (tpl.components) {
+      const bodyText = tpl.components.find((c) => c.type === "BODY")?.text || ""
+      return {
+        id: tpl.id || tpl.name,
+        code: tpl.name,
+        category: tpl.category || "UTILITY",
+        language: tpl.language || "en",
+        subject: bodyText.slice(0, 70) || tpl.name,
+        active: tpl.status === "APPROVED",
+        statusLabel: tpl.status || "PENDING",
+      }
+    }
+    return tpl
+  })
   const [code, setCode] = useState("")
   const [name, setName] = useState("")
   const [category, setCategory] = useState("Utility")
@@ -92,7 +117,7 @@ export default function DivBlock({ ui }) {
                         <td>{tpl.subject || tpl.name || tpl.content}</td>
                         <td>
                           <span className={tpl.active !== false ? "v4st ok" : "v4st pend"}>
-                            {tpl.active !== false ? "Approved" : "Pending review"}
+                            {tpl.statusLabel || (tpl.active !== false ? "Approved" : "Pending review")}
                           </span>
                         </td>
                       </tr>
